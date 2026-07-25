@@ -325,3 +325,40 @@ describe('Persistent translation cache', () => {
   });
 });
 
+describe('Hybrid coverage signal (ADR-0013 Phase 3)', () => {
+  it('returns lexical results with semanticSkipped when embeddings are empty', async () => {
+    const isolated = tempDir('stargate-hybrid-');
+    fs.cpSync(fixturePath('sample-repo', 'src'), path.join(isolated, 'src'), { recursive: true });
+    fs.writeFileSync(
+      path.join(isolated, 'package.json'),
+      fs.readFileSync(fixturePath('sample-repo', 'package.json')),
+    );
+    fs.writeFileSync(
+      path.join(isolated, 'README.md'),
+      fs.readFileSync(fixturePath('sample-repo', 'README.md')),
+    );
+
+    const ctx = createTestContext({ workspaceRoot: isolated, embeddingsEnabled: false });
+    await ctx.index.execute(isolated, { repos: [isolated], resumeEmbeddings: false });
+
+    const res = await ctx.search.execute({
+      workspaceRoot: isolated,
+      query: 'helloWorld',
+      specialist: 'code',
+      mode: 'hybrid',
+      limit: 5,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.semanticSkipped).toBe(true);
+      expect(res.embeddingsCoverage).toBe(0);
+      expect(res.results.length).toBeGreaterThan(0);
+      expect(res.results.every((r) => r.rankChannel === 'lexical')).toBe(true);
+      expect(res.results.some((r) => r.name.includes('helloWorld') || r.path.includes('math'))).toBe(
+        true,
+      );
+    }
+  });
+});
+

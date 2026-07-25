@@ -6,7 +6,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| [0013](./0013-incremental-edges-alora-sql-search.md) | Pending | Incremental edges/artifacts, Alora SQL call-sites, lean hybrid search signals |
+| _(none)_ | — | No pending ADRs. Next work from CONTINUITY backlog / parking lots. |
 
 ## Living ADR shape (pending)
 

@@ -5,6 +5,7 @@ import type {
   CollectOptions,
   RetrievalEngine,
   SearchRankedInput,
+  SearchRankedResult,
   Specialist,
   SpecialistDetectContext,
 } from '../../domain/ports.js';
@@ -69,8 +70,8 @@ export class CodeSpecialist implements Specialist {
     return scoreCodeSpecialist(ctx);
   }
 
-  async searchRankedResult(input: SearchRankedInput): Promise<RankedHit[]> {
-    if (!this.retrieval) return [];
+  async searchRankedResult(input: SearchRankedInput): Promise<SearchRankedResult> {
+    if (!this.retrieval) return { hits: [] };
     const { repoPath, lexicalQueries, embedText, mode, limit } = input;
     const fetchLimit = Math.max(limit * 2, limit);
 
@@ -78,25 +79,67 @@ export class CodeSpecialist implements Specialist {
     for (const q of lexicalQueries) {
       lexicalHits.push(...this.retrieval.lexicalSearch(repoPath, q, fetchLimit, 'code'));
     }
-    const lexical = dedupeById(lexicalHits).sort((a, b) => b.score - a.score);
+    const lexical = dedupeById(lexicalHits)
+      .sort((a, b) => b.score - a.score)
+      .map((h) => ({
+        ...h,
+        matchedBy: h.matchedBy ?? 'lexical',
+        rankChannel: 'lexical' as const,
+      }));
 
     if (mode === 'lexical') {
-      return lexical.slice(0, limit);
+      return { hits: lexical.slice(0, limit) };
     }
 
-    const semantic = await this.retrieval.semanticSearch(repoPath, embedText, fetchLimit);
+    const coverage = this.retrieval.embeddingsCoverage?.(repoPath);
+    const semantic = (await this.retrieval.semanticSearch(repoPath, embedText, fetchLimit)).map(
+      (h) => ({
+        ...h,
+        matchedBy: h.matchedBy ?? 'semantic',
+        rankChannel: 'semantic' as const,
+      }),
+    );
 
     if (mode === 'semantic') {
-      return semantic.slice(0, limit);
+      return {
+        hits: semantic.slice(0, limit),
+        embeddingsCoverage: coverage,
+        semanticSkipped: semantic.length === 0,
+      };
     }
 
-    return fuseRankings(
+    // hybrid: lexical-dominated when semantic empty; clear signal for agents.
+    if (semantic.length === 0) {
+      return {
+        hits: lexical.slice(0, limit),
+        semanticSkipped: true,
+        embeddingsCoverage: coverage ?? 0,
+      };
+    }
+
+    const fused = fuseRankings(
       [
         { name: 'lexical', results: lexical },
         { name: 'semantic', results: semantic },
       ],
       { k: this.rrfK },
-    ).slice(0, limit);
+    )
+      .slice(0, limit)
+      .map((h) => {
+        const mb = h.matchedBy ?? 'lexical';
+        const rankChannel: RankedHit['rankChannel'] = mb.includes('+')
+          ? 'fused'
+          : mb.includes('semantic')
+            ? 'semantic'
+            : 'lexical';
+        return { ...h, matchedBy: mb, rankChannel };
+      });
+
+    return {
+      hits: fused,
+      semanticSkipped: false,
+      embeddingsCoverage: coverage,
+    };
   }
 
   async collect(repoPath: string, options: CollectOptions = {}): Promise<CollectResult> {

@@ -242,6 +242,21 @@ export class SqliteRetrievalEngine {
     }
   }
 
+  /** Fraction of artifacts that have an embedding row (0..1). */
+  embeddingsCoverage(repo: string): number {
+    const db = this.openDb(repo);
+    try {
+      const artifacts = (db.prepare('SELECT COUNT(*) as n FROM artifacts').get() as { n: number }).n;
+      if (!artifacts) return 0;
+      const embeddings = (db.prepare('SELECT COUNT(*) as n FROM embeddings').get() as { n: number }).n;
+      return embeddings / artifacts;
+    } catch {
+      return 0;
+    } finally {
+      db.close();
+    }
+  }
+
   private toHit(
     repoPath: string,
     r: { id: number; name: string; type: string; path: string; source: string },

@@ -52,7 +52,7 @@ export class AnswerUseCase {
     const normalized = await this.normalizer.normalize(req.query, { applyTranslation: true });
 
     const retrievalStart = Date.now();
-    const hits = await specialist.searchRankedResult({
+    const ranked = await specialist.searchRankedResult({
       repoPath: resolved.repoPath,
       query: normalized.original,
       lexicalQueries: normalized.lexicalQueries.length
@@ -62,6 +62,7 @@ export class AnswerUseCase {
       mode,
       limit,
     });
+    const hits = ranked.hits;
     const retrievalLatencyMs = Date.now() - retrievalStart;
 
     const context = hits

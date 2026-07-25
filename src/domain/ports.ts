@@ -70,6 +70,24 @@ export interface SearchRankedInput {
 
 
 
+/** Vertical search output — hits plus optional lean hybrid signals. */
+
+export interface SearchRankedResult {
+
+  hits: RankedHit[];
+
+  /** Hybrid: semantic list empty / unused. */
+
+  semanticSkipped?: boolean;
+
+  /** Hybrid: artifacts-with-embeddings / artifactCount (0..1). */
+
+  embeddingsCoverage?: number;
+
+}
+
+
+
 export interface Specialist {
 
   readonly id: SpecialistId;
@@ -80,7 +98,7 @@ export interface Specialist {
 
   collect(repoPath: string, options?: CollectOptions): Promise<CollectResult>;
 
-  searchRankedResult(input: SearchRankedInput): Promise<RankedHit[]>;
+  searchRankedResult(input: SearchRankedInput): Promise<SearchRankedResult>;
 
 }
 
@@ -263,6 +281,10 @@ export interface RetrievalEngine {
   textFtsSearch(repo: string, query: string, limit: number): SearchHit[];
 
   semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]>;
+
+  /** Fraction of artifacts with an embedding row (0..1). */
+
+  embeddingsCoverage?(repo: string): number;
 
 }
 

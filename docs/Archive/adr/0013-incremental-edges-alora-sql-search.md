@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | Pending |
+| Status | Implemented |
 | Date | 2026-07-25 |
 
 ## Context
@@ -76,11 +76,15 @@ Three sequential phases: (1) replace edges + reconcile artifacts on dirty paths;
 
 **Touch:** `src/infrastructure/retrieval/sqlite-retrieval.ts` / `src/application/search.ts` / hit shape in ports; avoid new MCP tools.
 
-- [ ] When `mode=hybrid` and semantic list is empty (no embeddings / coverage zero), behavior stays useful (lexical-dominated) and response includes a clear **signal** (e.g. `semanticSkipped` or `embeddingsCoverage`) so agents do not assume hybrid vectors ran.
-- [ ] Minimal ranking explain on hits: reuse/extend `matchedBy`; add lean fields only if cheap (e.g. lexical vs semantic vs fused) — **token-first**, no verbose dumps.
-- [ ] No messIA wiring; document deferred items in Parking lot.
-- [ ] Tests for empty-embedding hybrid; `npm test`; local commit: `feat(search): hybrid coverage signal and lean rank explain`.
-- [ ] **Close ADR:** move to `docs/Archive/adr/`, update adr README + CONTINUITY, **doc-keeper**, **push** all phase commits.
+- [x] When `mode=hybrid` and semantic list is empty (no embeddings / coverage zero), behavior stays useful (lexical-dominated) and response includes a clear **signal** (e.g. `semanticSkipped` or `embeddingsCoverage`) so agents do not assume hybrid vectors ran.
+- [x] Minimal ranking explain on hits: reuse/extend `matchedBy`; add lean fields only if cheap (e.g. lexical vs semantic vs fused) — **token-first**, no verbose dumps.
+- [x] No messIA wiring; document deferred items in Parking lot.
+- [x] Tests for empty-embedding hybrid; `npm test`; local commit: `feat(search): hybrid coverage signal and lean rank explain`.
+- [x] **Close ADR:** move to `docs/Archive/adr/`, update adr README + CONTINUITY, **doc-keeper**, **push** all phase commits.
+
+**Implemented notes (Phase 3):**
+- Hybrid empty-semantic path returns lexical hits with `semanticSkipped: true` and `embeddingsCoverage` (0..1).
+- Hits carry lean `rankChannel`: `lexical` | `semantic` | `fused` plus existing `matchedBy`.
 
 **Not in Phase 3:** CLI `search` command (parking), discovery cache, parallel embedding drain, alpha fusion.
 
@@ -112,13 +116,15 @@ Append-only during phases. Seeded deferred items:
 - Phase 1 gap: edges whose `source_id` is off-path but `target_id` points at a dirty-path artifact are not replaced (only SET NULL when orphan artifacts delete); acceptable for current collectors.
 - Phase 2: edge evidence JSON (callee/literal) deferred — `edges` has no metadata column; confidence remains relation-encoded.
 - Phase 2: expanding known-callee list beyond CommandSolver/Execute*/SqlCommand family as real Alora APIs surface.
+- Phase 3: CLI `search` still deferred; alpha fusion / parallel embedding drain / discovery cache unchanged in parking.
+- Phase 3: optional hit-level score breakdown beyond `rankChannel`+`matchedBy` deferred (token budget).
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0013 Pending; auto-run index at `docs/pendig-ideas/plans/plan.md` with Current phase `1`; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; DB grill remains “not yet” unless user says go
-2. **Session objective** — Execute **only** Phase 1 of this ADR (index edge replace + intra-file artifact reconcile); do not start Phase 2/3
+1. **Starting state** — ADR-0013 Implemented (archived); `npm test` green; seven MCP tools unchanged; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; DB grill remains “not yet” unless user says go
+2. **Session objective** — Pick next backlog item (no pending ADR under `docs/adr/`); do not open a `db` ADR until user says go
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** dirty-path edge delete before re-insert; orphan artifact reconcile matching `removeByPaths` cascade
-   - **Open questions:** whether orchestrator must pass an explicit dirty path set vs inferring from batch
-   - **Nice-to-have:** none for Phase 1 (hash/discovery deferred)
-4. **Exit criteria** — Phase 1 DoD met; checkboxes marked; parking-lot gaps appended if any; local commit with message `fix(index): replace edges and reconcile artifacts on dirty paths`; `plan.md` Current phase advanced to `2` with tip: “Do not weaken Phase 1 deletes; SQL enricher must emit edges only for current parse.”
+   - **Core:** (deferred grill) `db` specialist decision when user says go; `search_global` explicit multi-repo
+   - **Open questions:** retrieval ranking for SP lookup from `alora-plus`; embeddings budget for large Alora indexes
+   - **Nice-to-have:** parking-lot items (messIA embeddings, ANN, alpha fusion, CLI search)
+4. **Exit criteria** — Chosen backlog item delivered with tests; live docs/CONTINUITY updated; no silent cross-repo; seven MCP tools unchanged

@@ -17,7 +17,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0012)
+## Closed ADRs (0001–0013)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -35,8 +35,9 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0010](./Archive/adr/0010-tree-sitter-code-parsers.md) | Tree-sitter tags parsers for `code` specialist (JS/TS/TSX; pinned WASM) |
 | [0011](./Archive/adr/0011-languages-enrichers-profiles.md) | Languages + enrichers + profiles (`STARGATE_CODE_PROFILE=alora`) |
 | [0012](./Archive/adr/0012-alora-db-grill-doc-split.md) | Split Alora DB grill into live DB + other pendings; archive monolith |
+| [0013](./Archive/adr/0013-incremental-edges-alora-sql-search.md) | Dirty-path edge replace + artifact reconcile; Alora SQL call-sites; hybrid `semanticSkipped` / `embeddingsCoverage` + lean `rankChannel` |
 
-Pending ADRs: [`adr/`](./adr/) — [ADR-0013](./adr/0013-incremental-edges-alora-sql-search.md) (Pending).
+Pending ADRs: none under [`adr/`](./adr/).
 
 ## Live docs index
 
@@ -71,7 +72,7 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 | `stargate_status` | Coverage, embedding queue, provider health |
 | `stargate_answer` | Vertical retrieval + messIA synthesis |
 
-**Search / answer contract:** require `query` + `specialist` (`code` \| `text`). Pass `repo` when multiple repos are present; otherwise expect `repo_required`. Optional `mode`: `lexical` \| `semantic` \| `hybrid`. Grep stays separate and does not normalize/translate.
+**Search / answer contract:** require `query` + `specialist` (`code` \| `text`). Pass `repo` when multiple repos are present; otherwise expect `repo_required`. Optional `mode`: `lexical` \| `semantic` \| `hybrid`. Hybrid responses may include `semanticSkipped` and `embeddingsCoverage`; hits may include lean `rankChannel` (`lexical` \| `semantic` \| `fused`). Grep stays separate and does not normalize/translate.
 
 ## Backlog (next)
 
@@ -81,6 +82,7 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 - messIA embeddings provider (beyond Ollama default)
 - DB / UI / Docs specialists (beyond `code` + `text`)
 - html/css opt-in (registry present; enable via `code.languages`)
+- ADR-0013 parking: CLI `search`, alpha fusion, edge evidence JSON, known-callee expansion
 
 ## Constraints
 
@@ -100,20 +102,20 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0012 archived; ADR-0013 Pending with auto-run index at [`pendig-ideas/plans/plan.md`](./pendig-ideas/plans/plan.md); grill split under `pendig-ideas/`; **explicit “not yet”** for a `db` ADR (2026-07-25); locked (when grill resumes): index schema objects from **all five** `.sqlproj`s, include all stored procedures (`RPT_*` included), always exclude Seeds/Post_Deploy; SoT = `src/`; specialists still `code` \| `text` only
-2. **Session objective** — Read [`pendig-ideas/plans/plan.md`](./pendig-ideas/plans/plan.md) → execute **only** Current phase of [ADR-0013](./adr/0013-incremental-edges-alora-sql-search.md). Resume DB grill only if asked — **do not** open a `db` ADR until user says go
+1. **Starting state** — `npm test` green; ADR-0013 Implemented and archived; no pending ADR under `docs/adr/`; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; DB grill remains **explicit “not yet”** unless user says go; seven MCP tools unchanged
+2. **Session objective** — Choose next backlog item from CONTINUITY (e.g. `search_global`, MCP smoke tests, or resume DB grill only if asked). Do **not** open a `db` ADR until user says go
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0013 Phase 1 — dirty-path edge replace + intra-file artifact reconcile; (DB grill deferred) specialist option (`text` vs thin `db`); retrieval ranking for SP lookup from `alora-plus`
-   - **Open questions:** (ADR-0013) dirty path set vs batch inference; (DB grill) retrieval ranking; embeddings budget; Alora naming core vs enricher; EF join via `[Table]` only
-   - **Nice-to-have:** ADR-0013 parking lot (messIA embeddings, ANN, alpha fusion); watcher orthogonal to `db`
-4. **Exit criteria** — Current phase DoD met; ADR checkboxes + parking lot updated; local commit; `plan.md` Current phase advanced; after Phase 3: push + phase-closure. DB “not yet” stays unless user says go; no silent cross-repo; seven MCP tools unchanged
+   - **Core:** (when asked) `db` specialist vs enriching `text`; `search_global` explicit multi-repo
+   - **Open questions:** SP retrieval ranking from `alora-plus`; embeddings budget for large indexes; Alora naming core vs enricher
+   - **Nice-to-have:** messIA embeddings; ANN; alpha fusion; CLI `search`; edge evidence JSON column
+4. **Exit criteria** — Chosen item delivered with tests; CONTINUITY/ADR hygiene updated; no silent cross-repo; seven MCP tools unchanged; no skills-graph dependency
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. Read [`pendig-ideas/plans/plan.md`](./pendig-ideas/plans/plan.md) and execute only Current phase of [ADR-0013](./adr/0013-incremental-edges-alora-sql-search.md).
+4. Pick the next backlog objective (no pending ADR); resume DB grill only if the user says go.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

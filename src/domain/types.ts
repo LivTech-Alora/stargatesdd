@@ -26,6 +26,8 @@ export interface RankedHit {
   snippet?: string;
   line?: number;
   matchedBy?: string;
+  /** Lean ranking channel for hybrid explain (token-first). */
+  rankChannel?: 'lexical' | 'semantic' | 'fused';
   metadata?: Record<string, unknown>;
 }
 
@@ -126,6 +128,10 @@ export interface SearchResponse {
   results: RankedHit[];
   pagination: PaginationMeta;
   usage?: Record<string, unknown>;
+  /** Hybrid: true when semantic list was empty (no embeddings / soft-fail). */
+  semanticSkipped?: boolean;
+  /** Hybrid: fraction of artifacts that have embeddings (0..1). */
+  embeddingsCoverage?: number;
 }
 
 export interface GrepHit {
