@@ -1,0 +1,32 @@
+---
+description: Close ADRs/milestones, archive noise, write next-session handoff (StarGate-SDD)
+alwaysApply: false
+---
+
+# Phase / ADR closure and session transition
+
+Use when finishing a milestone or ADR, or when preparing handoff to the next session.
+
+## 1. Verify
+
+- Mark completed phases (`[x]`) on the living ADR under `docs/adr/`.
+- Run `npm test` — zero regressions before closing.
+
+## 2. Move and archive (keep context lean)
+
+- Move the completed ADR from `docs/adr/` → `docs/Archive/adr/` (Status: Implemented).
+- Move long temporary plans / drafts → `docs/Archive/YYYYMMDD-short-name.md` (timestamp prefix).
+- Update `docs/adr/README.md` index and the Closed ADRs / Backlog sections in `docs/CONTINUITY.md`.
+- Do **not** leave `implementation_plan*.md` or session scratch docs at the repo root or under live `docs/`.
+
+## 3. Next-session prompt (required)
+
+Write or refresh the handoff block (in `docs/CONTINUITY.md` and/or at the end of the next pending ADR) with exactly these four sections:
+
+1. **Starting state** — tests green; which ADRs just closed
+2. **Session objective** — next pending ADR under `docs/adr/` (or explicit backlog item)
+3. **Core pending** / **Open questions** / **Nice-to-have** (three buckets; keep short)
+4. **Exit criteria** — measurable (tests, ADR moved, CONTINUITY updated)
+
+One living ADR file per workstream — no companion `*-pendings-open-questions-*` files.
+|

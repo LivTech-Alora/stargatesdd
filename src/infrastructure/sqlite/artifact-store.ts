@@ -1,0 +1,377 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Database from 'better-sqlite3';
+import type { ArtifactRecord, EdgeRecord, TextSnippetRecord } from '../../domain/types.js';
+import { EmbeddingSpaceMismatchError } from '../../domain/errors.js';
+import { indexDbPath, indexDirForRepo, manifestPath } from '../../domain/config.js';
+import { hashContent, resolveRepoPath, toPosix } from '../utils.js';
+import type { ArtifactStore } from '../../domain/ports.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SCHEMA = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+
+interface Manifest {
+  version: string;
+  repoPath: string;
+  specialists: string[];
+  indexVersion: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const INDEX_VERSION = '1.0.0';
+
+export class SqliteArtifactStore implements ArtifactStore {
+  private dbs = new Map<string, Database.Database>();
+
+  open(repoPath: string): void {
+    const root = resolveRepoPath(repoPath);
+    const dir = indexDirForRepo(root);
+    fs.mkdirSync(dir, { recursive: true });
+    const dbFile = indexDbPath(root);
+    if (this.dbs.has(root)) return;
+    const db = new Database(dbFile);
+    db.pragma('journal_mode = WAL');
+    db.exec(SCHEMA);
+    this.dbs.set(root, db);
+    this.ensureManifest(root, []);
+  }
+
+  close(repoPath: string): void {
+    const root = resolveRepoPath(repoPath);
+    const db = this.dbs.get(root);
+    if (db) {
+      db.close();
+      this.dbs.delete(root);
+    }
+  }
+
+  private db(repoPath: string): Database.Database {
+    const root = resolveRepoPath(repoPath);
+    const db = this.dbs.get(root);
+    if (!db) throw new Error(`Database not open for ${root}`);
+    return db;
+  }
+
+  getMeta(repoPath: string, key: string): string | undefined {
+    const row = this.db(repoPath).prepare('SELECT value FROM meta WHERE key = ?').get(key) as
+      | { value: string }
+      | undefined;
+    return row?.value;
+  }
+
+  setMeta(repoPath: string, key: string, value: string): void {
+    this.db(repoPath)
+      .prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run(key, value);
+  }
+
+  getIndexVersion(repoPath: string): string {
+    return this.getMeta(repoPath, 'index_version') ?? INDEX_VERSION;
+  }
+
+  writeBatch(
+    repoPath: string,
+    batch: {
+      artifacts: ArtifactRecord[];
+      edges: EdgeRecord[];
+      textSnippets?: TextSnippetRecord[];
+    },
+  ): { artifactIds: number[]; dirtyIds: number[] } {
+    const db = this.db(repoPath);
+    const artifactIds: number[] = [];
+    const dirtyIds: number[] = [];
+    const pathToId = new Map<string, number>();
+
+    const upsertArtifact = db.prepare(`
+      INSERT INTO artifacts(name, type, source, path, description, tags, body, metadata, content_hash)
+      VALUES (@name, @type, @source, @path, @description, @tags, @body, @metadata, @content_hash)
+      ON CONFLICT(path, name, source) DO UPDATE SET
+        type = excluded.type,
+        description = excluded.description,
+        tags = excluded.tags,
+        body = excluded.body,
+        metadata = excluded.metadata,
+        content_hash = excluded.content_hash,
+        indexed_at = datetime('now')
+    `);
+
+    const selectId = db.prepare(
+      'SELECT id FROM artifacts WHERE path = ? AND name = ? AND source = ?',
+    );
+
+    const enqueueEmb = db.prepare(`
+      INSERT INTO embedding_queue(artifact_id, state) VALUES (?, 'pending')
+      ON CONFLICT(artifact_id) DO UPDATE SET
+        state = CASE WHEN embedding_queue.state = 'done' THEN 'pending' ELSE embedding_queue.state END,
+        updated_at = datetime('now')
+      WHERE embedding_queue.state != 'failed'
+    `);
+
+    const selectExisting = db.prepare(
+      'SELECT id, content_hash FROM artifacts WHERE path = ? AND name = ? AND source = ?',
+    );
+
+    const tx = db.transaction(() => {
+      for (const a of batch.artifacts) {
+        const relPath = toPosix(a.path);
+        const existing = selectExisting.get(relPath, a.name, a.source) as
+          | { id: number; content_hash: string }
+          | undefined;
+
+        if (existing && existing.content_hash === a.contentHash) {
+          artifactIds.push(existing.id);
+          pathToId.set(`${a.path}::${a.name}`, existing.id);
+          continue;
+        }
+
+        upsertArtifact.run({
+          name: a.name,
+          type: a.type,
+          source: a.source,
+          path: relPath,
+          description: a.description ?? null,
+          tags: a.tags ? JSON.stringify(a.tags) : null,
+          body: a.body,
+          metadata: a.metadata ? JSON.stringify(a.metadata) : null,
+          content_hash: a.contentHash,
+        });
+        const row = selectId.get(relPath, a.name, a.source) as { id: number };
+        artifactIds.push(row.id);
+        dirtyIds.push(row.id);
+        pathToId.set(`${a.path}::${a.name}`, row.id);
+        enqueueEmb.run(row.id);
+      }
+
+      const insertEdge = db.prepare(`
+        INSERT INTO edges(source_id, target_id, target_name, relation, source)
+        VALUES (?, ?, ?, ?, 'explicit')
+      `);
+
+      for (const e of batch.edges) {
+        const sourceKey = `${e.sourcePath}::${e.sourceName}`;
+        const sourceId = pathToId.get(sourceKey);
+        if (!sourceId) continue;
+        let targetId: number | null = null;
+        if (e.targetPath) {
+          targetId = pathToId.get(`${e.targetPath}::${e.targetName}`) ?? null;
+        }
+        insertEdge.run(sourceId, targetId, e.targetName, e.relation);
+      }
+
+      if (batch.textSnippets?.length) {
+        const upsertText = db.prepare(`
+          INSERT INTO text_files(path, mtime, size) VALUES (?, ?, ?)
+          ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, size = excluded.size
+        `);
+        const delFts = db.prepare('DELETE FROM text_fts WHERE path = ?');
+        const insFts = db.prepare('INSERT INTO text_fts(path, content) VALUES (?, ?)');
+
+        for (const t of batch.textSnippets) {
+          upsertText.run(toPosix(t.path), t.mtime, t.size);
+          delFts.run(toPosix(t.path));
+          insFts.run(toPosix(t.path), t.content);
+        }
+      }
+
+      this.setMeta(repoPath, 'index_version', INDEX_VERSION);
+      this.setMeta(repoPath, 'last_indexed', new Date().toISOString());
+    });
+
+    tx();
+    return { artifactIds, dirtyIds };
+  }
+
+  ensureManifest(repoPath: string, specialists: string[]): void {
+    const root = resolveRepoPath(repoPath);
+    const mp = manifestPath(root);
+    const now = new Date().toISOString();
+    let manifest: Manifest;
+    if (fs.existsSync(mp)) {
+      manifest = JSON.parse(fs.readFileSync(mp, 'utf8')) as Manifest;
+      manifest.updatedAt = now;
+      manifest.specialists = [...new Set([...manifest.specialists, ...specialists])];
+      manifest.indexVersion = this.getIndexVersion(root);
+    } else {
+      manifest = {
+        version: '1',
+        repoPath: toPosix(root),
+        specialists,
+        indexVersion: INDEX_VERSION,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+    fs.writeFileSync(mp, JSON.stringify(manifest, null, 2));
+  }
+
+  assertEmbeddingSpace(
+    repoPath: string,
+    provider: string,
+    model: string,
+    dim: number,
+  ): void {
+    const stored = this.getMeta(repoPath, 'embedding_space');
+    if (!stored) {
+      this.setMeta(repoPath, 'embedding_space', JSON.stringify({ provider, model, dim }));
+      return;
+    }
+    const expected = JSON.parse(stored) as { provider: string; model: string; dim: number };
+    if (expected.provider !== provider || expected.model !== model || expected.dim !== dim) {
+      throw new EmbeddingSpaceMismatchError(expected, { provider, model, dim });
+    }
+  }
+
+  upsertEmbedding(
+    repoPath: string,
+    artifactId: number,
+    provider: string,
+    model: string,
+    dim: number,
+    vector: Buffer,
+  ): void {
+    this.assertEmbeddingSpace(repoPath, provider, model, dim);
+    const db = this.db(repoPath);
+    db.prepare(`
+      INSERT INTO embeddings(artifact_id, provider, model, dim, vector)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(artifact_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, dim = excluded.dim, vector = excluded.vector
+    `).run(artifactId, provider, model, dim, vector);
+    db.prepare(`
+      UPDATE embedding_queue SET state = 'done', updated_at = datetime('now') WHERE artifact_id = ?
+    `).run(artifactId);
+  }
+
+  markEmbeddingFailed(repoPath: string, artifactId: number, error: string, maxAttempts: number): void {
+    const db = this.db(repoPath);
+    const row = db.prepare('SELECT attempts FROM embedding_queue WHERE artifact_id = ?').get(artifactId) as
+      | { attempts: number }
+      | undefined;
+    if (!row) return;
+    const attempts = row.attempts + 1;
+    const state = attempts >= maxAttempts ? 'failed' : 'pending';
+    db.prepare(`
+      UPDATE embedding_queue SET state = ?, attempts = ?, last_error = ?, updated_at = datetime('now')
+      WHERE artifact_id = ?
+    `).run(state, attempts, error, artifactId);
+  }
+
+  getPendingEmbeddings(
+    repoPath: string,
+    limit: number,
+  ): Array<{
+    artifactId: number;
+    body: string;
+    path: string;
+    name: string;
+    type: string;
+    description: string | null;
+    source: string;
+  }> {
+    const db = this.db(repoPath);
+    return db
+      .prepare(`
+        SELECT a.id as artifactId, a.body, a.path, a.name, a.type, a.description, a.source
+        FROM embedding_queue q
+        JOIN artifacts a ON a.id = q.artifact_id
+        WHERE q.state = 'pending' AND q.attempts < ?
+        LIMIT ?
+      `)
+      .all(limit, limit) as Array<{
+      artifactId: number;
+      body: string;
+      path: string;
+      name: string;
+      type: string;
+      description: string | null;
+      source: string;
+    }>;
+  }
+
+  getFileStates(repoPath: string): Map<string, { contentHash: string; specialist: string }> {
+    const db = this.db(repoPath);
+    const rows = db
+      .prepare('SELECT path, content_hash, specialist FROM file_state')
+      .all() as Array<{ path: string; content_hash: string; specialist: string }>;
+    const map = new Map<string, { contentHash: string; specialist: string }>();
+    for (const r of rows) {
+      map.set(r.path, { contentHash: r.content_hash, specialist: r.specialist });
+    }
+    return map;
+  }
+
+  setFileState(repoPath: string, filePath: string, contentHash: string, specialist: string): void {
+    this.db(repoPath)
+      .prepare(`
+        INSERT INTO file_state(path, content_hash, mtime, specialist)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(path) DO UPDATE SET
+          content_hash = excluded.content_hash,
+          mtime = excluded.mtime,
+          specialist = excluded.specialist,
+          indexed_at = datetime('now')
+      `)
+      .run(toPosix(filePath), contentHash, Date.now(), specialist);
+  }
+
+  /**
+   * Remove indexed data for paths that no longer exist on disk (ADR-0008).
+   * Cascades embeddings / edges / embedding_queue via FK; FTS via triggers.
+   */
+  removeByPaths(repoPath: string, paths: string[]): number {
+    if (!paths.length) return 0;
+    const db = this.db(repoPath);
+    const delArtifacts = db.prepare('DELETE FROM artifacts WHERE path = ?');
+    const delTextFiles = db.prepare('DELETE FROM text_files WHERE path = ?');
+    const delTextFts = db.prepare('DELETE FROM text_fts WHERE path = ?');
+    const delFileState = db.prepare('DELETE FROM file_state WHERE path = ?');
+
+    let removed = 0;
+    const tx = db.transaction(() => {
+      for (const raw of paths) {
+        const p = toPosix(raw);
+        const art = delArtifacts.run(p);
+        delTextFts.run(p);
+        delTextFiles.run(p);
+        const st = delFileState.run(p);
+        removed += Number(art.changes) + Number(st.changes);
+      }
+    });
+    tx();
+    return removed;
+  }
+
+  getQueueStats(repoPath: string): { pending: number; done: number; failed: number } {
+    const db = this.db(repoPath);
+    const rows = db
+      .prepare(`SELECT state, COUNT(*) as n FROM embedding_queue GROUP BY state`)
+      .all() as Array<{ state: string; n: number }>;
+    const stats = { pending: 0, done: 0, failed: 0 };
+    for (const r of rows) {
+      if (r.state in stats) stats[r.state as keyof typeof stats] = r.n;
+    }
+    return stats;
+  }
+
+  getRepoStats(repoPath: string): {
+    fileCount: number;
+    artifactCount: number;
+    specialists: string[];
+  } {
+    const db = this.db(repoPath);
+    const fileCount = (db.prepare('SELECT COUNT(*) as n FROM file_state').get() as { n: number }).n;
+    const artifactCount = (db.prepare('SELECT COUNT(*) as n FROM artifacts').get() as { n: number }).n;
+    const specs = db
+      .prepare('SELECT DISTINCT source FROM artifacts')
+      .all()
+      .map((r) => (r as { source: string }).source);
+    return { fileCount, artifactCount, specialists: specs };
+  }
+
+  static contentHash(content: string): string {
+    return hashContent(content);
+  }
+}
+
+export { INDEX_VERSION };

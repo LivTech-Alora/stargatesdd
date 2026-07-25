@@ -1,0 +1,151 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, it, expect } from 'vitest';
+import { parseSource } from '../../src/specialists/code/parsers/index.js';
+import { scoreCodeSpecialist, scoreTextSpecialist } from '../../src/infrastructure/discovery/repo-discovery.js';
+import { fuseRankings } from '../../src/infrastructure/retrieval/fusion.js';
+import type { SearchHit } from '../../src/domain/types.js';
+
+const fixtureDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/parser');
+
+function readFixture(name: string): string {
+  return fs.readFileSync(path.join(fixtureDir, name), 'utf8');
+}
+
+describe('tree-sitter code parser', () => {
+  it('extracts JS defs and innermost call edges', async () => {
+    const filePath = path.join(fixtureDir, 'sample.js');
+    const { symbols, edges } = await parseSource(readFixture('sample.js'), filePath);
+
+    const byName = Object.fromEntries(symbols.map((s) => [s.name, s]));
+    expect(byName.greet?.type).toBe('function');
+    expect(byName.shout?.type).toBe('function');
+    expect(byName.Greeter?.type).toBe('class');
+    expect(byName.say?.type).toBe('method');
+    expect(symbols.every((s) => s.type !== 'file')).toBe(true);
+
+    expect(edges.some((e) => e.sourceName === 'greet' && e.targetName === 'shout' && e.relation === 'calls')).toBe(
+      true,
+    );
+    expect(edges.some((e) => e.sourceName === 'say' && e.targetName === 'greet' && e.relation === 'calls')).toBe(
+      true,
+    );
+  });
+
+  it('extracts TS defs (function/class/interface) and call edges', async () => {
+    const filePath = path.join(fixtureDir, 'sample.ts');
+    const { symbols, edges } = await parseSource(readFixture('sample.ts'), filePath);
+
+    const names = symbols.map((s) => s.name);
+    expect(names).toContain('helloWorld');
+    expect(names).toContain('helper');
+    expect(names).toContain('Counter');
+    expect(names).toContain('bump');
+    expect(names).toContain('Named');
+    expect(symbols.find((s) => s.name === 'Named')?.type).toBe('interface');
+
+    expect(
+      edges.some((e) => e.sourceName === 'helloWorld' && e.targetName === 'helper' && e.relation === 'calls'),
+    ).toBe(true);
+    expect(
+      edges.some((e) => e.sourceName === 'bump' && e.targetName === 'helloWorld' && e.relation === 'calls'),
+    ).toBe(true);
+  });
+
+  it('falls back to a single file artifact when no named defs', async () => {
+    const filePath = path.join(fixtureDir, 'no-defs.js');
+    const { symbols, edges } = await parseSource(readFixture('no-defs.js'), filePath);
+
+    expect(symbols).toHaveLength(1);
+    expect(symbols[0]!.type).toBe('file');
+    expect(symbols[0]!.name).toBe('no-defs.js');
+    expect(edges).toHaveLength(0);
+  });
+
+  it('extracts C# class/method defs and heritage/call edges', async () => {
+    const filePath = path.join(fixtureDir, 'sample.cs');
+    const { symbols, edges } = await parseSource(readFixture('sample.cs'), filePath);
+
+    expect(symbols.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['FooController', 'Index', 'PatientService', 'Load', 'IPatientService']),
+    );
+    expect(
+      edges.some((e) => e.sourceName === 'FooController' && e.targetName === 'BaseController' && e.relation === 'extends'),
+    ).toBe(true);
+    expect(
+      edges.some((e) => e.sourceName === 'PatientService' && e.targetName === 'IPatientService' && e.relation === 'implements'),
+    ).toBe(true);
+    expect(edges.some((e) => e.relation === 'calls' && e.targetName === 'Load')).toBe(true);
+  });
+
+  it('parses Razor views with render-graph edges', async () => {
+    const filePath = path.join(fixtureDir, 'sample.cshtml');
+    const { symbols, edges } = await parseSource(readFixture('sample.cshtml'), filePath);
+    expect(symbols[0]?.type).toBe('view');
+    expect(edges.some((e) => e.relation === 'uses-model')).toBe(true);
+    expect(edges.some((e) => e.relation === 'renders-partial' && e.targetName === '_PatientChart')).toBe(true);
+    expect(edges.some((e) => e.relation === 'calls-action' && e.targetName === 'OasisE.Edit')).toBe(true);
+  });
+
+  it('parses csproj package and project references', async () => {
+    const filePath = path.join(fixtureDir, 'sample.csproj');
+    const { symbols, edges } = await parseSource(readFixture('sample.csproj'), filePath);
+    expect(symbols[0]?.type).toBe('project');
+    expect(edges.some((e) => e.relation === 'depends-on-package' && e.targetName === 'Newtonsoft.Json')).toBe(true);
+    expect(edges.some((e) => e.relation === 'references-project' && e.targetName === 'AloraWebApp.Domain')).toBe(true);
+  });
+});
+
+describe('code profiles', () => {
+  it('resolves alora profile to languages + enricher', async () => {
+    const { resolveCodeOptions } = await import('../../src/specialists/code/profiles.js');
+    const resolved = resolveCodeOptions({ profile: 'alora' });
+    expect(resolved.languages).toContain('csharp');
+    expect(resolved.languages).toContain('razor');
+    expect(resolved.enrichers).toEqual(['alora']);
+  });
+});
+
+describe('Specialist detection', () => {
+  it('scores code specialist for ts files', () => {
+    const score = scoreCodeSpecialist({
+      repoPath: '/x',
+      files: [],
+      extensions: new Map([['.ts', 5]]),
+      markers: ['package.json'],
+    });
+    expect(score.score).toBeGreaterThan(0);
+    expect(score.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('scores text specialist for markdown', () => {
+    const score = scoreTextSpecialist({
+      repoPath: '/x',
+      files: ['a.md'],
+      extensions: new Map([['.md', 2]]),
+      markers: [],
+    });
+    expect(score.score).toBeGreaterThan(0);
+  });
+});
+
+describe('RRF fusion', () => {
+  it('merges lexical and semantic rankings', () => {
+    const hit = (id: string, score: number): SearchHit => ({
+      id,
+      repoPath: '/r',
+      specialist: 'code',
+      name: id,
+      type: 'function',
+      path: 'a.ts',
+      score,
+    });
+    const fused = fuseRankings([
+      { name: 'lexical', results: [hit('1', 1), hit('2', 0.5)] },
+      { name: 'semantic', results: [hit('2', 0.9), hit('3', 0.8)] },
+    ]);
+    expect(fused.length).toBe(3);
+    expect(fused[0]!.id).toBeDefined();
+  });
+});

@@ -1,0 +1,318 @@
+import type {
+
+  ArtifactRecord,
+
+  CollectResult,
+
+  EdgeRecord,
+
+  NeighborHit,
+
+  NormalizedQuery,
+
+  RankedHit,
+
+  RepoDescriptor,
+
+  SearchHit,
+
+  SearchMode,
+
+  SpecialistId,
+
+  TelemetryEvent,
+
+} from './types.js';
+
+
+
+export interface SpecialistCapabilities {
+
+  lexical: boolean;
+
+  semantic: boolean;
+
+  graph: boolean;
+
+}
+
+
+
+export interface SpecialistDetectContext {
+
+  repoPath: string;
+
+  files: string[];
+
+  extensions: Map<string, number>;
+
+  markers: string[];
+
+}
+
+
+
+export interface SearchRankedInput {
+
+  repoPath: string;
+
+  query: string;
+
+  lexicalQueries: string[];
+
+  embedText: string;
+
+  mode: SearchMode;
+
+  limit: number;
+
+}
+
+
+
+export interface Specialist {
+
+  readonly id: SpecialistId;
+
+  readonly capabilities: SpecialistCapabilities;
+
+  detect(ctx: SpecialistDetectContext): { score: number; reasons: string[] };
+
+  collect(repoPath: string, options?: CollectOptions): Promise<CollectResult>;
+
+  searchRankedResult(input: SearchRankedInput): Promise<RankedHit[]>;
+
+}
+
+
+
+export interface CollectOptions {
+
+  changedPaths?: string[];
+
+  full?: boolean;
+
+}
+
+
+
+export interface EmbeddingBatch {
+
+  texts: string[];
+
+  kind: 'document' | 'query';
+
+}
+
+
+
+export interface EmbeddingResult {
+
+  embeddings: number[][];
+
+  model: string;
+
+  dim: number;
+
+  provider: string;
+
+}
+
+
+
+export interface EmbeddingProvider {
+
+  readonly name: string;
+
+  embedDocuments(texts: string[]): Promise<EmbeddingResult>;
+
+  embedQuery(text: string): Promise<EmbeddingResult>;
+
+  healthCheck(): Promise<{ available: boolean; model?: string; error?: string }>;
+
+}
+
+
+
+export interface GenerationRequest {
+
+  text: string;
+
+  task: 'synthesize' | 'correct' | 'translate';
+
+  context?: string;
+
+  correlationId?: string;
+
+  options?: {
+
+    stream?: boolean;
+
+    provider?: string;
+
+    model?: string;
+
+  };
+
+}
+
+
+
+export interface GenerationResult {
+
+  success: boolean;
+
+  result: string;
+
+  metadata: {
+
+    provider: string;
+
+    model: string;
+
+    stats: { latencyMs: number; usage?: Record<string, number> };
+
+  };
+
+}
+
+
+
+export interface GenerationProvider {
+
+  readonly name: string;
+
+  generate(req: GenerationRequest): Promise<GenerationResult>;
+
+  healthCheck(): Promise<{ available: boolean; model?: string; error?: string }>;
+
+}
+
+
+
+export interface TranslateRequest {
+
+  text: string;
+
+  targetLanguage?: string;
+
+}
+
+
+
+export interface TranslateResult {
+
+  text: string;
+
+  model: string;
+
+  cached: boolean;
+
+}
+
+
+
+export interface TranslateProvider {
+
+  readonly name: string;
+
+  translate(req: TranslateRequest): Promise<TranslateResult>;
+
+}
+
+
+
+export interface QueryNormalizer {
+
+  normalize(query: string, opts?: { applyTranslation?: boolean }): Promise<NormalizedQuery>;
+
+}
+
+
+
+export interface RetrievalOptions {
+
+  limit?: number;
+
+  offset?: number;
+
+  /** @deprecated Prefer SearchMode via specialist search. */
+
+  semantic?: 'off' | 'auto' | 'force' | 'fusion';
+
+  specialist?: SpecialistId;
+
+  repos?: string[];
+
+  mode?: SearchMode;
+
+}
+
+
+
+export interface RetrievalEngine {
+
+  search(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
+
+  grep(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
+
+  neighbors(repoPath: string, artifactId: string, options?: { limit?: number; relation?: string }): Promise<NeighborHit[]>;
+
+  lexicalSearch(repo: string, query: string, limit: number, specialist?: SpecialistId): SearchHit[];
+
+  textFtsSearch(repo: string, query: string, limit: number): SearchHit[];
+
+  semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]>;
+
+}
+
+
+
+export interface ArtifactStore {
+
+  open(repoPath: string): void;
+
+  close(repoPath: string): void;
+
+  writeBatch(
+
+    repoPath: string,
+
+    batch: { artifacts: ArtifactRecord[]; edges: EdgeRecord[]; textSnippets?: CollectResult['textSnippets'] },
+
+  ): { artifactIds: number[]; dirtyIds: number[] };
+
+  getMeta(repoPath: string, key: string): string | undefined;
+
+  setMeta(repoPath: string, key: string, value: string): void;
+
+  getIndexVersion(repoPath: string): string;
+
+  getFileStates?(repoPath: string): Map<string, { contentHash: string; specialist: string }>;
+
+  setFileState?(repoPath: string, path: string, contentHash: string, specialist: string): void;
+
+  /** Remove artifacts / text / file_state for deleted disk paths. */
+  removeByPaths?(repoPath: string, paths: string[]): number;
+
+}
+
+
+
+export interface TelemetrySink {
+
+  record(event: TelemetryEvent): void;
+
+  flush?(): Promise<void>;
+
+}
+
+
+
+export interface RepoDiscovery {
+
+  discover(workspaceRoot: string, extraRoots?: string[]): RepoDescriptor[];
+
+}
+
+

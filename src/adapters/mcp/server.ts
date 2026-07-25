@@ -1,0 +1,288 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { loadConfig } from '../../domain/config.js';
+import { createStarGateContext } from '../../infrastructure/composition.js';
+
+const DiscoverArgs = z.object({
+  workspaceRoot: z.string().optional(),
+  extraRoots: z.array(z.string()).optional(),
+});
+
+const IndexArgs = z.object({
+  workspaceRoot: z.string().optional(),
+  repos: z.array(z.string()).optional(),
+  full: z.boolean().optional(),
+  resumeEmbeddings: z.boolean().optional(),
+  specialistIds: z.array(z.enum(['code', 'text'])).optional(),
+});
+
+const SearchArgs = z.object({
+  workspaceRoot: z.string().optional(),
+  query: z.string().min(1),
+  specialist: z.enum(['code', 'text']),
+  repo: z.string().optional(),
+  mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+const GrepArgs = z.object({
+  workspaceRoot: z.string().optional(),
+  repos: z.array(z.string()).optional(),
+  query: z.string(),
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+
+const NeighborsArgs = z.object({
+  repoPath: z.string(),
+  artifactId: z.string(),
+  limit: z.number().int().optional(),
+  relation: z.string().optional(),
+});
+
+const StatusArgs = z.object({
+  workspaceRoot: z.string().optional(),
+});
+
+const AnswerArgs = z.object({
+  workspaceRoot: z.string().optional(),
+  query: z.string().min(1),
+  specialist: z.enum(['code', 'text']),
+  repo: z.string().optional(),
+  mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  task: z.enum(['synthesize', 'correct', 'translate']).optional(),
+});
+
+function workspaceRoot(args: { workspaceRoot?: string }, config: ReturnType<typeof loadConfig>): string {
+  return args.workspaceRoot ?? config.workspaceRoot ?? process.cwd();
+}
+
+export async function startMcpServer(): Promise<void> {
+  const config = loadConfig();
+  const ctx = createStarGateContext(config);
+
+  const server = new Server(
+    { name: 'stargate-sdd', version: '1.0.0' },
+    { capabilities: { tools: {} } },
+  );
+
+  const tools = [
+    {
+      name: 'stargate_discover',
+      description: 'Discover repositories, existing indexes, and inferred specialists.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          workspaceRoot: { type: 'string' },
+          extraRoots: { type: 'array', items: { type: 'string' } },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: 'stargate_index',
+      description: 'Incremental or full indexing with resumable embedding jobs.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          workspaceRoot: { type: 'string' },
+          repos: { type: 'array', items: { type: 'string' } },
+          full: { type: 'boolean' },
+          resumeEmbeddings: { type: 'boolean' },
+          specialistIds: { type: 'array', items: { type: 'string', enum: ['code', 'text'] } },
+        },
+      },
+      annotations: { destructiveHint: false },
+    },
+    {
+      name: 'stargate_search',
+      description:
+        'Vertical specialist search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out.',
+      inputSchema: {
+        type: 'object',
+        required: ['query', 'specialist'],
+        properties: {
+          workspaceRoot: { type: 'string' },
+          query: { type: 'string' },
+          specialist: { type: 'string', enum: ['code', 'text'] },
+          repo: { type: 'string' },
+          mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
+          limit: { type: 'number' },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: 'stargate_grep',
+      description: 'Raw FTS file/line search (no query translation, no semantic).',
+      inputSchema: {
+        type: 'object',
+        required: ['query'],
+        properties: {
+          workspaceRoot: { type: 'string' },
+          repos: { type: 'array', items: { type: 'string' } },
+          query: { type: 'string' },
+          limit: { type: 'number' },
+          offset: { type: 'number' },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: 'stargate_neighbors',
+      description: 'Direct graph relationships for code symbols.',
+      inputSchema: {
+        type: 'object',
+        required: ['repoPath', 'artifactId'],
+        properties: {
+          repoPath: { type: 'string' },
+          artifactId: { type: 'string' },
+          limit: { type: 'number' },
+          relation: { type: 'string' },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: 'stargate_status',
+      description: 'Index versions, coverage, queue failures, and provider health.',
+      inputSchema: {
+        type: 'object',
+        properties: { workspaceRoot: { type: 'string' } },
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: 'stargate_answer',
+      description:
+        'Opt-in vertical retrieval (specialist + repo) then messIA synthesis. Same repo rules as stargate_search; QueryNormalizer applies; no multi-repo fan-out.',
+      inputSchema: {
+        type: 'object',
+        required: ['query', 'specialist'],
+        properties: {
+          workspaceRoot: { type: 'string' },
+          query: { type: 'string' },
+          specialist: { type: 'string', enum: ['code', 'text'] },
+          repo: { type: 'string' },
+          mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
+          limit: { type: 'number' },
+          task: { type: 'string', enum: ['synthesize', 'correct', 'translate'] },
+        },
+      },
+      annotations: { readOnlyHint: true },
+    },
+  ];
+
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
+
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const start = Date.now();
+    const name = request.params.name;
+    const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+
+    try {
+      let structured: unknown;
+
+      switch (name) {
+        case 'stargate_discover': {
+          const a = DiscoverArgs.parse(args);
+          const ws = workspaceRoot(a, config);
+          structured = { ok: true, repos: ctx.discover.execute(ws, a.extraRoots) };
+          break;
+        }
+        case 'stargate_index': {
+          const a = IndexArgs.parse(args);
+          const ws = workspaceRoot(a, config);
+          structured = { ok: true, results: await ctx.index.execute(ws, a) };
+          break;
+        }
+        case 'stargate_search': {
+          const a = SearchArgs.parse(args);
+          const ws = workspaceRoot(a, config);
+          structured = await ctx.search.execute({
+            workspaceRoot: ws,
+            query: a.query,
+            specialist: a.specialist,
+            repo: a.repo,
+            mode: a.mode,
+            limit: a.limit,
+          });
+          break;
+        }
+        case 'stargate_grep': {
+          const a = GrepArgs.parse(args);
+          const ws = workspaceRoot(a, config);
+          const repos = a.repos ?? ctx.discover.execute(ws).filter((r) => r.hasIndex).map((r) => r.path);
+          // Raw grep — never translate (skipGrep / applyTo search only)
+          structured = await ctx.grep.execute(repos, a.query, a);
+          break;
+        }
+        case 'stargate_neighbors': {
+          const a = NeighborsArgs.parse(args);
+          structured = await ctx.neighbors.execute(a.repoPath, a.artifactId, a);
+          break;
+        }
+        case 'stargate_status': {
+          const a = StatusArgs.parse(args);
+          structured = await ctx.status.execute(workspaceRoot(a, config));
+          break;
+        }
+        case 'stargate_answer': {
+          const a = AnswerArgs.parse(args);
+          const ws = workspaceRoot(a, config);
+          structured = await ctx.answer.execute({
+            workspaceRoot: ws,
+            query: a.query,
+            specialist: a.specialist,
+            repo: a.repo,
+            mode: a.mode,
+            limit: a.limit,
+            task: a.task,
+          });
+          break;
+        }
+        default:
+          throw new Error(`Unknown tool: ${name}`);
+      }
+
+      ctx.telemetry.record({
+        type: 'mcp_tool',
+        ts: new Date().toISOString(),
+        tool: name,
+        durationMs: Date.now() - start,
+        payload: { resultBytes: JSON.stringify(structured).length },
+      });
+
+      return {
+        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+        structuredContent: structured as Record<string, unknown>,
+      };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ ok: false, error: message }) }],
+        isError: true,
+      };
+    }
+  });
+
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
+
+import { pathToFileURL } from 'node:url';
+
+const isMain = Boolean(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href);
+if (isMain) {
+  startMcpServer().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
+

@@ -1,0 +1,59 @@
+import path from 'node:path';
+import { INDEX_DIR, INDEX_DB, MANIFEST_FILE } from '../domain/config.js';
+
+export { INDEX_DIR, INDEX_DB, MANIFEST_FILE };
+
+export function resolveRepoPath(p: string): string {
+  return path.resolve(p);
+}
+
+export function toPosix(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+export function repoName(repoPath: string): string {
+  return path.basename(resolveRepoPath(repoPath));
+}
+
+export function isIgnoredDir(name: string, ignoreDirs: string[]): boolean {
+  return ignoreDirs.includes(name);
+}
+
+export function hashContent(content: string): string {
+  // Lightweight deterministic hash for v1 (not crypto-grade; sufficient for change detection)
+  let h = 2166136261;
+  for (let i = 0; i < content.length; i++) {
+    h ^= content.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export function vectorToBlob(vec: number[]): Buffer {
+  const buf = Buffer.alloc(vec.length * 4);
+  for (let i = 0; i < vec.length; i++) {
+    buf.writeFloatLE(vec[i], i * 4);
+  }
+  return buf;
+}
+
+export function blobToVector(blob: Buffer, dim: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < dim; i++) {
+    out.push(blob.readFloatLE(i * 4));
+  }
+  return out;
+}
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i]! * b[i]!;
+    na += a[i]! * a[i]!;
+    nb += b[i]! * b[i]!;
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  return denom === 0 ? 0 : dot / denom;
+}

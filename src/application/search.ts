@@ -1,0 +1,91 @@
+import type { SearchResponse, SearchMode, SpecialistId, RepoRequiredError } from '../domain/types.js';
+import type {
+  QueryNormalizer,
+  RepoDiscovery,
+  Specialist,
+  TelemetrySink,
+} from '../domain/ports.js';
+import { resolveSearchRepo } from './resolve-repo.js';
+
+export interface SearchRequest {
+  workspaceRoot: string;
+  query: string;
+  specialist: SpecialistId;
+  repo?: string;
+  mode?: SearchMode;
+  limit?: number;
+}
+
+export class SearchUseCase {
+  constructor(
+    private specialists: Specialist[],
+    private discovery: RepoDiscovery,
+    private normalizer: QueryNormalizer,
+    private telemetry: TelemetrySink,
+    private defaultMode: SearchMode = 'hybrid',
+    private defaultLimit = 20,
+  ) {}
+
+  async execute(req: SearchRequest): Promise<SearchResponse | RepoRequiredError> {
+    const start = Date.now();
+    const discovered = this.discovery.discover(req.workspaceRoot);
+    const resolved = resolveSearchRepo(discovered, req.repo);
+    if (!resolved.ok) return resolved;
+
+    const specialist = this.specialists.find((s) => s.id === req.specialist);
+    if (!specialist) {
+      throw new Error(`Unknown specialist: ${req.specialist}`);
+    }
+
+    const mode = req.mode ?? this.defaultMode;
+    const limit = req.limit ?? this.defaultLimit;
+    const normalized = await this.normalizer.normalize(req.query, { applyTranslation: true });
+
+    const results = await specialist.searchRankedResult({
+      repoPath: resolved.repoPath,
+      query: normalized.original,
+      lexicalQueries: normalized.lexicalQueries.length
+        ? normalized.lexicalQueries
+        : [normalized.original],
+      embedText: normalized.embedText || normalized.original,
+      mode,
+      limit,
+    });
+
+    this.telemetry.record({
+      type: 'retrieval',
+      ts: new Date().toISOString(),
+      durationMs: Date.now() - start,
+      repo: resolved.repoPath,
+      specialist: req.specialist,
+      payload: {
+        stage: 'search',
+        mode,
+        resultCount: results.length,
+        query: normalized.original,
+        originalQuery: normalized.original,
+        translatedQuery: normalized.translatedText,
+        translated: Boolean(normalized.translated),
+        detectedLanguage: normalized.detectedLanguage,
+      },
+    });
+
+    return {
+      ok: true,
+      query: normalized.translatedText ?? normalized.original,
+      originalQuery: normalized.original,
+      translatedQuery: normalized.translatedText,
+      mode,
+      specialist: req.specialist,
+      repo: resolved.repoPath,
+      results,
+      pagination: {
+        limit,
+        offset: 0,
+        total: results.length,
+        hasMore: results.length >= limit,
+      },
+    };
+  }
+}
+

@@ -1,0 +1,22 @@
+---
+description: StarGate-SDD core governance (SoT, English-only, vertical search, archive isolation)
+alwaysApply: true
+---
+
+# StarGate-SDD core
+
+- **SoT is code** (`src/`). Live docs explain intent; on conflict, trust code.
+- **English-only** repo artifacts (code, docs, commits, logs, tests).
+- **Never** depend on or read skills-graph docs (including Achived). No skills-graph runtime dependency.
+- **Vertical search:** route via `specialist.searchRankedResult`; pass `repo` when ambiguous — **no silent cross-repo**.
+- **`stargate_grep` is separate**; **QueryNormalizer only on search** (and answer), never grep.
+- **Lean MCP surface** (seven tools); do not add tools without an ADR.
+- **One DB per repo:** `<repo>/.StarGate-SDD/index.sqlite`.
+
+## Archive isolation (anti-hallucination)
+
+- **Forbidden by default:** do not read, list, or search inside `docs/Archive/`. It holds implemented/superseded plans — not runtime truth.
+- Exception only when the user explicitly asks to review archived / historical ideas.
+- On any **repo-wide** grep/search/glob, **exclude** `docs/Archive/**` (and do not open Archive hits “for context”).
+- Prefer: `src/` → live docs (`CONTINUITY.md`, `guides/`, `design/`, pending `docs/adr/`) → Archive only if user requests history.
+|

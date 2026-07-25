@@ -1,0 +1,266 @@
+import type { SearchHit } from '../../domain/types.js';
+import type { StarGateConfig } from '../../domain/config.js';
+import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
+import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
+import { blobToVector, cosineSimilarity, resolveRepoPath } from '../utils.js';
+import { fuseRankings } from './fusion.js';
+import Database from 'better-sqlite3';
+import { indexDbPath } from '../../domain/config.js';
+
+export class SqliteRetrievalEngine {
+  private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
+
+  constructor(
+    private store: SqliteArtifactStore,
+    private embedder: EmbeddingProvider,
+    private config: StarGateConfig['retrieval'],
+  ) {}
+
+  async search(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+    const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
+    const offset = options.offset ?? 0;
+    const mode = options.semantic ?? this.config.defaultSemanticMode;
+
+    const cacheKey = `${query}|${repoPaths.join(',')}|${mode}|${limit}|${offset}`;
+    const cached = this.queryCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < this.config.cacheTtlMs) {
+      return cached.hits;
+    }
+
+    const lexical: SearchHit[] = [];
+    for (const repo of repoPaths) {
+      lexical.push(...this.lexicalSearch(repo, query, limit * 2, options.specialist));
+    }
+
+    let hits: SearchHit[];
+    if (mode === 'off' || lexical.length >= limit) {
+      hits = lexical.sort((a, b) => b.score - a.score).slice(offset, offset + limit);
+    } else if (mode === 'force' || mode === 'fusion' || (mode === 'auto' && lexical.length < 3)) {
+      const semantic: SearchHit[] = [];
+      for (const repo of repoPaths) {
+        if (options.specialist !== 'text') {
+          semantic.push(...(await this.semanticSearch(repo, query, limit * 2)));
+        }
+      }
+      if (mode === 'fusion' && semantic.length) {
+        hits = fuseRankings(
+          [
+            { name: 'lexical', results: lexical },
+            { name: 'semantic', results: semantic },
+          ],
+          { k: this.config.rrfK },
+        ).slice(offset, offset + limit);
+      } else {
+        hits = [...semantic, ...lexical]
+          .sort((a, b) => b.score - a.score)
+          .slice(offset, offset + limit);
+      }
+    } else {
+      hits = lexical.sort((a, b) => b.score - a.score).slice(offset, offset + limit);
+    }
+
+    this.queryCache.set(cacheKey, { hits, at: Date.now() });
+    return hits;
+  }
+
+  async grep(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+    const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
+    const hits: SearchHit[] = [];
+    for (const repo of repoPaths) {
+      hits.push(...this.textFtsSearch(repo, query, limit));
+      hits.push(...this.lexicalSearch(repo, query, limit, 'code'));
+    }
+    return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
+  async neighbors(
+    repoPath: string,
+    artifactId: string,
+    options: { limit?: number; relation?: string } = {},
+  ) {
+    const root = resolveRepoPath(repoPath);
+    this.store.open(root);
+    const db = new Database(indexDbPath(root), { readonly: true });
+    const id = parseInt(artifactId, 10);
+    const limit = options.limit ?? 20;
+    let sql = `
+      SELECT e.relation, e.target_name as targetName, t.id as targetId, t.path
+      FROM edges e
+      LEFT JOIN artifacts t ON t.id = e.target_id
+      WHERE e.source_id = ?
+    `;
+    const params: unknown[] = [id];
+    if (options.relation) {
+      sql += ' AND e.relation = ?';
+      params.push(options.relation);
+    }
+    sql += ' LIMIT ?';
+    params.push(limit);
+    const rows = db.prepare(sql).all(...params) as Array<{
+      relation: string;
+      targetName: string;
+      targetId: number | null;
+      path: string | null;
+    }>;
+    db.close();
+    return rows.map((r) => ({
+      sourceId: artifactId,
+      targetId: r.targetId?.toString(),
+      targetName: r.targetName,
+      relation: r.relation,
+      path: r.path ?? undefined,
+    }));
+  }
+
+  private openDb(repo: string): Database.Database {
+    const root = resolveRepoPath(repo);
+    this.store.open(root);
+    return new Database(indexDbPath(root), { readonly: true });
+  }
+
+  lexicalSearch(repo: string, query: string, limit: number, specialist?: string): SearchHit[] {
+    const db = this.openDb(repo);
+    const root = resolveRepoPath(repo);
+    try {
+      const ftsQuery = this.ftsQuery(query);
+      let sql = `
+        SELECT a.id, a.name, a.type, a.path, a.source, bm25(artifacts_fts) as rank
+        FROM artifacts_fts
+        JOIN artifacts a ON a.id = artifacts_fts.rowid
+        WHERE artifacts_fts MATCH ?
+      `;
+      const params: unknown[] = [ftsQuery || query];
+      if (specialist) {
+        sql += ' AND a.source = ?';
+        params.push(specialist);
+      }
+      sql += ' ORDER BY rank LIMIT ?';
+      params.push(limit);
+
+      const rows = db.prepare(sql).all(...params) as Array<{
+        id: number;
+        name: string;
+        type: string;
+        path: string;
+        source: string;
+        rank: number;
+      }>;
+
+      // Exact name boost
+      const exact = db
+        .prepare(`SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`)
+        .all(query, 5) as typeof rows;
+
+      const byId = new Map<number, SearchHit>();
+      for (const r of rows) {
+        byId.set(r.id, this.toHit(root, r, Math.abs(r.rank), 'lexical'));
+      }
+      for (const r of exact) {
+        const existing = byId.get(r.id);
+        if (existing) existing.score = Math.max(existing.score, 10);
+        else byId.set(r.id, this.toHit(root, r, 10, 'exact-name'));
+      }
+      return [...byId.values()];
+    } catch {
+      return [];
+    } finally {
+      db.close();
+    }
+  }
+
+  private ftsQuery(query: string): string {
+    const tokens = query.split(/[^a-zA-Z0-9_]+/).filter((t) => t.length > 1);
+    if (!tokens.length) return query;
+    return tokens.map((t) => `"${t}"`).join(' OR ');
+  }
+
+  textFtsSearch(repo: string, query: string, limit: number): SearchHit[] {
+    const db = this.openDb(repo);
+    const root = resolveRepoPath(repo);
+    try {
+      const ftsQ = this.ftsQuery(query);
+      const rows = db
+        .prepare(`
+          SELECT path, snippet(text_fts, 1, '<b>', '</b>', '…', 32) as snippet, bm25(text_fts) as rank
+          FROM text_fts WHERE text_fts MATCH ? ORDER BY rank LIMIT ?
+        `)
+        .all(ftsQ, limit) as Array<{ path: string; snippet: string; rank: number }>;
+      return rows.map((r, i) => ({
+        id: `text:${r.path}:${i}`,
+        repoPath: root,
+        specialist: 'text' as const,
+        name: r.path.split('/').pop() ?? r.path,
+        type: 'file',
+        path: r.path,
+        score: Math.abs(r.rank),
+        snippet: r.snippet,
+        matchedBy: 'text-fts',
+      }));
+    } catch {
+      return [];
+    } finally {
+      db.close();
+    }
+  }
+
+  async semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]> {
+    try {
+      const q = await this.embedder.embedQuery(query);
+      const db = this.openDb(repo);
+      const root = resolveRepoPath(repo);
+      try {
+        const rows = db
+          .prepare(`
+            SELECT a.id, a.name, a.type, a.path, a.source, e.vector, e.dim
+            FROM embeddings e
+            JOIN artifacts a ON a.id = e.artifact_id
+          `)
+          .all() as Array<{
+          id: number;
+          name: string;
+          type: string;
+          path: string;
+          source: string;
+          vector: Buffer;
+          dim: number;
+        }>;
+
+        const qVec = q.embeddings[0]!;
+        const scored = rows.map((r) => {
+          const vec = blobToVector(r.vector, r.dim);
+          return {
+            hit: this.toHit(root, r, cosineSimilarity(qVec, vec), 'semantic'),
+            score: cosineSimilarity(qVec, vec),
+          };
+        });
+        return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.hit);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return [];
+    }
+  }
+
+  private toHit(
+    repoPath: string,
+    r: { id: number; name: string; type: string; path: string; source: string },
+    score: number,
+    matchedBy: string,
+  ): SearchHit {
+    return {
+      id: String(r.id),
+      repoPath,
+      specialist: r.source as 'code' | 'text',
+      name: r.name,
+      type: r.type,
+      path: r.path,
+      score,
+      matchedBy,
+    };
+  }
+
+  invalidateCache(): void {
+    this.queryCache.clear();
+  }
+}

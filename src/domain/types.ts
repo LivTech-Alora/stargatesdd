@@ -1,0 +1,188 @@
+export type SpecialistId = 'code' | 'text';
+
+export type SearchMode = 'lexical' | 'semantic' | 'hybrid';
+
+export interface ArtifactRecord {
+  name: string;
+  type: string;
+  source: SpecialistId;
+  path: string;
+  description?: string;
+  tags?: string[];
+  body: string;
+  metadata?: Record<string, unknown>;
+  contentHash: string;
+}
+
+/** Ranked hit returned by specialist vertical search. */
+export interface RankedHit {
+  id: string;
+  repoPath: string;
+  specialist: SpecialistId;
+  name: string;
+  type: string;
+  path: string;
+  score: number;
+  snippet?: string;
+  line?: number;
+  matchedBy?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface NormalizedQuery {
+  original: string;
+  lexicalQueries: string[];
+  embedText: string;
+  translated?: boolean;
+  detectedLanguage?: string;
+  translatedText?: string;
+}
+
+export interface RepoRequiredError {
+  ok: false;
+  error: 'repo_required';
+  message: string;
+  repos: Array<{ path: string; name: string; hasIndex: boolean }>;
+}
+
+export interface EdgeRecord {
+  sourcePath: string;
+  sourceName: string;
+  targetPath?: string;
+  targetName: string;
+  relation: string;
+}
+
+export interface CollectResult {
+  artifacts: ArtifactRecord[];
+  edges: EdgeRecord[];
+  textSnippets?: TextSnippetRecord[];
+}
+
+export interface TextSnippetRecord {
+  path: string;
+  content: string;
+  mtime: number;
+  size: number;
+}
+
+/** @deprecated Prefer RankedHit; kept as alias for grep/answer paths. */
+export type SearchHit = RankedHit;
+
+export interface NeighborHit {
+  sourceId: string;
+  targetId?: string;
+  targetName: string;
+  relation: string;
+  path?: string;
+}
+
+export interface RepoDescriptor {
+  path: string;
+  name: string;
+  indexPath?: string;
+  manifestPath?: string;
+  hasIndex: boolean;
+  specialists: SpecialistScore[];
+}
+
+export interface SpecialistScore {
+  id: SpecialistId;
+  score: number;
+  reasons: string[];
+}
+
+export interface IndexProgress {
+  repoPath: string;
+  batchId: string;
+  filesTotal: number;
+  filesParsed: number;
+  artifactsWritten: number;
+  /** Paths present in file_state but missing on disk (ADR-0008). */
+  filesDeleted?: number;
+  /** Rows removed from artifacts / file_state for deleted paths. */
+  pathsRemoved?: number;
+  embeddingsPending: number;
+  embeddingsDone: number;
+  embeddingsFailed: number;
+  status: 'idle' | 'running' | 'completed' | 'failed';
+}
+
+export interface PaginationMeta {
+  limit: number;
+  offset: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface SearchResponse {
+  ok: true;
+  query: string;
+  originalQuery?: string;
+  translatedQuery?: string;
+  mode: string;
+  specialist?: SpecialistId;
+  repo?: string;
+  results: RankedHit[];
+  pagination: PaginationMeta;
+  usage?: Record<string, unknown>;
+}
+
+export interface GrepHit {
+  path: string;
+  line: number;
+  snippet: string;
+  score: number;
+}
+
+export interface StatusReport {
+  workspaceRoot: string;
+  repos: RepoStatus[];
+  providers: ProviderHealth[];
+  telemetry?: TelemetryStatus;
+}
+
+export interface RepoStatus {
+  path: string;
+  indexVersion?: string;
+  lastIndexed?: string;
+  specialists: SpecialistId[];
+  fileCount: number;
+  artifactCount: number;
+  embeddingQueue: { pending: number; done: number; failed: number };
+  lexicalReady: boolean;
+  semanticReady: boolean;
+}
+
+export interface ProviderHealth {
+  name: string;
+  available: boolean;
+  model?: string;
+  latencyMs?: number;
+  error?: string;
+}
+
+export interface TelemetryStatus {
+  eventCount: number;
+  pendingBuffer: number;
+  lastFlush?: string;
+  failedProviderRate?: number;
+}
+
+export type TelemetryEventType =
+  | 'mcp_tool'
+  | 'retrieval'
+  | 'index_run'
+  | 'provider_call'
+  | 'answer';
+
+export interface TelemetryEvent {
+  type: TelemetryEventType;
+  ts: string;
+  sessionId?: string;
+  tool?: string;
+  repo?: string;
+  specialist?: SpecialistId;
+  durationMs?: number;
+  payload?: Record<string, unknown>;
+}

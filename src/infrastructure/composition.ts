@@ -1,0 +1,146 @@
+import type { StarGateConfig } from '../domain/config.js';
+import type {
+  EmbeddingProvider,
+  GenerationProvider,
+  QueryNormalizer,
+  RetrievalEngine,
+  TelemetrySink,
+  TranslateProvider,
+  Specialist,
+} from '../domain/ports.js';
+import { FilesystemRepoDiscovery } from './discovery/repo-discovery.js';
+import { SqliteArtifactStore } from './sqlite/artifact-store.js';
+import { SqliteTranslateCache } from './sqlite/translate-cache.js';
+import { CodeSpecialist } from '../specialists/code/code-specialist.js';
+import { TextSpecialist } from '../specialists/text/text-specialist.js';
+import { OllamaEmbeddingProvider } from './providers/ollama-embedding.js';
+import { MessiaGenerationProvider } from './providers/messia-generation.js';
+import { OllamaTranslateProvider } from './providers/ollama-translate.js';
+import { DefaultQueryNormalizer } from './query/query-normalizer.js';
+import { SqliteRetrievalEngine } from './retrieval/sqlite-retrieval.js';
+import { EmbeddingQueueProcessor } from './indexing/embedding-queue.js';
+import { IndexOrchestrator } from './indexing/index-orchestrator.js';
+import { NullTelemetrySink, SqliteTelemetrySink } from './telemetry/telemetry-sink.js';
+import { DiscoverUseCase } from '../application/discover.js';
+import { IndexUseCase } from '../application/index.js';
+import { SearchUseCase } from '../application/search.js';
+import { GrepUseCase } from '../application/grep.js';
+import { NeighborsUseCase } from '../application/neighbors.js';
+import { StatusUseCase } from '../application/status.js';
+import { AnswerUseCase } from '../application/answer.js';
+
+export interface StarGateContext {
+  config: StarGateConfig;
+  store: SqliteArtifactStore;
+  discovery: FilesystemRepoDiscovery;
+  specialists: Specialist[];
+  embedder: EmbeddingProvider;
+  generator: GenerationProvider;
+  translator: TranslateProvider;
+  translateCache?: SqliteTranslateCache;
+  normalizer: QueryNormalizer;
+  retrieval: RetrievalEngine;
+  telemetry: TelemetrySink;
+  embeddingQueue: EmbeddingQueueProcessor;
+  indexOrchestrator: IndexOrchestrator;
+  discover: DiscoverUseCase;
+  index: IndexUseCase;
+  search: SearchUseCase;
+  grep: GrepUseCase;
+  neighbors: NeighborsUseCase;
+  status: StatusUseCase;
+  answer: AnswerUseCase;
+}
+
+export function createStarGateContext(
+  config: StarGateConfig,
+  overrides: {
+    embedder?: EmbeddingProvider;
+    generator?: GenerationProvider;
+    translator?: TranslateProvider;
+    normalizer?: QueryNormalizer;
+    translateCache?: SqliteTranslateCache | null;
+  } = {},
+): StarGateContext {
+  const code = new CodeSpecialist({
+    ignoreDirs: config.indexing.ignoreDirs,
+    profile: config.code.profile,
+    languages: config.code.languages,
+    enrichers: config.code.enrichers,
+  });
+  const text = new TextSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
+  const specialists: Specialist[] = [code, text];
+
+  const store = new SqliteArtifactStore();
+  const discovery = new FilesystemRepoDiscovery(specialists, config.indexing.ignoreDirs);
+  const embedder = overrides.embedder ?? new OllamaEmbeddingProvider(config.embeddings);
+  const generator = overrides.generator ?? new MessiaGenerationProvider(config.generation);
+
+  const workspaceRoot = config.workspaceRoot ?? process.cwd();
+  const translateCache =
+    overrides.translateCache === null
+      ? undefined
+      : (overrides.translateCache ?? new SqliteTranslateCache(workspaceRoot));
+
+  const translator =
+    overrides.translator ??
+    new OllamaTranslateProvider(config.search.translateQuery, translateCache);
+  const normalizer =
+    overrides.normalizer ?? new DefaultQueryNormalizer(config.search.translateQuery, translator);
+  const retrieval = new SqliteRetrievalEngine(store, embedder, config.retrieval);
+
+  code.setRetrieval(retrieval, config.retrieval.rrfK);
+  text.setRetrieval(retrieval);
+
+  const telemetry: TelemetrySink = config.telemetry.enabled
+    ? new SqliteTelemetrySink(config)
+    : new NullTelemetrySink();
+
+  const embeddingQueue = new EmbeddingQueueProcessor(store, embedder, config, telemetry);
+  const indexOrchestrator = new IndexOrchestrator(
+    store,
+    specialists,
+    embeddingQueue,
+    config,
+    telemetry,
+  );
+
+  return {
+    config,
+    store,
+    discovery,
+    specialists,
+    embedder,
+    generator,
+    translator,
+    translateCache,
+    normalizer,
+    retrieval,
+    telemetry,
+    embeddingQueue,
+    indexOrchestrator,
+    discover: new DiscoverUseCase(discovery),
+    index: new IndexUseCase(indexOrchestrator, discovery),
+    search: new SearchUseCase(
+      specialists,
+      discovery,
+      normalizer,
+      telemetry,
+      config.retrieval.defaultSearchMode,
+      config.retrieval.defaultLimit,
+    ),
+    grep: new GrepUseCase(retrieval, telemetry),
+    neighbors: new NeighborsUseCase(retrieval, store, telemetry),
+    status: new StatusUseCase(discovery, store, embedder, generator, telemetry, config),
+    answer: new AnswerUseCase(
+      specialists,
+      discovery,
+      normalizer,
+      generator,
+      telemetry,
+      config,
+      config.retrieval.defaultSearchMode,
+      Math.min(config.retrieval.defaultLimit, 10),
+    ),
+  };
+}

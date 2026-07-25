@@ -1,0 +1,35 @@
+{
+  "name": "stargate-sdd",
+  "version": "1.0.0",
+  "description": "StarGate-SDD v1 — per-repo MCP indexing and token-first hybrid retrieval",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist/index.js",
+  "bin": {
+    "stargate-sdd": "dist/adapters/cli/main.js"
+  },
+  "scripts": {
+    "build": "tsc && node ./scripts/copy-queries.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "node dist/adapters/mcp/server.js",
+    "dev": "tsx src/adapters/mcp/server.ts",
+    "cli": "node dist/adapters/cli/main.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "better-sqlite3": "^11.9.1",
+    "tree-sitter-wasms": "0.1.13",
+    "web-tree-sitter": "0.25.10",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

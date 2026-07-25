@@ -1,0 +1,115 @@
+# ADR-0013: Incremental index edge/artifact correctness, Alora SQL call-site extraction, lean search/ops signals
+
+| Field | Value |
+|-------|-------|
+| Status | Pending |
+| Date | 2026-07-25 |
+
+## Context
+
+Verified facts (code SoT):
+
+- `writeBatch` in `src/infrastructure/sqlite/artifact-store.ts` upserts artifacts and **only INSERTs edges** — no `DELETE FROM edges`; reindex of dirty files duplicates relations.
+- Artifacts are removed only via `removeByPaths` (deleted files, ADR-0008); symbols deleted *inside* a still-present file can orphan.
+- Alora SQL today: regex on method body (`src/specialists/code/enrichers/alora/sql-candidates.ts` + loop in `src/specialists/code/enrichers/alora/index.ts`).
+- Search already supports `mode: lexical|semantic|hybrid`; embeddings optional via config; hybrid soft-fails empty semantic.
+- One DB per repo (ADR-0001); dangling `target_id=null` OK; **never** open/write `aloradatabase` index from the code enricher.
+
+SQL enricher improvements would multiply bad edges if inserts stay additive — index correctness must land first.
+
+## Decision
+
+Three sequential phases: (1) replace edges + reconcile artifacts on dirty paths; (2) Alora SQL structural extraction from call-sites; (3) lean hybrid coverage signal + compact ranking explain. One ADR workstream; parking lot lives in this file (append-only). No new MCP tools.
+
+## Non-goals
+
+- messIA FTS/RRF import or search merge
+- Embedding worker parallelism
+- Discovery config YAML
+- `db` specialist
+- New MCP tools
+- Opening / writing a second DB (`aloradatabase`) from the code enricher
+- CLI `search` command (parking)
+- Hash-all-files optimization, filesystem snapshot sharing, discovery scoring (Phase 1)
+- Resolving SQL names to aloradatabase; Repository-name-only as sole filter (Phase 2)
+- Discovery cache, parallel embedding drain, alpha fusion (Phase 3)
+
+## Phases
+
+### Phase 1 — Index correctness (edges + intra-file artifact reconcile)
+
+**Why first:** SQL enricher improvements multiply bad edges if inserts are additive.
+
+**Touch:** primarily `src/infrastructure/sqlite/artifact-store.ts`; tests under existing sqlite/index fixtures; possibly thin helper used by `src/infrastructure/indexing/index-orchestrator.ts` if path lists must be passed.
+
+- [ ] For each dirty `path` in a `writeBatch` (or explicit dirty path set), **delete existing edges** whose `source_id` belongs to artifacts on those paths (before re-inserting batch edges).
+- [ ] Reconcile artifacts for dirty paths: after upserting batch artifacts for a path, **delete artifacts** on that path+source that were **not** in the batch (orphans from renamed/removed symbols). Cascading cleanup must not leave dangling FTS/embedding rows (match existing delete patterns in `removeByPaths`).
+- [ ] Transaction stays atomic (same `db.transaction` pattern).
+- [ ] Tests: reindex same file twice → edge count stable; remove a method → artifact gone; `npm test` green.
+- [ ] Local commit: `fix(index): replace edges and reconcile artifacts on dirty paths`.
+
+**Explicitly NOT in Phase 1:** hash-all-files optimization, filesystem snapshot sharing, discovery scoring.
+
+### Phase 2 — Alora SQL structural extraction (call-sites)
+
+**Why second:** high Alora product value once graph writes are correct.
+
+**Touch:** `src/specialists/code/enrichers/alora/index.ts`, `src/specialists/code/enrichers/alora/sql-candidates.ts` (refactor or replace); C# tree walk using `treeRoot` already available to enrichers; fixtures under alora enricher tests.
+
+- [ ] Prefer **AST/call-site** extraction: known APIs (at least patterns covering `CommandSolver` / common execute helpers) + string literals; normalize `[dbo].[Payer_Delete]` → `Payer_Delete`.
+- [ ] Keep confidence `calls-sql-strong` / `calls-sql`; allow weak path for remaining high-signal literals if needed — document here when implemented.
+- [ ] Optional evidence in edge/artifact metadata JSON (callee, literal, confidence) — no cross-repo `target_id`.
+- [ ] Dangling edges only (`target_id` null when target absent).
+- [ ] Fixtures for: bracketed dbo name; `CommandSolver(..., "[dbo].[PRC_...]")`; string assign / `exec ...` cases that matter; reduce obvious FP like `FK_*` where confidence already weak.
+- [ ] Tests + `npm test`; local commit: `feat(alora): extract SQL names from call-sites`.
+
+**Not in Phase 2:** opening second DB; resolving to aloradatabase; Repository-name-only as sole filter (may be boost, not gate).
+
+### Phase 3 — Lean search/ops (lexical-first signal + compact ranking explain)
+
+**Why last:** UX/token wins on a trustworthy index; smallest code surface.
+
+**Touch:** `src/infrastructure/retrieval/sqlite-retrieval.ts` / `src/application/search.ts` / hit shape in ports; avoid new MCP tools.
+
+- [ ] When `mode=hybrid` and semantic list is empty (no embeddings / coverage zero), behavior stays useful (lexical-dominated) and response includes a clear **signal** (e.g. `semanticSkipped` or `embeddingsCoverage`) so agents do not assume hybrid vectors ran.
+- [ ] Minimal ranking explain on hits: reuse/extend `matchedBy`; add lean fields only if cheap (e.g. lexical vs semantic vs fused) — **token-first**, no verbose dumps.
+- [ ] No messIA wiring; document deferred items in Parking lot.
+- [ ] Tests for empty-embedding hybrid; `npm test`; local commit: `feat(search): hybrid coverage signal and lean rank explain`.
+- [ ] **Close ADR:** move to `docs/Archive/adr/`, update adr README + CONTINUITY, **doc-keeper**, **push** all phase commits.
+
+**Not in Phase 3:** CLI `search` command (parking), discovery cache, parallel embedding drain, alpha fusion.
+
+## Exit criteria
+
+- All three phases checked `[x]`
+- `npm test` green after each phase and at close
+- No skills-graph runtime dependency; seven MCP tools unchanged
+- Never open/write `aloradatabase` from the code enricher
+- This ADR moved to `docs/Archive/adr/` with Status: Implemented; `docs/adr/README.md` + `docs/CONTINUITY.md` refreshed; doc-keeper run; phase commits pushed
+
+## Parking lot
+
+Append-only during phases. Seeded deferred items:
+
+- messIA EmbeddingProvider (beyond Ollama default)
+- messIA FTS/RRF import / search merge
+- ANN / vector index upgrades
+- Hash prefilter by extension union
+- Discovery score from LANGUAGES
+- Alpha fusion for hybrid ranking
+- CLI `search` command
+- Discovery cache
+- Parallel embedding drain
+- Embedding worker parallelism
+- Filesystem snapshot sharing / hash-all-files optimization
+- Repository-name-only as sole SQL filter (may be boost later, not gate)
+
+## Next-session prompt
+
+1. **Starting state** — ADR-0013 Pending; auto-run index at `docs/pendig-ideas/plans/plan.md` with Current phase `1`; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; DB grill remains “not yet” unless user says go
+2. **Session objective** — Execute **only** Phase 1 of this ADR (index edge replace + intra-file artifact reconcile); do not start Phase 2/3
+3. **Core pending** / **Open questions** / **Nice-to-have**
+   - **Core:** dirty-path edge delete before re-insert; orphan artifact reconcile matching `removeByPaths` cascade
+   - **Open questions:** whether orchestrator must pass an explicit dirty path set vs inferring from batch
+   - **Nice-to-have:** none for Phase 1 (hash/discovery deferred)
+4. **Exit criteria** — Phase 1 DoD met; checkboxes marked; parking-lot gaps appended if any; local commit with message `fix(index): replace edges and reconcile artifacts on dirty paths`; `plan.md` Current phase advanced to `2` with tip: “Do not weaken Phase 1 deletes; SQL enricher must emit edges only for current parse.”

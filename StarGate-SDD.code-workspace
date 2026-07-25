@@ -1,0 +1,19 @@
+{
+  "folders": [
+    {
+      "name": "StarGate-SDD",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/.node-portable": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/dist": true,
+      "**/.node-portable": true
+    }
+  }
+}
