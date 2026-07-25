@@ -8,3 +8,6 @@ dist/
 test/**/.StarGate-SDD/
 coverage/
 .node-portable/
+
+# dotenv environment variables
+.env
