@@ -56,12 +56,17 @@ Three sequential phases: (1) replace edges + reconcile artifacts on dirty paths;
 
 **Touch:** `src/specialists/code/enrichers/alora/index.ts`, `src/specialists/code/enrichers/alora/sql-candidates.ts` (refactor or replace); C# tree walk using `treeRoot` already available to enrichers; fixtures under alora enricher tests.
 
-- [ ] Prefer **AST/call-site** extraction: known APIs (at least patterns covering `CommandSolver` / common execute helpers) + string literals; normalize `[dbo].[Payer_Delete]` → `Payer_Delete`.
-- [ ] Keep confidence `calls-sql-strong` / `calls-sql`; allow weak path for remaining high-signal literals if needed — document here when implemented.
-- [ ] Optional evidence in edge/artifact metadata JSON (callee, literal, confidence) — no cross-repo `target_id`.
-- [ ] Dangling edges only (`target_id` null when target absent).
-- [ ] Fixtures for: bracketed dbo name; `CommandSolver(..., "[dbo].[PRC_...]")`; string assign / `exec ...` cases that matter; reduce obvious FP like `FK_*` where confidence already weak.
-- [ ] Tests + `npm test`; local commit: `feat(alora): extract SQL names from call-sites`.
+- [x] Prefer **AST/call-site** extraction: known APIs (at least patterns covering `CommandSolver` / common execute helpers) + string literals; normalize `[dbo].[Payer_Delete]` → `Payer_Delete`.
+- [x] Keep confidence `calls-sql-strong` / `calls-sql`; allow weak path for remaining high-signal literals if needed — document here when implemented.
+- [x] Optional evidence in edge/artifact metadata JSON (callee, literal, confidence) — no cross-repo `target_id`.
+- [x] Dangling edges only (`target_id` null when target absent).
+- [x] Fixtures for: bracketed dbo name; `CommandSolver(..., "[dbo].[PRC_...]")`; string assign / `exec ...` cases that matter; reduce obvious FP like `FK_*` where confidence already weak.
+- [x] Tests + `npm test`; local commit: `feat(alora): extract SQL names from call-sites`.
+
+**Implemented notes (Phase 2):**
+- Primary: tree walk of `invocation_expression` / `object_creation_expression` for known callees (`CommandSolver`, `Execute*`, `SqlCommand`, …) + string literals; also strong-only (`PRC_*` / `FN_*`) bracketed/EXEC literals elsewhere in the tree.
+- Weak path: method-body scan limited to `PRC_*` / `FN_*` (skips `FK_*` and other underscore noise).
+- Evidence: confidence encoded via relation (`calls-sql-strong` vs `calls-sql`); edges table has no metadata column — callee/literal JSON deferred to parking lot.
 
 **Not in Phase 2:** opening second DB; resolving to aloradatabase; Repository-name-only as sole filter (may be boost, not gate).
 
@@ -105,6 +110,8 @@ Append-only during phases. Seeded deferred items:
 - Repository-name-only as sole SQL filter (may be boost later, not gate)
 - Phase 1 note: dirty paths inferred from batch artifacts + edge `sourcePath` (no orchestrator dirty-path argument); revisit only if a dirty file can produce an empty batch for that path while orphans remain.
 - Phase 1 gap: edges whose `source_id` is off-path but `target_id` points at a dirty-path artifact are not replaced (only SET NULL when orphan artifacts delete); acceptable for current collectors.
+- Phase 2: edge evidence JSON (callee/literal) deferred — `edges` has no metadata column; confidence remains relation-encoded.
+- Phase 2: expanding known-callee list beyond CommandSolver/Execute*/SqlCommand family as real Alora APIs surface.
 
 ## Next-session prompt
 

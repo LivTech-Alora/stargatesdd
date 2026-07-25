@@ -14,7 +14,7 @@ import {
   extractNinjectBindings,
   isNinjectWiringFile,
 } from './ninject.js';
-import { sqlCandidatesWithConfidence } from './sql-candidates.js';
+import { extractSqlCallSites, sqlCandidatesWithConfidence } from './sql-candidates.js';
 
 function edgeKey(e: Pick<EdgeRecord, 'relation' | 'sourceName' | 'targetName'>): string {
   return `${e.relation}\0${e.sourceName}\0${e.targetName}`;
@@ -132,13 +132,38 @@ export function createAloraEnricher(): CodeEnricher {
               pushEdge(edges, seen, filePath, sym.name, subject, 'tests');
             }
           }
-        }
 
-        for (const sym of symbols) {
-          if (sym.type !== 'method' && sym.type !== 'function') continue;
-          for (const cand of sqlCandidatesWithConfidence(sym.body)) {
-            const relation = cand.confidence === 'strong' ? 'calls-sql-strong' : 'calls-sql';
-            pushEdge(edges, seen, filePath, sym.name, cand.name, relation);
+          // Prefer AST call-site extraction (CommandSolver / execute helpers + literals).
+          const sqlSeen = new Set<string>();
+          for (const site of extractSqlCallSites(root)) {
+            const enclosing = findInnermostSymbol(symbols, site.startIndex);
+            if (!enclosing || (enclosing.type !== 'method' && enclosing.type !== 'function')) {
+              continue;
+            }
+            const relation = site.confidence === 'strong' ? 'calls-sql-strong' : 'calls-sql';
+            pushEdge(edges, seen, filePath, enclosing.name, site.name, relation);
+            sqlSeen.add(`${enclosing.name}\0${site.name}`);
+          }
+
+          // Weak path: remaining high-signal PRC_/FN_* tokens in method bodies.
+          for (const sym of symbols) {
+            if (sym.type !== 'method' && sym.type !== 'function') continue;
+            for (const cand of sqlCandidatesWithConfidence(sym.body)) {
+              const k = `${sym.name}\0${cand.name}`;
+              if (sqlSeen.has(k)) continue;
+              const relation = cand.confidence === 'strong' ? 'calls-sql-strong' : 'calls-sql';
+              pushEdge(edges, seen, filePath, sym.name, cand.name, relation);
+              sqlSeen.add(k);
+            }
+          }
+        } else {
+          // No tree: weak body scan only (PRC_/FN_*).
+          for (const sym of symbols) {
+            if (sym.type !== 'method' && sym.type !== 'function') continue;
+            for (const cand of sqlCandidatesWithConfidence(sym.body)) {
+              const relation = cand.confidence === 'strong' ? 'calls-sql-strong' : 'calls-sql';
+              pushEdge(edges, seen, filePath, sym.name, cand.name, relation);
+            }
           }
         }
 

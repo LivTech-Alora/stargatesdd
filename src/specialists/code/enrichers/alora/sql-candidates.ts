@@ -1,23 +1,27 @@
 /**
- * Candidate SQL object names in a C# body. Alora SQL objects are ALL-CAPS with
- * underscores (PRC_*, RPT_*, SP_*, GET_*, USP_*) — permissive on purpose; a
- * later db-index existence check is the real filter.
+ * Alora SQL object name extraction.
+ *
+ * Prefer AST call-sites (CommandSolver / execute helpers + string literals).
+ * Weak path: high-signal PRC_/FN_* literals still in method bodies.
+ * Never opens a second DB; edges stay dangling (target_id null when absent).
  */
 
+import type { TsNode } from './mvc5.js';
+
+/** Candidate SQL object names in a C# body (legacy / weak scan). */
 export function sqlCandidates(body: string): string[] {
-  const out = new Set<string>();
-  const re = /\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]{2,}\b/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(String(body || '')))) {
-    const t = m[0];
-    if (/_/.test(t) && t.length >= 5) out.add(t);
-  }
-  return [...out];
+  return sqlCandidatesWithConfidence(body).map((c) => c.name);
 }
 
 /** Alora procedures are PRC_[SECTION]_*, functions are FN_*. */
 const PRC_RE = /^PRC_([A-Z0-9]+)_/;
 const FN_RE = /^FN_/;
+/** Obvious non-SQL identifiers that share underscore style. */
+const REJECT_PREFIX = /^(FK_|PK_|IX_|UX_|DF_|CK_|AK_)/i;
+
+/** Known execute / command APIs that pass SQL object names as string args. */
+const KNOWN_SQL_CALLEES =
+  /^(CommandSolver|ExecuteNonQuery|ExecuteReader|ExecuteScalar|ExecuteSql|ExecuteSqlCommand|ExecuteSqlRaw|ExecuteProcedure|SqlCommand|CreateCommand|FromSqlRaw|FromSqlInterpolated)$/i;
 
 export type SqlConfidence = 'strong' | 'weak';
 
@@ -28,8 +32,9 @@ export interface SqlCandidateConfidence {
 
 export function sqlCandidateConfidence(name: string): SqlCandidateConfidence {
   const n = String(name || '').toUpperCase();
+  if (REJECT_PREFIX.test(n)) return { confidence: 'weak', section: null };
   const prcMatch = n.match(PRC_RE);
-  if (prcMatch) return { confidence: 'strong', section: prcMatch[1] };
+  if (prcMatch) return { confidence: 'strong', section: prcMatch[1]! };
   if (FN_RE.test(n)) return { confidence: 'strong', section: null };
   return { confidence: 'weak', section: null };
 }
@@ -38,7 +43,206 @@ export interface SqlCandidateWithConfidence extends SqlCandidateConfidence {
   name: string;
 }
 
-/** Same extraction as sqlCandidates, with confidence/section metadata. */
+export interface SqlCallSite extends SqlCandidateWithConfidence {
+  /** Callee method/type when extracted from an invocation. */
+  callee?: string;
+  /** Raw string literal (or fragment) that produced the name. */
+  literal?: string;
+  startIndex: number;
+}
+
+/**
+ * Normalize `[dbo].[Payer_Delete]` / `dbo.Payer_Delete` / bare names → `Payer_Delete`.
+ * Returns null when the token is empty or a rejected prefix.
+ */
+export function normalizeSqlObjectName(raw: string): string | null {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    s = s.slice(1, -1);
+  }
+  if (s.startsWith('@')) s = s.slice(1);
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    s = s.slice(1, -1);
+  }
+  s = s.trim();
+
+  const schemaObj = s.match(/^\[([^\]]+)\]\.\[([^\]]+)\]$/);
+  if (schemaObj) {
+    const name = schemaObj[2]!;
+    return REJECT_PREFIX.test(name) ? null : name;
+  }
+  const bracketed = s.match(/^\[([^\]]+)\]$/);
+  if (bracketed) {
+    const name = bracketed[1]!;
+    return REJECT_PREFIX.test(name) ? null : name;
+  }
+  const dotted = s.match(/^(?:dbo\.)?([A-Za-z][A-Za-z0-9_]*)$/i);
+  if (dotted) {
+    const name = dotted[1]!;
+    return REJECT_PREFIX.test(name) ? null : name;
+  }
+  return null;
+}
+
+/** Pull SQL object names from a string literal (bracketed, EXEC, or bare token). */
+export function extractSqlNamesFromLiteral(literal: string): string[] {
+  const text = String(literal || '');
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  const push = (name: string | null) => {
+    if (!name || seen.has(name) || REJECT_PREFIX.test(name)) return;
+    if (!/_/.test(name) && !/^(PRC_|FN_)/i.test(name)) return;
+    if (name.length < 5) return;
+    seen.add(name);
+    out.push(name);
+  };
+
+  const whole = normalizeSqlObjectName(text);
+  push(whole);
+
+  const bracketRe = /\[([^\]]+)\]\.\[([^\]]+)\]|\[([^\]]+)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = bracketRe.exec(text))) {
+    push(m[2] || m[3] || null);
+  }
+
+  const execRe =
+    /\b(?:EXEC(?:UTE)?)\s+(?:(?:\[[^\]]+\]|[A-Za-z]\w*)\.)?(?:\[([^\]]+)\]|([A-Za-z][A-Za-z0-9_]*))/gi;
+  while ((m = execRe.exec(text))) {
+    push(m[1] || m[2] || null);
+  }
+
+  return out;
+}
+
+function calleeName(fnNode: TsNode): string | null {
+  if (fnNode.type === 'identifier') return fnNode.text;
+  if (fnNode.type === 'member_access_expression') {
+    for (let i = fnNode.namedChildCount - 1; i >= 0; i--) {
+      const c = fnNode.namedChild(i);
+      if (c && c.type === 'identifier') return c.text;
+    }
+  }
+  return null;
+}
+
+function collectStringLiterals(node: TsNode, out: Array<{ text: string; startIndex: number }>): void {
+  if (node.type === 'string_literal' || node.type === 'verbatim_string_literal') {
+    out.push({ text: node.text, startIndex: node.startIndex });
+    return;
+  }
+  for (let i = 0; i < node.namedChildCount; i++) {
+    const child = node.namedChild(i);
+    if (child) collectStringLiterals(child, out);
+  }
+}
+
+function isKnownSqlCallee(name: string): boolean {
+  return KNOWN_SQL_CALLEES.test(name);
+}
+
+/**
+ * Walk a C# tree-sitter root for SQL call-sites and high-signal string literals.
+ *
+ * Confidence:
+ * - `calls-sql-strong` / strong: PRC_* / FN_* (and call-site evidence preferred)
+ * - `calls-sql` / weak: other underscore SQL-looking names from known APIs only
+ * Weak body path (no known callee): PRC_/FN_* only — reduces FK_* false positives.
+ */
+export function extractSqlCallSites(root: TsNode): SqlCallSite[] {
+  const out: SqlCallSite[] = [];
+  const seen = new Set<string>();
+
+  const pushSite = (site: SqlCallSite) => {
+    const key = `${site.name}\0${site.startIndex}\0${site.callee ?? ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(site);
+  };
+
+  const visit = (node: TsNode): void => {
+    if (node.type === 'invocation_expression' || node.type === 'object_creation_expression') {
+      const fn = node.namedChild(0);
+      const callee = fn ? calleeName(fn) : null;
+      if (callee && isKnownSqlCallee(callee)) {
+        const literals: Array<{ text: string; startIndex: number }> = [];
+        collectStringLiterals(node, literals);
+        for (const lit of literals) {
+          for (const name of extractSqlNamesFromLiteral(lit.text)) {
+            const conf = sqlCandidateConfidence(name);
+            pushSite({
+              name,
+              confidence: conf.confidence,
+              section: conf.section,
+              callee,
+              literal: lit.text,
+              startIndex: lit.startIndex,
+            });
+          }
+        }
+      }
+    }
+
+    // High-signal bracketed / EXEC literals anywhere (strong names only).
+    if (node.type === 'string_literal' || node.type === 'verbatim_string_literal') {
+      for (const name of extractSqlNamesFromLiteral(node.text)) {
+        const conf = sqlCandidateConfidence(name);
+        if (conf.confidence !== 'strong') continue;
+        pushSite({
+          name,
+          confidence: conf.confidence,
+          section: conf.section,
+          literal: node.text,
+          startIndex: node.startIndex,
+        });
+      }
+    }
+
+    for (let i = 0; i < node.namedChildCount; i++) {
+      const child = node.namedChild(i);
+      if (child) visit(child);
+    }
+  };
+
+  visit(root);
+  return out;
+}
+
+/**
+ * Weak path: method-body scan for remaining PRC_/FN_* tokens only.
+ * Skips FK_* and other underscore noise already rejected by confidence helpers.
+ */
 export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfidence[] {
-  return sqlCandidates(body).map((name) => ({ name, ...sqlCandidateConfidence(name) }));
+  const out: SqlCandidateWithConfidence[] = [];
+  const seen = new Set<string>();
+
+  for (const name of extractSqlNamesFromLiteral(body)) {
+    const conf = sqlCandidateConfidence(name);
+    if (conf.confidence !== 'strong') continue;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, ...conf });
+  }
+
+  // Bare PRC_/FN_* identifiers not wrapped in brackets.
+  const re = /\b((?:PRC|FN)_[A-Za-z0-9_]+)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(String(body || '')))) {
+    const name = m[1]!;
+    if (seen.has(name) || REJECT_PREFIX.test(name)) continue;
+    const conf = sqlCandidateConfidence(name);
+    if (conf.confidence !== 'strong') continue;
+    seen.add(name);
+    out.push({ name, ...conf });
+  }
+
+  return out;
 }

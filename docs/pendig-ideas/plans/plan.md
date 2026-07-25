@@ -11,7 +11,7 @@ Stop and report if blocked. When all phases done: push and run phase-closure.
 
 ## Current phase
 
-`2`
+`3`
 
 ## ADR
 

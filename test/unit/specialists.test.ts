@@ -107,6 +107,51 @@ describe('code profiles', () => {
   });
 });
 
+describe('Alora SQL call-site extraction', () => {
+  it('normalizes bracketed dbo names and extracts CommandSolver literals', async () => {
+    const { normalizeSqlObjectName, extractSqlNamesFromLiteral } = await import(
+      '../../src/specialists/code/enrichers/alora/sql-candidates.js'
+    );
+    expect(normalizeSqlObjectName('[dbo].[Payer_Delete]')).toBe('Payer_Delete');
+    expect(extractSqlNamesFromLiteral('"exec [dbo].[PRC_PAY_SettleBatch]"')).toContain(
+      'PRC_PAY_SettleBatch',
+    );
+
+    const { createAloraEnricher } = await import('../../src/specialists/code/enrichers/alora/index.js');
+    const filePath = path.join(fixtureDir, 'alora-sql.cs');
+    const { symbols, edges } = await parseSource(readFixture('alora-sql.cs'), filePath, {
+      enrichers: [createAloraEnricher()],
+    });
+
+    expect(symbols.some((s) => s.name === 'Delete')).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'Delete' &&
+          e.targetName === 'Payer_Delete' &&
+          (e.relation === 'calls-sql' || e.relation === 'calls-sql-strong'),
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'RunReport' &&
+          e.targetName === 'PRC_BILL_GenerateReport' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'ExecLiteral' &&
+          e.targetName === 'PRC_PAY_SettleBatch' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
+  });
+});
+
 describe('Specialist detection', () => {
   it('scores code specialist for ts files', () => {
     const score = scoreCodeSpecialist({
