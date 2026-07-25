@@ -11,7 +11,7 @@ Stop and report if blocked. When all phases done: push and run phase-closure.
 
 ## Current phase
 
-`1`
+`2`
 
 ## ADR
 
@@ -49,6 +49,4 @@ Stop and report if blocked. When all phases done: push and run phase-closure.
 
 ## Phase tip (handoff)
 
-_None yet — filled when closing a phase before advancing Current phase._
-
-<!-- After Phase 1: Do not weaken Phase 1 deletes; SQL enricher must emit edges only for current parse. -->
+Do not weaken Phase 1 deletes; SQL enricher must emit edges only for current parse.

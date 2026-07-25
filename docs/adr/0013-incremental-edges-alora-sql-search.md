@@ -42,11 +42,11 @@ Three sequential phases: (1) replace edges + reconcile artifacts on dirty paths;
 
 **Touch:** primarily `src/infrastructure/sqlite/artifact-store.ts`; tests under existing sqlite/index fixtures; possibly thin helper used by `src/infrastructure/indexing/index-orchestrator.ts` if path lists must be passed.
 
-- [ ] For each dirty `path` in a `writeBatch` (or explicit dirty path set), **delete existing edges** whose `source_id` belongs to artifacts on those paths (before re-inserting batch edges).
-- [ ] Reconcile artifacts for dirty paths: after upserting batch artifacts for a path, **delete artifacts** on that path+source that were **not** in the batch (orphans from renamed/removed symbols). Cascading cleanup must not leave dangling FTS/embedding rows (match existing delete patterns in `removeByPaths`).
-- [ ] Transaction stays atomic (same `db.transaction` pattern).
-- [ ] Tests: reindex same file twice → edge count stable; remove a method → artifact gone; `npm test` green.
-- [ ] Local commit: `fix(index): replace edges and reconcile artifacts on dirty paths`.
+- [x] For each dirty `path` in a `writeBatch` (or explicit dirty path set), **delete existing edges** whose `source_id` belongs to artifacts on those paths (before re-inserting batch edges).
+- [x] Reconcile artifacts for dirty paths: after upserting batch artifacts for a path, **delete artifacts** on that path+source that were **not** in the batch (orphans from renamed/removed symbols). Cascading cleanup must not leave dangling FTS/embedding rows (match existing delete patterns in `removeByPaths`).
+- [x] Transaction stays atomic (same `db.transaction` pattern).
+- [x] Tests: reindex same file twice → edge count stable; remove a method → artifact gone; `npm test` green.
+- [x] Local commit: `fix(index): replace edges and reconcile artifacts on dirty paths`.
 
 **Explicitly NOT in Phase 1:** hash-all-files optimization, filesystem snapshot sharing, discovery scoring.
 
@@ -103,6 +103,8 @@ Append-only during phases. Seeded deferred items:
 - Embedding worker parallelism
 - Filesystem snapshot sharing / hash-all-files optimization
 - Repository-name-only as sole SQL filter (may be boost later, not gate)
+- Phase 1 note: dirty paths inferred from batch artifacts + edge `sourcePath` (no orchestrator dirty-path argument); revisit only if a dirty file can produce an empty batch for that path while orphans remain.
+- Phase 1 gap: edges whose `source_id` is off-path but `target_id` points at a dirty-path artifact are not replaced (only SET NULL when orphan artifacts delete); acceptable for current collectors.
 
 ## Next-session prompt
 

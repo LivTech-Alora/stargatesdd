@@ -83,6 +83,12 @@ export class SqliteArtifactStore implements ArtifactStore {
     const artifactIds: number[] = [];
     const dirtyIds: number[] = [];
     const pathToId = new Map<string, number>();
+    /** path+source → names present in this batch (for orphan reconcile). */
+    const keepByPathSource = new Map<string, { path: string; source: string; names: Set<string> }>();
+
+    const dirtyPaths = new Set<string>();
+    for (const a of batch.artifacts) dirtyPaths.add(toPosix(a.path));
+    for (const e of batch.edges) dirtyPaths.add(toPosix(e.sourcePath));
 
     const upsertArtifact = db.prepare(`
       INSERT INTO artifacts(name, type, source, path, description, tags, body, metadata, content_hash)
@@ -113,9 +119,31 @@ export class SqliteArtifactStore implements ArtifactStore {
       'SELECT id, content_hash FROM artifacts WHERE path = ? AND name = ? AND source = ?',
     );
 
+    const deleteEdgesForPath = db.prepare(`
+      DELETE FROM edges WHERE source_id IN (SELECT id FROM artifacts WHERE path = ?)
+    `);
+
+    const selectIdsForPathSource = db.prepare(
+      'SELECT id, name FROM artifacts WHERE path = ? AND source = ?',
+    );
+    const deleteArtifactById = db.prepare('DELETE FROM artifacts WHERE id = ?');
+
     const tx = db.transaction(() => {
+      // ADR-0013 Phase 1: replace edges for dirty paths before re-insert.
+      for (const p of dirtyPaths) {
+        deleteEdgesForPath.run(p);
+      }
+
       for (const a of batch.artifacts) {
         const relPath = toPosix(a.path);
+        const groupKey = `${relPath}\0${a.source}`;
+        let group = keepByPathSource.get(groupKey);
+        if (!group) {
+          group = { path: relPath, source: a.source, names: new Set() };
+          keepByPathSource.set(groupKey, group);
+        }
+        group.names.add(a.name);
+
         const existing = selectExisting.get(relPath, a.name, a.source) as
           | { id: number; content_hash: string }
           | undefined;
@@ -142,6 +170,20 @@ export class SqliteArtifactStore implements ArtifactStore {
         dirtyIds.push(row.id);
         pathToId.set(`${a.path}::${a.name}`, row.id);
         enqueueEmb.run(row.id);
+      }
+
+      // ADR-0013 Phase 1: drop intra-file orphans not present in this batch.
+      // Cascades embeddings / edges / embedding_queue via FK; FTS via artifacts_ad trigger.
+      for (const group of keepByPathSource.values()) {
+        const rows = selectIdsForPathSource.all(group.path, group.source) as Array<{
+          id: number;
+          name: string;
+        }>;
+        for (const row of rows) {
+          if (!group.names.has(row.name)) {
+            deleteArtifactById.run(row.id);
+          }
+        }
       }
 
       const insertEdge = db.prepare(`

@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import Database from 'better-sqlite3';
 import { EmbeddingSpaceMismatchError } from '../../src/domain/errors.js';
 import { SqliteArtifactStore } from '../../src/infrastructure/sqlite/artifact-store.js';
 import { MockEmbeddingProvider, createTestContext, fixturePath, indexFixture, tempDir } from '../helpers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { indexDbPath } from '../../src/domain/config.js';
+import type { ArtifactRecord, EdgeRecord } from '../../src/domain/types.js';
 
 describe('Indexing integration', () => {
   const repo = fixturePath('sample-repo');
@@ -120,5 +122,102 @@ describe('Telemetry sink', () => {
       sink.record({ type: 'mcp_tool', ts: new Date().toISOString(), tool: 'test' }),
     ).not.toThrow();
     expect(sink.events.length).toBe(1);
+  });
+});
+
+describe('writeBatch edge replace and artifact reconcile (ADR-0013 Phase 1)', () => {
+  function art(
+    name: string,
+    pathRel: string,
+    contentHash: string,
+  ): ArtifactRecord {
+    return {
+      name,
+      type: 'method',
+      source: 'code',
+      path: pathRel,
+      body: `body:${name}`,
+      contentHash,
+    };
+  }
+
+  function edge(sourceName: string, targetName: string, pathRel = 'src/a.ts'): EdgeRecord {
+    return {
+      sourcePath: pathRel,
+      sourceName,
+      targetPath: pathRel,
+      targetName,
+      relation: 'calls',
+    };
+  }
+
+  function openReadonlyCounts(repo: string): { edges: number; names: string[] } {
+    const db = new Database(indexDbPath(repo), { readonly: true });
+    try {
+      const edges = (db.prepare('SELECT COUNT(*) as n FROM edges').get() as { n: number }).n;
+      const names = (
+        db.prepare('SELECT name FROM artifacts WHERE path = ? ORDER BY name').all('src/a.ts') as Array<{
+          name: string;
+        }>
+      ).map((r) => r.name);
+      return { edges, names };
+    } finally {
+      db.close();
+    }
+  }
+
+  it('keeps edge count stable when reindexing the same file twice', () => {
+    const store = new SqliteArtifactStore();
+    const isolated = tempDir('stargate-edges-');
+    store.open(isolated);
+
+    const batch = {
+      artifacts: [art('Foo', 'src/a.ts', 'h-foo'), art('Bar', 'src/a.ts', 'h-bar')],
+      edges: [edge('Foo', 'Bar')],
+    };
+    store.writeBatch(isolated, batch);
+    store.close(isolated);
+
+    const afterFirst = openReadonlyCounts(isolated);
+    expect(afterFirst.edges).toBe(1);
+
+    store.open(isolated);
+    store.writeBatch(isolated, batch);
+    store.close(isolated);
+
+    const afterSecond = openReadonlyCounts(isolated);
+    expect(afterSecond.edges).toBe(1);
+    expect(afterSecond.names).toEqual(['Bar', 'Foo']);
+  });
+
+  it('removes orphan artifacts when a method disappears from a dirty path', () => {
+    const store = new SqliteArtifactStore();
+    const isolated = tempDir('stargate-orphan-');
+    store.open(isolated);
+
+    store.writeBatch(isolated, {
+      artifacts: [art('Foo', 'src/a.ts', 'h-foo'), art('Bar', 'src/a.ts', 'h-bar')],
+      edges: [edge('Foo', 'Bar')],
+    });
+
+    store.writeBatch(isolated, {
+      artifacts: [art('Foo', 'src/a.ts', 'h-foo')],
+      edges: [],
+    });
+    store.close(isolated);
+
+    const after = openReadonlyCounts(isolated);
+    expect(after.names).toEqual(['Foo']);
+    expect(after.edges).toBe(0);
+
+    const db = new Database(indexDbPath(isolated), { readonly: true });
+    try {
+      const embQ = (db.prepare('SELECT COUNT(*) as n FROM embedding_queue').get() as { n: number }).n;
+      const emb = (db.prepare('SELECT COUNT(*) as n FROM embeddings').get() as { n: number }).n;
+      expect(embQ).toBe(1);
+      expect(emb).toBe(0);
+    } finally {
+      db.close();
+    }
   });
 });
