@@ -3,14 +3,10 @@
  * Pure / synchronous; only depends on a minimal TsNode shape.
  */
 
-export interface TsNode {
-  type: string;
-  text: string;
-  startIndex: number;
-  namedChildCount: number;
-  namedChild(i: number): TsNode | null;
-  parent: TsNode | null;
-}
+import type { TsNode } from './ast-shape.js';
+import type { AloraPass } from './pass.js';
+import { pushEdge } from './pass.js';
+import { ALORA_RELATIONS } from './relations.js';
 
 export type ClassConcept =
   | 'controller'
@@ -294,3 +290,78 @@ export function collectConstructorDependencies(rootNode: TsNode): ConstructorDep
   visit(rootNode);
   return deps;
 }
+
+function lineAt(content: string, index: number): number {
+  let line = 1;
+  const end = Math.min(index, content.length);
+  for (let i = 0; i < end; i++) {
+    if (content.charCodeAt(i) === 10) line++;
+  }
+  return line;
+}
+
+/** Add MVC endpoints, constructor dependencies, and test-subject edges. */
+export const runMvc5Pass: AloraPass = (ctx, output) => {
+  if (ctx.languageId !== 'csharp' || !ctx.treeRoot) return;
+
+  const { classConcepts, endpoints } = classifyTree(ctx.treeRoot, ctx.filePath);
+  for (const endpoint of endpoints) {
+    const synthesized = synthesizeEndpoint(
+      endpoint.classNode,
+      endpoint.methodNode,
+      endpoint.className,
+      endpoint.methodName,
+    );
+    const endpointName =
+      synthesized.url || `${synthesized.controller}.${synthesized.action}`;
+    const already = output.symbols.some(
+      (symbol) => symbol.type === 'endpoint' && symbol.name === endpointName,
+    );
+    if (!already) {
+      const methodSymbol = output.symbols.find(
+        (symbol) =>
+          (symbol.type === 'method' || symbol.type === 'function') &&
+          symbol.name === endpoint.methodName &&
+          symbol.startIndex === endpoint.methodNode.startIndex,
+      );
+      const startIndex = methodSymbol?.startIndex ?? endpoint.methodNode.startIndex;
+      const endIndex = methodSymbol?.endIndex ?? endpoint.methodNode.startIndex;
+      output.symbols.push({
+        name: endpointName,
+        type: 'endpoint',
+        startLine: methodSymbol?.startLine ?? lineAt(ctx.content, startIndex),
+        endLine: methodSymbol?.endLine ?? lineAt(ctx.content, endIndex),
+        body: `${synthesized.verb} ${synthesized.url}\n${synthesized.controller}.${synthesized.action}`,
+        startIndex,
+        endIndex,
+      });
+    }
+    pushEdge(
+      output,
+      ctx.filePath,
+      endpoint.methodName,
+      endpointName,
+      ALORA_RELATIONS.exposesEndpoint,
+    );
+  }
+
+  for (const dependency of collectConstructorDependencies(ctx.treeRoot)) {
+    pushEdge(
+      output,
+      ctx.filePath,
+      dependency.className,
+      dependency.interfaceName,
+      ALORA_RELATIONS.dependsOn,
+    );
+  }
+
+  for (const symbol of output.symbols) {
+    if (symbol.type !== 'class' || classConcepts.get(symbol.startIndex) !== 'test-class') {
+      continue;
+    }
+    const subject = subjectClassName(symbol.name);
+    if (subject) {
+      pushEdge(output, ctx.filePath, symbol.name, subject, ALORA_RELATIONS.tests);
+    }
+  }
+};

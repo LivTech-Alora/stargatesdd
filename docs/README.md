@@ -30,7 +30,8 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 
 - Session handoff: [`CONTINUITY.md`](./CONTINUITY.md)
 - Package overview: [`../README.md`](../README.md)
+- Code enricher contract and activation: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
 - Search quality decisions (implemented): [`Archive/search-quality-v1.md`](./Archive/search-quality-v1.md)
 - Research baseline (copied for independence): [`Archive/architecture-start-point-research.md`](./Archive/architecture-start-point-research.md)
-- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (`0001`–`0009`)
-- Pending ADRs: [`adr/`](./adr/) (empty when all landed)
+- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (`0001`–`0014`)
+- Pending ADRs: [`adr/`](./adr/) (currently ADR-0015)

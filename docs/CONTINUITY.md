@@ -17,7 +17,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0013)
+## Closed ADRs (0001–0014)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -36,8 +36,9 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0011](./Archive/adr/0011-languages-enrichers-profiles.md) | Languages + enrichers + profiles (`STARGATE_CODE_PROFILE=alora`) |
 | [0012](./Archive/adr/0012-alora-db-grill-doc-split.md) | Split Alora DB grill into live DB + other pendings; archive monolith |
 | [0013](./Archive/adr/0013-incremental-edges-alora-sql-search.md) | Dirty-path edge replace + artifact reconcile; Alora SQL call-sites; hybrid `semanticSkipped` / `embeddingsCoverage` + lean `rankChannel` |
+| [0014](./Archive/adr/0014-enricher-passes-and-inrepo-registry.md) | Pass-oriented Alora enrichment, typed relations, and in-repository enricher registry |
 
-Pending ADRs: none under [`adr/`](./adr/).
+Pending ADR: [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md).
 
 ## Live docs index
 
@@ -83,6 +84,8 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 - DB / UI / Docs specialists (beyond `code` + `text`)
 - html/css opt-in (registry present; enable via `code.languages`)
 - ADR-0013 parking: CLI `search`, alpha fusion, edge evidence JSON, known-callee expansion
+- External enricher plugin loader — **deferred**; in-repo registry only until a second real product needs it (no pending ADR)
+- Alora database-specialist research is paused and archived; resume only by explicit user request with a new pending ADR
 
 ## Constraints
 
@@ -102,20 +105,20 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — `npm test` green; ADR-0013 Implemented and archived; no pending ADR under `docs/adr/`; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; DB grill remains **explicit “not yet”** unless user says go; seven MCP tools unchanged
-2. **Session objective** — Choose next backlog item from CONTINUITY (e.g. `search_global`, MCP smoke tests, or resume DB grill only if asked). Do **not** open a `db` ADR until user says go
+1. **Starting state** — ADR-0014 is implemented and archived: live enricher guide, pass-oriented Alora, typed relations, in-repository `csharp-attributes` example, and focused tests are present; checkpoint build/tests are green; ADR-0015 is the only pending ADR; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; seven MCP tools unchanged
+2. **Session objective** — Complete ADR-0015 against `C:\Repo\alora-plus` with `STARGATE_CODE_PROFILE=alora`, lexical retrieval, embeddings disabled, and no `db` specialist or `aloradatabase`
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** (when asked) `db` specialist vs enriching `text`; `search_global` explicit multi-repo
-   - **Open questions:** SP retrieval ranking from `alora-plus`; embeddings budget for large indexes; Alora naming core vs enricher
-   - **Nice-to-have:** messIA embeddings; ANN; alpha fusion; CLI `search`; edge evidence JSON column
-4. **Exit criteria** — Chosen item delivered with tests; CONTINUITY/ADR hygiene updated; no silent cross-repo; seven MCP tools unchanged; no skills-graph dependency
+   - **Core:** Discover, index, lexical search/grep, relation neighbors, repeat indexing, and precision spot-checks
+   - **Open questions:** Real-repository SQL/MVC precision defects; CLI/MCP coverage for the manual ladder
+   - **Nice-to-have:** Edge evidence JSON; CLI search parity; alpha fusion
+4. **Exit criteria** — Feasible ADR-0015 phases have exact evidence; absorbed bugs have focused tests; `npm test` passes; no source mutation remains in `alora-plus`; no embeddings or database specialist are used
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. Pick the next backlog objective (no pending ADR); resume DB grill only if the user says go.
+4. Resume pending ADR-0015; resume the database grill only if the user explicitly requests a new ADR.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

@@ -40,11 +40,12 @@ Invoke **just before `git commit`**, or after finishing a feature / ADR / refact
 
 ### 3. ADR (only if structural)
 
+- Use `adr-orchestrator` for ADR intake, validation, phased execution, and portfolio checks.
 - Create or update a pending ADR under `docs/adr/` when the change is structural (ports, search contract, MCP tools, DB layout, specialist parsers, etc.).
 - Name sequentially (`0011-short-name.md`). Update `docs/adr/README.md`.
 - Living ADR shape: Context, Decision, Non-goals, Phases (`[x]` / `[~]` / `[ ]`), Exit criteria (tests), Pending buckets, **Next-session prompt** (four sections from the phase-closure rule).
 - One file per workstream — no companion pending/questions files.
-- On complete: move short record to `docs/Archive/adr/`, archive long scratch if needed, refresh CONTINUITY Closed ADRs / Backlog.
+- On complete: follow `.cursor/rules/phase-closure.mdc`, move the record to `docs/Archive/adr/`, archive long scratch if needed, and refresh CONTINUITY Closed ADRs / Backlog.
 
 ### 4. Clean and archive
 

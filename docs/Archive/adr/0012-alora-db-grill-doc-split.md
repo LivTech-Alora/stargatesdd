@@ -26,8 +26,8 @@ Grill note [`docs/Archive/alora-db-specialist-grill-2026-07-24.md`](../alora-db-
 
 ## Phases
 
-- [x] **Phase 1** — Write [`docs/pendig-ideas/alora-database-schema-index-2026-07-24.md`](../../pendig-ideas/alora-database-schema-index-2026-07-24.md) (DB evidence + schema/index leanings/forks; link sibling + this ADR)
-- [x] **Phase 2** — Write [`docs/pendig-ideas/alora-db-specialist-other-pendings-2026-07-24.md`](../../pendig-ideas/alora-db-specialist-other-pendings-2026-07-24.md) (StarGate facts, EF↔SQL, watcher, cross-repo / `search_global`; link sibling + this ADR)
+- [x] **Phase 1** — Write the DB evidence + schema/index leanings/forks note (later archived as [`20260726-alora-database-schema-index.md`](../20260726-alora-database-schema-index.md)).
+- [x] **Phase 2** — Write the StarGate / EF / watcher / cross-repository note (later archived as [`20260726-alora-db-specialist-other-pendings.md`](../20260726-alora-db-specialist-other-pendings.md)).
 - [x] **Phase 3** — Move original grill → [`docs/Archive/alora-db-specialist-grill-2026-07-24.md`](../alora-db-specialist-grill-2026-07-24.md); supersession banner; row in [`docs/Archive/README.md`](../README.md)
 - [x] **Phase 4** — Update [`docs/adr/README.md`](../../adr/README.md) during Pending; on close move ADR → `docs/Archive/adr/`, Status Implemented; refresh [`docs/CONTINUITY.md`](../../CONTINUITY.md) (Closed ADRs + next-session if needed)
 

@@ -1,12 +1,13 @@
-# Pending idea — Alora DB grill: other pendings
+# Archived idea — Alora DB grill: other pendings
 
-**Status:** grill / research only — **not** an ADR, **not** scheduled implementation.  
-**Date:** 2026-07-24  
-**Repos:** StarGate-SDD + alora-plus Entities (cross-link design) + aloradatabase (join targets only)  
+**Status:** archived research — **not** an ADR, **not** scheduled implementation.
+**Date:** 2026-07-24
+**Archived:** 2026-07-26
+**Repos:** StarGate-SDD + alora-plus Entities (cross-link design) + aloradatabase (join targets only)
 **Constraint reminder:** SoT is `src/`; no skills-graph runtime import; do not treat Archive as SoT.
 
-**Sibling:** [Alora database schema index](./alora-database-schema-index-2026-07-24.md)  
-**ADR:** [ADR-0012](../Archive/adr/0012-alora-db-grill-doc-split.md) (doc split; not a `db` specialist ADR)
+**Sibling:** [Alora database schema index](./20260726-alora-database-schema-index.md)
+**ADR:** [ADR-0012](./adr/0012-alora-db-grill-doc-split.md) (doc split; not a `db` specialist ADR)
 
 ---
 

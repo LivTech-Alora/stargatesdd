@@ -1,12 +1,13 @@
-# Pending idea — Alora database schema index
+# Archived idea — Alora database schema index
 
-**Status:** grill / research — **not yet** an ADR (explicit pause 2026-07-25). No implementation scheduled.  
-**Date:** 2026-07-24 (updated 2026-07-25)  
-**Repos:** aloradatabase (schema SoT); StarGate-SDD for future `db` / hybrid specialist design  
+**Status:** archived research — **not** an ADR. No implementation scheduled.
+**Date:** 2026-07-24 (updated 2026-07-25)
+**Archived:** 2026-07-26
+**Repos:** aloradatabase (schema SoT); StarGate-SDD for future `db` / hybrid specialist design
 **Constraint reminder:** SoT is `src/`; no skills-graph runtime import; do not treat Archive as SoT.
 
-**Sibling:** [other pendings (StarGate / EF / watcher / search_global)](./alora-db-specialist-other-pendings-2026-07-24.md)  
-**ADR:** [ADR-0012](../Archive/adr/0012-alora-db-grill-doc-split.md) (doc split only). **No pending `db` ADR** — user chose **not yet** (2026-07-25).
+**Sibling:** [other pendings (StarGate / EF / watcher / search_global)](./20260726-alora-db-specialist-other-pendings.md)
+**ADR:** [ADR-0012](./adr/0012-alora-db-grill-doc-split.md) (doc split only). **No pending `db` ADR** — user chose **not yet** (2026-07-25).
 
 ---
 

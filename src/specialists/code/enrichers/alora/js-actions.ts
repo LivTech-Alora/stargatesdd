@@ -6,6 +6,10 @@
  * weak plain URL literals (`/Controller/Action`-shaped strings).
  */
 
+import type { AloraPass } from './pass.js';
+import { findInnermostSymbol, pushEdge } from './pass.js';
+import { ALORA_RELATIONS } from './relations.js';
+
 const URL_BUILDER_RE = /\$\.url\s*\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']/g;
 
 const CTOR_WITH_OPTS_RE = /new\s+(SignatureHandler|DocumentValidator)\s*\(\s*\{([^}]{0,400})\}/g;
@@ -65,3 +69,37 @@ export function extractWeakUrlLiterals(text: string): WeakUrlLiteral[] {
   }
   return out;
 }
+
+/** Add high-confidence action calls and weak URL-reference edges. */
+export const runJsActionsPass: AloraPass = (ctx, output) => {
+  if (
+    ctx.languageId !== 'javascript' &&
+    ctx.languageId !== 'typescript' &&
+    ctx.languageId !== 'tsx'
+  ) {
+    return;
+  }
+
+  for (const call of extractAloraActionCalls(ctx.content)) {
+    const enclosing = findInnermostSymbol(output.symbols, call.startIndex);
+    if (!enclosing) continue;
+    pushEdge(
+      output,
+      ctx.filePath,
+      enclosing.name,
+      `${call.controller}.${call.action}`,
+      ALORA_RELATIONS.callsAction,
+    );
+  }
+  for (const weak of extractWeakUrlLiterals(ctx.content)) {
+    const enclosing = findInnermostSymbol(output.symbols, weak.startIndex);
+    if (!enclosing) continue;
+    pushEdge(
+      output,
+      ctx.filePath,
+      enclosing.name,
+      weak.url,
+      ALORA_RELATIONS.referencesWeak,
+    );
+  }
+};

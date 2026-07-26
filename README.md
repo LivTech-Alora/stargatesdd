@@ -85,11 +85,11 @@ npm run cli -- status
 ## Architecture
 
 - **Domain ports**: `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), specialists/`RetrievalEngine` (StarGate), `QueryNormalizer`, `TelemetrySink`
-- **Specialists**: Code (regex/JS parser v1 + ranked search), Text (FTS snippets + ranked search)
+- **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval**: BM25/FTS first, optional semantic + RRF fusion; no silent cross-repo fan-out
 
-Documentation index: [`docs/README.md`](docs/README.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
+Documentation index: [`docs/README.md`](docs/README.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
 
 ## Run MCP server
 

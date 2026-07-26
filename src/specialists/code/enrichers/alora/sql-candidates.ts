@@ -6,7 +6,10 @@
  * Never opens a second DB; edges stay dangling (target_id null when absent).
  */
 
-import type { TsNode } from './mvc5.js';
+import type { TsNode } from './ast-shape.js';
+import type { AloraPass } from './pass.js';
+import { findInnermostSymbol, pushEdge } from './pass.js';
+import { ALORA_RELATIONS } from './relations.js';
 
 /** Candidate SQL object names in a C# body (legacy / weak scan). */
 export function sqlCandidates(body: string): string[] {
@@ -217,14 +220,84 @@ export function extractSqlCallSites(root: TsNode): SqlCallSite[] {
 }
 
 /**
+ * Strip line (`//`) and block comments while preserving string / char literals.
+ * Used by the weak body path so doc mentions are not treated as SQL calls.
+ */
+export function stripCsharpCommentsForSqlScan(body: string): string {
+  const s = String(body || '');
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i]!;
+    const n = s[i + 1];
+
+    if (c === '@' && n === '"') {
+      out += '@"';
+      i += 2;
+      while (i < s.length) {
+        if (s[i] === '"' && s[i + 1] === '"') {
+          out += '""';
+          i += 2;
+          continue;
+        }
+        out += s[i]!;
+        if (s[i] === '"') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (c === '"' || c === "'") {
+      const quote = c;
+      out += c;
+      i += 1;
+      while (i < s.length) {
+        if (s[i] === '\\' && i + 1 < s.length) {
+          out += s[i]! + s[i + 1]!;
+          i += 2;
+          continue;
+        }
+        out += s[i]!;
+        if (s[i] === quote) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (c === '/' && n === '/') {
+      while (i < s.length && s[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && n === '*') {
+      i += 2;
+      while (i + 1 < s.length && !(s[i] === '*' && s[i + 1] === '/')) i += 1;
+      i += 2;
+      out += ' ';
+      continue;
+    }
+
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+/**
  * Weak path: method-body scan for remaining PRC_/FN_* tokens only.
- * Skips FK_* and other underscore noise already rejected by confidence helpers.
+ * Skips FK_/PK_ and similar constraint noise, comment-only mentions, and other underscore names.
  */
 export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfidence[] {
   const out: SqlCandidateWithConfidence[] = [];
   const seen = new Set<string>();
+  const scanBody = stripCsharpCommentsForSqlScan(body);
 
-  for (const name of extractSqlNamesFromLiteral(body)) {
+  for (const name of extractSqlNamesFromLiteral(scanBody)) {
     const conf = sqlCandidateConfidence(name);
     if (conf.confidence !== 'strong') continue;
     if (seen.has(name)) continue;
@@ -235,7 +308,7 @@ export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfi
   // Bare PRC_/FN_* identifiers not wrapped in brackets.
   const re = /\b((?:PRC|FN)_[A-Za-z0-9_]+)\b/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(String(body || '')))) {
+  while ((m = re.exec(scanBody))) {
     const name = m[1]!;
     if (seen.has(name) || REJECT_PREFIX.test(name)) continue;
     const conf = sqlCandidateConfidence(name);
@@ -246,3 +319,38 @@ export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfi
 
   return out;
 }
+
+/** Add SQL call edges from AST call-sites, then the legacy high-signal body scan. */
+export const runSqlPass: AloraPass = (ctx, output) => {
+  if (ctx.languageId !== 'csharp') return;
+
+  const seenCalls = new Set<string>();
+  if (ctx.treeRoot) {
+    for (const site of extractSqlCallSites(ctx.treeRoot)) {
+      const enclosing = findInnermostSymbol(output.symbols, site.startIndex);
+      if (!enclosing || (enclosing.type !== 'method' && enclosing.type !== 'function')) {
+        continue;
+      }
+      const relation =
+        site.confidence === 'strong'
+          ? ALORA_RELATIONS.callsSqlStrong
+          : ALORA_RELATIONS.callsSql;
+      pushEdge(output, ctx.filePath, enclosing.name, site.name, relation);
+      seenCalls.add(`${enclosing.name}\0${site.name}`);
+    }
+  }
+
+  for (const symbol of output.symbols) {
+    if (symbol.type !== 'method' && symbol.type !== 'function') continue;
+    for (const candidate of sqlCandidatesWithConfidence(symbol.body)) {
+      const key = `${symbol.name}\0${candidate.name}`;
+      if (seenCalls.has(key)) continue;
+      const relation =
+        candidate.confidence === 'strong'
+          ? ALORA_RELATIONS.callsSqlStrong
+          : ALORA_RELATIONS.callsSql;
+      pushEdge(output, ctx.filePath, symbol.name, candidate.name, relation);
+      seenCalls.add(key);
+    }
+  }
+};

@@ -6,7 +6,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| _(none)_ | — | No pending ADRs. Next work from CONTINUITY backlog / parking lots. |
+| [0015](./0015-alora-plus-code-manual-validation.md) | Pending | Validate the `alora-plus` code index with lexical retrieval and no database specialist. |
 
 ## Living ADR shape (pending)
 

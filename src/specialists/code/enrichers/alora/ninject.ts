@@ -6,6 +6,10 @@
  *   2. `[Inject] public IFoo Prop { get; set; }` → setter injection
  */
 
+import type { AloraPass } from './pass.js';
+import { findInnermostSymbol, pushEdge } from './pass.js';
+import { ALORA_RELATIONS } from './relations.js';
+
 const NINJECT_FILE_PATTERNS = [/NinjectDependencyResolver/i, /NinjectModule/i, /Bootstrapper/i];
 
 export function isNinjectWiringFile(filePath: string): boolean {
@@ -58,3 +62,28 @@ export function extractInjectProperties(text: string): InjectProperty[] {
 function stripGeneric(name: string): string {
   return String(name).replace(/<.*$/, '');
 }
+
+/** Add Ninject binding and injected-property edges for wiring files. */
+export const runNinjectPass: AloraPass = (ctx, output) => {
+  if (ctx.languageId !== 'csharp' || !isNinjectWiringFile(ctx.filePath)) return;
+
+  for (const binding of extractNinjectBindings(ctx.content)) {
+    pushEdge(
+      output,
+      ctx.filePath,
+      binding.iface,
+      binding.impl,
+      ALORA_RELATIONS.interfaceBinding,
+    );
+  }
+  for (const property of extractInjectProperties(ctx.content)) {
+    const enclosing = findInnermostSymbol(output.symbols, property.startIndex);
+    pushEdge(
+      output,
+      ctx.filePath,
+      enclosing?.name ?? property.iface,
+      property.iface,
+      ALORA_RELATIONS.dependsOn,
+    );
+  }
+};

@@ -148,7 +148,28 @@ describe('Alora SQL call-site extraction', () => {
           e.relation === 'calls-sql-strong',
       ),
     ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'UseFunction' &&
+          e.targetName === 'FN_PAY_ComputeBalance' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'BodyOnlyStrong' &&
+          e.targetName === 'PRC_ORD_CleanupDraft' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
     expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'PK_Payer')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'RPT_Payer_Summary')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'IDENTITY_INSERT')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
   });
 });
 

@@ -1,8 +1,8 @@
 # Archived — Alora DB specialist grill (monolith)
 
-> **Superseded (2026-07-24).** Split into live pending ideas:
-> - [Alora database schema index](../pendig-ideas/alora-database-schema-index-2026-07-24.md)
-> - [Other pendings (StarGate / EF / watcher / search_global)](../pendig-ideas/alora-db-specialist-other-pendings-2026-07-24.md)
+> **Superseded (2026-07-24); split research archived (2026-07-26):**
+> - [Alora database schema index](./20260726-alora-database-schema-index.md)
+> - [Other pendings (StarGate / EF / watcher / search_global)](./20260726-alora-db-specialist-other-pendings.md)
 >
 > Historical only — **not** SoT. See [ADR-0012](./adr/0012-alora-db-grill-doc-split.md) (archived with this split).
 
