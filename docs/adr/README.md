@@ -7,6 +7,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | ADR | Status | Summary |
 |-----|--------|---------|
 | [0015](./0015-alora-plus-code-manual-validation.md) | Pending | Validate the `alora-plus` code index with lexical retrieval and no database specialist. |
+| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (later phase; after 0015). |
 
 ## Living ADR shape (pending)
 

@@ -30,6 +30,7 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 
 - Session handoff: [`CONTINUITY.md`](./CONTINUITY.md)
 - Package overview: [`../README.md`](../README.md)
+- Zero-to-operator test guide: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md)
 - Code enricher contract and activation: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
 - Search quality decisions (implemented): [`Archive/search-quality-v1.md`](./Archive/search-quality-v1.md)
 - Research baseline (copied for independence): [`Archive/architecture-start-point-research.md`](./Archive/architecture-start-point-research.md)

@@ -38,7 +38,10 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0013](./Archive/adr/0013-incremental-edges-alora-sql-search.md) | Dirty-path edge replace + artifact reconcile; Alora SQL call-sites; hybrid `semanticSkipped` / `embeddingsCoverage` + lean `rankChannel` |
 | [0014](./Archive/adr/0014-enricher-passes-and-inrepo-registry.md) | Pass-oriented Alora enrichment, typed relations, and in-repository enricher registry |
 
-Pending ADR: [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md).
+Pending ADRs:
+
+- [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md) (closeout / review)
+- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**later phase**; do not start until scheduled)
 
 ## Live docs index
 
@@ -77,7 +80,8 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 
 ## Backlog (next)
 
-- `search_global` (explicit multi-repo only; never silent fan-out)
+- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**scheduled later**)
+- `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
 - messIA embeddings provider (beyond Ollama default)
@@ -105,13 +109,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0014 is implemented and archived; all ADR-0015 manual validation phases completed against `alora-plus` with lexical retrieval, embeddings disabled, and no source mutation or database specialist; the build and 42 tests pass; ADR-0015 remains the only pending ADR for final review
-2. **Session objective** — Review the runtime SQL asset-copy and persisted Ninject binding fixes, then close ADR-0015
+1. **Starting state** — ADR-0014 archived; ADR-0015 validation phases done (pending closeout); ADR-0016 drafted for a **later** multi-root/MCP-roots phase; single-root `alora-plus` remains the operator smoke path
+2. **Session objective** — Close ADR-0015 when ready; do **not** execute ADR-0016 unless the user schedules that later phase
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Final review, ADR archive, index/CONTINUITY refresh
-   - **Open questions:** CLI retrieval parity; whether disabled embeddings should suppress queue creation
-   - **Nice-to-have:** Edge evidence JSON; alpha fusion
-4. **Exit criteria** — ADR-0015 is archived as Implemented; `npm test` passes; `develop` is clean; no `alora-plus` source mutation remains
+   - **Core:** ADR-0015 closeout; keep ADR-0016 parked
+   - **Open questions:** CLI retrieval parity; embeddings queue when disabled; ADR-0016 env bridge `STARGATE_EXTRA_ROOTS`
+   - **Nice-to-have:** Edge evidence JSON; alpha fusion; `search_global` (not part of 0016)
+4. **Exit criteria** — For 0015 close: archived + tests green. For 0016: unchanged until an execution session starts at Phase 1 only
 
 ## First action for a new session
 
