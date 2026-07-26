@@ -105,13 +105,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0014 is implemented and archived: live enricher guide, pass-oriented Alora, typed relations, in-repository `csharp-attributes` example, and focused tests are present; checkpoint build/tests are green; ADR-0015 is the only pending ADR; SoT = `src/`; skip `docs/Archive/` and skills-graph unless asked; seven MCP tools unchanged
-2. **Session objective** — Complete ADR-0015 against `C:\Repo\alora-plus` with `STARGATE_CODE_PROFILE=alora`, lexical retrieval, embeddings disabled, and no `db` specialist or `aloradatabase`
+1. **Starting state** — ADR-0014 is implemented and archived; all ADR-0015 manual validation phases completed against `alora-plus` with lexical retrieval, embeddings disabled, and no source mutation or database specialist; the build and 42 tests pass; ADR-0015 remains the only pending ADR for final review
+2. **Session objective** — Review the runtime SQL asset-copy and persisted Ninject binding fixes, then close ADR-0015
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Discover, index, lexical search/grep, relation neighbors, repeat indexing, and precision spot-checks
-   - **Open questions:** Real-repository SQL/MVC precision defects; CLI/MCP coverage for the manual ladder
-   - **Nice-to-have:** Edge evidence JSON; CLI search parity; alpha fusion
-4. **Exit criteria** — Feasible ADR-0015 phases have exact evidence; absorbed bugs have focused tests; `npm test` passes; no source mutation remains in `alora-plus`; no embeddings or database specialist are used
+   - **Core:** Final review, ADR archive, index/CONTINUITY refresh
+   - **Open questions:** CLI retrieval parity; whether disabled embeddings should suppress queue creation
+   - **Nice-to-have:** Edge evidence JSON; alpha fusion
+4. **Exit criteria** — ADR-0015 is archived as Implemented; `npm test` passes; `develop` is clean; no `alora-plus` source mutation remains
 
 ## First action for a new session
 

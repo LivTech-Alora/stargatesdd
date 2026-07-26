@@ -51,6 +51,13 @@ public class Bootstrapper
       'interface-binding:IOrderService->OrderService',
     ]);
     expect(result.symbols.some((symbol) => symbol.name === '/orders/save')).toBe(true);
+    expect(result.symbols).toContainEqual(
+      expect.objectContaining({
+        name: 'IOrderService',
+        type: 'binding',
+        body: 'IOrderService -> OrderService',
+      }),
+    );
   });
 
   it('preserves JavaScript action and weak-reference relations', async () => {
