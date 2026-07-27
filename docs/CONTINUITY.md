@@ -42,6 +42,7 @@ Pending ADRs:
 
 - [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md) (closeout / review)
 - [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**later phase**; do not start until scheduled)
+- [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phase 1 done: packable bins; next: publish → opt-in init)
 
 ## Live docs index
 
@@ -54,13 +55,17 @@ Pending ADRs:
 ## How to run
 
 ```bash
-cd C:\Repo\StarGate-SDD
-npm install
+# Tool checkout (keep separate from the Cursor workspace under test)
+cd C:\Tools\StarGate-SDD
+npm ci
 npm run build
 npm test
-npm start          # MCP stdio server (dist/adapters/mcp/server.js)
-# or: npm run cli -- discover | index | status
+npm start                    # MCP stdio (same as bare stargate-sdd / stargate-sdd-mcp)
+npm run cli -- discover      # ops CLI: discover | index | status
+npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 ```
+
+Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md). Distribution DX: [ADR-0017](./adr/0017-operator-distribution-npx-init.md) (Phase 1 done; publish/`init` pending).
 
 Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
 
@@ -80,6 +85,7 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 
 ## Backlog (next)
 
+- [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — npm publish + `npx` MCP entry + opt-in `init` (operator DX)
 - [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**scheduled later**)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets

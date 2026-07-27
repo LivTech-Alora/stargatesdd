@@ -17,45 +17,67 @@ Open this package alone (no skills-graph / multi-root clutter):
 - Optional: [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
 - Optional: messIA for `stargate_answer` generation (`MESSIA_BASE_URL`)
 
-## Setup
+## Setup (developers / current operators)
+
+Install the **tool** once; open the **target repo** separately in Cursor. Step-by-step: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md). Packable MCP bins: [ADR-0017](./docs/adr/0017-operator-distribution-npx-init.md) (publish/`init` still pending).
 
 ```bash
-cd C:\Repo\StarGate-SDD
-npm install
+# Example tool location — keep this folder out of the Cursor workspace under test
+cd C:\Tools\StarGate-SDD
+npm ci
 npm run build
 npm test
+# optional: npm run pack:smoke
 ```
 
 ## MCP configuration (Cursor / Claude Desktop)
 
-Add to your MCP config:
+One-time client registration (Cursor standard). Global file: `%USERPROFILE%\.cursor\mcp.json`.
+
+Source checkout:
 
 ```json
 {
   "mcpServers": {
     "stargate-sdd": {
       "command": "node",
-      "args": ["C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"],
+      "args": ["C:/Tools/StarGate-SDD/dist/adapters/mcp/server.js"],
       "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/path/to/your/workspace",
-        "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
-        "MESSIA_BASE_URL": "http://127.0.0.1:3000"
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
       }
     }
   }
 }
 ```
 
-Development (without build):
+Packed/published package (default bin starts MCP):
 
 ```json
 {
   "mcpServers": {
     "stargate-sdd": {
       "command": "npx",
-      "args": ["tsx", "C:/Repo/StarGate-SDD/src/adapters/mcp/server.ts"],
+      "args": ["-y", "stargate-sdd"],
       "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/path/to/your/workspace"
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Optional later: `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`, `STARGATE_CODE_PROFILE=alora`.
+
+Development (tool checkout, without build):
+
+```json
+{
+  "mcpServers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["tsx", "C:/Tools/StarGate-SDD/src/adapters/mcp/server.ts"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
       }
     }
   }
@@ -77,9 +99,11 @@ Development (without build):
 ## CLI
 
 ```bash
+npm start                 # MCP stdio (same as bare `stargate-sdd`)
 npm run cli -- discover
 npm run cli -- index
 npm run cli -- status
+# after install: stargate-sdd mcp | discover | index | status
 ```
 
 ## Architecture

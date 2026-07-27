@@ -8,6 +8,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0015](./0015-alora-plus-code-manual-validation.md) | Pending | Validate the `alora-plus` code index with lexical retrieval and no database specialist. |
 | [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (later phase; after 0015). |
+| [0017](./0017-operator-distribution-npx-init.md) | Pending | npm publish + `npx` MCP entry + opt-in `stargate-sdd init` (no silent `postinstall` config). |
 
 ## Living ADR shape (pending)
 

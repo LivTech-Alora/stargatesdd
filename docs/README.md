@@ -35,4 +35,4 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 - Search quality decisions (implemented): [`Archive/search-quality-v1.md`](./Archive/search-quality-v1.md)
 - Research baseline (copied for independence): [`Archive/architecture-start-point-research.md`](./Archive/architecture-start-point-research.md)
 - Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (`0001`–`0014`)
-- Pending ADRs: [`adr/`](./adr/) (currently ADR-0015)
+- Pending ADRs: [`adr/`](./adr/) (0015–0017; see [`adr/README.md`](./adr/README.md))

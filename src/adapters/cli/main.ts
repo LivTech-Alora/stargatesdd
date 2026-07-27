@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { startMcpServer } from '../mcp/server.js';
 
 const [, , cmd, ...rest] = process.argv;
 
 async function main(): Promise<void> {
+  // Default / explicit: stdio MCP server (npx stargate-sdd → MCP for client mcp.json).
+  if (!cmd || cmd === 'mcp') {
+    await startMcpServer();
+    return;
+  }
+
   const config = loadConfig();
   const ctx = createStarGateContext(config);
   const ws = config.workspaceRoot ?? process.cwd();
@@ -25,8 +32,12 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd <discover|index|status> [repoPath]`);
-      process.exit(cmd ? 1 : 0);
+      console.log(`Usage: stargate-sdd [mcp|discover|index|status] [repoPath]
+  mcp (default)  Start the stdio MCP server
+  discover       List repository candidates
+  index [path]   Index workspace or one repo
+  status         Index / provider status`);
+      process.exit(1);
   }
 }
 

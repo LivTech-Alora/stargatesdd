@@ -8,15 +8,21 @@
   },
   "main": "dist/index.js",
   "bin": {
-    "stargate-sdd": "dist/adapters/cli/main.js"
+    "stargate-sdd": "dist/adapters/cli/main.js",
+    "stargate-sdd-mcp": "dist/adapters/mcp/server.js"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc && node ./scripts/copy-queries.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node dist/adapters/mcp/server.js",
     "dev": "tsx src/adapters/mcp/server.ts",
-    "cli": "node dist/adapters/cli/main.js"
+    "cli": "node dist/adapters/cli/main.js",
+    "pack:smoke": "node ./scripts/pack-smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
