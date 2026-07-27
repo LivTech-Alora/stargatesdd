@@ -1,130 +1,205 @@
-# StarGate-SDD v1
-
-Standalone per-repository indexing and token-first hybrid retrieval for AI coding agents.
-
-StarGate-SDD stores indexes at `<repo>/.StarGate-SDD/index.sqlite` (one DB per repo, no global collections) and exposes a lean MCP stdio surface with seven tools. It does **not** depend on skills-graph at runtime.
-
-## Clean workspace
-
-Open this package alone (no skills-graph / multi-root clutter):
-
-- Open [`StarGate-SDD.code-workspace`](./StarGate-SDD.code-workspace), or open the `C:\Repo\StarGate-SDD` folder by itself.
-- Session handoff: [`docs/CONTINUITY.md`](./docs/CONTINUITY.md)
-
-## Requirements
-
-- Node.js 20+
-- Optional: [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
-- Optional: messIA for `stargate_answer` generation (`MESSIA_BASE_URL`)
-
-## Setup (developers / current operators)
-
-Install the **tool** once; open the **target repo** separately in Cursor. Step-by-step: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md). Packable MCP bins: [ADR-0017](./docs/adr/0017-operator-distribution-npx-init.md) (publish/`init` still pending).
-
-```bash
-# Example tool location — keep this folder out of the Cursor workspace under test
-cd C:\Tools\StarGate-SDD
-npm ci
-npm run build
-npm test
-# optional: npm run pack:smoke
-```
-
-## MCP configuration (Cursor / Claude Desktop)
-
-One-time client registration (Cursor standard). Global file: `%USERPROFILE%\.cursor\mcp.json`.
-
-Source checkout:
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "node",
-      "args": ["C:/Tools/StarGate-SDD/dist/adapters/mcp/server.js"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Packed/published package (default bin starts MCP):
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["-y", "stargate-sdd"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Optional later: `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`, `STARGATE_CODE_PROFILE=alora`.
-
-Development (tool checkout, without build):
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["tsx", "C:/Tools/StarGate-SDD/src/adapters/mcp/server.ts"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-## MCP tools
-
-| Tool | Purpose |
-|------|---------|
-| `stargate_discover` | Find repos, indexes, inferred specialists |
-| `stargate_index` | Incremental/full index + resumable embeddings; deletes stale paths |
-| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; modes: lexical/semantic/hybrid) |
-| `stargate_grep` | Raw FTS file/line search (no query translation) |
-| `stargate_neighbors` | Code symbol graph neighbors |
-| `stargate_status` | Index coverage, embedding queue, provider health |
-| `stargate_answer` | Vertical retrieval + messIA synthesis (same `specialist`/`repo` contract as search) |
-
-## CLI
-
-```bash
-npm start                 # MCP stdio (same as bare `stargate-sdd`)
-npm run cli -- discover
-npm run cli -- index
-npm run cli -- status
-# after install: stargate-sdd mcp | discover | index | status
-```
-
-## Architecture
-
-- **Domain ports**: `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), specialists/`RetrievalEngine` (StarGate), `QueryNormalizer`, `TelemetrySink`
-- **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
-- **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
-- **Retrieval**: BM25/FTS first, optional semantic + RRF fusion; no silent cross-repo fan-out
-
-Documentation index: [`docs/README.md`](docs/README.md). Start-to-finish operator validation: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
-
-## Run MCP server
-
-```bash
-npm start
-# or
-node dist/adapters/mcp/server.js
-```
-
-Communicates over stdio (JSON-RPC). Do not run interactively in a terminal without an MCP client.
-
-## Historical note
-
-Early remake research lived outside this package. A non-normative research copy is archived at [`docs/Archive/architecture-start-point-research.md`](docs/Archive/architecture-start-point-research.md). StarGate-SDD is independent; there are no runtime imports from that research tree.
+# StarGate-SDD v1
+
+Standalone per-repository indexing and token-first hybrid retrieval for AI coding agents.
+
+StarGate-SDD stores indexes at `<repo>/.StarGate-SDD/index.sqlite` (one DB per repo, no global collections) and exposes a lean MCP stdio surface with seven tools. It does **not** depend on skills-graph at runtime.
+
+## Clean workspace
+
+Open this package alone (no skills-graph / multi-root clutter):
+
+- Open [`StarGate-SDD.code-workspace`](./StarGate-SDD.code-workspace), or open the package folder by itself.
+- Session handoff: [`docs/CONTINUITY.md`](./docs/CONTINUITY.md)
+
+## Requirements
+
+- Node.js 20+ (same `node` for install, `npx`, and your MCP client — `better-sqlite3` is native)
+- Optional: [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
+- Optional: messIA for `stargate_answer` generation (`MESSIA_BASE_URL`)
+
+## Quick start (operators)
+
+**VS Code first** — preferred path once the package is on npm (see [publish checklist](./docs/guides/publish-npm.md) — **first publish may still be pending**):
+
+```powershell
+# In the target repo (not a tool clone)
+npx -y stargate-sdd init --yes --client vscode
+npx -y stargate-sdd doctor
+```
+
+Or paste this into the target repo `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["-y", "stargate-sdd"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Reload MCP in VS Code (**Command Palette → Developer: Reload Window**, or restart the MCP server from the MCP panel). Open **only** the target repo. Then: discover → index (`resumeEmbeddings: false`) → search.
+
+Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
+
+Interactive onboarding (`stargate-sdd setup` for VS Code, Cursor, and Claude Code) is planned in [ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md) — not yet shipped; use `init` or hand-edit `mcp.json` today.
+
+Until the package is published, use a local pack (`npm pack` / `npm run pack:smoke`) or the source fallback below with `init --source`.
+
+### Cursor / Claude Code (secondary)
+
+```powershell
+npx -y stargate-sdd init --yes
+# optional user-profile Cursor config:
+# npx -y stargate-sdd init --yes --global
+```
+
+Project `.cursor/mcp.json` (Cursor) or Claude Desktop config uses the `mcpServers` key — see [MCP configuration](#mcp-configuration) below.
+
+## Setup (developers / contributors)
+
+Install the **tool** checkout once; keep it out of the MCP client workspace under test.
+
+```bash
+# Example tool location
+cd C:\Tools\StarGate-SDD
+npm ci
+npm run build
+npm test
+npm run pack:smoke
+```
+
+Register MCP from a built checkout:
+
+```powershell
+npx --yes stargate-sdd init --yes --client vscode --source C:\Tools\StarGate-SDD --target C:\Repos\MyRepo
+# or hand-edit mcp.json with node …/dist/adapters/mcp/server.js
+```
+
+Publisher steps: [`docs/guides/publish-npm.md`](./docs/guides/publish-npm.md). Distribution ADR: [ADR-0017](./docs/adr/0017-operator-distribution-npx-init.md).
+
+## MCP configuration
+
+One-time client registration. No `postinstall` mutates editor config.
+
+**Default (published / packed):** `npx -y stargate-sdd`
+
+### VS Code (primary)
+
+Project file: `<target>/.vscode/mcp.json` with **`servers`** key:
+
+```json
+{
+  "servers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["-y", "stargate-sdd"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Or: `npx -y stargate-sdd init --yes --client vscode`
+
+### Cursor / Claude Desktop (secondary)
+
+Uses **`mcpServers`** key — project `.cursor/mcp.json` or user `%USERPROFILE%\.cursor\mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["-y", "stargate-sdd"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Or: `npx -y stargate-sdd init --yes` (default client is Cursor until [ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md)).
+
+### Source fallback
+
+```json
+{
+  "servers": {
+    "stargate-sdd": {
+      "command": "node",
+      "args": ["C:/Tools/StarGate-SDD/dist/adapters/mcp/server.js"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+(Cursor/Claude: same block under `mcpServers` instead of `servers`.)
+
+Development without build:
+
+```json
+{
+  "servers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["tsx", "C:/Tools/StarGate-SDD/src/adapters/mcp/server.ts"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Optional later: `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`, `STARGATE_CODE_PROFILE=alora`.
+
+## MCP tools
+
+| Tool | Purpose |
+|------|---------|
+| `stargate_discover` | Find repos, indexes, inferred specialists |
+| `stargate_index` | Incremental/full index + resumable embeddings; deletes stale paths |
+| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; modes: lexical/semantic/hybrid) |
+| `stargate_grep` | Raw FTS file/line search (no query translation) |
+| `stargate_neighbors` | Code symbol graph neighbors |
+| `stargate_status` | Index coverage, embedding queue, provider health |
+| `stargate_answer` | Vertical retrieval + messIA synthesis (same `specialist`/`repo` contract as search) |
+
+## CLI
+
+```bash
+stargate-sdd                 # MCP stdio (default; same as `mcp`)
+stargate-sdd init --yes --client vscode   # project .vscode/mcp.json (preferred)
+stargate-sdd init --yes      # project .cursor/mcp.json (Cursor default until ADR-0018)
+stargate-sdd init --yes --global          # user-profile %USERPROFILE%\.cursor\mcp.json (+ backup)
+stargate-sdd init --yes --source <toolRoot>
+stargate-sdd doctor
+stargate-sdd discover | index | status
+```
+
+From a checkout: `npm start`, `npm run cli -- …`.
+
+## Architecture
+
+- **Domain ports**: `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), specialists/`RetrievalEngine` (StarGate), `QueryNormalizer`, `TelemetrySink`
+- **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
+- **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
+- **Retrieval**: BM25/FTS first, optional semantic + RRF fusion; no silent cross-repo fan-out
+
+Documentation index: [`docs/README.md`](docs/README.md). Start-to-finish operator validation: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
+
+## Historical note
+
+Early remake research lived outside this package. A non-normative research copy is archived at [`docs/Archive/architecture-start-point-research.md`](docs/Archive/architecture-start-point-research.md). StarGate-SDD is independent; there are no runtime imports from that research tree.

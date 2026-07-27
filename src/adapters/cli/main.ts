@@ -2,6 +2,8 @@
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { startMcpServer } from '../mcp/server.js';
+import { runDoctor } from './doctor.js';
+import { InitError, runInit } from './init.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -9,6 +11,27 @@ async function main(): Promise<void> {
   // Default / explicit: stdio MCP server (npx stargate-sdd → MCP for client mcp.json).
   if (!cmd || cmd === 'mcp') {
     await startMcpServer();
+    return;
+  }
+
+  if (cmd === 'init') {
+    try {
+      await runInit(rest);
+    } catch (e) {
+      if (e instanceof InitError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'doctor') {
+    const report = runDoctor();
+    process.exit(report.ok ? 0 : 1);
     return;
   }
 
@@ -32,8 +55,12 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|discover|index|status] [repoPath]
+      console.log(`Usage: stargate-sdd [mcp|init|doctor|discover|index|status] …
   mcp (default)  Start the stdio MCP server
+  init           Write MCP config (Cursor project .cursor/mcp.json by default)
+                   --yes  --force  --global  --client cursor|vscode
+                   --source <toolRoot>  --cwd|--target <dir>
+  doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
   index [path]   Index workspace or one repo
   status         Index / provider status`);

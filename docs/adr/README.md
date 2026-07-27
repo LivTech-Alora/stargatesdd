@@ -7,8 +7,12 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | ADR | Status | Summary |
 |-----|--------|---------|
 | [0015](./0015-alora-plus-code-manual-validation.md) | Pending | Validate the `alora-plus` code index with lexical retrieval and no database specialist. |
-| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (later phase; after 0015). |
-| [0017](./0017-operator-distribution-npx-init.md) | Pending | npm publish + `npx` MCP entry + opt-in `stargate-sdd init` (no silent `postinstall` config). |
+| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (**after** 0017 publish + 0018 setup). |
+| [0017](./0017-operator-distribution-npx-init.md) | Pending | npm/`npx`/`init` — Phases 1/3/4/5 done; **Phase 2 publish blocked**; **Phase 2b VS Code-first pivot** before CLOSEOUT. |
+| [0018](./0018-interactive-setup-multi-client-mcp.md) | Pending | VS Code-first `stargate-sdd setup` wizard + multi-client MCP registration (`init` = low-level writer). |
+| [0019](./0019-workspace-sync-auto-index-policy.md) | Pending | Post-install `workspace plan|sync|enable` + auto-index policy (depends on ADR-0016 roots). |
+
+**Recommended execution order:** 0017 (2b + publish) → 0018 (setup) → 0016 (roots) → 0019 (workspace/auto-index). ADR-0015 closeout remains independent.
 
 ## Living ADR shape (pending)
 

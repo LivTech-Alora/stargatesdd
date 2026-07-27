@@ -9,6 +9,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Path | `C:\Repo\StarGate-SDD` |
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
+| Operator client priority | **VS Code first** — defaults, setup, docs, manual validation; Cursor and Claude Code secondary ([ADR-0017](./adr/0017-operator-distribution-npx-init.md), [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md)). |
 
 ## Forbidden
 
@@ -41,13 +42,15 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 Pending ADRs:
 
 - [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md) (closeout / review)
-- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**later phase**; do not start until scheduled)
-- [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phase 1 done: packable bins; next: publish → opt-in init)
+- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**after** 0017 + 0018; VS Code-first roots validation)
+- [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phases 1/3/4/5 + **2b docs done**; **Phase 2 publish blocked**; CLOSEOUT after publish + VS Code smoke)
+- [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`; VS Code-first onboarding)
+- [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (post-install; CLI `.code-workspace` fallback; depends on 0016)
 
 ## Live docs index
 
 - [`README.md`](./README.md) — docs layout and archive policy
-- [`guides/`](./guides/) — operator / config guides
+- [`guides/`](./guides/) — operator / config guides (incl. [`publish-npm.md`](./guides/publish-npm.md))
 - [`design/`](./design/) — living design notes
 - [`messia-api-contract.md`](./messia-api-contract.md) — messIA HTTP contract
 - Package overview: [`../README.md`](../README.md)
@@ -55,17 +58,17 @@ Pending ADRs:
 ## How to run
 
 ```bash
-# Tool checkout (keep separate from the Cursor workspace under test)
+# Tool checkout (keep separate from the MCP client workspace under test)
 cd C:\Tools\StarGate-SDD
 npm ci
 npm run build
 npm test
 npm start                    # MCP stdio (same as bare stargate-sdd / stargate-sdd-mcp)
-npm run cli -- discover      # ops CLI: discover | index | status
+npm run cli -- discover      # ops CLI: discover | index | status | init | doctor
 npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 ```
 
-Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md). Distribution DX: [ADR-0017](./adr/0017-operator-distribution-npx-init.md) (Phase 1 done; publish/`init` pending).
+Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code-first `init --client vscode` / `.vscode/mcp.json`; Cursor secondary; upcoming `setup` per ADR-0018). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./adr/0017-operator-distribution-npx-init.md).
 
 Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
 
@@ -85,8 +88,13 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 
 ## Backlog (next)
 
-- [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — npm publish + `npx` MCP entry + opt-in `init` (operator DX)
-- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**scheduled later**)
+Recommended ADR order: **0017** (2b + publish) → **0018** (setup) → **0016** (roots) → **0019** (workspace/auto-index).
+
+- [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — Phase 2b docs done; Phase 2 npm publish; CLOSEOUT
+- [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP
+- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units
+- [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy
+- ADR-0015 closeout (independent)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
@@ -103,6 +111,7 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 - **Token-first** — lean retrieval payloads; prefer ranked hits over dumps
 - **English-only** repo artifacts (code, docs, commits, messages)
 - **No MCP tool proliferation** — keep the seven-tool surface unless an ADR says otherwise
+- **VS Code first** — primary operator MCP client for defaults and validation
 
 ## Session transition (after a milestone / ADR)
 
@@ -115,20 +124,20 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0014 archived; ADR-0015 validation phases done (pending closeout); ADR-0016 drafted for a **later** multi-root/MCP-roots phase; single-root `alora-plus` remains the operator smoke path
-2. **Session objective** — Close ADR-0015 when ready; do **not** execute ADR-0016 unless the user schedules that later phase
+1. **Starting state** — ADR-0017 Phases 1/3/4/5 + **Phase 2b** done (VS Code-first README, zero-to-operator, publish-npm smoke steps). Phase 2 npm publish **blocked on auth**. ADR-0018/0019 **approved, pending implementation**. ADR-0016 parked until after 0017+0018. `init` default client remains Cursor until ADR-0018. `npm test` green.
+2. **Session objective** — **ADR-0017 Phase 2:** `npm login`, `npm publish --access public`, VS Code MCP smoke via `npx`; manual operator verify per publish-npm; then CLOSEOUT 0017. Next session after publish: **ADR-0018 Phase 1–2** (`setup` skeleton). Do not start 0016/0019 until scheduled.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0015 closeout; keep ADR-0016 parked
-   - **Open questions:** CLI retrieval parity; embeddings queue when disabled; ADR-0016 env bridge `STARGATE_EXTRA_ROOTS`
-   - **Nice-to-have:** Edge evidence JSON; alpha fusion; `search_global` (not part of 0016)
-4. **Exit criteria** — For 0015 close: archived + tests green. For 0016: unchanged until an execution session starts at Phase 1 only
+   - **Core:** npm auth + publish; manual VS Code smoke (pre/post publish); then ADR-0018 setup wizard
+   - **Open questions:** global init omit `STARGATE_WORKSPACE_ROOT` (0018 Phase 5); VS Code `code --add-mcp` vs profile fallback; transitional project env until ADR-0016
+   - **Nice-to-have:** ADR-0018 dry-run; Marketplace (deferred)
+4. **Exit criteria** — `npm view stargate-sdd` succeeds; VS Code MCP connects via `npx` without clone; ADR-0017 archived; ADR-0018 ready for Phase 1 execution
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. Resume pending ADR-0015; resume the database grill only if the user explicitly requests a new ADR.
+4. Resume pending ADR-0017 Phase 2 publish + VS Code smoke (primary); ADR-0015 closeout if user requests; ADR-0018 after 0017 publish.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

@@ -1,10 +1,10 @@
 # ADR-0017 — Operator distribution: npm package, npx MCP entry, opt-in init
 
 **Status:** Pending  
-**Date:** 2026-07-26  
+**Date:** 2026-07-26 (amended 2026-07-27)  
 **Depends on:** None for core delivery  
-**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR)  
-**Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
+**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope)  
+**Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md), [`../guides/publish-npm.md`](../guides/publish-npm.md)
 
 ## Objective
 
@@ -35,16 +35,19 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 
 ## Decision
 
-1. **Publish** StarGate-SDD as an npm package whose default bin runs the built stdio MCP server (no separate clone required for operators).
-2. **Document the standard client entry** as `npx -y stargate-sdd` in user or project `mcp.json` — one registration per machine or per project, same as other MCPs.
-3. **Bin shape (resolved in Phase 1):**
+1. **Golden rule — VS Code first (2026-07-27 amendment):** **VS Code** is the primary MCP client for defaults, operator docs, setup validation, and pre-publish smoke. **Cursor** and **Claude Code** are secondary compatibility targets. Before Phase 2 live publish, pivot operator docs and validation from Cursor-first to VS Code-first; interactive onboarding moves to [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`).
+2. **Publish** StarGate-SDD as an npm package whose default bin runs the built stdio MCP server (no separate clone required for operators).
+3. **Document the standard client entry** as `npx -y stargate-sdd` in user or project MCP config — one registration per machine or per project, same as other MCPs. VS Code project file: `.vscode/mcp.json` with `servers` key (implemented); Cursor: `.cursor/mcp.json` with `mcpServers`.
+4. **Bin shape (Phase 1; `init` Phase 3; `setup` deferred to ADR-0018):**
    - `stargate-sdd` (default / no args, or `mcp`) → stdio MCP server
    - `stargate-sdd-mcp` → same server (explicit alias)
-   - `stargate-sdd discover|index|status` → ops CLI
-4. **Add an opt-in CLI command** (working name: `stargate-sdd init`) that writes or merges a **project** `.cursor/mcp.json` pointing at the package entry, after explicit confirmation (or `--yes`). It must not silently rewrite `%USERPROFILE%\.cursor\mcp.json` unless the operator passes an explicit `--global` flag in a later phase.
-5. **Keep source install** as the developer/contributor path (`git` + `npm ci` + `npm run build`); operator guide leads with the published path once available, with source as fallback.
-6. **Separate concerns:** tool install location ≠ Cursor workspace under test. Guides teach that layout regardless of npm vs source.
-7. **Do not** add `postinstall` hooks that mutate Cursor/Claude config.
+   - `stargate-sdd discover|index|status|doctor` → ops CLI
+   - `stargate-sdd init` → low-level opt-in MCP JSON writer (not the primary onboarding path once ADR-0018 lands)
+5. **Add an opt-in CLI command** (`stargate-sdd init`) that writes or merges project MCP config after explicit confirmation (or `--yes`). Default entry is `npx -y stargate-sdd`; local checkouts use `--source <abs-path>` only. It must not silently rewrite user-profile config unless `--global`. **Amendment:** global registration must **not** set `STARGATE_WORKSPACE_ROOT` (align with ADR-0016/0018); current code still sets env on all writes — fix in ADR-0018 Phase 5 or a targeted 0017 patch before CLOSEOUT.
+6. **Keep source install** as the developer/contributor path; operator guide leads with published npm path once available, **VS Code-first**, with source as fallback.
+7. **Separate concerns:** tool install location ≠ workspace under test. Guides teach that layout regardless of npm vs source.
+8. **Do not** add `postinstall` hooks that mutate editor MCP config.
+9. **Setup wizard scope (ADR-0018, not this ADR):** `stargate-sdd setup` orchestrates multi-client registration; `init` remains the explicit file writer. Auto-index and `.code-workspace` sync belong to [ADR-0019](./0019-workspace-sync-auto-index-policy.md).
 
 ## Non-goals
 
@@ -53,16 +56,18 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 - Changing the seven MCP tools or search/grep contracts
 - Implementing MCP `roots/list` (owned by ADR-0016)
 - Removing the need for any client `mcp.json` entry (clients still own registration)
-- Auto-indexing on init (init configures the client; `stargate_index` remains explicit)
+- Auto-indexing on init/setup (owned by ADR-0019; init/setup configure MCP only)
+- Primary onboarding wizard in this ADR (use ADR-0018 `setup`)
 - skills-graph compatibility layers
 
 ## Phases
 
 - [x] Phase 1 — **Package entrypoints:** `bin` + `files` whitelist; default/`mcp`/`stargate-sdd-mcp` start stdio server; `npm run pack:smoke` installs the tarball and `tools/list`s seven tools; docs show source and `npx` `mcp.json` snippets.
-- [ ] Phase 2 — **Publish pipeline:** decide registry package name/access, versioning from `develop`/tags, and a short operator publish checklist (who publishes, how to verify). Verification: dry-run or private registry trial; README + zero-to-operator guide updated for the published path.
-- [ ] Phase 3 — **`stargate-sdd init` (project):** CLI writes `<cwd>/.cursor/mcp.json` with the standard `npx`/`bin` server block; refuse overwrite unless `--force`; English-only messages; tests for merge/write behavior. Verification: unit/integration tests + manual Cursor reload shows `stargate-sdd`.
-- [ ] Phase 4 — **Docs cutover:** zero-to-operator and package README lead with npm/`npx` + init; source checkout becomes “developers / contributors”; keep Alora lexical validation sections. Verification: guide walkthrough on a clean PC without opening the tool as the workspace.
-- [ ] Phase 5 — **Optional `--global` init:** explicit flag to merge into `%USERPROFILE%\.cursor\mcp.json` with backup/prompt; still no `postinstall`. Verification: documented safety behavior + tests for merge/backup.
+- [ ] Phase 2 — **Publish pipeline:** name **`stargate-sdd`** (unscoped, available on npmjs); public `publishConfig`; README + [`publish-npm.md`](../guides/publish-npm.md) checklist; `prepublishOnly` = build + test + pack:smoke; **dry-run / pack:smoke verified**. **Pre-publish gate:** VS Code-first doc pivot (amendment 2026-07-27) applied in README + zero-to-operator. Live `npm publish` **blocked** — no npm auth/token on this machine (`npm whoami` → ENEEDAUTH). Versioning: bump on `develop`/tags before publish.
+- [x] Phase 2b — **VS Code-first doc pivot (pre-closeout):** Operator guide and package README lead VS Code + `.vscode/mcp.json`; Cursor documented as secondary; note upcoming `setup` (ADR-0018). Verification: manual VS Code MCP connect via `npx` or `init --client vscode` without clone.
+- [x] Phase 3 — **`stargate-sdd init` (project):** CLI writes `<cwd>/.cursor/mcp.json` with the standard `npx`/`bin` server block; refuse overwrite unless `--force`; English-only messages; tests for merge/write behavior. Verification: unit/integration tests + manual Cursor reload shows `stargate-sdd`.
+- [x] Phase 4 — **Docs cutover:** zero-to-operator and package README lead with npm/`npx` + init; source checkout is “developers / contributors”; Alora lexical validation sections retained. Verification: guide no longer requires Absolute tool paths for routine operators.
+- [x] Phase 5 — **Optional `--global` init:** explicit `--global` merges into `%USERPROFILE%\.cursor\mcp.json` with timestamped `.bak` when the file already exists; refuse overwrite of `stargate-sdd` without `--force`; still no `postinstall`. Verification: unit tests for global path, backup, and force.
 
 ## Exit criteria
 
@@ -76,24 +81,26 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 
 ### Core pending
 
-- Exact npm package name (unscoped `stargate-sdd` vs scoped `@livtech/…`) and registry access.
-- Init default: always `npx -y` vs prefer globally installed bin when present.
+- **Live npm publish (Phase 2)** — blocked on registry login / publish token / first-publisher ownership of `stargate-sdd`. Prep + dry-run done; see [`../guides/publish-npm.md`](../guides/publish-npm.md).
+- **Global init env fix** — omit `STARGATE_WORKSPACE_ROOT` on `--global`; tracked in ADR-0018 Phase 5 (may patch `init` earlier).
 
 ### Open questions
 
-- Private vs public npm for the first release.
-- How `better-sqlite3` prebuilds behave under Cursor’s Node vs shell Node when launched via `npx` (document same-Node rule).
-- Interaction with ADR-0016: after roots land, should init omit `STARGATE_WORKSPACE_ROOT` by default?
+- Private vs public npm for the first release (checklist defaults to **public**; change only if product requires private).
+- How `better-sqlite3` prebuilds behave under VS Code / Cursor Node vs shell Node when launched via `npx` (document same-Node rule; `stargate-sdd doctor` reports ABI).
+- Project-scoped init: omit `STARGATE_WORKSPACE_ROOT` before ADR-0016 roots land, or keep transitional env until roots verified?
 
 ### Nice-to-have
 
-- Cursor Marketplace listing
-- `stargate-sdd doctor` (Node version, native module ABI, dist presence)
-- Homebrew / winget (out of scope unless demanded)
+- Cursor Marketplace listing — **deferred** (third-party approval); checklist owner = package maintainers; notes in [`../guides/publish-npm.md`](../guides/publish-npm.md)
+- [x] `stargate-sdd doctor` (Node version, native module load, dist presence, ABI hint)
+- Homebrew / winget — out of scope unless demanded
+- [x] VS Code project `.vscode/mcp.json` writer (`init --client vscode`; `servers` key; not combined with `--global`)
+- `stargate-sdd setup` interactive wizard — **ADR-0018** (primary onboarding after publish)
 
 ## Next-session prompt
 
-1. **Starting state:** Phase 1 done — packable bins + `pack:smoke` green; docs show source and `npx` snippets. Publish and `init` not started.
-2. **Session objective:** Execute Phase 2 — registry name/access decision, versioning/publish checklist, dry-run or private trial.
-3. **Core pending:** package name/access; init `npx` vs global bin. **Open questions:** private/public; Node ABI under `npx`; ADR-0016 env defaults. **Nice-to-have:** doctor, marketplace.
-4. **Exit criteria:** Agreed publish path documented; dry-run/private verify; guides mention how operators get the package after publish.
+1. **Starting state:** Phases 1, 3, 4, 5, **2b** done + doctor + VS Code `init --client vscode`. Phase 2 prep/dry-run done; **live `npm publish` blocked on auth**. ADR-0018/0019 approved (pending). `init` still defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes. No CLOSEOUT until Phase 2 complete.
+2. **Session objective:** **Phase 2** — `npm login`, `npm publish --access public`, verify `npm view stargate-sdd` + VS Code MCP smoke via `npx`; then CLOSEOUT. Do **not** start ADR-0016 unless scheduled; chain ADR-0018 setup after publish if user prioritizes onboarding.
+3. **Core pending:** npm auth + publish; global init env omit (0018 Phase 5 or patch). **Open questions:** transitional project env vs ADR-0016; Node ABI under client `npx`. **Nice-to-have:** Marketplace (deferred); full `setup` wizard (ADR-0018).
+4. **Exit criteria:** VS Code-first operator path documented; package on npm; `npx -y stargate-sdd doctor` OK; VS Code connects without clone; then Status Implemented + archive per phase-closure.

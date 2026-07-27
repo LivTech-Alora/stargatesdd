@@ -3,7 +3,8 @@
 **Status:** Pending  
 **Date:** 2026-07-26  
 **Depends on:** ADR-0001 (one DB per repo), ADR-0002 (vertical search), ADR-0003 (grep separate)  
-**Blocked by / after:** Prefer closing or parking [ADR-0015](./0015-alora-plus-code-manual-validation.md) before executing this workstream. Single-root `alora-plus` lexical validation remains the current manual path.
+**Blocked by / after:** Prefer closing or parking [ADR-0015](./0015-alora-plus-code-manual-validation.md) before executing this workstream. Single-root `alora-plus` lexical validation remains the current manual path.  
+**Related:** [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)
 
 ## Objective
 
@@ -102,20 +103,22 @@ Expected after this ADR:
 - Operator guide documents single-root and multi-root paths; seven MCP tools unchanged.
 - This ADR moves to `docs/Archive/adr/` on completion.
 
-## Pending
+## Pending decisions and gaps
 
-### Core
+### Core pending
 
 - Implement Phases 1–6 after ADR-0015 is closed or explicitly deferred.
-- Confirm Cursor/VS Code roots behavior in the operator’s real multi-root workspace (not only unit tests).
+- Confirm **VS Code first**, then Cursor, roots behavior in the operator’s real multi-root workspace (not only unit tests) — primary manual validation target per ADR-0017/0018 amendment.
 
 ### Open questions
 
 - Should `STARGATE_EXTRA_ROOTS` (env CSV/JSON) ship in Phase 1 as a bridge for clients without roots, or wait until a real non-roots client appears?
 - When roots change mid-session, should in-flight index jobs be cancelled or allowed to finish against the old set?
 - Exact URI decoding / Windows drive-letter normalization for `file://` roots.
+- VS Code vs Cursor: do both expose the same `roots/list` shape for sibling folders (docs without `.git`)? Record findings in Phase 6 validation.
+- How does [ADR-0019](./0019-workspace-sync-auto-index-policy.md) CLI `workspace plan` relate to roots once both land — document operator choice tree in Phase 5 docs.
 
-### Nice-to-have (out of this ADR unless absorbed as tiny)
+### Nice-to-have
 
 - CLI `search` / `grep` parity for operator scripts.
 - Suppress embedding-queue enqueue when embeddings are disabled (separate debt from ADR-0015).
@@ -130,7 +133,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 pending; index storage and vertical search already match the multi-product model; root resolution does not yet use MCP roots; ADR-0015 may still be pending closeout.
-2. **Session objective** — Do **not** start ADR-0016 until the user schedules this later phase; current operator path remains single-root `alora-plus` per the zero-to-operator guide.
-3. **Core pending** / **Open questions** / **Nice-to-have** — as in Pending above.
-4. **Exit criteria** — Unchanged until execution begins; first execution session should complete Phase 1 only unless the user authorizes more.
+1. **Starting state** — ADR-0016 pending; ADR-0018/0019 approved (pending). Root resolution does not yet use MCP roots. ADR-0015 may still be pending closeout.
+2. **Session objective** — Do **not** start ADR-0016 until the user schedules this workstream (after ADR-0017 publish + ADR-0018 setup per recommended order). First execution: Phase 1 only unless authorized more.
+3. **Core pending** / **Open questions** / **Nice-to-have** — as in Pending decisions and gaps above; VS Code-first multi-root smoke is the primary manual gate.
+4. **Exit criteria** — Unchanged until execution begins; Phase 1 contract tests green before Phase 2 MCP integration.
