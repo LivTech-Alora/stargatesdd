@@ -34,7 +34,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "tools/uninstall.ps1"
   ],
   "scripts": {
     "build": "tsc && node ./scripts/copy-queries.mjs",
