@@ -193,7 +193,7 @@ From a checkout: `npm start`, `npm run cli -- …`.
 
 ### Uninstall / clean slate (Windows)
 
-Shipped as [`tools/uninstall.ps1`](./tools/uninstall.ps1). Removes `.StarGate-SDD/`, the `stargate-sdd` MCP entry from project configs (`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json`), optional global Cursor profile, `STARGATE_*` env vars, and optional npx cache. Other MCP servers are preserved.
+Shipped as [`tools/uninstall.ps1`](./tools/uninstall.ps1). Removes `.StarGate-SDD/`, the `stargate-sdd` MCP entry from project configs (`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json`), optional global Cursor profile, `STARGATE_*` env vars, and optional npx cache. Other MCP servers are preserved. If you run it from the package `tools/` folder without `-TargetRepo`, it warns and prompts for the indexed repo path (use `-Force` to skip the prompt).
 
 ```powershell
 .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf

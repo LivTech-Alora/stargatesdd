@@ -66,6 +66,79 @@ function Write-Info([string]$Message) {
   Write-Host $Message
 }
 
+function Write-Warn([string]$Message) {
+  Write-Host $Message -ForegroundColor Yellow
+}
+
+function Test-IsStargateSddPackageRoot {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  $pkgJson = Join-Path $Path 'package.json'
+  if (Test-Path -LiteralPath $pkgJson) {
+    try {
+      $pkg = Get-Content -LiteralPath $pkgJson -Raw | ConvertFrom-Json
+      if ($pkg.name -eq 'stargate-sdd') { return $true }
+    }
+    catch {
+      # Ignore invalid package.json; fall through to CLI probe.
+    }
+  }
+
+  $cliMain = Join-Path $Path 'dist\adapters\cli\main.js'
+  return (Test-Path -LiteralPath $cliMain)
+}
+
+function Test-IsInStargateSddToolsFolder {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  $normalized = $Path.TrimEnd('\', '/')
+  if ((Split-Path -Leaf $normalized) -ne 'tools') { return $false }
+
+  $parent = Split-Path -Parent $normalized
+  return (Test-IsStargateSddPackageRoot -Path $parent)
+}
+
+function Resolve-ToolsFolderTargetRepo {
+  param(
+    [string]$DefaultTargetRepo,
+    [switch]$Force
+  )
+
+  $currentDir = (Get-Location).Path
+  if (-not (Test-IsInStargateSddToolsFolder -Path $currentDir)) {
+    return $DefaultTargetRepo
+  }
+
+  Write-Warn ''
+  Write-Warn 'WARNING: Target repo defaulted to the StarGate-SDD tools folder, which is likely wrong.'
+  Write-Warn "Current directory: $currentDir"
+  Write-Warn 'Pass the indexed repository root instead, for example:'
+  Write-Warn '  .\uninstall.ps1 -TargetRepo C:\Path\To\Your\Indexed\Repo'
+  Write-Warn ''
+
+  if ($Force) {
+    Write-Warn 'Proceeding with tools folder because -Force was specified.'
+    return $DefaultTargetRepo
+  }
+
+  if (-not [Environment]::UserInteractive) {
+    Write-Error 'Running from the StarGate-SDD tools folder without -TargetRepo. Re-run with -TargetRepo, or -Force to proceed anyway.'
+  }
+
+  try {
+    $entered = Read-Host 'You are in the StarGate-SDD tools folder. Enter target repo path (or press Enter to abort)'
+  }
+  catch {
+    Write-Error 'Running from the StarGate-SDD tools folder without -TargetRepo. Re-run with -TargetRepo, or -Force to proceed anyway.'
+  }
+  if ([string]::IsNullOrWhiteSpace($entered)) {
+    Write-Info 'Aborted; no changes made.'
+    exit 0
+  }
+
+  return $entered
+}
+
 function Add-Summary {
   param(
     [ValidateSet('Removed', 'Skipped', 'Failed')]
@@ -110,6 +183,9 @@ function finish(payload, code) {
 let raw;
 try {
   raw = fs.readFileSync(filePath, 'utf8');
+  if (raw.charCodeAt(0) === 0xfeff) {
+    raw = raw.slice(1);
+  }
 } catch (err) {
   finish({ status: 'read_error', message: String(err.message || err) }, 3);
 }
@@ -374,6 +450,10 @@ function Confirm-DestructiveRun {
 }
 
 # --- Main ---
+
+if (-not $PSBoundParameters.ContainsKey('TargetRepo')) {
+  $TargetRepo = Resolve-ToolsFolderTargetRepo -DefaultTargetRepo $TargetRepo -Force:$Force
+}
 
 try {
   $TargetRepo = (Resolve-Path -LiteralPath $TargetRepo).Path
