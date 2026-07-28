@@ -1,72 +1,73 @@
 {
-  "description": "Placeholder golden queries for lexical A/B. Fill query/expectedPath for the workspace under test.",
+  "description": "Golden queries for StarGate-SDD self-dogfood lexical A/B (ADR-0021).",
   "contract": {
     "mode": "lexical",
     "limit": 10,
-    "note": "Always pass mode lexical for Beta evidence. Pass repo when multi-repo."
+    "repo": "C:/Repo/StarGate-SDD",
+    "note": "Always pass mode lexical for Beta evidence."
   },
   "text": [
     {
       "goldenId": "T1",
-      "query": "_TODO: phrase from README / guide_",
-      "expectedPath": "",
-      "operatorNote": "Top hit should be that doc path"
+      "query": "token-first hybrid retrieval",
+      "expectedPath": "README.md",
+      "operatorNote": "Top hit should be package README tagline"
     },
     {
       "goldenId": "T2",
-      "query": "_TODO: ADR or design keyword_",
-      "expectedPath": "",
-      "operatorNote": "Design/docs hit"
+      "query": "Search telemetry reports lexical A/B",
+      "expectedPath": "docs/adr/0021-search-telemetry-reports.md",
+      "operatorNote": "ADR-0021 title or objective section"
     },
     {
       "goldenId": "T3",
-      "query": "_TODO: operator guide title fragment_",
-      "expectedPath": "",
-      "operatorNote": "Guide markdown"
+      "query": "zero-to-operator-test VS Code first",
+      "expectedPath": "docs/guides/zero-to-operator-test.md",
+      "operatorNote": "Operator walkthrough guide"
     },
     {
       "goldenId": "T4",
-      "query": "_TODO_",
-      "expectedPath": "",
-      "operatorNote": ""
+      "query": "manual lexical tests runLabel goldenId",
+      "expectedPath": "docs/guides/search-quality-manual-tests.md",
+      "operatorNote": "Search quality manual test harness guide"
     },
     {
       "goldenId": "T5",
-      "query": "_TODO_",
-      "expectedPath": "",
-      "operatorNote": ""
+      "query": "one SQLite DB per repo index.sqlite",
+      "expectedPath": "docs/CONTINUITY.md",
+      "operatorNote": "Continuity ADR summary table"
     }
   ],
   "code": [
     {
       "goldenId": "C1",
-      "query": "_TODO: type or symbol name_",
-      "expectedPath": "",
-      "operatorNote": "Definition / primary file near top"
+      "query": "SearchUseCase",
+      "expectedPath": "src/application/search.ts",
+      "operatorNote": "Primary vertical search use case definition"
     },
     {
       "goldenId": "C2",
-      "query": "_TODO: distinctive method or API string_",
-      "expectedPath": "",
-      "operatorNote": "Call-site or definition"
+      "query": "runReportSearch",
+      "expectedPath": "src/adapters/cli/report-search.ts",
+      "operatorNote": "CLI report search entrypoint"
     },
     {
       "goldenId": "C3",
-      "query": "_TODO: config key or env name_",
-      "expectedPath": "",
-      "operatorNote": "Config / composition hit"
+      "query": "buildRetrievalPayload",
+      "expectedPath": "src/infrastructure/telemetry/retrieval-payload.ts",
+      "operatorNote": "Telemetry enrichment helper for topHits"
     },
     {
       "goldenId": "C4",
-      "query": "_TODO_",
-      "expectedPath": "",
-      "operatorNote": ""
+      "query": "createStarGateContext",
+      "expectedPath": "src/infrastructure/composition.ts",
+      "operatorNote": "DI composition root for CLI and MCP"
     },
     {
       "goldenId": "C5",
-      "query": "_TODO_",
-      "expectedPath": "",
-      "operatorNote": ""
+      "query": "STARGATE_WORKSPACE_ROOT",
+      "expectedPath": "src/domain/config.ts",
+      "operatorNote": "Workspace root env override in loadConfig"
     }
   ]
 }

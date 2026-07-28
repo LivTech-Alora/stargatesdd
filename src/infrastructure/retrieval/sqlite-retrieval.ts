@@ -1,3 +1,5 @@
+import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
+import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import type { SearchHit } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
@@ -6,6 +8,16 @@ import { blobToVector, cosineSimilarity, resolveRepoPath } from '../utils.js';
 import { fuseRankings } from './fusion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
+
+/** @deprecated Prefer `applyTextLexicalRanking` from `text-lexical-ranking.ts`. */
+export function adjustTextLexicalScore(
+  path: string,
+  query: string,
+  score: number,
+  textExcludePrefixes: readonly string[] = [],
+): number {
+  return applyTextLexicalRanking(path, query, score, textExcludePrefixes);
+}
 
 export class SqliteRetrievalEngine {
   private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
@@ -179,20 +191,27 @@ export class SqliteRetrievalEngine {
     const root = resolveRepoPath(repo);
     try {
       const ftsQ = this.ftsQuery(query);
+      const fetchLimit = Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit);
       const rows = db
         .prepare(`
           SELECT path, snippet(text_fts, 1, '<b>', '</b>', '…', 32) as snippet, bm25(text_fts) as rank
           FROM text_fts WHERE text_fts MATCH ? ORDER BY rank LIMIT ?
         `)
-        .all(ftsQ, limit) as Array<{ path: string; snippet: string; rank: number }>;
-      return rows.map((r, i) => ({
+        .all(ftsQ, fetchLimit) as Array<{ path: string; snippet: string; rank: number }>;
+      const textExcludePrefixes = loadTextExcludePrefixes(repo);
+      const scored = rows.map((r) => ({
+        ...r,
+        score: adjustTextLexicalScore(r.path, query, Math.abs(r.rank), textExcludePrefixes),
+      }));
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, limit).map((r, i) => ({
         id: `text:${r.path}:${i}`,
         repoPath: root,
         specialist: 'text' as const,
         name: r.path.split('/').pop() ?? r.path,
         type: 'file',
         path: r.path,
-        score: Math.abs(r.rank),
+        score: r.score,
         snippet: r.snippet,
         matchedBy: 'text-fts',
       }));

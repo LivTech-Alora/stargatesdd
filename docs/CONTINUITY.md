@@ -19,7 +19,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0014)
+## Closed ADRs (0001–0014, 0022)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -39,6 +39,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0012](./Archive/adr/0012-alora-db-grill-doc-split.md) | Split Alora DB grill into live DB + other pendings; archive monolith |
 | [0013](./Archive/adr/0013-incremental-edges-alora-sql-search.md) | Dirty-path edge replace + artifact reconcile; Alora SQL call-sites; hybrid `semanticSkipped` / `embeddingsCoverage` + lean `rankChannel` |
 | [0014](./Archive/adr/0014-enricher-passes-and-inrepo-registry.md) | Pass-oriented Alora enrichment, typed relations, and in-repository enricher registry |
+| [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 
 Pending ADRs:
 
@@ -101,7 +102,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done ([`guides/search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md); disposable kit [`../tools/search-quality/`](../tools/search-quality/)).
+**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done; **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
 **Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B; **0017** CLOSEOUT on pack/source (publish DEFER). After Beta: **0018** → **0016** → **0020** → **0019**.
 
@@ -141,20 +142,32 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta = **search without LLM** (lexical text/code). [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done (`report search`, lean `topHits`/tags, kit under `tools/search-quality/`). ADR-0017 pack/source CLOSEOUT OK for Beta; npm publish DEFER. LLM/answer/embeddings still DEFER. ADR-0020 independent DEFER.
-2. **Session objective** — Fill goldens for target workspace; run before/after lexical A/B with MCP tags + `stargate-sdd report search`; use JSON export for ranking/index proposals. Harden Beta exit items 3–4. Do **not** start Phase 2 automation or LLM work unless scheduled.
+1. **Starting state** — Beta = **search without LLM**. ADR-0022 **closed** (per-repo `text-exclude.json` + `isTextExcludedPath()` in collect/purge/ranking; `doc-archive-policy.ts` removed). ADR-0021 Phase 0–1 done; lexical goldens 9/10 (T5 `CONTINUITY.md` miss pre-existing). `npm test` 97/97 green. Index `lexicalReady: true` for `C:\Repo\StarGate-SDD`.
+2. **Session objective** — Operator MCP validation (Beta exit 1–2 VS Code-first); ADR-0017 CLOSEOUT pack/source. Do **not** start ADR-0021 Phase 2 automation or LLM work unless scheduled.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Operator golden fill + A/B evidence via report export; ADR-0017 CLOSEOUT pack/source when ready
-   - **Open questions:** which lexical gaps hurt Beta most
-   - **Nice-to-have / DEFER:** ADR-0021 Phase 2–3; ADR-0018/0016/0020/0019; Ollama; QueryNormalizer; `stargate_answer`; Marketplace
-4. **Exit criteria** — Manual lexical A/B evidence captured; Beta checklist progressing without LLM
+   - **Core:** VS Code `init` + MCP smoke on clean target repo; multi-repo golden set on a second workspace; ADR-0017 CLOSEOUT
+   - **Resolved:** text archive exclusion via per-repo `.StarGate-SDD/text-exclude.json` (StarGate-SDD seeds `docs/Archive`); code search OK
+   - **Nice-to-have / DEFER:** `init`/`doctor` sample `text-exclude.json`; CLI `search` subcommand; ADR-0021 Phase 2–3; ADR-0018/0016/0020/0019; npm publish
+4. **Exit criteria** — Beta checklist items 1–2 operator-validated; item 3–4 evidence extended beyond self-dogfood if needed; ADR-0017 CLOSEOUT when pack/source smoke green
+
+### Beta checklist status (items 1–5)
+
+| # | Item | Status |
+|---|------|--------|
+| 1 | MCP install / config (VS Code first) | **Partial** — source checkout validated; VS Code `init` on external target repo not re-run this session |
+| 2 | Multi-repo workspace (`repo` explicit) | **Partial** — contract tested in unit tests; not operator-smoked multi-repo this session |
+| 3 | Text specialist lexical | **Evidence captured** — 90% top-5 golden hit rate (ADR-0022 index exclude + ranking); T5 `CONTINUITY.md` miss pre-existing |
+| 4 | Code specialist lexical | **Pass** — 100% top-5 on C1–C5 goldens |
+| 5 | CLI / MCP ops green | **Pass** — `npm ci && build && test`; `index`, `status`, `report search` green |
+
+**ADR-0017 CLOSEOUT:** Pack/source smoke (`npm run pack:smoke`) not re-run this session; CLOSEOUT **ready to attempt** — no blockers from this A/B work; npm publish remains DEFER.
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md) + north-star (Beta = search without LLM).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. **Run ADR-0021 Phase 1 tooling** — fill [`tools/search-quality/goldens.json`](../tools/search-quality/goldens.json); `stargate-sdd report search`; then Beta lexical exit items 1–5. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
+4. **Beta lexical exit items 1–5** — VS Code `init` + MCP smoke; multi-repo workspace; re-run [`tools/search-quality/run-goldens.mjs`](../tools/search-quality/run-goldens.mjs) if ranking/index changes. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

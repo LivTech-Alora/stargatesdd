@@ -18,6 +18,7 @@ Capture a repeatable **before** baseline and an **after** run (index/ranking cha
 | Workspace under test | `C:\Repos\MyWorkspace` or a single repo root | Telemetry DB lives here |
 | Telemetry DB | `<workspace>/.StarGate-SDD/telemetry.sqlite` | Workspace-scoped (ADR-0006) |
 | Per-repo index | `<repo>/.StarGate-SDD/index.sqlite` | Not the report source |
+| Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo cemetery paths; see [zero-to-operator-test](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
 | Disposable kit | `tools/search-quality/` | Goldens, checklist, local `runs/` dumps |
 
 Confirm MCP / CLI `STARGATE_WORKSPACE_ROOT` (or discovery cwd) matches the workspace you will query.
@@ -60,7 +61,7 @@ Example MCP args:
 
 1. **Index ready** — `stargate_status` shows `lexicalReady: true` for the target repo(s).
 2. **Optional snapshot** — copy `telemetry.sqlite` (and note a wall-clock time) as `telemetry.before.sqlite`.
-3. **Run golden set** — execute every query once with tags (`runLabel=before`); prefer filling [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.json).
+3. **Run golden set** — execute every query once with tags (`runLabel=before`); fill [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.json) and run via MCP `stargate_search`, or use `node tools/search-quality/run-goldens.mjs --run-label before`.
 4. **Apply change** — ranking, index, profile, or config under test; reindex if needed.
 5. **Run golden set again** — same queries, same `mode`/`limit`/`repo`, `runLabel=after`.
 6. **Export / compare** — use CLI report (below) or sqlite3. Prefer JSON for agent analysis.
@@ -92,21 +93,21 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 
 | ID | Query | Expected signal (operator note) | Notes |
 |----|-------|----------------------------------|-------|
-| T1 | `_TODO: phrase from README / guide_` | Top hit should be that doc path | Prefer unique phrases |
-| T2 | `_TODO: ADR or design keyword_` | Design/docs hit | |
-| T3 | `_TODO: operator guide title fragment_` | Guide markdown | |
-| T4 | `_TODO_` | | |
-| T5 | `_TODO_` | | |
+| T1 | `token-first hybrid retrieval` | Top hit should be `README.md` tagline | Package README |
+| T2 | `Search telemetry reports lexical A/B` | `docs/adr/0021-search-telemetry-reports.md` | ADR-0021 |
+| T3 | `zero-to-operator-test VS Code first` | `docs/guides/zero-to-operator-test.md` | Operator walkthrough |
+| T4 | `manual lexical tests runLabel goldenId` | `docs/guides/search-quality-manual-tests.md` | This guide |
+| T5 | `one SQLite DB per repo index.sqlite` | `docs/CONTINUITY.md` ADR table | Session handoff |
 
 ## Golden queries — code specialist
 
 | ID | Query | Expected signal (operator note) | Notes |
 |----|-------|----------------------------------|-------|
-| C1 | `_TODO: type or symbol name_` | Definition / primary file near top | |
-| C2 | `_TODO: distinctive method or API string_` | Call-site or definition | |
-| C3 | `_TODO: config key or env name_` | Config / composition hit | |
-| C4 | `_TODO_` | | |
-| C5 | `_TODO_` | | |
+| C1 | `SearchUseCase` | `src/application/search.ts` definition | Vertical search |
+| C2 | `runReportSearch` | `src/adapters/cli/report-search.ts` | CLI report |
+| C3 | `buildRetrievalPayload` | `src/infrastructure/telemetry/retrieval-payload.ts` | Telemetry enrich |
+| C4 | `createStarGateContext` | `src/infrastructure/composition.ts` | Composition root |
+| C5 | `STARGATE_WORKSPACE_ROOT` | `src/domain/config.ts` env override | Config |
 
 **Alora-plus example starters** (optional; replace when testing that repo): see lexical examples in [`zero-to-operator-test.md`](./zero-to-operator-test.md) and ADR-0015 notes (e.g. controller / SQL call-site terms). Always keep `"mode": "lexical"`.
 
@@ -168,6 +169,10 @@ Schema may include `queries`, `answers`, `provider_calls`. Search records into *
 | after | | | | |
 
 Per-query notes: ID → top 3 paths → pass/fail vs expected signal. Or use [`tools/search-quality/run-checklist.md`](../../tools/search-quality/run-checklist.md).
+
+## Ranking tunables
+
+Text specialist lexical re-ranking knobs (archive penalty, path-token boost, README boost, FTS fetch window) live in code, not `config.ts` or env vars — see [`src/domain/text-lexical-ranking.ts`](../../src/domain/text-lexical-ranking.ts). Change them intentionally with unit tests when re-running golden A/B campaigns.
 
 ## Out of scope for this guide
 

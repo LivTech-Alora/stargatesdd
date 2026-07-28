@@ -806,9 +806,28 @@ Per repository:
 
 <repo>/.StarGate-SDD/manifest.json
 
+<repo>/.StarGate-SDD/text-exclude.json   (optional — per-repo text path exclusions)
+
 ```
 
 
+
+### Per-repo text exclusions (ADR-0022)
+
+Optional operator file: `<repo>/.StarGate-SDD/text-exclude.json`
+
+```json
+{
+  "pathPrefixes": ["docs/Archive"]
+}
+```
+
+| Repo | Typical `pathPrefixes` |
+|------|------------------------|
+| StarGate-SDD | `["docs/Archive"]` — skip historical docs cemetery at index + ranking penalty |
+| alora-plus | omit file or `[]` — index all text paths unless you add repo-specific cemeteries |
+
+Semantics: repo-relative posix prefixes (case-insensitive). Missing or invalid file → no exclusions. Re-index purges stale excluded paths from `index.sqlite`. Ranking penalty multiplier stays in code (`text-lexical-ranking.ts`), not in this file.
 
 SQLite may also create `-wal` / `-shm` while the process is open.
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { IndexProgress } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import { activeSpecialists } from '../discovery/repo-discovery.js';
@@ -58,6 +59,7 @@ export class IndexOrchestrator {
     progress.filesTotal = walked.length;
     const existing = this.store.getFileStates(root);
 
+    const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
     const dirty = options.full
       ? walked
       : walked.filter((f) => existing.get(f.rel)?.contentHash !== f.hash);
@@ -66,9 +68,15 @@ export class IndexOrchestrator {
     // ADR-0008: drop index rows for files removed from disk
     const walkedSet = new Set(walked.map((f) => f.rel));
     const deletedPaths = [...existing.keys()].filter((p) => !walkedSet.has(p));
-    const pathsRemoved = deletedPaths.length
+    let pathsRemoved = deletedPaths.length
       ? this.store.removeByPaths(root, deletedPaths)
       : 0;
+    const excludedPaths = [...existing.keys()].filter((p) =>
+      isTextExcludedPath(p, textExcludePrefixes),
+    );
+    if (excludedPaths.length) {
+      pathsRemoved += this.store.removeByPaths(root, excludedPaths);
+    }
     progress.filesDeleted = deletedPaths.length;
     progress.pathsRemoved = pathsRemoved;
 

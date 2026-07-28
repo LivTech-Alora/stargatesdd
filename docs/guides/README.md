@@ -7,7 +7,9 @@ Guides for running and configuring StarGate-SDD.
 | Guide | Status |
 |-------|--------|
 | Zero-to-operator install + smoke (VS Code / npx / init first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
+| Per-repo text path exclusions (`text-exclude.json`, ADR-0022) | [`zero-to-operator-test.md#per-repo-text-exclusions-adr-0022`](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
 | Search quality manual lexical A/B (ADR-0021 Phase 0) | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) |
+| Alora-plus lexical golden starters (supplementary, not SoT) | [`alora-plus-lexical-query-reference.md`](./alora-plus-lexical-query-reference.md) |
 | npm publish checklist (ADR-0017 Phase 2) | [`publish-npm.md`](./publish-npm.md) |
 | Package README | See [`../../README.md`](../../README.md) |
 | Code enrichers | [`code-enrichers.md`](./code-enrichers.md) |

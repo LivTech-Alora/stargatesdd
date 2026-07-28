@@ -16,7 +16,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0020](./0020-durable-index-jobs-resume-on-boot.md) | Pending | Durable index job + **lexical** resume-on-boot (DEFER vs beta; embedding drain DEFER further / non-blocking). |
 | [0021](./0021-search-telemetry-reports.md) | Pending | Search telemetry enrich + CLI `report search` — **NOW Phase 0–1** for lexical Beta A/B; Phase 2+ / LLM eval DEFER. |
 
-**Recommended execution order:** **Beta NOW** includes [0021](./0021-search-telemetry-reports.md) Phase 0–1 (manual lexical A/B evidence). After Beta (or when they unblock MCP install): 0018 (setup) → 0016 (roots) → **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). ADR-0017 CLOSEOUT (pack/source OK for Beta; publish DEFER) and ADR-0015 closeout remain independent.
+**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–2), [0021](./0021-search-telemetry-reports.md) Phase 0–1 evidence, ADR-0017 CLOSEOUT. After Beta (or when they unblock MCP install): 0018 (setup) → 0016 (roots) → **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). ADR-0015 closeout remains independent. **Closed:** [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (per-repo `text-exclude.json`).
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 

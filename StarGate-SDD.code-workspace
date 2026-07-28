@@ -9,6 +9,9 @@
     },
     {
       "path": "../workspaces/ALORAPLUS-MVC5-Template-Claude-SG-1"
+    },
+    {
+      "path": "../alora-plus"
     }
   ],
   "settings": {
