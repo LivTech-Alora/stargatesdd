@@ -78,7 +78,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Beta exit checklist (NOW — search without LLM)
 
-1. MCP install / config (**VS Code first**)
+1. MCP install / config (**VS Code first**; Claude Code §4.0b human sign-off **PASS** 2026-07-28; Copilot §4.0 alternate)
 2. Multi-repo workspace setup (explicit `repo`; no silent cross-repo)
 3. Validate **text** specialist search — lexical / ranked hits; no LLM
 4. Validate **code** specialist search — lexical / ranked hits; no LLM
@@ -142,19 +142,19 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta = **search without LLM**. Harness supports `--goldens` and `--repo`. Self-dogfood goldens **10/10** (T5 accepts `docs/adr/` hits). alora-plus goldens **13/18** (`goldens-alora.json`); triage in [`tools/search-quality/runs/alora-triage-before.md`](../tools/search-quality/runs/alora-triage-before.md). `npm test` green; `npm run pack:smoke` pass (2026-07-28 revalidation).
-2. **Session objective** — Human operator UI sign-off: VS Code Copilot Agent (§4.0) or Claude Code phased checklist (§4.0b) on `C:\Temp\stargate-operator-test\repo-a`; optional alora ranking improvements (package noise); ADR-0015 closeout.
+1. **Starting state** — Beta lexical exit items **1–5 human-validated via Claude Code** (Phases 1–6, 2026-07-28; [`zero-to-operator-test.md` §4.0b](./guides/zero-to-operator-test.md)). Beta = **search without LLM**. Self-dogfood goldens **10/10**; alora-plus **13/18** (`goldens-alora.json`; triage in [`tools/search-quality/runs/alora-triage-before.md`](../tools/search-quality/runs/alora-triage-before.md)). `npm test` green; `npm run pack:smoke` pass (2026-07-28).
+2. **Session objective** — alora-plus ranking polish (13→15+ goldens); ADR-0015 closeout; ADR-0017 CLOSEOUT on pack/source (npm publish **DEFER**); `init --client claude-code` automation **DEFER** to ADR-0018.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Human operator smoke on `C:\Temp\stargate-operator-test\repo-a` — Copilot: 3-step §4.0 in [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md); Claude Code: phased §4.0b (`.mcp.json` + trust + new session)
-   - **Resolved:** `--goldens`/`--repo` harness flags; `goldens-alora.json`; T5 golden accepts ADR hits; pack:smoke consumer path; programmatic MCP smoke
-   - **Nice-to-have / DEFER:** `packages/` ranking penalty for alora; fix U1/A2/D3 golden expectedPaths; npm publish; ADR-0018/0016/0020/0019
-4. **Exit criteria** — Beta item 1 human UI sign-off recorded; alora goldens ≥15/18 or accepted misses documented; npm publish remains DEFER
+   - **Core:** `packages/` ranking penalty; fix U1/A2/D3 golden expectedPaths; ADR-0015 lexical evidence review + closeout
+   - **Resolved:** Claude Code operator sign-off (`.mcp.json` + trust + new session); programmatic + human MCP smoke; `--goldens`/`--repo` harness; pack:smoke consumer path
+   - **Nice-to-have / DEFER:** npm publish; ADR-0018 (`setup` wizard, `init --client claude-code`); ADR-0016/0020/0019; LLM/embeddings/answer paths
+4. **Exit criteria** — alora goldens ≥15/18 or accepted misses documented; ADR-0015 moved to Archive; ranking changes re-run goldens; npm publish remains DEFER
 
 ### Beta checklist status (items 1–5)
 
 | # | Item | Status |
 |---|------|--------|
-| 1 | MCP install / config (VS Code first) | **Pass (source path)** — programmatic smoke on `C:\Temp\stargate-operator-test\repo-a`. **Human UI pending** — Copilot §4.0 or Claude Code phased §4.0b in [`zero-to-operator-test.md`](./guides/zero-to-operator-test.md). |
+| 1 | MCP install / config (VS Code first) | **Pass** — programmatic smoke + **Claude Code human sign-off PASS** (Phases 1–6, 2026-07-28; [§4.0b](./guides/zero-to-operator-test.md)). Enterprise path: Claude Code plugin + project `.mcp.json` (not Copilot). Evidence: repo-a single-repo (`discover`, `index`, text+code search); parent multi-repo (`repo_required`, isolated repo-a/b); `grep` + `status`. Copilot §4.0 remains alternate. |
 | 2 | Multi-repo workspace (`repo` explicit) | **Pass (MCP smoke)** — 3 repos; `repo_required` without explicit `repo`. |
 | 3 | Text specialist lexical | **Pass (self-dogfood)** — 5/5 text goldens (T5 → `docs/adr/`). alora-plus has no text goldens (code-only profile). |
 | 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **13/18** (`goldens-alora.json`). |
@@ -167,7 +167,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md) + north-star (Beta = search without LLM).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. **Beta lexical exit items 1–5** — VS Code `init` + MCP smoke; multi-repo workspace; re-run [`tools/search-quality/run-goldens.mjs`](../tools/search-quality/run-goldens.mjs) if ranking/index changes. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
+4. **Beta lexical exit items 1–5** — human-validated via Claude Code (2026-07-28); re-run [`tools/search-quality/run-goldens.mjs`](../tools/search-quality/run-goldens.mjs) if ranking/index changes. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)
