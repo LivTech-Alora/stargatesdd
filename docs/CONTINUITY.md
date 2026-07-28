@@ -46,7 +46,7 @@ Pending ADRs:
 
 - [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**DEFER** vs Beta lexical exit unless blocks multi-repo; after 0017 + 0018; LLM/answer items DEFER further)
 - [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phases 1/3/4/5 + **2b docs done**; **Phase 2 publish blocked**; CLOSEOUT may use pack/source for Beta; publish DEFER)
-- [0018 – interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**Phase 1 done** 2026-07-28 — `mcp-clients.ts` / `setup.ts` contract; **Phase 2** — register `setup` in `main.ts`)
+- [0018 – interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**Phases 1–6 implemented** 2026-07-28 — `setup` wizard, VS Code global, multi-client, global env policy, docs; **manual VS Code smoke pending**)
 - [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
 - [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
 - [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
@@ -68,11 +68,11 @@ npm ci
 npm run build
 npm test
 npm start                    # MCP stdio (same as bare stargate-sdd / stargate-sdd-mcp)
-npm run cli -- discover      # ops CLI: discover | index | status | init | doctor
+npm run cli -- discover      # ops CLI: discover | index | status | init | setup | doctor
 npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 ```
 
-Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code-first `init --client vscode` / `.vscode/mcp.json`; Cursor secondary; upcoming `setup` per ADR-0018). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./adr/0017-operator-distribution-npx-init.md).
+Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code-first `setup` / `init --client vscode` / `.vscode/mcp.json`; Cursor secondary). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md).
 
 **Beta:** lexical search validation needs neither Ollama nor messIA. Optional later (DEFER): Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
 
@@ -108,11 +108,11 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 - [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–1 done** (telemetry enrich + `report search` + tags); Phase 2+ DEFER
 - [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — Phase 2b docs done; Phase 2 npm publish DEFER; CLOSEOUT pack/source OK for Beta
-- [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP (**DEFER** vs Beta lexical exit unless blocks install)
+- [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP (**implemented**; manual VS Code smoke pending)
 - [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**DEFER** vs Beta unless blocks multi-repo)
 - [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
 - [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
-- ADR-0018 Phases 3–6 (VS Code global, secondary clients, env cleanup) after Phase 2
+- ADR-0018 manual VS Code smoke + closeout commit after human sign-off
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
@@ -142,13 +142,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0018 **Phase 1 complete** (2026-07-28): `mcp-clients.ts` (per-client path/schema + detection), `setup.ts` (`SetupArgs`, flag parsing, `resolveSetupClients`); `init` reuses shared helpers. Unit tests `cli-mcp-clients.test.ts`, `cli-setup.test.ts`; `npm test` **118/118** green. No `setup` subcommand in `main.ts` yet.
-2. **Session objective** — ADR-0018 **Phase 2**: register `stargate-sdd setup` in `main.ts`; interactive wizard (client detect, project vs global, confirm); `--yes` / non-TTY behavior; delegate Cursor project path via shared merge.
+1. **Starting state** — ADR-0018 **Phases 1–6 implemented** (2026-07-28): `setup` wizard; VS Code global `code --add-mcp` + user-profile fallback; Cursor global + Claude Code project; global env omits `STARGATE_WORKSPACE_ROOT`; `doctor` mcp-config hint; docs/README cutover. `npm test` **142/142** green. Working tree **uncommitted** (Phase 2–6).
+2. **Session objective** — **Manual VS Code smoke** for ADR-0018 closeout; then commit.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** `runSetup` orchestration; wizard UX; wire Phase 2 exit tests
-   - **Open questions:** `--quick` default clients; wizard defaults when VS Code and Cursor both detected; transitional env omit (ADR-0016)
+   - **Core:** human VS Code project + global smoke (`setup --yes --quick` and `setup --yes --global --clients vscode`)
+   - **Open questions:** none blocking implementation
    - **Nice-to-have / DEFER:** dry-run; npm publish; ADR-0016/0019/0020; LLM/embeddings/answer paths
-4. **Exit criteria (Phase 2)** — `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT` (Phase 5)
+4. **Exit criteria** — operator confirms VS Code MCP registration without hand-editing JSON; commit + ADR closeout
 ### Beta checklist status (items 1–5)
 
 | # | Item | Status |
@@ -159,7 +159,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 | 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **18/18** (`goldens-alora.json`; triage [`alora-triage-after.md`](../tools/search-quality/runs/alora-triage-after.md)). |
 | 5 | CLI / MCP ops green | **Pass** — `npm test` green; CLI ops; MCP seven-tool smoke; **`npm run pack:smoke` pass** (tarball consumer path, 2026-07-28). |
 
-**ADR-0017 CLOSEOUT:** `npm run pack:smoke` **pass** — tarball lists all seven tools via `stargate-sdd-mcp`, default bin, and `mcp` subcommand. npm publish remains DEFER.
+**ADR-0017 CLOSEOUT:** `npm run pack:smoke` **pass** — tarball lists all seven tools via `stargate-sdd-mcp`, default bin, and `mcp` subcommand. npm publish remains DEFER. **`setup`/`init` auto-local:** when run from a built checkout, MCP config uses `node …/dist/adapters/mcp/server.js` (no npm 404); `--npx` forces published entry post-publish.
 
 ## First action for a new session
 

@@ -1,9 +1,22 @@
+import readline from 'node:readline';
 import path from 'node:path';
+import {
+  describeServerEntryMode,
+  isInitMcpClient,
+  mcpConfigPath,
+  runInit,
+  writeProjectMcpConfig,
+  type InitDeps,
+} from './init.js';
+import { hasCodeCliSync, userVscodeMcpPath } from './vscode-global.js';
 import {
   ALL_MCP_CLIENT_IDS,
   detectClients,
   isMcpClientId,
+  MCP_CLIENT_DESCRIPTORS,
+  projectMcpConfigPath,
   type DetectClientsDeps,
+  type InitMcpClientId,
   type McpClientId,
 } from './mcp-clients.js';
 
@@ -20,6 +33,8 @@ export type SetupArgs = {
   autoIndex: AutoIndexPolicy;
   target: string;
   source?: string;
+  local?: boolean;
+  npx?: boolean;
 };
 
 export class SetupError extends Error {
@@ -31,6 +46,13 @@ export class SetupError extends Error {
     this.name = 'SetupError';
   }
 }
+
+export type SetupDeps = InitDeps &
+  DetectClientsDeps & {
+    isTTY?: () => boolean;
+    ask?: (prompt: string) => Promise<string>;
+    runInitFn?: typeof runInit;
+  };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
 
@@ -54,7 +76,6 @@ function parseClientsFlag(value: string): SetupClientsMode {
 
 /**
  * Parse `stargate-sdd setup` flags from argv (everything after `setup`).
- * Interactive wizard wiring lands in Phase 2.
  */
 export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): SetupArgs {
   let yes = false;
@@ -65,6 +86,8 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let autoIndex: AutoIndexPolicy = 'ask';
   let target: string | undefined;
   let source: string | undefined;
+  let local = false;
+  let npx = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -119,10 +142,25 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
       source = value;
       continue;
     }
+    if (arg === '--local') {
+      local = true;
+      continue;
+    }
+    if (arg === '--npx') {
+      npx = true;
+      continue;
+    }
     if (arg.startsWith('-')) {
       throw new SetupError(`Unknown setup flag: ${arg}`);
     }
     throw new SetupError(`Unexpected argument: ${arg}`);
+  }
+
+  if (local && npx) {
+    throw new SetupError('Use either --local or --npx, not both.');
+  }
+  if (npx && source) {
+    throw new SetupError('Use either --source or --npx, not both.');
   }
 
   return {
@@ -134,6 +172,8 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     autoIndex,
     target: path.resolve(cwd, target ?? cwd),
     source: source ? path.resolve(cwd, source) : undefined,
+    local: local || undefined,
+    npx: npx || undefined,
   };
 }
 
@@ -152,4 +192,240 @@ export function resolveSetupClients(
   }
   const order = new Map(ALL_MCP_CLIENT_IDS.map((id, index) => [id, index]));
   return [...args.clients].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
+/** `--quick` default: VS Code only when detected, else first detected client. */
+export function quickDefaultClients(detected: McpClientId[]): McpClientId[] {
+  if (detected.includes('vscode')) {
+    return ['vscode'];
+  }
+  return detected.length > 0 ? [detected[0]!] : ['vscode'];
+}
+
+/** Interactive wizard default when VS Code and Cursor are both detected. */
+export function wizardDefaultClients(detected: McpClientId[]): McpClientId[] {
+  if (detected.includes('vscode') && detected.includes('cursor')) {
+    return ['vscode'];
+  }
+  return [...detected];
+}
+
+function sortClients(ids: McpClientId[]): McpClientId[] {
+  const order = new Map(ALL_MCP_CLIENT_IDS.map((id, index) => [id, index]));
+  return [...ids].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
+function parseClientSelection(raw: string, allowed: McpClientId[]): McpClientId[] {
+  const ids = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (ids.length === 0) {
+    throw new SetupError('Select at least one MCP client.');
+  }
+  const allowedSet = new Set(allowed);
+  for (const id of ids) {
+    if (!isMcpClientId(id)) {
+      throw new SetupError(`Unknown MCP client: ${id}. Use cursor, vscode, or claude-code.`);
+    }
+    if (!allowedSet.has(id)) {
+      throw new SetupError(`Client not available for this setup: ${id}.`);
+    }
+  }
+  return sortClients(ids as McpClientId[]);
+}
+
+function validateGlobalClient(client: McpClientId): void {
+  const descriptor = MCP_CLIENT_DESCRIPTORS[client];
+  if (!descriptor.supportsGlobal) {
+    throw new SetupError(
+      `Global registration is not supported for ${client}. Omit --global or choose a different client.`,
+    );
+  }
+}
+
+function describeWriteTarget(client: McpClientId, target: string, global: boolean, deps: InitDeps): string {
+  if (global) {
+    if (client === 'vscode') {
+      if (deps.hasCodeCli?.() ?? hasCodeCliSync(deps)) {
+        return 'vscode user profile (code --add-mcp)';
+      }
+      return userVscodeMcpPath(deps);
+    }
+    return mcpConfigPath(target, { global: true, client: 'cursor' }, deps);
+  }
+  return projectMcpConfigPath(target, client);
+}
+
+async function defaultAsk(prompt: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    throw new SetupError(
+      'Refusing to run setup without confirmation. Re-run with --yes (non-interactive) or use an interactive terminal.',
+    );
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await new Promise<string>((resolve) => {
+      rl.question(prompt, resolve);
+    });
+  } finally {
+    rl.close();
+  }
+}
+
+async function defaultConfirm(message: string): Promise<boolean> {
+  const answer = await defaultAsk(`${message} [y/N] `);
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+async function resolveInteractiveClients(
+  args: SetupArgs,
+  detected: McpClientId[],
+  deps: SetupDeps,
+): Promise<McpClientId[]> {
+  if (args.clients !== 'detected') {
+    return resolveSetupClients(args, deps);
+  }
+  if (args.quick) {
+    return quickDefaultClients(detected);
+  }
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+  if (!isTTY || args.yes) {
+    return detected;
+  }
+  const defaults = wizardDefaultClients(detected);
+  const ask = deps.ask ?? defaultAsk;
+  const answer = await ask(
+    `Detected MCP clients: ${detected.join(', ')}\nClients to configure [${defaults.join(',')}]: `,
+  );
+  return parseClientSelection(answer.trim() || defaults.join(','), detected);
+}
+
+async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promise<boolean> {
+  if (args.global) {
+    return true;
+  }
+  if (args.quick || args.yes) {
+    return false;
+  }
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+  if (!isTTY) {
+    return false;
+  }
+  const ask = deps.ask ?? defaultAsk;
+  const answer = await ask('Registration scope — [p]roject or [g]lobal? [p]: ');
+  const choice = answer.trim().toLowerCase();
+  if (!choice || choice.startsWith('p')) {
+    return false;
+  }
+  if (choice.startsWith('g')) {
+    return true;
+  }
+  throw new SetupError('Invalid scope. Enter p for project or g for global.');
+}
+
+function buildInitArgv(
+  client: InitMcpClientId,
+  args: SetupArgs,
+  global: boolean,
+): string[] {
+  const argv = ['--yes', '--client', client, '--target', args.target];
+  if (args.force) {
+    argv.push('--force');
+  }
+  if (global) {
+    argv.push('--global');
+  }
+  if (args.source) {
+    argv.push('--source', args.source);
+  }
+  if (args.local) {
+    argv.push('--local');
+  }
+  if (args.npx) {
+    argv.push('--npx');
+  }
+  return argv;
+}
+
+/**
+ * Interactive onboarding wizard — detects clients, confirms scope, delegates writes to `init`.
+ */
+export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
+  const log = deps.log ?? console.log;
+  const args = parseSetupArgs(argv);
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+
+  if (!args.yes && !isTTY) {
+    throw new SetupError(
+      'Refusing to run setup without confirmation. Re-run with --yes (non-interactive) or use an interactive terminal.',
+    );
+  }
+
+  const detected = resolveSetupClients({ clients: 'detected', target: args.target }, deps);
+  const selected = await resolveInteractiveClients(args, detected, deps);
+  const global = await resolveInteractiveScope(args, deps);
+
+  if (selected.length === 0) {
+    throw new SetupError('No MCP clients selected.');
+  }
+
+  for (const client of selected) {
+    if (global) {
+      validateGlobalClient(client);
+    }
+  }
+
+  const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
+  const scopeLabel = global ? 'user-profile (--global)' : 'project';
+  log('StarGate-SDD setup');
+  log(`  target: ${args.target}`);
+  log(`  scope: ${scopeLabel}`);
+  log(`  clients: ${selected.join(', ')}`);
+  log(`  entry: ${mode}`);
+  log(`  auto-index: ${args.autoIndex} (policy prompt deferred to ADR-0019)`);
+  log('  planned writes:');
+  for (const client of selected) {
+    log(`    - ${client}: ${describeWriteTarget(client, args.target, global, deps)}`);
+  }
+
+  if (!args.yes) {
+    const confirm = deps.confirm ?? defaultConfirm;
+    const ok = await confirm('Apply this setup?');
+    if (!ok) {
+      throw new SetupError('Aborted; MCP config was not modified.', 0);
+    }
+  }
+
+  const runInitFn = deps.runInitFn ?? runInit;
+  const written: string[] = [];
+
+  for (const client of selected) {
+    if (isInitMcpClient(client)) {
+      const initArgv = buildInitArgv(client, args, global);
+      const filePath = await runInitFn(initArgv, deps);
+      written.push(filePath);
+      continue;
+    }
+
+    if (global) {
+      validateGlobalClient(client);
+    }
+
+    const filePath = writeProjectMcpConfig(
+      {
+        client,
+        target: args.target,
+        source: args.source,
+        local: args.local,
+        npx: args.npx,
+        force: args.force,
+      },
+      deps,
+    );
+    log(`Wrote ${filePath}`);
+    written.push(filePath);
+  }
+
+  return written;
 }

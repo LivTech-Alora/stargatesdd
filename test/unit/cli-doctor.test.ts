@@ -19,17 +19,24 @@ afterEach(() => {
 });
 
 describe('runDoctor', () => {
-  it('passes when Node, dist, and better-sqlite3 are healthy', () => {
+  it('passes when Node, dist, better-sqlite3, and MCP config are healthy', () => {
     const root = makeTempDir();
     const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
     fs.mkdirSync(path.dirname(serverJs), { recursive: true });
     fs.writeFileSync(serverJs, '// stub\n', 'utf8');
+    fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.vscode', 'mcp.json'),
+      JSON.stringify({ servers: { 'stargate-sdd': { command: 'npx', args: ['-y', 'stargate-sdd'] } } }),
+      'utf8',
+    );
 
     const logs: string[] = [];
     const report = runDoctor({
       nodeVersion: '22.1.0',
       enginesNode: '>=20',
       packageRoot: root,
+      workspaceRoot: root,
       modulesVersion: '127',
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'better-sqlite3 loads in this Node process' }),
       log: (m) => logs.push(m),
@@ -74,5 +81,42 @@ describe('runDoctor', () => {
 
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.id === 'better-sqlite3')?.ok).toBe(false);
+  });
+
+  it('reports missing MCP config and passes when stargate-sdd is registered', () => {
+    const root = makeTempDir();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
+    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
+
+    const missing = runDoctor({
+      nodeVersion: '22.0.0',
+      enginesNode: '>=20',
+      packageRoot: root,
+      workspaceRoot: root,
+      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+      log: () => undefined,
+    });
+    expect(missing.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(false);
+    expect(missing.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/stargate-sdd setup/i);
+
+    const vscodeDir = path.join(root, '.vscode');
+    fs.mkdirSync(vscodeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(vscodeDir, 'mcp.json'),
+      JSON.stringify({ servers: { 'stargate-sdd': { command: 'npx', args: ['-y', 'stargate-sdd'] } } }),
+      'utf8',
+    );
+
+    const found = runDoctor({
+      nodeVersion: '22.0.0',
+      enginesNode: '>=20',
+      packageRoot: root,
+      workspaceRoot: root,
+      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+      log: () => undefined,
+    });
+    expect(found.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(true);
+    expect(found.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/project\/vscode/i);
   });
 });

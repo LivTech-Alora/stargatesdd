@@ -42,11 +42,13 @@ describe('MCP client descriptor table', () => {
     expect(projectMcpConfigPath(target, 'claude-code')).toBe(path.join(target, '.mcp.json'));
   });
 
-  it('resolves global cursor path and omits claude-code global', () => {
+  it('resolves global cursor and vscode paths', () => {
     const home = path.resolve('/home/op');
     expect(globalMcpConfigPath('cursor', home)).toBe(path.join(home, '.cursor', 'mcp.json'));
+    expect(globalMcpConfigPath('vscode', home, { platform: 'linux' })).toBe(
+      path.join(home, '.config', 'Code', 'User', 'mcp.json'),
+    );
     expect(globalMcpConfigPath('claude-code', home)).toBeNull();
-    expect(globalMcpConfigPath('vscode', home)).toBeNull();
   });
 });
 

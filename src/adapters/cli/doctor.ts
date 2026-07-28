@@ -3,6 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { MCP_SERVER_KEY, readMcpJson } from './init.js';
+import { projectMcpConfigPath, serversBagKey, type McpClientId } from './mcp-clients.js';
+import { userVscodeMcpPath } from './vscode-global.js';
 
 export type DoctorCheck = {
   id: string;
@@ -20,9 +23,12 @@ export type DoctorDeps = {
   enginesNode?: string;
   packageRoot?: string;
   modulesVersion?: string;
+  workspaceRoot?: string;
   existsSync?: (p: string) => boolean;
+  homedir?: () => string;
   tryLoadBetterSqlite3?: () => { ok: boolean; detail: string };
   log?: (message: string) => void;
+  readMcpJsonFn?: typeof readMcpJson;
 };
 
 const MIN_NODE_MAJOR = 20;
@@ -55,6 +61,64 @@ function defaultTryLoadBetterSqlite3(packageRoot: string): { ok: boolean; detail
   }
 }
 
+type McpRegistrationHit = {
+  scope: 'project' | 'global';
+  client: McpClientId;
+  path: string;
+};
+
+function findStargateMcpRegistrations(
+  workspaceRoot: string,
+  deps: DoctorDeps,
+): McpRegistrationHit[] {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const readMcpJsonFn = deps.readMcpJsonFn ?? readMcpJson;
+  const homedir = deps.homedir ?? os.homedir;
+  const hits: McpRegistrationHit[] = [];
+
+  const projectClients: McpClientId[] = ['vscode', 'cursor', 'claude-code'];
+  for (const client of projectClients) {
+    const filePath = projectMcpConfigPath(workspaceRoot, client);
+    if (!existsSync(filePath)) {
+      continue;
+    }
+    const doc = readMcpJsonFn(filePath, deps);
+    const key = serversBagKey(client);
+    const bag = doc?.[key];
+    if (
+      bag &&
+      typeof bag === 'object' &&
+      !Array.isArray(bag) &&
+      (bag as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined
+    ) {
+      hits.push({ scope: 'project', client, path: filePath });
+    }
+  }
+
+  const globalChecks: Array<{ client: McpClientId; path: string }> = [
+    { client: 'vscode', path: userVscodeMcpPath({ homedir }) },
+    { client: 'cursor', path: path.join(homedir(), '.cursor', 'mcp.json') },
+  ];
+  for (const check of globalChecks) {
+    if (!existsSync(check.path)) {
+      continue;
+    }
+    const doc = readMcpJsonFn(check.path, deps);
+    const key = serversBagKey(check.client);
+    const bag = doc?.[key];
+    if (
+      bag &&
+      typeof bag === 'object' &&
+      !Array.isArray(bag) &&
+      (bag as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined
+    ) {
+      hits.push({ scope: 'global', client: check.client, path: check.path });
+    }
+  }
+
+  return hits;
+}
+
 /**
  * Diagnose Node version, package layout, and native module ABI for operators.
  */
@@ -62,6 +126,7 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
   const log = deps.log ?? console.log;
   const nodeVersion = deps.nodeVersion ?? process.versions.node;
   const packageRoot = deps.packageRoot ?? packageRootFromHere();
+  const workspaceRoot = deps.workspaceRoot ?? process.cwd();
   const existsSync = deps.existsSync ?? fs.existsSync;
   const modulesVersion = deps.modulesVersion ?? process.versions.modules;
 
@@ -84,6 +149,8 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
   const distOk = existsSync(serverJs);
 
   const sqlite = (deps.tryLoadBetterSqlite3 ?? (() => defaultTryLoadBetterSqlite3(packageRoot)))();
+  const mcpHits = findStargateMcpRegistrations(workspaceRoot, deps);
+  const mcpOk = mcpHits.length > 0;
 
   const checks: DoctorCheck[] = [
     {
@@ -108,7 +175,14 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
     {
       id: 'abi',
       ok: true,
-      detail: `NODE_MODULE_VERSION=${modulesVersion} (use the same Node for npm install / npx and the Cursor MCP process)`,
+      detail: `NODE_MODULE_VERSION=${modulesVersion} (use the same Node for npm install / npx and the MCP client process)`,
+    },
+    {
+      id: 'mcp-config',
+      ok: mcpOk,
+      detail: mcpOk
+        ? `stargate-sdd registered: ${mcpHits.map((h) => `${h.scope}/${h.client}`).join(', ')}`
+        : `No stargate-sdd MCP registration found for ${workspaceRoot}. Run: stargate-sdd setup --yes --quick (or init --yes --client vscode)`,
     },
   ];
 

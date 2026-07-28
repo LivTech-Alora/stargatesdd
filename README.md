@@ -24,6 +24,13 @@ Open this package alone (no skills-graph / multi-root clutter):
 
 ```powershell
 # In the target repo (not a tool clone)
+npx -y stargate-sdd setup --yes --quick
+npx -y stargate-sdd doctor
+```
+
+Low-level alternative:
+
+```powershell
 npx -y stargate-sdd init --yes --client vscode
 npx -y stargate-sdd doctor
 ```
@@ -48,7 +55,7 @@ Reload MCP in VS Code (**Command Palette → Developer: Reload Window**, or rest
 
 Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
 
-Interactive onboarding (`stargate-sdd setup` for VS Code, Cursor, and Claude Code) is planned in [ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md) — not yet shipped; use `init` or hand-edit `mcp.json` today.
+`stargate-sdd setup` is the VS Code-first onboarding wizard ([ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level file writer.
 
 Until the package is published, use a local pack (`npm pack` / `npm run pack:smoke`) or the source fallback below with `init --source`.
 

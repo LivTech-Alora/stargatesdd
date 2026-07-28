@@ -14,7 +14,7 @@ Examples use PowerShell on Windows. Use forward slashes inside JSON.
 
 
 
-**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)). Interactive `stargate-sdd setup` is planned in [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md) — use `init` or hand-edit until then.
+**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
 
 
 
@@ -80,7 +80,63 @@ Clients do not auto-discover local stdio servers. Prefer **one** registration pa
 
 
 
-#### Opt-in init (recommended)
+#### Interactive setup (recommended)
+
+
+
+From the **target** repo (or pass `--target`):
+
+
+
+```powershell
+
+# Published package (after npm publish):
+
+npx -y stargate-sdd setup --yes --quick
+
+npx -y stargate-sdd doctor
+
+```
+
+**Unpublished / source checkout (dogfooding):** run `setup` from a built checkout — it auto-writes a **local** `node …/dist/adapters/mcp/server.js` entry when `dist/` exists (no npm 404). Equivalent explicit flags: `--local`, or `--source <StarGate-SDD root>`. Use `--npx` to force the published entry when testing post-publish.
+
+
+
+`setup --quick` detects MCP clients and defaults to **VS Code only** when both VS Code and Cursor are present. It writes project `.vscode/mcp.json` with the **`servers`** key, a local `node …/server.js` entry when running from a built checkout (otherwise `npx -y stargate-sdd` after publish), and `STARGATE_WORKSPACE_ROOT` set to the target.
+
+
+
+Non-interactive flags:
+
+
+
+```powershell
+
+# Project scope (default)
+
+npx -y stargate-sdd setup --yes --quick --clients vscode --target C:\Repos\MyRepo
+
+
+
+# Global user profile (omits STARGATE_WORKSPACE_ROOT; prefers code --add-mcp when CLI is on PATH)
+
+npx -y stargate-sdd setup --yes --global --clients vscode
+
+
+
+# Multiple clients (explicit opt-in)
+
+npx -y stargate-sdd setup --yes --clients vscode,cursor,claude-code
+
+```
+
+
+
+Global VS Code registration uses `code --add-mcp` when the VS Code CLI is on PATH; otherwise it merges `%APPDATA%\Code\User\mcp.json` (Windows) or the platform-equivalent user-profile path.
+
+
+
+#### Opt-in init (advanced)
 
 
 
@@ -352,7 +408,15 @@ Write project MCP config pointing at the built checkout:
 
 ```powershell
 
-npx --yes stargate-sdd init --yes --client vscode --source C:\Tools\StarGate-SDD --target C:\Repos\MyRepo
+# Auto-local when run from built checkout (preferred):
+
+node dist/adapters/cli/main.js setup --yes --quick --target C:\Repos\MyRepo
+
+
+
+# Explicit source path:
+
+node dist/adapters/cli/main.js init --yes --client vscode --source C:\Tools\StarGate-SDD --target C:\Repos\MyRepo
 
 ```
 
@@ -1166,7 +1230,7 @@ Expected without Ollama/messIA on the lexical path.
 
 - Distribution DX: [ADR-0017](../adr/0017-operator-distribution-npx-init.md)
 
-- Interactive setup (planned): [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md)
+- Interactive setup: [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
 
 - Later: MCP roots / multi-folder units — [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md)
 

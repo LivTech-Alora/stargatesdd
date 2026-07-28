@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { hasCodeCliSync, userVscodeMcpPath, type VscodeGlobalDeps } from './vscode-global.js';
 
 /** MCP clients supported by `init` / `setup` (ADR-0018). */
 export type McpClientId = 'cursor' | 'vscode' | 'claude-code';
@@ -32,6 +33,7 @@ export const MCP_CLIENT_DESCRIPTORS: Record<McpClientId, McpClientDescriptor> = 
     serversBagKey: 'servers',
     projectRelativePath: path.join('.vscode', 'mcp.json'),
     supportsGlobal: true,
+    globalRelativePath: path.join('Code', 'User', 'mcp.json'),
   },
   cursor: {
     id: 'cursor',
@@ -62,9 +64,19 @@ export function projectMcpConfigPath(target: string, client: McpClientId): strin
   return path.join(target, MCP_CLIENT_DESCRIPTORS[client].projectRelativePath);
 }
 
-export function globalMcpConfigPath(client: McpClientId, homedir: string): string | null {
+export function globalMcpConfigPath(
+  client: McpClientId,
+  homedir: string,
+  deps: VscodeGlobalDeps = {},
+): string | null {
   const descriptor = MCP_CLIENT_DESCRIPTORS[client];
-  if (!descriptor.supportsGlobal || !descriptor.globalRelativePath) {
+  if (!descriptor.supportsGlobal) {
+    return null;
+  }
+  if (client === 'vscode') {
+    return userVscodeMcpPath({ ...deps, homedir: () => homedir });
+  }
+  if (!descriptor.globalRelativePath) {
     return null;
   }
   return path.join(homedir, descriptor.globalRelativePath);
@@ -90,7 +102,7 @@ export function detectClients(target: string, deps: DetectClientsDeps = {}): Mcp
   const homedir = deps.homedir ?? os.homedir;
   const found = new Set<McpClientId>();
 
-  if (deps.hasCodeCli?.() || existsSync(path.join(target, '.vscode'))) {
+  if (deps.hasCodeCli?.() || hasCodeCliSync(deps) || existsSync(path.join(target, '.vscode'))) {
     found.add('vscode');
   }
   if (existsSync(path.join(target, '.cursor')) || existsSync(userCursorMcpPath(homedir()))) {

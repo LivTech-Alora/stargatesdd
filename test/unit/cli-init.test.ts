@@ -1,15 +1,18 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   InitError,
   backupMcpJson,
   buildServerEntry,
+  describeServerEntryMode,
   mergeMcpConfig,
   mcpConfigPath,
   normalizeWorkspaceRootEnv,
+  packageRootFromHere,
   parseInitArgs,
+  resolveLocalPackageRoot,
   runInit,
   userCursorMcpPath,
 } from '../../src/adapters/cli/init.js';
@@ -20,6 +23,11 @@ function makeTempDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-init-'));
   tempDirs.push(dir);
   return dir;
+}
+
+function expectedDefaultCommand(): 'node' | 'npx' {
+  const serverJs = path.join(packageRootFromHere(), 'dist', 'adapters', 'mcp', 'server.js');
+  return fs.existsSync(serverJs) ? 'node' : 'npx';
 }
 
 afterEach(() => {
@@ -38,6 +46,8 @@ describe('parseInitArgs', () => {
       client: 'cursor',
       target: cwd,
       source: undefined,
+      local: undefined,
+      npx: undefined,
     });
     const parsed = parseInitArgs(
       ['--yes', '--force', '--target', 'nested', '--source', '../tool'],
@@ -66,10 +76,46 @@ describe('parseInitArgs', () => {
     expect(parseInitArgs(['--client', 'vscode'], cwd).client).toBe('vscode');
   });
 
-  it('rejects --global with --client vscode', () => {
-    expect(() => parseInitArgs(['--global', '--client', 'vscode'], path.resolve('/tmp'))).toThrow(
-      /--global is only supported for the Cursor client/i,
+  it('parses --local and --npx', () => {
+    const cwd = path.resolve('/tmp/project');
+    expect(parseInitArgs(['--local'], cwd).local).toBe(true);
+    expect(parseInitArgs(['--npx'], cwd).npx).toBe(true);
+  });
+
+  it('rejects --local with --npx', () => {
+    expect(() => parseInitArgs(['--local', '--npx'], path.resolve('/tmp'))).toThrow(/not both/i);
+  });
+});
+
+describe('resolveLocalPackageRoot', () => {
+  it('returns package root when built server.js exists', () => {
+    const root = packageRootFromHere();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    if (!fs.existsSync(serverJs)) {
+      return;
+    }
+    expect(resolveLocalPackageRoot()).toBe(root);
+  });
+
+  it('returns undefined when server.js is missing', () => {
+    expect(resolveLocalPackageRoot({ existsSync: () => false })).toBeUndefined();
+  });
+});
+
+describe('describeServerEntryMode', () => {
+  it('describes npx when forced', () => {
+    expect(describeServerEntryMode(undefined, { npx: true }, { existsSync: () => true })).toBe(
+      'npx -y stargate-sdd',
     );
+  });
+
+  it('describes local when dist exists', () => {
+    const root = packageRootFromHere();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    if (!fs.existsSync(serverJs)) {
+      return;
+    }
+    expect(describeServerEntryMode(undefined, {}, {})).toBe('local (node …/server.js)');
   });
 });
 
@@ -86,7 +132,17 @@ describe('mcpConfigPath', () => {
     );
   });
 
-  it('uses user-profile .cursor/mcp.json for --global', () => {
+  it('uses user-profile VS Code mcp.json for --global vscode', () => {
+    const home = path.resolve('/home/op');
+    expect(
+      mcpConfigPath(path.resolve('/repos/app'), { global: true, client: 'vscode' }, {
+        homedir: () => home,
+        platform: 'linux',
+      }),
+    ).toBe(path.join(home, '.config', 'Code', 'User', 'mcp.json'));
+  });
+
+  it('uses user-profile .cursor/mcp.json for --global cursor', () => {
     const home = path.resolve('/home/op');
     expect(mcpConfigPath(path.resolve('/repos/app'), { global: true }, { homedir: () => home })).toBe(
       path.join(home, '.cursor', 'mcp.json'),
@@ -96,14 +152,40 @@ describe('mcpConfigPath', () => {
 });
 
 describe('buildServerEntry', () => {
-  it('defaults to npx -y stargate-sdd and sets STARGATE_WORKSPACE_ROOT to target', () => {
+  it('defaults to npx when no local dist is available', () => {
     const target = path.resolve('/repos/my-app');
-    const entry = buildServerEntry(target);
+    const entry = buildServerEntry(target, undefined, { existsSync: () => false }, { npx: true });
     expect(entry).toEqual({
       command: 'npx',
       args: ['-y', 'stargate-sdd'],
       env: { STARGATE_WORKSPACE_ROOT: normalizeWorkspaceRootEnv(target) },
     });
+  });
+
+  it('auto-uses local node entry when built dist exists at package root', () => {
+    const target = path.resolve('/repos/my-app');
+    const root = packageRootFromHere();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    if (!fs.existsSync(serverJs)) {
+      return;
+    }
+    const entry = buildServerEntry(target);
+    expect(entry.command).toBe('node');
+    expect(entry.args).toEqual([serverJs.replace(/\\/g, '/')]);
+    expect(entry.env?.STARGATE_WORKSPACE_ROOT).toBe(normalizeWorkspaceRootEnv(target));
+  });
+
+  it('omits STARGATE_WORKSPACE_ROOT for global entries', () => {
+    const target = path.resolve('/repos/my-app');
+    const entry = buildServerEntry(target, undefined, { existsSync: () => false }, {
+      global: true,
+      npx: true,
+    });
+    expect(entry).toEqual({
+      command: 'npx',
+      args: ['-y', 'stargate-sdd'],
+    });
+    expect(entry.env).toBeUndefined();
   });
 
   it('builds a node source entry when --source server.js exists', () => {
@@ -117,6 +199,12 @@ describe('buildServerEntry', () => {
     expect(entry.command).toBe('node');
     expect(entry.args).toEqual([serverJs.replace(/\\/g, '/')]);
     expect(entry.env.STARGATE_WORKSPACE_ROOT).toBe(normalizeWorkspaceRootEnv(target));
+  });
+
+  it('fails clearly when --local is set but dist is missing', () => {
+    expect(() =>
+      buildServerEntry(makeTempDir(), undefined, { existsSync: () => false }, { local: true }),
+    ).toThrow(/Local MCP server not found/i);
   });
 
   it('fails clearly when --source server.js is missing', () => {
@@ -198,11 +286,20 @@ describe('runInit (filesystem)', () => {
     const doc = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
       mcpServers: { 'stargate-sdd': { command: string; args: string[]; env: Record<string, string> } };
     };
-    expect(doc.mcpServers['stargate-sdd']).toEqual({
-      command: 'npx',
-      args: ['-y', 'stargate-sdd'],
-      env: { STARGATE_WORKSPACE_ROOT: normalizeWorkspaceRootEnv(target) },
-    });
+    const command = expectedDefaultCommand();
+    expect(doc.mcpServers['stargate-sdd'].command).toBe(command);
+    if (command === 'npx') {
+      expect(doc.mcpServers['stargate-sdd']).toEqual({
+        command: 'npx',
+        args: ['-y', 'stargate-sdd'],
+        env: { STARGATE_WORKSPACE_ROOT: normalizeWorkspaceRootEnv(target) },
+      });
+    } else {
+      expect(doc.mcpServers['stargate-sdd'].args[0]).toMatch(/server\.js$/);
+      expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(
+        normalizeWorkspaceRootEnv(target),
+      );
+    }
     expect(logs.some((l) => l.includes(filePath))).toBe(true);
   });
 
@@ -234,7 +331,7 @@ describe('runInit (filesystem)', () => {
       mcpServers: Record<string, { command: string }>;
     };
     expect(doc.mcpServers.other).toEqual({ command: 'echo' });
-    expect(doc.mcpServers['stargate-sdd'].command).toBe('npx');
+    expect(doc.mcpServers['stargate-sdd'].command).toBe(expectedDefaultCommand());
   });
 
   it('requires confirmation when --yes is omitted', async () => {
@@ -279,7 +376,7 @@ describe('runInit (filesystem)', () => {
     );
 
     const logs: string[] = [];
-    const filePath = await runInit(['--yes', '--global', '--force', '--target', target], {
+    const filePath = await runInit(['--yes', '--global', '--force', '--target', target, '--npx'], {
       homedir: () => home,
       now: () => new Date('2026-07-27T15:30:00.000Z'),
       log: (m) => logs.push(m),
@@ -291,9 +388,7 @@ describe('runInit (filesystem)', () => {
     };
     expect(doc.mcpServers.other).toEqual({ command: 'keep' });
     expect(doc.mcpServers['stargate-sdd'].command).toBe('npx');
-    expect(doc.mcpServers['stargate-sdd'].env?.STARGATE_WORKSPACE_ROOT).toBe(
-      normalizeWorkspaceRootEnv(target),
-    );
+    expect(doc.mcpServers['stargate-sdd'].env).toBeUndefined();
     expect(logs.some((l) => l.includes('.bak.2026-07-27T15-30-00-000Z'))).toBe(true);
     expect(fs.existsSync(`${globalPath}.bak.2026-07-27T15-30-00-000Z`)).toBe(true);
   });
@@ -326,7 +421,48 @@ describe('runInit (filesystem)', () => {
       servers: { 'stargate-sdd': { command: string } };
       mcpServers?: unknown;
     };
-    expect(doc.servers['stargate-sdd'].command).toBe('npx');
+    expect(doc.servers['stargate-sdd'].command).toBe(expectedDefaultCommand());
     expect(doc.mcpServers).toBeUndefined();
+  });
+
+  it('writes VS Code global config via file fallback when code CLI is missing', async () => {
+    const home = makeTempDir();
+    const target = makeTempDir();
+    const vscodeDir = path.join(home, 'AppData', 'Roaming', 'Code', 'User');
+    fs.mkdirSync(vscodeDir, { recursive: true });
+    const globalPath = path.join(vscodeDir, 'mcp.json');
+
+    const filePath = await runInit(
+      ['--yes', '--global', '--client', 'vscode', '--target', target, '--npx'],
+      {
+        homedir: () => home,
+        platform: 'win32',
+        env: { APPDATA: path.join(home, 'AppData', 'Roaming') },
+        execSync: () => {
+          throw new Error('missing');
+        },
+        log: () => undefined,
+      },
+    );
+
+    expect(filePath).toBe(globalPath);
+    const doc = JSON.parse(fs.readFileSync(globalPath, 'utf8')) as {
+      servers: { 'stargate-sdd': { command: string; env?: Record<string, string> } };
+    };
+    expect(doc.servers['stargate-sdd'].command).toBe('npx');
+    expect(doc.servers['stargate-sdd'].env).toBeUndefined();
+  });
+
+  it('uses code --add-mcp when VS Code CLI is available', async () => {
+    const target = makeTempDir();
+    const execFile = vi.fn((_cmd, _args, _opts, cb) => cb(null, '', ''));
+    const filePath = await runInit(['--yes', '--global', '--client', 'vscode', '--target', target], {
+      execSync: () => Buffer.from('1.99.0'),
+      execFile: execFile as never,
+      log: () => undefined,
+    });
+
+    expect(filePath).toBe('vscode:user-profile (code --add-mcp)');
+    expect(execFile).toHaveBeenCalled();
   });
 });

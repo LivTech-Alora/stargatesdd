@@ -72,11 +72,11 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 ## Phases
 
 - [x] Phase 1 — **Contract and shared merge:** Extract or reuse `init` merge helpers; define `SetupArgs`, client detection, and per-client path/schema table; unit tests for schema keys and refuse-without-force.
-- [ ] Phase 2 — **`setup` command skeleton:** Register in `main.ts`; interactive wizard (client detect, project vs global, confirm); delegate to `init` for Cursor project path; `--yes` / non-TTY behavior.
-- [ ] Phase 3 — **VS Code-first paths:** Project `.vscode/mcp.json`; global via `code --add-mcp` with documented fallback; manual smoke on VS Code as primary exit for this phase.
-- [ ] Phase 4 — **Secondary clients:** Cursor global (backup retained); Claude Code project `.mcp.json`; `--clients detected|all|list`; no `.claude/` writes.
-- [ ] Phase 5 — **Global env policy:** Global entries omit `STARGATE_WORKSPACE_ROOT`; project entries align with ADR-0016 bridge (omit when roots expected, or document transitional env); update `init` parity where shared.
-- [ ] Phase 6 — **Docs and operator guide:** VS Code-first quick start via `setup`; ADR-0017 guide sections updated to reference setup; `doctor` hints when MCP config missing.
+- [x] Phase 2 — **`setup` command skeleton:** Register in `main.ts`; interactive wizard (client detect, project vs global, confirm); delegate to `init` for Cursor project path; `--yes` / non-TTY behavior.
+- [x] Phase 3 — **VS Code-first paths:** Project `.vscode/mcp.json`; global via `code --add-mcp` with documented fallback; manual smoke on VS Code as primary exit for this phase.
+- [x] Phase 4 — **Secondary clients:** Cursor global (backup retained); Claude Code project `.mcp.json`; `--clients detected|all|list`; no `.claude/` writes.
+- [x] Phase 5 — **Global env policy:** Global entries omit `STARGATE_WORKSPACE_ROOT`; project entries align with ADR-0016 bridge (omit when roots expected, or document transitional env); update `init` parity where shared.
+- [x] Phase 6 — **Docs and operator guide:** VS Code-first quick start via `setup`; ADR-0017 guide sections updated to reference setup; `doctor` hints when MCP config missing.
 
 ## Exit criteria
 
@@ -90,14 +90,14 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ### Core pending
 
-- Phase 2–6 after Phase 1 contract (Phase 1 done 2026-07-28).
-- Confirm exact VS Code user-profile MCP file path and `code --add-mcp` flag shape on Windows (primary validation OS).
+- **Manual VS Code smoke** on a machine with `code` CLI — primary Phase 3 exit (programmatic tests green; human UI sign-off pending).
+- ADR closeout after manual smoke: mark ADR-0018 **Implemented** and archive when operator confirms.
 
 ### Open questions
 
-- Should `setup --quick` default `--clients` to `vscode` only or `detected`?
-- When both VS Code and Cursor are detected, does the wizard default checkboxes to VS Code only?
-- Transitional behavior: project `init`/`setup` env omit before ADR-0016 Phase 2 lands, or gate on feature flag?
+- ~~Should `setup --quick` default `--clients` to `vscode` only or `detected`?~~ **Resolved (Phase 2):** `vscode` only when detected, else first detected client.
+- ~~When both VS Code and Cursor are detected, does the wizard default checkboxes to VS Code only?~~ **Resolved (Phase 2):** yes — VS Code only.
+- Transitional behavior: project `init`/`setup` env omit before ADR-0016 Phase 2 lands, or gate on feature flag? **Resolved (Phase 5):** project writes **keep** `STARGATE_WORKSPACE_ROOT` until ADR-0016 roots land; global writes omit it.
 
 ### Nice-to-have
 
@@ -107,7 +107,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0018 Phase 1 done — `mcp-clients.ts` (per-client path/schema table + detection), `setup.ts` (`SetupArgs` + flag parsing + `resolveSetupClients`); `init` reuses shared `serversBagKey` / `projectMcpConfigPath`. Tests: `cli-mcp-clients.test.ts`, `cli-setup.test.ts` (118/118 green). No `setup` command in `main.ts` yet; `init` still defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes.
-2. **Session objective:** Phase 2 — register `stargate-sdd setup` in `main.ts`; interactive wizard (client detect, project vs global, confirm); delegate to `init` for Cursor project path; `--yes` / non-TTY behavior.
-3. **Core pending:** `runSetup` orchestration; wizard UX; VS Code project path via shared merge (Phase 3 adds global `code --add-mcp`). **Open questions:** `--quick` default clients (`vscode` vs `detected`); wizard checkbox defaults when both VS Code and Cursor detected; transitional env omit before ADR-0016. **Nice-to-have:** dry-run mode.
-4. **Exit criteria (Phase 2):** `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT` (Phase 5).
+1. **Starting state:** ADR-0018 **Phases 1–6 implemented** (2026-07-28): `setup` wizard; VS Code global via `code --add-mcp` + `%APPDATA%/Code/User/mcp.json` fallback; Cursor global + Claude Code project; global env omits `STARGATE_WORKSPACE_ROOT`; `doctor` mcp-config check; docs cutover. Tests: **142/142** green (`cli-vscode-global.test.ts`, updated init/setup/doctor tests). **Uncommitted** working tree includes Phase 2–6.
+2. **Session objective:** **Manual VS Code smoke** — run `stargate-sdd setup --yes --global --clients vscode` on a machine with `code` on PATH; confirm MCP panel shows `stargate-sdd` without hand-editing JSON. Then ADR-0018 closeout commit.
+3. **Core pending:** human VS Code global + project smoke; optional `code` CLI absent fallback smoke. **Nice-to-have / DEFER:** dry-run mode; npm publish; ADR-0016/0019/0020.
+4. **Exit criteria:** operator confirms VS Code registration without JSON edits; commit ADR-0018 implementation.

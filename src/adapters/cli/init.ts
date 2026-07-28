@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import {
   projectMcpConfigPath,
   serversBagKey,
@@ -9,6 +10,9 @@ import {
   type InitMcpClientId,
   type McpClientId,
 } from './mcp-clients.js';
+import { userVscodeMcpPath, runCodeAddMcp } from './vscode-global.js';
+
+export type { McpClientId };
 
 export const MCP_SERVER_KEY = 'stargate-sdd';
 export const RELATIVE_MCP_SERVER = path.join('dist', 'adapters', 'mcp', 'server.js');
@@ -22,12 +26,16 @@ export type InitArgs = {
   client: InitClient;
   target: string;
   source?: string;
+  /** Force local node entry from the running package checkout (dogfooding). */
+  local?: boolean;
+  /** Force published npx entry (skip auto-local when dist exists). */
+  npx?: boolean;
 };
 
 export type McpServerEntry = {
   command: string;
   args: string[];
-  env: Record<string, string>;
+  env?: Record<string, string>;
 };
 
 export type McpJson = {
@@ -56,6 +64,11 @@ export type InitDeps = {
   now?: () => Date;
   confirm?: (message: string) => Promise<boolean>;
   log?: (message: string) => void;
+  execFile?: typeof import('node:child_process').execFile;
+  execSync?: typeof import('node:child_process').execSync;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  hasCodeCli?: () => boolean;
 };
 
 /**
@@ -68,6 +81,8 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let client: InitClient = 'cursor';
   let target: string | undefined;
   let source: string | undefined;
+  let local = false;
+  let npx = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -110,6 +125,14 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       source = value;
       continue;
     }
+    if (arg === '--local') {
+      local = true;
+      continue;
+    }
+    if (arg === '--npx') {
+      npx = true;
+      continue;
+    }
     if (arg.startsWith('-')) {
       throw new InitError(`Unknown init flag: ${arg}`);
     }
@@ -117,9 +140,13 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   }
 
   if (global && client === 'vscode') {
-    throw new InitError(
-      '--global is only supported for the Cursor client. Omit --global or use --client cursor.',
-    );
+    // VS Code global is supported via code --add-mcp or user-profile fallback (ADR-0018 Phase 3).
+  }
+  if (local && npx) {
+    throw new InitError('Use either --local or --npx, not both.');
+  }
+  if (npx && source) {
+    throw new InitError('Use either --source or --npx, not both.');
   }
 
   return {
@@ -129,6 +156,8 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
     client,
     target: path.resolve(cwd, target ?? cwd),
     source: source ? path.resolve(cwd, source) : undefined,
+    local: local || undefined,
+    npx: npx || undefined,
   };
 }
 
@@ -136,19 +165,109 @@ export function normalizeWorkspaceRootEnv(target: string): string {
   return path.resolve(target).replace(/\\/g, '/');
 }
 
-export function buildServerEntry(target: string, source?: string, deps: InitDeps = {}): McpServerEntry {
-  const existsSync = deps.existsSync ?? fs.existsSync;
-  const env = { STARGATE_WORKSPACE_ROOT: normalizeWorkspaceRootEnv(target) };
+export type BuildServerEntryOptions = {
+  /** When true, omit STARGATE_WORKSPACE_ROOT (ADR-0018 Phase 5 global policy). */
+  global?: boolean;
+  /** Force local node entry from the running package checkout. */
+  local?: boolean;
+  /** Force published npx entry (skip auto-local when dist exists). */
+  npx?: boolean;
+};
 
-  if (!source) {
+/** Package root from this module (src/ or dist/ adapters/cli → ../../..). */
+export function packageRootFromHere(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return path.resolve(here, '../../..');
+}
+
+/**
+ * When the running CLI is a built stargate-sdd checkout, return its root for local MCP entry.
+ */
+export function resolveLocalPackageRoot(deps: InitDeps = {}): string | undefined {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const readFileSync = deps.readFileSync ?? fs.readFileSync;
+  const root = packageRootFromHere();
+  const serverJs = path.join(root, RELATIVE_MCP_SERVER);
+  if (!existsSync(serverJs)) {
+    return undefined;
+  }
+  const pkgJson = path.join(root, 'package.json');
+  if (!existsSync(pkgJson)) {
+    return undefined;
+  }
+  try {
+    const pkg = JSON.parse(readFileSync(pkgJson, 'utf8')) as { name?: string };
+    if (pkg.name === 'stargate-sdd') {
+      return root;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function resolveSourceRoot(
+  source: string | undefined,
+  opts: Pick<BuildServerEntryOptions, 'local' | 'npx'>,
+  deps: InitDeps,
+): string | undefined {
+  if (source) {
+    return source;
+  }
+  if (opts.npx) {
+    return undefined;
+  }
+  if (opts.local) {
+    const localRoot = resolveLocalPackageRoot(deps);
+    if (!localRoot) {
+      throw new InitError(
+        'Local MCP server not found. Run npm run build in the stargate-sdd checkout, or pass --source <toolRoot>.',
+      );
+    }
+    return localRoot;
+  }
+  return resolveLocalPackageRoot(deps);
+}
+
+export function describeServerEntryMode(
+  source: string | undefined,
+  opts: Pick<BuildServerEntryOptions, 'local' | 'npx'> = {},
+  deps: InitDeps = {},
+): string {
+  if (source) {
+    return 'source (node …/server.js)';
+  }
+  if (opts.npx) {
+    return 'npx -y stargate-sdd';
+  }
+  if (opts.local || resolveLocalPackageRoot(deps)) {
+    return 'local (node …/server.js)';
+  }
+  return 'npx -y stargate-sdd';
+}
+
+export function buildServerEntry(
+  target: string,
+  source?: string,
+  deps: InitDeps = {},
+  opts: BuildServerEntryOptions = {},
+): McpServerEntry {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const env: Record<string, string> = {};
+  if (!opts.global) {
+    env.STARGATE_WORKSPACE_ROOT = normalizeWorkspaceRootEnv(target);
+  }
+
+  const sourceRoot = resolveSourceRoot(source, opts, deps);
+  if (!sourceRoot) {
     return {
       command: 'npx',
       args: ['-y', 'stargate-sdd'],
-      env,
+      ...(Object.keys(env).length > 0 ? { env } : {}),
     };
   }
 
-  const serverJs = path.resolve(source, RELATIVE_MCP_SERVER);
+  const serverJs = path.resolve(sourceRoot, RELATIVE_MCP_SERVER);
   if (!existsSync(serverJs)) {
     throw new InitError(
       `Source MCP server not found: ${serverJs}. Build the package (npm run build) or pass a valid --source checkout root.`,
@@ -158,7 +277,7 @@ export function buildServerEntry(target: string, source?: string, deps: InitDeps
   return {
     command: 'node',
     args: [serverJs.replace(/\\/g, '/')],
-    env,
+    ...(Object.keys(env).length > 0 ? { env } : {}),
   };
 }
 
@@ -178,9 +297,7 @@ export function mcpConfigPath(
   const client = opts.client ?? 'cursor';
   if (opts.global) {
     if (client === 'vscode') {
-      throw new InitError(
-        '--global is only supported for the Cursor client. Omit --global or use --client cursor.',
-      );
+      return userVscodeMcpPath(deps);
     }
     return userCursorMcpPath(deps);
   }
@@ -265,7 +382,7 @@ export function backupMcpJson(filePath: string, deps: InitDeps = {}): string | n
   return backupPath;
 }
 
-async function defaultConfirm(message: string): Promise<boolean> {
+export async function confirmWrite(message: string): Promise<boolean> {
   if (!process.stdin.isTTY) {
     throw new InitError(
       'Refusing to write mcp.json without confirmation. Re-run with --yes (non-interactive) or confirm in a TTY.',
@@ -282,24 +399,125 @@ async function defaultConfirm(message: string): Promise<boolean> {
   }
 }
 
+/** Project-scope MCP write for any ADR-0018 client (`setup` delegation). */
+export function writeProjectMcpConfig(
+  opts: {
+    client: McpClientId;
+    target: string;
+    source?: string;
+    local?: boolean;
+    npx?: boolean;
+    force: boolean;
+  },
+  deps: InitDeps = {},
+): string {
+  const entry = buildServerEntry(opts.target, opts.source, deps, {
+    global: false,
+    local: opts.local,
+    npx: opts.npx,
+  });
+  const filePath = projectMcpConfigPath(opts.target, opts.client);
+  const existing = readMcpJson(filePath, deps);
+  const merged = mergeMcpConfig(existing, entry, opts.force, opts.client);
+  writeMcpJson(filePath, merged, deps);
+  return filePath;
+}
+
+export function isInitMcpClient(client: McpClientId): client is InitMcpClientId {
+  return client === 'cursor' || client === 'vscode';
+}
+
+/** VS Code user-profile registration via `code --add-mcp` with file fallback. */
+export async function writeVscodeGlobalMcpConfig(
+  opts: { entry: McpServerEntry; force: boolean; yes: boolean },
+  deps: InitDeps = {},
+): Promise<string> {
+  const log = deps.log ?? console.log;
+  const filePath = userVscodeMcpPath(deps);
+  const existing = readMcpJson(filePath, deps);
+  const servers = existing?.servers;
+  const hasExisting =
+    servers &&
+    typeof servers === 'object' &&
+    !Array.isArray(servers) &&
+    (servers as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined;
+
+  if (hasExisting && !opts.force) {
+    throw new InitError(
+      `MCP server "${MCP_SERVER_KEY}" already exists in VS Code user config. Re-run with --force to replace it.`,
+    );
+  }
+
+  const cliResult = await runCodeAddMcp(opts.entry, deps);
+  if (cliResult.ok) {
+    log(`Registered VS Code user-profile MCP via code --add-mcp (${MCP_SERVER_KEY})`);
+    return cliResult.label;
+  }
+
+  if (cliResult.detail.includes('not found on PATH')) {
+    log(`VS Code CLI (code) not found on PATH; writing ${filePath}`);
+  } else {
+    log(`code --add-mcp failed (${cliResult.detail}); falling back to ${filePath}`);
+  }
+
+  const merged = mergeMcpConfig(existing, opts.entry, opts.force, 'vscode');
+  if (existing) {
+    const backupPath = backupMcpJson(filePath, deps);
+    if (backupPath) {
+      log(`Backed up existing mcp.json to ${backupPath}`);
+    }
+  }
+  writeMcpJson(filePath, merged, deps);
+  log(`Wrote ${filePath}`);
+  return filePath;
+}
+
 export async function runInit(argv: string[], deps: InitDeps = {}): Promise<string> {
   const log = deps.log ?? console.log;
   const args = parseInitArgs(argv);
-  const entry = buildServerEntry(args.target, args.source, deps);
+  const entryOpts = { global: args.global, local: args.local, npx: args.npx };
+  const entry = buildServerEntry(args.target, args.source, deps, entryOpts);
   const filePath = mcpConfigPath(args.target, { global: args.global, client: args.client }, deps);
+  const mode = describeServerEntryMode(args.source, entryOpts, deps);
+
+  if (args.global && args.client === 'vscode') {
+    log(`Will write VS Code user-profile MCP config:`);
+    log(`  scope: user-profile (--global)`);
+    log(`  method: code --add-mcp (fallback: ${filePath})`);
+    log(`  entry: ${mode}`);
+    if (entry.env?.STARGATE_WORKSPACE_ROOT) {
+      log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
+    } else {
+      log(`  STARGATE_WORKSPACE_ROOT: omitted (global registration)`);
+    }
+
+    if (!args.yes) {
+      const confirm = deps.confirm ?? confirmWrite;
+      const ok = await confirm('Register StarGate in VS Code user profile?');
+      if (!ok) {
+        throw new InitError('Aborted; MCP config was not modified.', 0);
+      }
+    }
+
+    return writeVscodeGlobalMcpConfig({ entry, force: args.force, yes: args.yes }, deps);
+  }
+
   const existing = readMcpJson(filePath, deps);
   const merged = mergeMcpConfig(existing, entry, args.force, args.client);
 
-  const mode = args.source ? 'source (node …/server.js)' : 'npx -y stargate-sdd';
   const scope = args.global ? 'user-profile (--global)' : `project (${args.client})`;
   log(`Will write MCP config:`);
   log(`  scope: ${scope}`);
   log(`  file: ${filePath}`);
   log(`  entry: ${mode}`);
-  log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
+  if (entry.env?.STARGATE_WORKSPACE_ROOT) {
+    log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
+  } else if (args.global) {
+    log(`  STARGATE_WORKSPACE_ROOT: omitted (global registration)`);
+  }
 
   if (!args.yes) {
-    const confirm = deps.confirm ?? defaultConfirm;
+    const confirm = deps.confirm ?? confirmWrite;
     const ok = await confirm('Write this mcp.json?');
     if (!ok) {
       throw new InitError('Aborted; mcp.json was not modified.', 0);
