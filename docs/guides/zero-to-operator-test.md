@@ -172,6 +172,54 @@ Rules:
 
 
 
+#### VS Code MCP autostart + Agent tools (required for smoke)
+
+
+
+MCP servers **stop** when you reload or quit VS Code. That is normal. Autostart is a **user/workspace setting**, not something `init` writes into `mcp.json`.
+
+
+
+In VS Code **Settings (JSON)** (user or the target workspace `.vscode/settings.json`):
+
+
+
+```json
+
+{
+
+  "chat.agent.enabled": true,
+
+  "chat.mcp.access": "all",
+
+  "chat.mcp.autostart": "newAndOutdated"
+
+}
+
+```
+
+
+
+Notes (VS Code 1.103+):
+
+
+
+1. Setting id is `chat.mcp.autostart` (all lowercase) — use Settings search for **MCP auto** if unsure.
+
+2. `chat.mcp.access` is a string enum: `"none"` | `"registry"` | `"all"` (not a boolean). Use `"all"` for workspace MCP servers such as `stargate-sdd`.
+
+3. Default autostart is `newAndOutdated`. If set to `never`, you must **Start** manually after every reload (`MCP: List Servers` → `stargate-sdd` → **Start Server**).
+
+3. Autostart typically runs when you **submit a Copilot Chat request** (and when MCP config is new/updated), not as a silent always-on background process at window open.
+
+4. Workspace servers need a **Trust** confirm the first time (and after config changes). If you denied trust: **MCP: Reset Trust**, then Start again. Code-lens Start on `mcp.json` skips the trust dialog.
+
+5. Tools are used from **Copilot Chat → Agent mode**, not Ask/Edit. Open Chat → pick **Agent** → **Configure Tools** → enable the `stargate-sdd` group (`stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_status`, …).
+
+6. **Cursor Agent ≠ VS Code Copilot Agent.** Cursor reads `.cursor/mcp.json` (`mcpServers`). VS Code reads `.vscode/mcp.json` (`servers`). Paste smoke prompts only in the client that owns that config.
+
+
+
 ### 2.2 Cursor / Claude Code (secondary)
 
 
@@ -354,7 +402,7 @@ Publish maintainers: [`publish-npm.md`](./publish-npm.md).
 
 1. Open `C:\Repos\MyRepo` alone in **VS Code** (or your secondary client — not the StarGate tool folder).
 
-2. Confirm MCP `stargate-sdd` is connected (seven tools visible).
+2. Confirm MCP `stargate-sdd` is connected (seven tools visible). In VS Code: **MCP: List Servers** → Running; Chat → **Agent** → **Configure Tools** shows `stargate_*` enabled. See [VS Code MCP autostart + Agent tools](#vs-code-mcp-autostart--agent-tools-required-for-smoke).
 
 3. Call tools in order (arguments are JSON objects).
 

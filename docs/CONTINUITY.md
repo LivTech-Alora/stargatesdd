@@ -10,6 +10,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 | Operator client priority | **VS Code first** — defaults, setup, docs, manual validation; Cursor and Claude Code secondary ([ADR-0017](./adr/0017-operator-distribution-npx-init.md), [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md)). |
+| **Beta scope (NOW)** | **Search without LLM** — MCP install, multi-repo, text + code **lexical** search, CLI/MCP ops. Lexicographic / lexical quality improvements are in scope. Local LLM, embeddings work, and `stargate_answer` / messIA generation are **DEFER** until post-beta eval. |
 
 ## Forbidden
 
@@ -42,10 +43,11 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 Pending ADRs:
 
 - [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md) (closeout / review)
-- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**after** 0017 + 0018; VS Code-first roots validation)
+- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**DEFER** vs Beta lexical exit unless blocks multi-repo; after 0017 + 0018; LLM/answer items DEFER further)
 - [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phases 1/3/4/5 + **2b docs done**; **Phase 2 publish blocked**; CLOSEOUT after publish + VS Code smoke)
-- [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`; VS Code-first onboarding)
-- [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (post-install; CLI `.code-workspace` fallback; depends on 0016)
+- [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**DEFER** vs Beta lexical exit until after 0017 CLOSEOUT unless blocks MCP install)
+- [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
+- [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
 
 ## Live docs index
 
@@ -70,7 +72,17 @@ npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 
 Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code-first `init --client vscode` / `.vscode/mcp.json`; Cursor secondary; upcoming `setup` per ADR-0018). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./adr/0017-operator-distribution-npx-init.md).
 
-Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
+**Beta:** lexical search validation needs neither Ollama nor messIA. Optional later (DEFER): Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
+
+## Beta exit checklist (NOW — search without LLM)
+
+1. MCP install / config (**VS Code first**)
+2. Multi-repo workspace setup (explicit `repo`; no silent cross-repo)
+3. Validate **text** specialist search — lexical / ranked hits; no LLM
+4. Validate **code** specialist search — lexical / ranked hits; no LLM
+5. CLI / MCP ops green (`init`, `doctor`, `index`, `discover`, `status`)
+
+**DEFER (not beta exit):** local LLM (Ollama embeddings, QueryNormalizer / TranslateGemma); `stargate_answer` / messIA generation; embeddings hybrid / semantic polish; npm publish; ADR-0016/0018/0019/0020 unless they block items 1–5. Pending ADR LLM notes: [`adr/README.md`](./adr/README.md). See [`.agents/skills/north-star/SKILL.md`](../.agents/skills/north-star/SKILL.md).
 
 ## MCP tools + search/answer contract
 
@@ -82,23 +94,26 @@ Optional: Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `starga
 | `stargate_grep` | Raw FTS (no translation) |
 | `stargate_neighbors` | Code symbol graph neighbors |
 | `stargate_status` | Coverage, embedding queue, provider health |
-| `stargate_answer` | Vertical retrieval + messIA synthesis |
+| `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** for Beta — not an exit item) |
 
-**Search / answer contract:** require `query` + `specialist` (`code` \| `text`). Pass `repo` when multiple repos are present; otherwise expect `repo_required`. Optional `mode`: `lexical` \| `semantic` \| `hybrid`. Hybrid responses may include `semanticSkipped` and `embeddingsCoverage`; hits may include lean `rankChannel` (`lexical` \| `semantic` \| `fused`). Grep stays separate and does not normalize/translate.
+**Search contract (Beta):** require `query` + `specialist` (`code` \| `text`); prefer `mode: lexical`. Pass `repo` when multiple repos are present; otherwise expect `repo_required`. Grep stays separate and does not normalize/translate. Semantic/hybrid / answer / QueryNormalizer paths may exist in code — **DEFER** investment until post-Beta LLM eval.
 
 ## Backlog (next)
 
-Recommended ADR order: **0017** (2b + publish) → **0018** (setup) → **0016** (roots) → **0019** (workspace/auto-index).
+**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope.
+
+Recommended ADR order after Beta lexical exit (or when they unblock MCP install): **0017** (publish + CLOSEOUT) → **0018** (setup) → **0016** (roots) → **0020** (index job / resume, lexical-first) → **0019** (workspace/auto-index).
 
 - [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — Phase 2b docs done; Phase 2 npm publish; CLOSEOUT
-- [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP
-- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units
-- [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy
-- ADR-0015 closeout (independent)
+- [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP (**DEFER** vs Beta lexical exit unless blocks install)
+- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**DEFER** vs Beta unless blocks multi-repo)
+- [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
+- [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
+- ADR-0015 closeout (independent; lexical evidence already aligned)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
-- messIA embeddings provider (beyond Ollama default)
+- **DEFER LLM bucket:** messIA embeddings provider; Ollama / QueryNormalizer / TranslateGemma investment; `stargate_answer` validation/expansion; embedding-queue suppress-when-disabled; semantic/hybrid polish dependent on embeddings — eval later only if worth it
 - DB / UI / Docs specialists (beyond `code` + `text`)
 - html/css opt-in (registry present; enable via `code.languages`)
 - ADR-0013 parking: CLI `search`, alpha fusion, edge evidence JSON, known-callee expansion
@@ -124,20 +139,20 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0017 Phases 1/3/4/5 + **Phase 2b** done (VS Code-first README, zero-to-operator, publish-npm smoke steps). Phase 2 npm publish **blocked on auth**. ADR-0018/0019 **approved, pending implementation**. ADR-0016 parked until after 0017+0018. `init` default client remains Cursor until ADR-0018. `npm test` green.
-2. **Session objective** — **ADR-0017 Phase 2:** `npm login`, `npm publish --access public`, VS Code MCP smoke via `npx`; manual operator verify per publish-npm; then CLOSEOUT 0017. Next session after publish: **ADR-0018 Phase 1–2** (`setup` skeleton). Do not start 0016/0019 until scheduled.
+1. **Starting state** — Beta scope reduced to **search without LLM** (lexical text/code). North-star + CONTINUITY + pending ADR Architect lines updated. ADR-0017 Phases 1/3/4/5 + **Phase 2b** done; Phase 2 npm publish **blocked on auth**. Local VS Code smoke: MCP Running, 7 tools, `stargate_discover` OK. LLM/answer/embeddings investment is **DEFER**.
+2. **Session objective** — Harden Beta exit items 1–5: MCP install path + **lexical** text/code search validation (no Ollama/messIA required). Lexicographic / lexical ranking improvements in scope. Do **not** schedule LLM/answer/embeddings work.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** npm auth + publish; manual VS Code smoke (pre/post publish); then ADR-0018 setup wizard
-   - **Open questions:** global init omit `STARGATE_WORKSPACE_ROOT` (0018 Phase 5); VS Code `code --add-mcp` vs profile fallback; transitional project env until ADR-0016
-   - **Nice-to-have:** ADR-0018 dry-run; Marketplace (deferred)
-4. **Exit criteria** — `npm view stargate-sdd` succeeds; VS Code MCP connects via `npx` without clone; ADR-0017 archived; ADR-0018 ready for Phase 1 execution
+   - **Core:** Validate lexical `text` + `code` search on a clean multi-repo workspace; finish alora-plus lexical index if needed; ADR-0017 publish when auth unblocks (supports install exit)
+   - **Open questions:** Which lexical ranking/index gaps hurt operator Beta most; when multi-repo needs ADR-0016 vs explicit `repo` alone
+   - **Nice-to-have / DEFER:** ADR-0018/0016/0019/0020; Ollama; QueryNormalizer; `stargate_answer`; messIA embeddings; Marketplace
+4. **Exit criteria** — Beta checklist green without LLM: MCP configured (VS Code first), multi-repo with explicit `repo`, lexical text + code search validated, CLI/MCP ops green
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
-2. Skim this file + [`README.md`](../README.md).
+2. Skim this file + [`README.md`](../README.md) + north-star (Beta = search without LLM).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. Resume pending ADR-0017 Phase 2 publish + VS Code smoke (primary); ADR-0015 closeout if user requests; ADR-0018 after 0017 publish.
+4. Pursue Beta lexical exit items 1–5; treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

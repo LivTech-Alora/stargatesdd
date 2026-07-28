@@ -2,8 +2,9 @@
 
 **Status:** Pending  
 **Date:** 2026-07-27  
+**Architect:** DEFER vs Beta lexical-search exit (post-install; after 0016). Any embeddings / Ollama / answer work is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
 **Depends on:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (MCP roots as primary index-unit discovery at runtime)  
-**Related:** [ADR-0017](./0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (setup may persist auto-index default)  
+**Related:** [ADR-0017](./0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (setup may persist auto-index default), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (index job record, lock, resume-on-boot substrate for background work)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
 
 ## Objective
@@ -23,7 +24,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 - One SQLite index per folder remains (ADR-0001); vertical search unchanged.
 - Auto-index means **text** specialist at minimum for missing indexes (`missing-text` policy level); `code` / profiles remain explicit or future policy levels.
-- Background work uses **concurrency 1** to avoid overloading Ollama/embeddings on operator laptops.
+- Background work uses **concurrency 1** for operator laptops (lexical index load). Ollama/embeddings concurrency is irrelevant until post-Beta LLM eval (**DEFER**).
 
 ### Decision drivers
 
@@ -44,8 +45,8 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
    - Workspace: `<workspace-root-or-first-folder>/.stargate-sdd.json` (exact anchor documented in Phase 1; prefer workspace file directory when `.code-workspace` is passed)
    - Precedence: **workspace > user > off** (implicit default when no files)
 5. **Setup default (ADR-0018):** `--auto-index ask` — wizard prompts before enabling workspace or user policy; no silent default to `missing-text`.
-6. **Background indexing:** When policy triggers async work, run with **concurrency 1**; progress and errors observable via `stargate_status` (and CLI exit codes for synchronous `workspace sync`).
-7. **Non-goals here:** Changing MCP tool count; ranked multi-repo search; auto-rewriting client MCP config.
+6. **Background indexing:** When policy triggers async work, run with **concurrency 1** using the durable job / lock / resume model from [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md); progress and errors observable via `stargate_status` (and CLI exit codes for synchronous `workspace sync`). Prefer resume-on-boot over assuming the IDE process stays alive.
+7. **Non-goals here:** Changing MCP tool count; ranked multi-repo search; auto-rewriting client MCP config; defining the job state machine (ADR-0020).
 
 ## Non-goals
 
@@ -53,7 +54,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 - Silent full-workspace index on every folder open
 - Auto-install MCP entries (ADR-0018)
 - `search_global` or cross-repo ranked merge
-- Embedding provider changes
+- Embedding provider changes / Ollama / messIA / `stargate_answer` (**DEFER** — Beta = search without LLM)
 
 ## Phases
 
@@ -82,19 +83,20 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 ### Open questions
 
-- Should `workspace sync` run synchronously in CLI (blocking) vs spawn background worker with PID/file lock?
+- CLI `workspace sync`: default **blocking** for scripted ops; optional background only after ADR-0020 Phase 2+ (same lock/job record). Resolved direction: do not invent a parallel worker — reuse ADR-0020.
 - Where to store workspace policy when operator opens a single repo folder — repo root `.stargate-sdd.json` only?
 - Interaction with ADR-0018: does setup write workspace policy in the target repo or only user policy?
+- Does ADR-0020 resume-on-boot respect `ask` (require prior consent for that repo) vs only resume jobs the operator already started?
 
 ### Nice-to-have
 
 - `workspace plan --json` for scripting
-- Watch mode (debounced re-sync on folder save) — likely out of scope unless demanded
+- Watch mode (debounced re-sync on folder save) — coordinate with ADR-0020 Phase 4 opt-in FS watcher; do not duplicate watchers
 - Policy level `missing-text+code` behind explicit ADR
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0019 pending (approved intake). ADR-0016 not started. No `workspace` CLI subcommands. Auto-index policy not persisted.
-2. **Session objective:** Do **not** start until ADR-0016 Phase 1 contract exists (or user explicitly schedules parallel Phase 1 policy-only work). First execution session: ADR-0019 Phase 1 only unless authorized more.
-3. **Core pending:** Policy schema + precedence tests. **Open questions:** workspace policy anchor; sync blocking vs background. **Nice-to-have:** `--json` plan output.
+1. **Starting state:** ADR-0019 pending (approved intake). ADR-0016 not started. ADR-0020 defines job/lock/resume substrate (also pending). No `workspace` CLI subcommands. Auto-index policy not persisted.
+2. **Session objective:** Do **not** start until ADR-0016 Phase 1 contract exists (or user explicitly schedules parallel Phase 1 policy-only work). Prefer ADR-0020 Phase 1–2 before ADR-0019 background sync behavior. First execution session: ADR-0019 Phase 1 only unless authorized more.
+3. **Core pending:** Policy schema + precedence tests. **Open questions:** workspace policy anchor; `ask` vs 0020 resume-on-boot. **Nice-to-have:** `--json` plan output.
 4. **Exit criteria:** Phase 1 complete — config load/merge tested; no indexing side effects yet.

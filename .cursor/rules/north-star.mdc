@@ -1,0 +1,56 @@
+---
+description: Mandatory north-star governance — beta MCP focus, decision filter, KISS gate
+alwaysApply: true
+---
+
+# North Star (always on)
+
+**Read and apply** [`.agents/skills/north-star/SKILL.md`](.agents/skills/north-star/SKILL.md) at session start and before any non-trivial work. This rule enforces the gates; full rationale, anti-patterns, and drift checks live in the skill.
+
+## Mission (one line)
+
+Token-first local retrieval gate (lexical / hybrid-as-implemented). StarGate owns indexing, retrieval, and MCP orchestration; messIA owns LLM flow execution. **Beta = search without LLM** — local LLM / answer / embeddings are DEFER pending later eval.
+
+## Beta milestone — NOW only
+
+Ship operator beta: **MCP configured, multi-repo workspace, text + code lexical search validated — no LLM required.**
+
+| # | Exit item |
+|---|-----------|
+| 1 | MCP install / config (**VS Code first**) |
+| 2 | Multi-repo workspace setup (explicit `repo`; no silent cross-repo) |
+| 3 | Validate **text** specialist search (lexical; no LLM) |
+| 4 | Validate **code** specialist search (lexical; no LLM) |
+| 5 | CLI / MCP ops green (`init`, `doctor`, `index`, `discover`, `status`) |
+
+NOW search focus: lexicographic / lexical quality for items 3–4. **Defer** unless the user explicitly reprioritizes: local LLM (Ollama embeddings, QueryNormalizer/translate), `stargate_answer` / messIA generation, embeddings hybrid, cosmetic refactors, new MCP tools without ADR, skills-graph runtime, Archive as SoT, npm publish, ADR-0016/0018/0019 unless they directly block items 1–5.
+
+## Decision filter (mandatory)
+
+Before proposing or implementing work:
+
+> **Does this unblock beta MCP install + multi-repo text/code lexical search (no LLM)?**
+
+| Answer | Action |
+|--------|--------|
+| **Yes** | Smallest diff that satisfies the exit item |
+| **No, but user explicitly asked** | Proceed only if it does not delay beta; state trade-off |
+| **No** | **Defer** — name backlog bucket; do not expand scope |
+
+New ADRs: include `Architect: NOW | DEFER | REJECT — <reason tied to beta north star>`.
+
+## KISS gate
+
+1. Does this move MCP install or text/code lexical search validation forward (no LLM)?
+2. Smallest change that satisfies the same exit item?
+3. Extend existing seven MCP tools / CLI / contract instead of parallel paths?
+4. No new subsystem without closed ADR + explicit user approval.
+
+If blocked, **stop** — propose the minimal aligned alternative or defer.
+
+## Non-negotiable
+
+- Apply **stargate-north-star** before other project skills.
+- Wrong-repo work (flow execution, chat UI, second index stack) → messIA, not StarGate-SDD.
+- messIA mirror: **messia-north-star** at `D:/Compartida/MisRepos/MESSIA/.agents/skills/messia-north-star/SKILL.md`.
+- Repo artifacts English-only; user conversation may follow the user's language.

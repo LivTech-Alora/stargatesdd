@@ -3,7 +3,7 @@
 **Status:** Pending  
 **Date:** 2026-07-26 (amended 2026-07-27)  
 **Depends on:** None for core delivery  
-**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope)  
+**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (durable index jobs / resume-on-boot; backlog after CLOSEOUT — MCP stdio dies with the IDE)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md), [`../guides/publish-npm.md`](../guides/publish-npm.md)
 
 ## Objective

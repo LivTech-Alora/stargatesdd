@@ -2,6 +2,7 @@
 
 **Status:** Pending  
 **Date:** 2026-07-26  
+**Architect:** DEFER vs Beta lexical-search exit (schedule after 0017 + 0018 unless it blocks multi-repo lexical validation). LLM / embeddings / `stargate_answer` work in this ADR is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
 **Depends on:** ADR-0001 (one DB per repo), ADR-0002 (vertical search), ADR-0003 (grep separate)  
 **Blocked by / after:** Prefer closing or parking [ADR-0015](./0015-alora-plus-code-manual-validation.md) before executing this workstream. Single-root `alora-plus` lexical validation remains the current manual path.  
 **Related:** [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)
@@ -30,14 +31,14 @@ In that layout, folders are siblings of equal rank. A docs folder without `.git`
 
 The MCP specification defines **Roots**: clients expose filesystem boundaries; servers call `roots/list` (and may handle root-list change notifications). VS Code documents providing workspace root folder(s) to MCP servers. That protocol surface—not a third-party product—is the intended client contract.
 
-StarGate already has the right **storage** model for multi-product work: one `<unit>/.StarGate-SDD/index.sqlite` per unit, vertical `stargate_search` / `stargate_answer` (no silent cross-repo), and `stargate_grep` that may cover multiple indexed units. The gap is **root resolution and discovery**, not a new MCP tool.
+StarGate already has the right **storage** model for multi-product work: one `<unit>/.StarGate-SDD/index.sqlite` per unit, vertical `stargate_search` (no silent cross-repo), and `stargate_grep` that may cover multiple indexed units. (`stargate_answer` shares the same vertical `repo` contract when used later — **DEFER** for Beta; not an exit item.) The gap is **root resolution and discovery**, not a new MCP tool.
 
 ## Decision
 
 1. **Primary roots = MCP client roots** when the client advertises the roots capability. On session start (and on roots change), call `roots/list` and treat each `file://` root as an index-unit candidate.
 2. **Index unit = one workspace folder** (or explicit extra root). Persist at `<unit>/.StarGate-SDD/index.sqlite` whether or not `.git` exists.
-3. **Keep vertical search.** Multiple units ⇒ require explicit `repo` for `stargate_search` / `stargate_answer`, or return `repo_required`. Do not merge graphs or silently fan out ranked search.
-4. **Keep grep multi-unit.** `stargate_grep` may search all indexed units discovered from the active roots (or an explicit `repos` list). No QueryNormalizer on grep.
+3. **Keep vertical search.** Multiple units ⇒ require explicit `repo` for `stargate_search`, or return `repo_required`. Do not merge graphs or silently fan out ranked search. (`stargate_answer` same `repo` rule when that path is re-evaluated post Beta — **DEFER**.)
+4. **Keep grep multi-unit.** `stargate_grep` may search all indexed units discovered from the active roots (or an explicit `repos` list). No QueryNormalizer on grep (QueryNormalizer / local translate remains **DEFER** for Beta).
 5. **Always index `text` for every unit** in the default index path (non-binary text into `text_fts`) so grep has a full-text corpus. `code` (and profiles such as `alora`) remain additional specialists where inferred or requested.
 6. **Demote nested `.git` discovery** to a **secondary** heuristic used only when:
    - the operator opened a single parent directory that contains nested clones, and
@@ -54,7 +55,7 @@ StarGate already has the right **storage** model for multi-product work: one `<u
 - Merging multiple products into one graph/index (anti-pattern for Alora code vs database vs UI)
 - Implementing `search_global` in this ADR (remains backlog; grep multi-unit is enough for raw FTS)
 - `db` / UI / Docs specialists beyond existing `code` + `text`
-- Embeddings / Ollama / messIA changes
+- Embeddings / Ollama / messIA / `stargate_answer` changes (**DEFER** — Beta = search without LLM)
 - Auto-installing or rewriting the client MCP config
 - Changing the seven-tool surface
 - Making Git required for indexing
@@ -121,7 +122,7 @@ Expected after this ADR:
 ### Nice-to-have
 
 - CLI `search` / `grep` parity for operator scripts.
-- Suppress embedding-queue enqueue when embeddings are disabled (separate debt from ADR-0015).
+- Suppress embedding-queue enqueue when embeddings are disabled — **DEFER** (LLM/embeddings path; post Beta eval).
 - `search_global` explicit multi-repo ranked search (backlog; do not sneak in here).
 
 ## Related backlog (do not absorb)

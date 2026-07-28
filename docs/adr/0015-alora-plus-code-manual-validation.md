@@ -1,7 +1,8 @@
 # ADR-0015 — Alora-plus code manual validation
 
-**Status:** Pending
-**Date:** 2026-07-26
+**Status:** Pending  
+**Date:** 2026-07-26  
+**Architect:** NOW (closeout) for lexical validation evidence — aligns with Beta = search without LLM. All LLM / embeddings / answer items in gaps below are **DEFER** (post Beta; eval local LLM later only if worth it).
 
 ## Objective
 
@@ -87,7 +88,7 @@ ADR-0014 introduced pass-oriented Alora enrichment and focused fixtures. A real-
 ### Open questions
 
 - Whether CLI search/grep/neighbors parity deserves a separate backlog item.
-- Whether disabled embeddings should suppress queue creation rather than only queue processing.
+- Whether disabled embeddings should suppress queue creation rather than only queue processing. — **DEFER** (LLM/embeddings path; Beta = search without LLM; eval later only if worth it).
 
 ### Nice-to-have
 
