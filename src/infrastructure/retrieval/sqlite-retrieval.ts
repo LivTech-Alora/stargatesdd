@@ -1,3 +1,4 @@
+import { applyCodeLexicalRanking } from '../../domain/code-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import type { SearchHit } from '../../domain/types.js';
@@ -133,6 +134,11 @@ export class SqliteRetrievalEngine {
   lexicalSearch(repo: string, query: string, limit: number, specialist?: string): SearchHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
+    const isCode = specialist === 'code';
+    const fetchLimit = isCode
+      ? Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit)
+      : limit;
+    const textExcludePrefixes = isCode ? loadTextExcludePrefixes(repo) : [];
     try {
       const ftsQuery = this.ftsQuery(query);
       let sql = `
@@ -147,7 +153,7 @@ export class SqliteRetrievalEngine {
         params.push(specialist);
       }
       sql += ' ORDER BY rank LIMIT ?';
-      params.push(limit);
+      params.push(fetchLimit);
 
       const rows = db.prepare(sql).all(...params) as Array<{
         id: number;
@@ -165,14 +171,27 @@ export class SqliteRetrievalEngine {
 
       const byId = new Map<number, SearchHit>();
       for (const r of rows) {
-        byId.set(r.id, this.toHit(root, r, Math.abs(r.rank), 'lexical'));
+        let score = Math.abs(r.rank);
+        if (isCode) {
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+        }
+        byId.set(r.id, this.toHit(root, r, score, 'lexical'));
       }
       for (const r of exact) {
+        let score = 10;
+        if (isCode) {
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+        }
         const existing = byId.get(r.id);
-        if (existing) existing.score = Math.max(existing.score, 10);
-        else byId.set(r.id, this.toHit(root, r, 10, 'exact-name'));
+        if (existing) existing.score = Math.max(existing.score, score);
+        else byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
       }
-      return [...byId.values()];
+      const hits = [...byId.values()];
+      if (isCode) {
+        hits.sort((a, b) => b.score - a.score);
+        return hits.slice(0, limit);
+      }
+      return hits;
     } catch {
       return [];
     } finally {

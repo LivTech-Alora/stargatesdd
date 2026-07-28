@@ -2,7 +2,7 @@
 
 > **NOT SoT.** This guide is supplementary context for designing lexical goldens and manual A/B queries against `alora-plus`. Authoritative behavior lives in the `alora-plus` repo (code, `docs/`, and indexed artifacts). Workspace governance rules under `ALORAPLUS-MVC5-Template-Claude-SG-1/.claude/rules/` are **deprecated for architecture truth** — use them only to seed realistic query vocabulary and cross-layer themes.
 
-**Related:** [ADR-0015](../adr/0015-alora-plus-code-manual-validation.md) (code index validation) · [ADR-0021](../adr/0021-search-telemetry-reports.md) (lexical A/B telemetry) · [search-quality-manual-tests.md](./search-quality-manual-tests.md) · [`tools/search-quality/`](../../tools/search-quality/)
+**Related:** [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (code index validation) · [ADR-0021](../adr/0021-search-telemetry-reports.md) (lexical A/B telemetry) · [search-quality-manual-tests.md](./search-quality-manual-tests.md) · [`tools/search-quality/`](../../tools/search-quality/)
 
 ---
 
@@ -136,7 +136,7 @@ node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/sea
 stargate-sdd report search --format json --workspace C:\Repo\alora-plus --mode lexical --run-label before
 ```
 
-Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady: true` per [ADR-0015](../adr/0015-alora-plus-code-manual-validation.md). Optional per-repo text exclusions: [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (`text-exclude.json`).
+Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady: true` per [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md). Optional per-repo text exclusions: [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (`text-exclude.json`).
 
 ---
 
@@ -154,7 +154,7 @@ Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady
 
 ## See also
 
-- [ADR-0015 — Alora-plus code manual validation](../adr/0015-alora-plus-code-manual-validation.md)
+- [ADR-0015 — Alora-plus code manual validation](../Archive/adr/0015-alora-plus-code-manual-validation.md)
 - [ADR-0021 — Search telemetry reports](../adr/0021-search-telemetry-reports.md)
 - [Search quality manual tests](./search-quality-manual-tests.md)
 - [`tools/search-quality/README.md`](../../tools/search-quality/README.md)

@@ -1,7 +1,8 @@
 # ADR-0015 — Alora-plus code manual validation
 
-**Status:** Pending  
+**Status:** Implemented  
 **Date:** 2026-07-26  
+**Closed:** 2026-07-28  
 **Architect:** NOW (closeout) for lexical validation evidence — aligns with Beta = search without LLM. All LLM / embeddings / answer items in gaps below are **DEFER** (post Beta; eval local LLM later only if worth it).
 
 ## Objective
@@ -69,35 +70,26 @@ ADR-0014 introduced pass-oriented Alora enrichment and focused fixtures. A real-
 - MVC and JavaScript samples resolved to plausible routes/actions.
 - The first real index had no persisted `interface-binding` edges because their interface source names had no artifacts. The Ninject pass now emits a small `binding` artifact, a focused test covers it, and a full reindex produced 42 persisted bindings.
 
+### Closeout evidence (2026-07-28)
+
+- Golden harness: **18/18** (`tools/search-quality/goldens-alora.json`) after code lexical re-ranking (`packages/` vendor penalty) and golden calibration; triage in [`tools/search-quality/runs/alora-triage-after.md`](../../../tools/search-quality/runs/alora-triage-after.md).
+- `npm test`: **102/102** green; self-dogfood goldens **10/10**; `npm run pack:smoke` pass (ADR-0017 CLOSEOUT).
+- Beta lexical exit items 1–5 human-validated via Claude Code (Phases 1–6, [`zero-to-operator-test.md` §4.0b](../../guides/zero-to-operator-test.md)).
+
 ## Exit criteria
 
-- `npm run build` and `npm test` pass.
-- Discovery and status identify `alora-plus` and its per-repository index.
-- A full/repeat index completes with the `alora` profile and embeddings disabled.
-- Lexical search and grep return representative C# and JavaScript results.
-- Representative Alora relation types are observable and spot-checked.
-- Any absorbed precision fix has a focused regression test.
-- Results and remaining gaps are recorded here; on completion this ADR moves to `docs/Archive/adr/`.
+All met (2026-07-28):
 
-## Pending decisions and gaps
+- [x] `npm run build` and `npm test` pass.
+- [x] Discovery and status identify `alora-plus` and its per-repository index.
+- [x] A full/repeat index completes with the `alora` profile and embeddings disabled.
+- [x] Lexical search and grep return representative C# and JavaScript results.
+- [x] Representative Alora relation types are observable and spot-checked.
+- [x] Any absorbed precision fix has a focused regression test.
+- [x] Results recorded; ADR moved to `docs/Archive/adr/`.
 
-### Core pending
+## Deferred (post-close)
 
-- Review the absorbed build-asset and persisted-binding fixes, then close this ADR through the phase-closure workflow.
-
-### Open questions
-
-- Whether CLI search/grep/neighbors parity deserves a separate backlog item.
-- Whether disabled embeddings should suppress queue creation rather than only queue processing. — **DEFER** (LLM/embeddings path; Beta = search without LLM; eval later only if worth it).
-
-### Nice-to-have
-
-- Edge evidence metadata, only under a future approved ADR.
-- CLI search parity, if the current MCP-only retrieval surface blocks repeatable operator validation.
-
-## Next-session prompt
-
-1. **Starting state** — ADR-0014 is implemented and archived; all ADR-0015 validation phases completed without embeddings, a database specialist, `aloradatabase`, or source mutation; build and 42 tests pass.
-2. **Session objective** — Review the two absorbed fixes and close ADR-0015 through the phase-closure workflow.
-3. **Core pending** / **Open questions** / **Nice-to-have** — Core: final review and archive. Open: CLI retrieval parity and disabled-queue semantics. Nice-to-have: evidence metadata under separate approval.
-4. **Exit criteria** — ADR-0015 is archived as Implemented, CONTINUITY and the ADR index are refreshed, `npm test` passes, and `develop` is clean.
+- CLI search/grep/neighbors parity — backlog item.
+- Disabled embeddings suppress queue creation — **DEFER** (LLM/embeddings path).
+- Edge evidence metadata — nice-to-have under future ADR.

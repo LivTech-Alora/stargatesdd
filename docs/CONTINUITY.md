@@ -19,7 +19,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0014, 0022)
+## Closed ADRs (0001–0015, 0022)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -39,11 +39,11 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0012](./Archive/adr/0012-alora-db-grill-doc-split.md) | Split Alora DB grill into live DB + other pendings; archive monolith |
 | [0013](./Archive/adr/0013-incremental-edges-alora-sql-search.md) | Dirty-path edge replace + artifact reconcile; Alora SQL call-sites; hybrid `semanticSkipped` / `embeddingsCoverage` + lean `rankChannel` |
 | [0014](./Archive/adr/0014-enricher-passes-and-inrepo-registry.md) | Pass-oriented Alora enrichment, typed relations, and in-repository enricher registry |
+| [0015](./Archive/adr/0015-alora-plus-code-manual-validation.md) | Alora-plus code index manual validation; lexical goldens 18/18; code lexical re-ranking |
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 
 Pending ADRs:
 
-- [0015 — alora-plus code manual validation](./adr/0015-alora-plus-code-manual-validation.md) (closeout / review)
 - [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**DEFER** vs Beta lexical exit unless blocks multi-repo; after 0017 + 0018; LLM/answer items DEFER further)
 - [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phases 1/3/4/5 + **2b docs done**; **Phase 2 publish blocked**; CLOSEOUT may use pack/source for Beta; publish DEFER)
 - [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**DEFER** vs Beta lexical exit until after 0017 CLOSEOUT unless blocks MCP install)
@@ -112,7 +112,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**DEFER** vs Beta unless blocks multi-repo)
 - [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
 - [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
-- ADR-0015 closeout (independent; lexical evidence already aligned)
+- ADR-0018 `setup` wizard + `init --client claude-code` automation (**DEFER**)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
@@ -142,13 +142,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta lexical exit items **1–5 human-validated via Claude Code** (Phases 1–6, 2026-07-28; [`zero-to-operator-test.md` §4.0b](./guides/zero-to-operator-test.md)). Beta = **search without LLM**. Self-dogfood goldens **10/10**; alora-plus **13/18** (`goldens-alora.json`; triage in [`tools/search-quality/runs/alora-triage-before.md`](../tools/search-quality/runs/alora-triage-before.md)). `npm test` green; `npm run pack:smoke` pass (2026-07-28).
-2. **Session objective** — alora-plus ranking polish (13→15+ goldens); ADR-0015 closeout; ADR-0017 CLOSEOUT on pack/source (npm publish **DEFER**); `init --client claude-code` automation **DEFER** to ADR-0018.
+1. **Starting state** — Beta lexical exit items **1–5 human-validated via Claude Code** (Phases 1–6, 2026-07-28). Self-dogfood goldens **10/10**; alora-plus **18/18** (`goldens-alora.json`). `npm test` **102/102** green; `npm run pack:smoke` pass. **ADR-0015 closed** (archived).
+2. **Session objective** — ADR-0017 CLOSEOUT confirmed on pack/source (npm publish **DEFER**); next: ADR-0018 interactive setup unless user reprioritizes.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** `packages/` ranking penalty; fix U1/A2/D3 golden expectedPaths; ADR-0015 lexical evidence review + closeout
-   - **Resolved:** Claude Code operator sign-off (`.mcp.json` + trust + new session); programmatic + human MCP smoke; `--goldens`/`--repo` harness; pack:smoke consumer path
-   - **Nice-to-have / DEFER:** npm publish; ADR-0018 (`setup` wizard, `init --client claude-code`); ADR-0016/0020/0019; LLM/embeddings/answer paths
-4. **Exit criteria** — alora goldens ≥15/18 or accepted misses documented; ADR-0015 moved to Archive; ranking changes re-run goldens; npm publish remains DEFER
+   - **Core:** ADR-0018 `stargate-sdd setup` wizard + multi-client MCP (`init --client claude-code` automation)
+   - **Resolved:** alora-plus ranking polish (code lexical re-ranking + golden calibration 13→18); ADR-0015 closeout
+   - **Nice-to-have / DEFER:** npm publish; ADR-0016/0020/0019; LLM/embeddings/answer paths; skip indexing `packages/` at collect time (ranking penalty sufficient for Beta)
+4. **Exit criteria** — ADR-0018 phases or explicit user defer; npm publish remains DEFER
 
 ### Beta checklist status (items 1–5)
 
@@ -157,7 +157,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 | 1 | MCP install / config (VS Code first) | **Pass** — programmatic smoke + **Claude Code human sign-off PASS** (Phases 1–6, 2026-07-28; [§4.0b](./guides/zero-to-operator-test.md)). Enterprise path: Claude Code plugin + project `.mcp.json` (not Copilot). Evidence: repo-a single-repo (`discover`, `index`, text+code search); parent multi-repo (`repo_required`, isolated repo-a/b); `grep` + `status`. Copilot §4.0 remains alternate. |
 | 2 | Multi-repo workspace (`repo` explicit) | **Pass (MCP smoke)** — 3 repos; `repo_required` without explicit `repo`. |
 | 3 | Text specialist lexical | **Pass (self-dogfood)** — 5/5 text goldens (T5 → `docs/adr/`). alora-plus has no text goldens (code-only profile). |
-| 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **13/18** (`goldens-alora.json`). |
+| 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **18/18** (`goldens-alora.json`; triage [`alora-triage-after.md`](../tools/search-quality/runs/alora-triage-after.md)). |
 | 5 | CLI / MCP ops green | **Pass** — `npm test` green; CLI ops; MCP seven-tool smoke; **`npm run pack:smoke` pass** (tarball consumer path, 2026-07-28). |
 
 **ADR-0017 CLOSEOUT:** `npm run pack:smoke` **pass** — tarball lists all seven tools via `stargate-sdd-mcp`, default bin, and `mcp` subcommand. npm publish remains DEFER.

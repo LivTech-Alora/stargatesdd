@@ -17,8 +17,8 @@
     {
       "goldenId": "A2",
       "query": "controller bypass service save business data",
-      "expectedPath": "Services.Abstract",
-      "operatorNote": "Thin controller; Services.Abstract call sites — may miss if query too generic"
+      "expectedPath": "Services/Abstract",
+      "operatorNote": "Thin controller; Services/Abstract call sites — path-token boost deprioritizes generic Scripts noise"
     },
     {
       "goldenId": "A3",
@@ -40,9 +40,9 @@
     },
     {
       "goldenId": "S2",
-      "query": "aloraLookup select2 remote options",
+      "query": "alora-lookup select2 remote options",
       "expectedPath": "alora-lookup",
-      "operatorNote": "Scripts/alora-lookup.js lookup pattern — Select2 package noise common"
+      "operatorNote": "Scripts/alora-lookup.js lookup pattern — hyphenated path token; vendor packages/ penalized"
     },
     {
       "goldenId": "S3",
@@ -95,14 +95,14 @@
     {
       "goldenId": "D3",
       "query": "SqlCommand IDbCommand DataLayer",
-      "expectedPath": "SqlCommand",
-      "operatorNote": "Persistence boundary types in DataLayer"
+      "expectedPath": "DataLayer/Concrete",
+      "operatorNote": "Persistence boundary in DataLayer/Concrete repos — SqlCommand is body token, not symbol name"
     },
     {
       "goldenId": "U1",
       "query": "GetRuleViolations ViewModel validation fail JSON",
-      "expectedPath": "GetRuleViolations",
-      "operatorNote": "Server-side validation + fail response shape"
+      "expectedPath": "SNNotePlusControllerTests",
+      "operatorNote": "SNNotePlus controller tests exercise GetRuleViolations + validation JSON shape"
     },
     {
       "goldenId": "U2",

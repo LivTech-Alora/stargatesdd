@@ -4,7 +4,7 @@
 **Date:** 2026-07-27  
 **Architect:** NOW — Phases 0–1 only (lexical Beta evidence). Phase 2+ / LLM metrics = DEFER.  
 **Depends on:** Workspace telemetry sink from [ADR-0006](../Archive/adr/0006-telemetry-sqlite-sink.md) (implemented; Archive path for citation only)  
-**Related:** [ADR-0015](./0015-alora-plus-code-manual-validation.md) (lexical validation evidence), [ADR-0017](./0017-operator-distribution-npx-init.md) (MCP install / Beta CLOSEOUT independent), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (independent — index jobs, not search reports)  
+**Related:** [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (lexical validation evidence), [ADR-0017](./0017-operator-distribution-npx-init.md) (MCP install / Beta CLOSEOUT independent), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (independent — index jobs, not search reports)  
 **Docs:** [`../guides/search-quality-manual-tests.md`](../guides/search-quality-manual-tests.md), [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md), disposable harness [`../../tools/search-quality/`](../../tools/search-quality/)
 
 ## Objective
