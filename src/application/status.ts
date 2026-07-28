@@ -14,8 +14,8 @@ export class StatusUseCase {
     private config: StarGateConfig,
   ) {}
 
-  async execute(workspaceRoot: string): Promise<StatusReport> {
-    const repos = this.discovery.discover(workspaceRoot);
+  async execute(workspaceRoot: string, extraRoots: string[] = []): Promise<StatusReport> {
+    const repos = this.discovery.discover(workspaceRoot, extraRoots);
     const repoStatuses = repos.map((r) => {
       if (!r.hasIndex) {
         return {

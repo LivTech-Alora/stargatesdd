@@ -4,10 +4,13 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  RootsListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { McpRootsCache } from './mcp-roots-cache.js';
+import { resolveToolRoots } from './resolve-tool-roots.js';
 
 const DiscoverArgs = z.object({
   workspaceRoot: z.string().optional(),
@@ -65,13 +68,10 @@ const AnswerArgs = z.object({
   task: z.enum(['synthesize', 'correct', 'translate']).optional(),
 });
 
-function workspaceRoot(args: { workspaceRoot?: string }, config: ReturnType<typeof loadConfig>): string {
-  return args.workspaceRoot ?? config.workspaceRoot ?? process.cwd();
-}
-
 export async function startMcpServer(): Promise<void> {
   const config = loadConfig();
   const ctx = createStarGateContext(config);
+  const rootsCache = new McpRootsCache();
 
   const server = new Server(
     { name: 'stargate-sdd', version: '1.0.0' },
@@ -192,7 +192,28 @@ export async function startMcpServer(): Promise<void> {
     },
   ];
 
+  const resolveRoots = async (tool?: {
+    workspaceRoot?: string;
+    extraRoots?: string[];
+    repos?: string[];
+  }) => {
+    await rootsCache.ensureFetched(server);
+    return resolveToolRoots({
+      cache: rootsCache,
+      tool,
+      envWorkspaceRoot: config.workspaceRoot,
+    });
+  };
+
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
+
+  server.setNotificationHandler(RootsListChangedNotificationSchema, () => {
+    void rootsCache.refresh(server);
+  });
+
+  server.oninitialized = () => {
+    void rootsCache.refresh(server);
+  };
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const start = Date.now();
@@ -205,21 +226,50 @@ export async function startMcpServer(): Promise<void> {
       switch (name) {
         case 'stargate_discover': {
           const a = DiscoverArgs.parse(args);
-          const ws = workspaceRoot(a, config);
-          structured = { ok: true, repos: ctx.discover.execute(ws, a.extraRoots) };
+          const roots = await resolveRoots({
+            workspaceRoot: a.workspaceRoot,
+            extraRoots: a.extraRoots,
+          });
+          structured = {
+            ok: true,
+            repos: ctx.discover.execute(roots.workspaceRoot, roots.extraRoots),
+            rootResolution: {
+              tier: roots.resolution.resolutionTier,
+              mcpRootsFallback: roots.resolution.mcpRootsFallback,
+              unitCount: roots.unitPaths.length,
+            },
+          };
           break;
         }
         case 'stargate_index': {
           const a = IndexArgs.parse(args);
-          const ws = workspaceRoot(a, config);
-          structured = { ok: true, results: await ctx.index.execute(ws, a) };
+          const roots = await resolveRoots({
+            workspaceRoot: a.workspaceRoot,
+            repos: a.repos,
+          });
+          // When MCP roots supplied multiple units and caller omitted repos, index those units.
+          const indexRepos =
+            a.repos?.length
+              ? a.repos
+              : roots.resolution.resolutionTier === 'mcp_roots'
+                ? roots.unitPaths
+                : undefined;
+          structured = {
+            ok: true,
+            results: await ctx.index.execute(roots.workspaceRoot, {
+              ...a,
+              repos: indexRepos,
+              extraRoots: roots.extraRoots,
+            }),
+          };
           break;
         }
         case 'stargate_search': {
           const a = SearchArgs.parse(args);
-          const ws = workspaceRoot(a, config);
+          const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
           structured = await ctx.search.execute({
-            workspaceRoot: ws,
+            workspaceRoot: roots.workspaceRoot,
+            extraRoots: roots.extraRoots,
             query: a.query,
             specialist: a.specialist,
             repo: a.repo,
@@ -234,8 +284,16 @@ export async function startMcpServer(): Promise<void> {
         }
         case 'stargate_grep': {
           const a = GrepArgs.parse(args);
-          const ws = workspaceRoot(a, config);
-          const repos = a.repos ?? ctx.discover.execute(ws).filter((r) => r.hasIndex).map((r) => r.path);
+          const roots = await resolveRoots({
+            workspaceRoot: a.workspaceRoot,
+            repos: a.repos,
+          });
+          const repos =
+            a.repos ??
+            ctx.discover
+              .execute(roots.workspaceRoot, roots.extraRoots)
+              .filter((r) => r.hasIndex)
+              .map((r) => r.path);
           // Raw grep — never translate (skipGrep / applyTo search only)
           structured = await ctx.grep.execute(repos, a.query, a);
           break;
@@ -247,14 +305,16 @@ export async function startMcpServer(): Promise<void> {
         }
         case 'stargate_status': {
           const a = StatusArgs.parse(args);
-          structured = await ctx.status.execute(workspaceRoot(a, config));
+          const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
+          structured = await ctx.status.execute(roots.workspaceRoot, roots.extraRoots);
           break;
         }
         case 'stargate_answer': {
           const a = AnswerArgs.parse(args);
-          const ws = workspaceRoot(a, config);
+          const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
           structured = await ctx.answer.execute({
-            workspaceRoot: ws,
+            workspaceRoot: roots.workspaceRoot,
+            extraRoots: roots.extraRoots,
             query: a.query,
             specialist: a.specialist,
             repo: a.repo,
@@ -302,4 +362,3 @@ if (isMain) {
     process.exit(1);
   });
 }
-

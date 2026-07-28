@@ -13,6 +13,8 @@ import { resolveSearchRepo } from './resolve-repo.js';
 
 export interface SearchRequest {
   workspaceRoot: string;
+  /** Additional index-unit roots (ADR-0016 MCP / tool extraRoots). */
+  extraRoots?: string[];
   query: string;
   specialist: SpecialistId;
   repo?: string;
@@ -36,7 +38,7 @@ export class SearchUseCase {
 
   async execute(req: SearchRequest): Promise<SearchResponse | RepoRequiredError> {
     const start = Date.now();
-    const discovered = this.discovery.discover(req.workspaceRoot);
+    const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots);
     const resolved = resolveSearchRepo(discovered, req.repo);
     if (!resolved.ok) return resolved;
 

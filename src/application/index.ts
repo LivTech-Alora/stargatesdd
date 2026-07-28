@@ -12,6 +12,8 @@ export class IndexUseCase {
     workspaceRoot: string,
     options: {
       repos?: string[];
+      /** Sibling roots when MCP/tool resolution yields multiple units (ADR-0016). */
+      extraRoots?: string[];
       full?: boolean;
       resumeEmbeddings?: boolean;
       specialistIds?: string[];
@@ -19,7 +21,7 @@ export class IndexUseCase {
   ): Promise<IndexProgress[]> {
     const repos = options.repos?.length
       ? options.repos
-      : this.discovery.discover(workspaceRoot).map((r) => r.path);
+      : this.discovery.discover(workspaceRoot, options.extraRoots).map((r) => r.path);
 
     const results: IndexProgress[] = [];
     for (const repo of repos) {
