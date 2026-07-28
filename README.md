@@ -194,7 +194,7 @@ stargate-sdd init --yes      # project .cursor/mcp.json (Cursor default until AD
 stargate-sdd init --yes --global          # user-profile %USERPROFILE%\.cursor\mcp.json (+ backup)
 stargate-sdd init --yes --source <toolRoot>
 stargate-sdd doctor
-stargate-sdd discover | index | status
+stargate-sdd discover | index | index --resume | status
 ```
 
 From a checkout: `npm start`, `npm run cli -- …`.

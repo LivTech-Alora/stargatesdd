@@ -158,6 +158,17 @@ export interface RepoStatus {
   embeddingQueue: { pending: number; done: number; failed: number };
   lexicalReady: boolean;
   semanticReady: boolean;
+  /** Durable index job (ADR-0020). */
+  indexJob?: {
+    jobId: string;
+    state: 'running' | 'interrupted' | 'completed' | 'failed';
+    startedAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+    filesTotal?: number;
+    filesParsed?: number;
+    error?: string;
+  };
 }
 
 export interface ProviderHealth {

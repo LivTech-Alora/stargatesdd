@@ -19,7 +19,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0018, 0022)
+## Closed ADRs (0001–0018, 0020, 0022)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -43,12 +43,12 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0016](./Archive/adr/0016-mcp-roots-multi-folder-index-units.md) | MCP roots + multi-folder index units; default text index; Phase 6 manual smoke deferred/cancelled |
 | [0017](./Archive/adr/0017-operator-distribution-npx-init.md) | npm/`npx`/`init` distribution; pack/source Beta path; VS Code-first docs; npm publish Phase 2 DEFER until auth |
 | [0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md) | VS Code-first `stargate-sdd setup` wizard; multi-client MCP registration; global env omits `STARGATE_WORKSPACE_ROOT` |
+| [0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) | Durable index job + lexical resume-on-boot; Phase 4–5 (watcher / detach) deferred |
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 
 Pending ADRs:
 
-- [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
-- [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
+- [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further; consumes ADR-0020 job model)
 - [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
 
 ## Live docs index
@@ -104,11 +104,11 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done; **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B. After Beta (or when scheduled): **0020 → 0019**.
+**Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B. After Beta: **0020 Implemented** → next **0019**.
 
 - [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–1 done** (telemetry enrich + `report search` + tags); Phase 2+ DEFER
-- [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
-- [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
+- [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
+- [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta; next when scheduled)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from closed ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
@@ -119,6 +119,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - External enricher plugin loader — **deferred**; in-repo registry only until a second real product needs it (no pending ADR)
 - Alora database-specialist research is paused and archived; resume only by explicit user request with a new pending ADR
 - ADR-0016 Phase 6 manual multi-root smoke — **deferred/cancelled** unless re-authorized
+- ADR-0020 Phase 4 FS watcher / Phase 5 detached worker — deferred unless product asks
 
 ## Constraints
 
@@ -139,12 +140,12 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 **closed** (Phases 1–5; Phase 6 deferred/cancelled). ADR-0017/0018 closed. `npm test` green. Beta exit items 1–5 green.
-2. **Session objective** — Stop inventing NOW work: Beta lexical exit is green. Next only if scheduled: **0020 → 0019**, or **0021** Phase 2+. Do not start deferred ADRs without explicit ask. Optional: re-authorize ADR-0016 Phase 6 multi-root smoke.
+1. **Starting state** — ADR-0020 **closed** (Phases 1–3 Implemented; Phase 4–5 deferred). ADR-0016/0017/0018 closed. `npm test` green. Beta exit items 1–5 green.
+2. **Session objective** — Next scheduled: **ADR-0019** (workspace sync / auto-index). Optional: **0021** Phase 2+. Do not invent NOW Beta work. Optional: re-authorize ADR-0016 Phase 6 multi-root smoke.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** npm publish when credentials available; optional Phase 6 multi-root smoke if re-authorized
-   - **Open questions:** `STARGATE_EXTRA_ROOTS` bridge timing; mid-session roots change vs in-flight index jobs
-   - **Nice-to-have / DEFER:** ADR-0020 → 0019; 0021 Phase 2+; LLM/embeddings/answer paths
+   - **Core:** ADR-0019; npm publish when credentials available
+   - **Open questions:** 0019 consent vs resume-on-boot; `STARGATE_EXTRA_ROOTS` bridge timing; mid-session roots change vs in-flight index jobs
+   - **Nice-to-have / DEFER:** 0020 Phase 4/5; 0021 Phase 2+; LLM/embeddings/answer paths
 4. **Exit criteria** — Do not expand scope without north-star NOW filter; `npm test` green if any change lands
 
 ### Beta checklist status (items 1–5)

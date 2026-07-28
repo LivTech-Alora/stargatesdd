@@ -1076,6 +1076,10 @@ Per repository:
 
 <repo>/.StarGate-SDD/text-exclude.json   (optional — per-repo text path exclusions)
 
+<repo>/.StarGate-SDD/index-job.json      (durable index job — ADR-0020)
+
+<repo>/.StarGate-SDD/index-job.lock      (single-writer lock while indexing)
+
 ```
 
 
@@ -1134,6 +1138,17 @@ Remove-Item -LiteralPath $target -Recurse -Force
 ## 10. Troubleshooting
 
 For a full local reset before re-testing from scratch, run [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1) against the target repo (add `-RemoveGlobal` / `-RemoveNpxCache` as needed).
+
+### Index interrupted when MCP / IDE stops
+
+**v1 contract (ADR-0020):** closing the IDE or stopping the MCP stdio process does **not** keep indexing alive in the background. Durable progress is kept in `<repo>/.StarGate-SDD/` (`file_state` + `index-job.json`). On the **next** MCP boot (or `stargate-sdd index --resume`), StarGate resumes unfinished **lexical** work incrementally — it does not reparse clean files.
+
+- `stargate_status` exposes `repos[].indexJob` (`state`, timestamps, optional progress).
+- States: `running` | `interrupted` | `completed` | `failed`. A dead process leaves `interrupted` (lock reclaim).
+- Embedding drain / `resumeEmbeddings` on boot remains **DEFER** (search without LLM). Resume path uses lexical indexing only.
+- CLI: `stargate-sdd index --resume` (optional `[path]`) shares the same resume path as MCP boot.
+
+
 
 ### `node` / `npx` is not found
 

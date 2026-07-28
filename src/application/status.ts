@@ -1,6 +1,7 @@
 import type { StatusReport } from '../domain/types.js';
 import type { StarGateConfig } from '../domain/config.js';
 import type { EmbeddingProvider, GenerationProvider, RepoDiscovery, TelemetrySink } from '../domain/ports.js';
+import { readIndexJob, reconcileInterruptedJob } from '../domain/index-job.js';
 import { SqliteArtifactStore } from '../infrastructure/sqlite/artifact-store.js';
 import { SqliteTelemetrySink } from '../infrastructure/telemetry/telemetry-sink.js';
 
@@ -17,6 +18,21 @@ export class StatusUseCase {
   async execute(workspaceRoot: string, extraRoots: string[] = []): Promise<StatusReport> {
     const repos = this.discovery.discover(workspaceRoot, extraRoots);
     const repoStatuses = repos.map((r) => {
+      reconcileInterruptedJob(r.path);
+      const job = readIndexJob(r.path);
+      const indexJob = job
+        ? {
+            jobId: job.jobId,
+            state: job.state,
+            startedAt: job.startedAt,
+            updatedAt: job.updatedAt,
+            finishedAt: job.finishedAt,
+            filesTotal: job.filesTotal,
+            filesParsed: job.filesParsed,
+            error: job.error,
+          }
+        : undefined;
+
       if (!r.hasIndex) {
         return {
           path: r.path,
@@ -26,6 +42,7 @@ export class StatusUseCase {
           embeddingQueue: { pending: 0, done: 0, failed: 0 },
           lexicalReady: false,
           semanticReady: false,
+          indexJob,
         };
       }
       this.store.open(r.path);
@@ -41,6 +58,7 @@ export class StatusUseCase {
         embeddingQueue: q,
         lexicalReady: stats.artifactCount > 0 || stats.fileCount > 0,
         semanticReady: q.done > 0 && q.pending === 0,
+        indexJob,
       };
     });
 

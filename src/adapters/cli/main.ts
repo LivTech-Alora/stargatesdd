@@ -62,8 +62,11 @@ async function main(): Promise<void> {
       break;
     }
     case 'index': {
-      const repo = rest[0];
-      const results = await ctx.index.execute(ws, repo ? { repos: [repo] } : {});
+      const resume = rest.includes('--resume');
+      const repo = rest.find((a) => a !== '--resume' && !a.startsWith('-'));
+      const results = resume
+        ? await ctx.index.resumeInterrupted(ws, repo ? { repos: [repo] } : {})
+        : await ctx.index.execute(ws, repo ? { repos: [repo] } : {});
       console.log(JSON.stringify(results, null, 2));
       break;
     }
@@ -100,7 +103,7 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
   doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
-  index [path]   Index workspace or one repo
+  index [path]   Index workspace or one repo (--resume = interrupted jobs only)
   status         Index / provider status
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>

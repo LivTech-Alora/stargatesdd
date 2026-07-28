@@ -4,7 +4,7 @@
 **Date:** 2026-07-27  
 **Architect:** DEFER vs Beta lexical-search exit (post-install; after 0016). Any embeddings / Ollama / answer work is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
 **Depends on:** [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (MCP roots as primary index-unit discovery at runtime)  
-**Related:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (setup persists auto-index default — **Implemented**), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (index job record, lock, resume-on-boot substrate for background work)  
+**Related:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (setup persists auto-index default — **Implemented**), [ADR-0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md) (index job record, lock, resume-on-boot substrate for background work — **Implemented**)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
 
 ## Objective

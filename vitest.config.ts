@@ -6,6 +6,8 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.ts'],
     testTimeout: 30_000,
+    // Shared fixtures (sample-repo) use a single-writer index lock (ADR-0020).
+    fileParallelism: false,
   },
   resolve: {
     alias: {

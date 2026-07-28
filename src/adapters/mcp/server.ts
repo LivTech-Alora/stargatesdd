@@ -357,6 +357,13 @@ export async function startMcpServer(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+
+  // ADR-0020 Phase 2: fire-and-forget lexical resume after connect (do not block handshake).
+  const resumeRoot = config.workspaceRoot ?? process.cwd();
+  void ctx.index.resumeInterrupted(resumeRoot).catch((err) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[StarGate] resume-on-boot failed: ${message}`);
+  });
 }
 
 import { pathToFileURL } from 'node:url';
