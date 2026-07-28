@@ -74,6 +74,22 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(await ctx.status.execute(ws), null, 2));
       break;
     }
+    case 'workspace': {
+      const sub = rest[0];
+      if (sub !== 'plan') {
+        console.error('Usage: stargate-sdd workspace plan <path-to.code-workspace|dir>');
+        process.exit(1);
+      }
+      const target = rest[1] ?? ws;
+      try {
+        const plan = ctx.workspacePlan.execute(target);
+        console.log(JSON.stringify(plan, null, 2));
+      } catch (e) {
+        console.error(e instanceof Error ? e.message : e);
+        process.exit(1);
+      }
+      break;
+    }
     case 'report': {
       const sub = rest[0];
       if (sub !== 'search') {
@@ -89,7 +105,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|discover|index|status|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|discover|index|status|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -105,6 +121,7 @@ async function main(): Promise<void> {
   discover       List repository candidates
   index [path]   Index workspace or one repo (--resume = interrupted jobs only)
   status         Index / provider status
+  workspace plan List .code-workspace units + effective auto-index policy (no writes)
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>
                    --mode <mode>  --specialist code|text  --run-label <label>

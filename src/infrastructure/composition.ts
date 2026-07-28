@@ -28,6 +28,7 @@ import { GrepUseCase } from '../application/grep.js';
 import { NeighborsUseCase } from '../application/neighbors.js';
 import { StatusUseCase } from '../application/status.js';
 import { AnswerUseCase } from '../application/answer.js';
+import { WorkspacePlanUseCase } from '../application/workspace-plan.js';
 
 export interface StarGateContext {
   config: StarGateConfig;
@@ -50,6 +51,7 @@ export interface StarGateContext {
   neighbors: NeighborsUseCase;
   status: StatusUseCase;
   answer: AnswerUseCase;
+  workspacePlan: WorkspacePlanUseCase;
 }
 
 export function createStarGateContext(
@@ -142,5 +144,6 @@ export function createStarGateContext(
       config.retrieval.defaultSearchMode,
       Math.min(config.retrieval.defaultLimit, 10),
     ),
+    workspacePlan: new WorkspacePlanUseCase(discovery),
   };
 }
