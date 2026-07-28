@@ -846,11 +846,28 @@ Each folder is its own index unit (`<folder>/.StarGate-SDD/index.sqlite`). Docs 
 
 **Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. CLI has no MCP roots — pass paths explicitly.
 
+### Post-install workspace CLI (ADR-0019)
+
+MCP install (`setup` / `init`) is separate from ongoing multi-root maintenance. After install:
+
+| Command | Role |
+|---------|------|
+| `stargate-sdd workspace plan <file\|dir>` | Read `.code-workspace` (JSONC); list units, `hasIndex` / missing text, effective auto-index policy. No writes. |
+| `stargate-sdd workspace sync [--yes] <file\|dir>` | Apply policy: `off` no-op; `missing-text` indexes missing **lexical text** only; `ask` requires `--yes`. Sequential (concurrency 1 / ADR-0020 job lock). |
+| `stargate-sdd workspace enable <off\|ask\|missing-text> [--user] [path]` | Persist policy to workspace `.stargate-sdd.json` (default) or user `~/.stargate-sdd/config.json` (`--user`). |
+
+**Policy precedence:** workspace `.stargate-sdd.json` > user `~/.stargate-sdd/config.json` > `off`. Setup default is `--auto-index ask` (writes workspace policy on project setup; user policy when `--global`).
+
+**Roots-first vs CLI:** At MCP runtime, index units come from client `roots/list` (ADR-0016) — the server does **not** parse `.code-workspace`. The `workspace` CLI commands are the path-explicit fallback for scripted ops and clients without roots.
+
+**VS Code multi-root smoke (CLI):** Open a multi-folder `.code-workspace`, run `workspace plan` on that file, set `workspace enable missing-text`, then `workspace sync`. Confirm each folder has `<folder>/.StarGate-SDD/index.sqlite` and `stargate_status` / CLI `status` shows units. Prefer MCP roots for day-to-day IDE use once installed.
+
 **Non-goals (do not expect):**
 
 - `search_global` / silent ranked multi-repo fan-out (vertical search still requires `repo` when multiple units exist)
 - A `db` specialist beyond existing `code` + `text`
 - Merging products into one graph/index
+- Silent full-workspace index on every folder open (policy defaults to `ask`, not `missing-text`)
 
 
 

@@ -4,7 +4,7 @@
 **Date:** 2026-07-27  
 **Implemented:** 2026-07-28  
 **Architect:** DEFER vs Beta at intake; executed after Beta lexical exit (user continue). Embedding drain / Ollama paths remain **DEFER**.  
-**Related:** [ADR-0017](./0017-operator-distribution-npx-init.md), [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (consumes this job model), [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md)  
+**Related:** [ADR-0017](./0017-operator-distribution-npx-init.md), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (consumes this job model), [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md), [`../design/durable-index-jobs.md`](../design/durable-index-jobs.md)
 
 ## Objective

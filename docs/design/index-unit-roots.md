@@ -56,9 +56,21 @@ Many MCP clients (or sessions without the roots capability) do not expose worksp
 
 Operators on multi-root workspaces should either use a roots-capable client (VS Code first) or pass `extraRoots` until roots are available. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
 
+## CLI workspace fallback (ADR-0019)
+
+When MCP roots are unavailable (or for scripted maintenance), operators use path-explicit CLI:
+
+- `workspace plan` — parse `.code-workspace` (JSONC); list units + effective auto-index policy
+- `workspace sync [--yes]` — index missing lexical text per policy (`off` / `ask`+`--yes` / `missing-text`); concurrency 1 via ADR-0020
+- `workspace enable` — write `.stargate-sdd.json` (or `--user` config)
+
+The MCP adapter does **not** parse `.code-workspace` as primary discovery. Policy file: workspace `.stargate-sdd.json` next to the `.code-workspace` (or folder root); precedence workspace > user > `off`.
+
 ## Related
 
 - [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
+- [ADR-0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy
 - `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
 - `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
 - `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`
+- `src/application/workspace-plan.ts` / `workspace-sync.ts` / `workspace-enable.ts` — CLI workspace ops

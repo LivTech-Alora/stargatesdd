@@ -1,11 +1,12 @@
 # ADR-0019 — Workspace sync and auto-index policy (post-install)
 
-**Status:** Pending  
+**Status:** Implemented  
 **Date:** 2026-07-27  
+**Implemented:** 2026-07-28  
 **Architect:** DEFER vs Beta lexical-search exit (post-install; after 0016). Any embeddings / Ollama / answer work is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
-**Depends on:** [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (MCP roots as primary index-unit discovery at runtime)  
-**Related:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (setup persists auto-index default — **Implemented**), [ADR-0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md) (index job record, lock, resume-on-boot substrate for background work — **Implemented**)  
-**Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
+**Depends on:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (MCP roots as primary index-unit discovery at runtime)  
+**Related:** [ADR-0017](./0017-operator-distribution-npx-init.md) (distribution), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (setup persists auto-index default — **Implemented**), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (index job record, lock, resume-on-boot substrate for background work — **Implemented**)  
+**Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019)
 
 ## Objective
 
@@ -63,7 +64,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 - [x] Phase 3 — **`workspace plan`:** CLI command listing units, index presence, and effective policy; no writes.
 - [x] Phase 4 — **`workspace sync`:** Index missing **lexical text** only when policy is `missing-text` or after `--yes` confirm when `ask`; concurrency 1 via ADR-0020; status observable. No embeddings / Ollama requirement (**DEFER**).
 - [x] Phase 5 — **`workspace enable`:** Persist workspace policy; integrate optional prompt from ADR-0018 setup.
-- [ ] Phase 6 — **Docs and operator guide:** Document roots-first runtime vs CLI fallback; VS Code multi-root smoke; link from CONTINUITY.
+- [x] Phase 6 — **Docs and operator guide:** Document roots-first runtime vs CLI fallback; VS Code multi-root smoke; link from CONTINUITY.
 
 ## Exit criteria
 
@@ -78,8 +79,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 ### Core pending
 
-- Implement after ADR-0016 Phase 1 (contract) at minimum; full value requires ADR-0016 Phase 2 (roots integration).
-- Anchor file location for workspace policy when only a loose folder is opened (no `.code-workspace`).
+- (none — Implemented)
 
 ### Open questions
 
@@ -91,13 +91,13 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 ### Nice-to-have
 
-- `workspace plan --json` for scripting
+- `workspace plan --json` for scripting (plan already emits JSON to stdout)
 - Watch mode (debounced re-sync on folder save) — coordinate with ADR-0020 Phase 4 opt-in FS watcher; do not duplicate watchers
 - Policy level `missing-text+code` behind explicit ADR
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0020 **Implemented**. ADR-0019 Phases 1–5 done (`plan`/`sync`/`enable` + setup persist). `npm test` green.
-2. **Session objective:** ADR-0019 **Phase 6** — operator docs (roots-first vs CLI fallback) → CLOSEOUT.
-3. **Core pending:** Phase 6 docs + archive. **Open questions:** none blocking. **Nice-to-have:** `--json` plan; watcher.
-4. **Exit criteria:** Docs describe post-install workflow; ADR Status Implemented → Archive; CONTINUITY refreshed.
+1. **Starting state:** ADR-0019 **Implemented** (archived). `npm test` green. Beta exit items 1–5 green.
+2. **Session objective:** Next pending ADR — [0021](../../adr/0021-search-telemetry-reports.md) Phase 2+ (DEFER) or backlog (npm publish when credentials).
+3. **Core pending:** npm publish auth; 0021 Phase 2+ / LLM eval DEFER. **Open questions:** none for 0019. **Nice-to-have:** watcher; `missing-text+code`.
+4. **Exit criteria:** Pick next workstream; keep lexical Beta green.

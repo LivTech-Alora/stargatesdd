@@ -193,11 +193,15 @@ stargate-sdd init --yes --client vscode   # project .vscode/mcp.json (preferred)
 stargate-sdd init --yes      # project .cursor/mcp.json (Cursor default until ADR-0018)
 stargate-sdd init --yes --global          # user-profile %USERPROFILE%\.cursor\mcp.json (+ backup)
 stargate-sdd init --yes --source <toolRoot>
+stargate-sdd setup --yes --auto-index ask # MCP onboarding + persist auto-index policy
 stargate-sdd doctor
 stargate-sdd discover | index | index --resume | status
+stargate-sdd workspace plan <file|dir>              # list units + policy (no writes)
+stargate-sdd workspace sync [--yes] <file|dir>      # index missing lexical text per policy
+stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]
 ```
 
-From a checkout: `npm start`, `npm run cli -- …`.
+From a checkout: `npm start`, `npm run cli -- …`. Post-install workspace ops: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019).
 
 ### Uninstall / clean slate (Windows)
 

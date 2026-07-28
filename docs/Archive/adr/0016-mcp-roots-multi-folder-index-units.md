@@ -5,7 +5,7 @@
 **Architect:** DEFER vs Beta lexical-search exit (schedule after 0017 + 0018 unless it blocks multi-repo lexical validation). LLM / embeddings / `stargate_answer` work in this ADR is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
 **Depends on:** ADR-0001 (one DB per repo), ADR-0002 (vertical search), ADR-0003 (grep separate)  
 **Blocked by / after:** [ADR-0015](./0015-alora-plus-code-manual-validation.md) closed (alora-plus lexical validation 18/18). Single-root `alora-plus` lexical validation is the established manual path.  
-**Related:** [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)  
+**Related:** [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)  
 **Docs:** [`../../design/index-unit-roots.md`](../../design/index-unit-roots.md), [`../../guides/zero-to-operator-test.md`](../../guides/zero-to-operator-test.md)
 
 ## Objective
