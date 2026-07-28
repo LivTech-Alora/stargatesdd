@@ -10,11 +10,11 @@ Examples use PowerShell on Windows. Use forward slashes inside JSON.
 
 
 
-**Distribution:** [ADR-0017](../adr/0017-operator-distribution-npx-init.md). Preferred path: **`npx -y stargate-sdd`** + optional `stargate-sdd init`. Source checkout remains the developer/contributor fallback (`--source`). Registry publish checklist: [`publish-npm.md`](./publish-npm.md) (live `npm publish` may still be pending credentials).
+**Distribution:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md). Preferred path: **`npx -y stargate-sdd`** + optional `stargate-sdd init`. Source checkout remains the developer/contributor fallback (`--source`). Registry publish checklist: [`publish-npm.md`](./publish-npm.md) (live `npm publish` DEFER until credentials).
 
 
 
-**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
+**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
 
 
 
@@ -1228,7 +1228,7 @@ Expected without Ollama/messIA on the lexical path.
 
 - npm publish checklist: [`publish-npm.md`](./publish-npm.md)
 
-- Distribution DX: [ADR-0017](../adr/0017-operator-distribution-npx-init.md)
+- Distribution DX: [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)
 
 - Interactive setup: [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
 

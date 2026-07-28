@@ -89,7 +89,7 @@ npx --yes stargate-sdd init --yes --client vscode --source C:\Tools\StarGate-SDD
 # or hand-edit mcp.json with node …/dist/adapters/mcp/server.js
 ```
 
-Publisher steps: [`docs/guides/publish-npm.md`](./docs/guides/publish-npm.md). Distribution ADR: [ADR-0017](./docs/adr/0017-operator-distribution-npx-init.md).
+Publisher steps: [`docs/guides/publish-npm.md`](./docs/guides/publish-npm.md). Distribution ADR: [ADR-0017](./docs/Archive/adr/0017-operator-distribution-npx-init.md).
 
 ## MCP configuration
 

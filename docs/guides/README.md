@@ -2,7 +2,7 @@
 
 Guides for running and configuring StarGate-SDD.
 
-**VS Code first:** operator docs and smoke validation lead with VS Code + `.vscode/mcp.json` (`servers` key). Cursor and Claude Code are documented as secondary clients ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)).
+**VS Code first:** operator docs and smoke validation lead with VS Code + `.vscode/mcp.json` (`servers` key). Cursor and Claude Code are documented as secondary clients ([ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)).
 
 | Guide | Status |
 |-------|--------|

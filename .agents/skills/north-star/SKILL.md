@@ -48,7 +48,7 @@ Beta = lexicographic / lexical retrieval (and hybrid-as-implemented when embeddi
 
 | # | Exit item | Notes |
 |---|-----------|-------|
-| 1 | MCP install / config | **VS Code first** ([ADR-0017](../../../docs/adr/0017-operator-distribution-npx-init.md)); Cursor / Claude Code secondary |
+| 1 | MCP install / config | **VS Code first** ([ADR-0017](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)); Cursor / Claude Code secondary |
 | 2 | Multi-repo workspace setup | Explicit `repo` on search; no silent cross-repo fan-out |
 | 3 | Validate **text** specialist search | `stargate_search` with `specialist: "text"` — lexical / ranked hits; no LLM |
 | 4 | Validate **code** specialist search | `stargate_search` with `specialist: "code"` — lexical / ranked hits; no LLM |
@@ -68,7 +68,7 @@ Defer or reject unless the user **explicitly** reprioritizes:
 - messIA embeddings port **implementation** (contract documented; not built now) — **DEFER**
 - Hybrid / semantic search polish that depends on embeddings coverage — **DEFER** unless it blocks pure lexical validation
 - CLI `search` / `answer` parity with MCP (backlog)
-- npm publish ([ADR-0017 Phase 2](../../../docs/adr/0017-operator-distribution-npx-init.md)) unless the user asks
+- npm publish ([ADR-0017 Phase 2](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)) unless the user asks
 - Token budget / response compact features (backlog)
 - New MCP tools without a closed ADR
 - skills-graph runtime dependency or docs bleed
@@ -159,6 +159,6 @@ At the start of non-trivial work:
 - [`README.md`](../../../README.md) — operator quick start
 - [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) — beta validation walkthrough
 - [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md) — messIA HTTP contract (embeddings future)
-- [`docs/adr/0017-operator-distribution-npx-init.md`](../../../docs/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (VS Code first)
+- [`docs/Archive/adr/0017-operator-distribution-npx-init.md`](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (VS Code first)
 - [`docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md`](../../../docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md) — setup wizard (**Implemented**)
 - [`.cursor/rules/stargate-core.mdc`](../../../.cursor/rules/stargate-core.mdc) — always-on repo rules

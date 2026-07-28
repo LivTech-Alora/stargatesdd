@@ -3,7 +3,7 @@
 **Status:** Implemented  
 **Date:** 2026-07-27 (closed 2026-07-28)  
 **Architect:** NOW — unblocks Beta MCP install exit item 1 (VS Code-first setup wizard). No LLM / answer / embeddings scope.  
-**Depends on:** [ADR-0017](../../adr/0017-operator-distribution-npx-init.md) (package bins, `init`, `doctor`; Phase 2 publish DEFER)  
+**Depends on:** [ADR-0017](./0017-operator-distribution-npx-init.md) (package bins, `init`, `doctor`; Phase 2 publish DEFER — **Implemented**)  
 **Related:** [ADR-0016](../../adr/0016-mcp-roots-multi-folder-index-units.md) (roots reduce env gymnastics), [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (post-install workspace + auto-index; setup offers policy prompt only)  
 **Docs:** [`../../guides/zero-to-operator-test.md`](../../guides/zero-to-operator-test.md)
 
