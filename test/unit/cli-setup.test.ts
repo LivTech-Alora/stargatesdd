@@ -11,6 +11,7 @@ import {
   SetupError,
   wizardDefaultClients,
 } from '../../src/adapters/cli/setup.js';
+import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
 
 const tempDirs: string[] = [];
 
@@ -18,6 +19,20 @@ function makeTempDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-setup-'));
   tempDirs.push(dir);
   return dir;
+}
+
+function persistUnderTarget(target: string) {
+  return (
+    policy: 'off' | 'ask' | 'missing-text',
+    scope: 'workspace' | 'user',
+    t: string,
+  ): string => {
+    const file =
+      scope === 'user' ? path.join(target, 'user-auto-index.json') : workspaceConfigPath(t);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ autoIndex: policy }), 'utf8');
+    return file;
+  };
 }
 
 afterEach(() => {
@@ -145,9 +160,12 @@ describe('runSetup', () => {
       isTTY: () => false,
       log: () => undefined,
       runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
     });
 
-    expect(written).toHaveLength(1);
+    expect(written).toHaveLength(2);
+    expect(written[1]).toBe(workspaceConfigPath(target));
+    expect(JSON.parse(fs.readFileSync(written[1]!, 'utf8')).autoIndex).toBe('ask');
     expect(runInitFn).toHaveBeenCalledWith(
       ['--yes', '--client', 'vscode', '--target', target],
       expect.any(Object),
@@ -163,6 +181,7 @@ describe('runSetup', () => {
       isTTY: () => false,
       log: () => undefined,
       runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
     });
 
     expect(runInitFn).toHaveBeenCalledWith(
@@ -179,10 +198,12 @@ describe('runSetup', () => {
       isTTY: () => false,
       log: () => undefined,
       runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
     });
 
     expect(runInitFn).not.toHaveBeenCalled();
-    expect(written).toEqual([path.join(target, '.mcp.json')]);
+    expect(written[0]).toBe(path.join(target, '.mcp.json'));
+    expect(written[1]).toBe(workspaceConfigPath(target));
     const doc = JSON.parse(fs.readFileSync(written[0]!, 'utf8')) as {
       mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
     };
@@ -199,9 +220,11 @@ describe('runSetup', () => {
       isTTY: () => false,
       log: () => undefined,
       runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
     });
 
-    expect(written).toEqual(['vscode:user-profile (code --add-mcp)']);
+    expect(written[0]).toBe('vscode:user-profile (code --add-mcp)');
+    expect(written[1]).toBe(path.join(target, 'user-auto-index.json'));
     expect(runInitFn).toHaveBeenCalledWith(
       ['--yes', '--client', 'vscode', '--target', target, '--global'],
       expect.any(Object),
@@ -215,6 +238,7 @@ describe('runSetup', () => {
         isTTY: () => false,
         log: () => undefined,
         runInitFn: vi.fn(),
+        persistAutoIndex: persistUnderTarget(target),
       }),
     ).rejects.toBeInstanceOf(SetupError);
   });
@@ -232,11 +256,13 @@ describe('runSetup', () => {
         isTTY: () => false,
         log: () => undefined,
         runInitFn,
+        persistAutoIndex: persistUnderTarget(target),
       },
     );
 
-    expect(written).toHaveLength(2);
+    expect(written).toHaveLength(3);
     expect(runInitFn).toHaveBeenCalledTimes(2);
+    expect(written[2]).toBe(path.join(target, 'user-auto-index.json'));
   });
 
   it('aborts when confirmation is declined', async () => {
@@ -269,11 +295,31 @@ describe('runSetup', () => {
       confirm: async () => true,
       log: () => undefined,
       runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
     });
 
     expect(runInitFn).toHaveBeenCalledWith(
       ['--yes', '--client', 'vscode', '--target', target],
       expect.any(Object),
     );
+  });
+
+  it('persists --auto-index missing-text to workspace policy file', async () => {
+    const target = makeTempDir();
+    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
+    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+
+    const written = await runSetup(
+      ['--yes', '--quick', '--auto-index', 'missing-text', '--target', target],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        runInitFn,
+      },
+    );
+
+    const policyFile = workspaceConfigPath(target);
+    expect(written).toContain(policyFile);
+    expect(JSON.parse(fs.readFileSync(policyFile, 'utf8')).autoIndex).toBe('missing-text');
   });
 });

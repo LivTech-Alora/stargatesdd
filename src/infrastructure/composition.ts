@@ -30,6 +30,7 @@ import { StatusUseCase } from '../application/status.js';
 import { AnswerUseCase } from '../application/answer.js';
 import { WorkspacePlanUseCase } from '../application/workspace-plan.js';
 import { WorkspaceSyncUseCase } from '../application/workspace-sync.js';
+import { WorkspaceEnableUseCase } from '../application/workspace-enable.js';
 
 export interface StarGateContext {
   config: StarGateConfig;
@@ -54,6 +55,7 @@ export interface StarGateContext {
   answer: AnswerUseCase;
   workspacePlan: WorkspacePlanUseCase;
   workspaceSync: WorkspaceSyncUseCase;
+  workspaceEnable: WorkspaceEnableUseCase;
 }
 
 export function createStarGateContext(
@@ -151,5 +153,6 @@ export function createStarGateContext(
     ),
     workspacePlan,
     workspaceSync: new WorkspaceSyncUseCase(workspacePlan, index),
+    workspaceEnable: new WorkspaceEnableUseCase(),
   };
 }

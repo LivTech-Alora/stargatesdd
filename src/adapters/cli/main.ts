@@ -100,8 +100,37 @@ async function main(): Promise<void> {
         }
         break;
       }
+      if (sub === 'enable') {
+        const user = rest.includes('--user');
+        const positional = rest.filter(
+          (a) => a !== 'enable' && a !== '--user' && !a.startsWith('-'),
+        );
+        const policyArg = positional[0];
+        const target = positional[1] ?? ws;
+        if (!policyArg || !['off', 'ask', 'missing-text'].includes(policyArg)) {
+          console.error(
+            'Usage: stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]',
+          );
+          process.exit(1);
+        }
+        try {
+          const result = ctx.workspaceEnable.execute(
+            policyArg as 'off' | 'ask' | 'missing-text',
+            target,
+            { user },
+          );
+          console.log(JSON.stringify(result, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
       console.error(
-        'Usage: stargate-sdd workspace plan|sync [--yes] <path-to.code-workspace|dir>',
+        'Usage: stargate-sdd workspace plan|sync|enable …\n' +
+          '  plan  <path-to.code-workspace|dir>\n' +
+          '  sync  [--yes] <path-to.code-workspace|dir>\n' +
+          '  enable <off|ask|missing-text> [--user] [path]',
       );
       process.exit(1);
       break;
@@ -140,6 +169,8 @@ async function main(): Promise<void> {
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
   workspace sync Apply policy: index missing lexical text (--yes confirms ask)
                    --yes|-y  <path-to.code-workspace|dir>
+  workspace enable Persist auto-index policy (workspace .stargate-sdd.json or --user)
+                   <off|ask|missing-text>  [--user]  [path]
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>
                    --mode <mode>  --specialist code|text  --run-label <label>

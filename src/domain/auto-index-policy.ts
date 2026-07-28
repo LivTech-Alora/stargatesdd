@@ -116,3 +116,43 @@ export function resolveAutoIndexPolicy(options: {
     userConfigPath: userPath,
   };
 }
+
+function writeJsonFile(filePath: string, data: unknown): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+}
+
+/**
+ * Persist workspace auto-index policy to `.stargate-sdd.json` (ADR-0019 Phase 5).
+ * Merges with existing JSON object when present (preserves unknown keys).
+ */
+export function writeWorkspaceAutoIndexPolicy(
+  workspaceRoot: string,
+  policy: AutoIndexPolicy,
+): string {
+  const filePath = workspaceConfigPath(workspaceRoot);
+  const raw = readJsonFile(filePath);
+  const existing =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  writeJsonFile(filePath, { ...existing, autoIndex: policy });
+  return filePath;
+}
+
+/**
+ * Persist user auto-index policy to `~/.stargate-sdd/config.json` (ADR-0019 Phase 5).
+ * Merges with existing JSON object when present (preserves unknown keys).
+ */
+export function writeUserAutoIndexPolicy(
+  policy: AutoIndexPolicy,
+  filePath: string = userConfigPath(),
+): string {
+  const raw = readJsonFile(filePath);
+  const existing =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  writeJsonFile(filePath, { ...existing, autoIndex: policy });
+  return filePath;
+}

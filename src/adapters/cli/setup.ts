@@ -1,6 +1,11 @@
 import readline from 'node:readline';
 import path from 'node:path';
 import {
+  writeUserAutoIndexPolicy,
+  writeWorkspaceAutoIndexPolicy,
+  type AutoIndexPolicy,
+} from '../../domain/auto-index-policy.js';
+import {
   describeServerEntryMode,
   isInitMcpClient,
   mcpConfigPath,
@@ -22,7 +27,7 @@ import {
 
 export type SetupClientsMode = 'detected' | 'all' | McpClientId[];
 
-export type AutoIndexPolicy = 'off' | 'ask' | 'missing-text';
+export type { AutoIndexPolicy };
 
 export type SetupArgs = {
   yes: boolean;
@@ -52,9 +57,25 @@ export type SetupDeps = InitDeps &
     isTTY?: () => boolean;
     ask?: (prompt: string) => Promise<string>;
     runInitFn?: typeof runInit;
+    /** Persist auto-index policy after MCP writes (ADR-0019 Phase 5). */
+    persistAutoIndex?: (
+      policy: AutoIndexPolicy,
+      scope: 'workspace' | 'user',
+      target: string,
+    ) => string;
   };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
+
+function defaultPersistAutoIndex(
+  policy: AutoIndexPolicy,
+  scope: 'workspace' | 'user',
+  target: string,
+): string {
+  return scope === 'user'
+    ? writeUserAutoIndexPolicy(policy)
+    : writeWorkspaceAutoIndexPolicy(target, policy);
+}
 
 function parseClientsFlag(value: string): SetupClientsMode {
   if (value === 'detected' || value === 'all') {
@@ -383,7 +404,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   log(`  scope: ${scopeLabel}`);
   log(`  clients: ${selected.join(', ')}`);
   log(`  entry: ${mode}`);
-  log(`  auto-index: ${args.autoIndex} (policy prompt deferred to ADR-0019)`);
+  log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   log('  planned writes:');
   for (const client of selected) {
     log(`    - ${client}: ${describeWriteTarget(client, args.target, global, deps)}`);
@@ -426,6 +447,14 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     log(`Wrote ${filePath}`);
     written.push(filePath);
   }
+
+  const policyPath = (deps.persistAutoIndex ?? defaultPersistAutoIndex)(
+    args.autoIndex,
+    global ? 'user' : 'workspace',
+    args.target,
+  );
+  log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);
+  written.push(policyPath);
 
   return written;
 }
