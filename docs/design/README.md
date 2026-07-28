@@ -2,6 +2,8 @@
 
 Living design notes for StarGate-SDD. When a note is fully implemented, move it to [`../Archive/`](../Archive/) and update [`../README.md`](../README.md).
 
+- [Index units and root resolution (ADR-0016 Phase 1)](./index-unit-roots.md)
+
 Historical research baseline (clean-room indexing modules, copied for independence — **not** runtime SoT):
 
 [`../Archive/architecture-start-point-research.md`](../Archive/architecture-start-point-research.md)

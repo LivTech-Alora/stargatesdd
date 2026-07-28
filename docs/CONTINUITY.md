@@ -139,11 +139,11 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0017 **closed** (2026-07-28): pack/source distribution shipped; `npm run pack:smoke` pass; npm publish Phase 2 **DEFER** until auth. ADR-0018 **closed** (`setup` wizard). `npm test` **149/149** green. Beta exit items 1–5 green.
-2. **Session objective** — **ADR-0016** (MCP roots / multi-folder index units) when post-Beta work is scheduled, or backlog **0020 → 0019 → 0021** Phase 2+.
+1. **Starting state** — ADR-0017 **closed** (2026-07-28): pack/source distribution shipped; `npm run pack:smoke` pass; npm publish Phase 2 **DEFER** until auth. ADR-0018 **closed** (`setup` wizard). ADR-0016 Phase 1 **done** (`resolveIndexUnitRoots` contract). `npm test` **157/157** green. Beta exit items 1–5 green.
+2. **Session objective** — **ADR-0016 Phase 2** (MCP roots integration) when post-Beta work is scheduled, or backlog **0020 → 0019 → 0021** Phase 2+.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0016 roots when prioritized; npm publish when credentials available
-   - **Open questions:** Transitional project env vs ADR-0016 roots (keep env until roots land)
+   - **Core:** ADR-0016 Phase 2 MCP roots when prioritized; npm publish when credentials available
+   - **Open questions:** Transitional project env vs ADR-0016 roots (keep env until roots land); `STARGATE_EXTRA_ROOTS` bridge timing
    - **Nice-to-have / DEFER:** ADR-0020 → 0019; 0021 Phase 2+; LLM/embeddings/answer paths
 4. **Exit criteria** — Next ADR phases verified; `npm test` green; no regression on Beta lexical exit items 1–5
 

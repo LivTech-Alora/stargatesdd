@@ -87,7 +87,7 @@ Expected after this ADR:
 
 ## Phases
 
-- [ ] **Phase 1 — Contract and tests** — Define the index-unit descriptor and root-resolution order in code/tests (including “docs folder without `.git`” and “multi-root siblings”). Document fallback when `roots/list` is unsupported.
+- [x] **Phase 1 — Contract and tests** — Define the index-unit descriptor and root-resolution order in code/tests (including “docs folder without `.git`” and “multi-root siblings”). Document fallback when `roots/list` is unsupported.
 - [ ] **Phase 2 — MCP roots integration** — Advertise/consume client roots; cache the list; refresh on `notifications/roots/list_changed` when supported; map `file://` URIs to absolute paths safely.
 - [ ] **Phase 3 — Discovery rewrite** — Prefer MCP roots (plus tool `extraRoots`) as the candidate set; keep nested-`.git` scan only as secondary expansion under a single parent root; ensure `hasIndex` / status remain per unit.
 - [ ] **Phase 4 — Default text indexing** — Default `stargate_index` without `specialistIds` (and operator docs) always run `text` alongside applicable `code`; fix guide examples that index `code` only when the goal includes grep corpus coverage.
@@ -134,7 +134,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 pending — **DEFER** vs Beta lexical exit unless multi-repo with explicit `repo` is insufficient. ADR-0018/0019/0020 also DEFER. Root resolution does not yet use MCP roots. LLM / answer / embeddings work in this ADR is DEFER further.
-2. **Session objective** — Do **not** start until after Beta lexical exit (or user schedules because multi-repo blocks exit item 2). Recommended chain: after 0017 CLOSEOUT + 0018 setup. First execution: Phase 1 only unless authorized more.
-3. **Core pending** / **Open questions** / **Nice-to-have** — as in Pending decisions and gaps above; VS Code-first multi-root **lexical** smoke is the primary manual gate (no Ollama/messIA).
-4. **Exit criteria** — Unchanged until execution begins; Phase 1 contract tests green before Phase 2 MCP integration; no LLM/answer/embeddings required for Implemented.
+1. **Starting state** — ADR-0016 Phase 1 **done** (2026-07-28): `resolveIndexUnitRoots()` + design doc; `npm test` green. MCP `roots/list` not wired (Phase 2). ADR-0017/0018 closed.
+2. **Session objective** — ADR-0016 **Phase 2** (MCP roots integration) when scheduled; do not start discovery rewrite until Phase 2 lands.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 2–6 as in Phases above; VS Code-first multi-root lexical smoke in Phase 6; `STARGATE_EXTRA_ROOTS` bridge TBD.
+4. **Exit criteria** — Phase 2 advertises/consumes client roots; tests green; no LLM/answer/embeddings required.
