@@ -7,7 +7,6 @@ import type { Specialist, TelemetrySink } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
-import { activeSpecialists } from '../discovery/repo-discovery.js';
 import { hashContent, isIgnoredDir, resolveRepoPath, toPosix } from '../utils.js';
 
 export class IndexOrchestrator {
@@ -172,6 +171,4 @@ export class IndexOrchestrator {
     return out;
   }
 }
-
-export { activeSpecialists };
 

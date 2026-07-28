@@ -1,55 +1,64 @@
-# Index units and root resolution (ADR-0016 Phase 1–3)
-
-**Status:** Contract in `src/domain/index-unit.ts`; MCP `roots/list` cache/refresh in `src/adapters/mcp/` (Phase 2); discovery prefers MCP/tool roots (Phase 3).
-
-## Index unit
-
-One IDE workspace folder (or explicit root) maps to one SQLite index at `<unit>/.StarGate-SDD/index.sqlite`. Git is not required — a documentation folder without `.git` is a valid unit.
-
-`RepoDescriptor` (discovery output) describes each resolved unit after filesystem scan and specialist inference. `hasIndex` / status remain per unit.
-
-## Resolution order
-
-| Priority | Source | When used |
-|----------|--------|-----------|
-| 1 | MCP `roots/list` (`file://` URIs) | Client advertises roots capability and returns a non-empty list |
-| 2 | Tool args | `workspaceRoot`, `extraRoots`, explicit `repos` on MCP tools / CLI paths |
-| 3 | Environment | `STARGATE_WORKSPACE_ROOT`, optional `STARGATE_EXTRA_ROOTS` (future) |
-| 4 | `process.cwd()` | Last resort when nothing else is set |
-
-`resolveIndexUnitRoots()` implements tiers 1–4. MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
-
-## Discovery (Phase 3)
-
-`FilesystemRepoDiscovery.discover(workspaceRoot, extraRoots)`:
-
-1. Candidate set = `workspaceRoot` + `extraRoots` (MCP/tool-supplied units).
-2. Nested-`.git` walk runs **only** when `extraRoots` is empty (single parent directory with nested clones).
-3. Nested clones already present in the candidate set are not duplicated (case-insensitive path keys).
-4. Multi-root MCP / tool siblings skip nested-`.git` expansion entirely.
-
-## MCP roots integration (Phase 2)
-
-- Client advertises `capabilities.roots` (optional `listChanged`).
-- Server calls `roots/list` after initialize and on list-changed notifications.
-- Only `file://` URIs are cached; other schemes are dropped.
-- Cached URIs feed `resolveIndexUnitRoots` → `workspaceRoot` + `extraRoots` for discover/search/index/grep/status/answer.
-- When the MCP tier yields multiple units and `stargate_index` omits `repos`, those unit paths are indexed directly.
-
-## Fallback when `roots/list` is unsupported
-
-Many MCP clients (or sessions without the roots capability) do not expose workspace folders. StarGate keeps the transitional path:
-
-1. Per-tool `workspaceRoot` / `extraRoots` / `repos` on `stargate_discover` and siblings.
-2. `STARGATE_WORKSPACE_ROOT` in MCP env (project or global registration via `init` / `setup`).
-3. `process.cwd()` of the MCP server process.
-
-Operators on multi-root workspaces should either use a roots-capable client (VS Code first) or pass `extraRoots` until roots are available. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
-
-## Related
-
-- [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
-- `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
-- `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
-- `src/infrastructure/discovery/repo-discovery.ts` — candidate roots + secondary nested-`.git`
-
+# Index units and root resolution (ADR-0016 Phase 1–4)
+
+**Status:** Contract in `src/domain/index-unit.ts`; MCP `roots/list` cache/refresh in `src/adapters/mcp/` (Phase 2); discovery prefers MCP/tool roots (Phase 3); default index always runs `text` plus applicable `code` (Phase 4).
+
+## Index unit
+
+One IDE workspace folder (or explicit root) maps to one SQLite index at `<unit>/.StarGate-SDD/index.sqlite`. Git is not required — a documentation folder without `.git` is a valid unit.
+
+`RepoDescriptor` (discovery output) describes each resolved unit after filesystem scan and specialist inference. `hasIndex` / status remain per unit.
+
+## Resolution order
+
+| Priority | Source | When used |
+|----------|--------|-----------|
+| 1 | MCP `roots/list` (`file://` URIs) | Client advertises roots capability and returns a non-empty list |
+| 2 | Tool args | `workspaceRoot`, `extraRoots`, explicit `repos` on MCP tools / CLI paths |
+| 3 | Environment | `STARGATE_WORKSPACE_ROOT`, optional `STARGATE_EXTRA_ROOTS` (future) |
+| 4 | `process.cwd()` | Last resort when nothing else is set |
+
+`resolveIndexUnitRoots()` implements tiers 1–4. MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
+
+## Discovery (Phase 3)
+
+`FilesystemRepoDiscovery.discover(workspaceRoot, extraRoots)`:
+
+1. Candidate set = `workspaceRoot` + `extraRoots` (MCP/tool-supplied units).
+2. Nested-`.git` walk runs **only** when `extraRoots` is empty (single parent directory with nested clones).
+3. Nested clones already present in the candidate set are not duplicated (case-insensitive path keys).
+4. Multi-root MCP / tool siblings skip nested-`.git` expansion entirely.
+
+## Default index specialists (Phase 4)
+
+When `stargate_index` / CLI `index` omits `specialistIds`:
+
+1. Discover the unit and score specialists.
+2. Always include `text` (grep / `text_fts` corpus).
+3. Include `code` when its discovery score meets the active threshold (`defaultIndexSpecialistIds`).
+
+Explicit `specialistIds` remains an operator override (e.g. `["code"]` only skips the text corpus). Prefer omitting the field for normal operator use.
+
+## MCP roots integration (Phase 2)
+
+- Client advertises `capabilities.roots` (optional `listChanged`).
+- Server calls `roots/list` after initialize and on list-changed notifications.
+- Only `file://` URIs are cached; other schemes are dropped.
+- Cached URIs feed `resolveIndexUnitRoots` → `workspaceRoot` + `extraRoots` for discover/search/index/grep/status/answer.
+- When the MCP tier yields multiple units and `stargate_index` omits `repos`, those unit paths are indexed directly.
+
+## Fallback when `roots/list` is unsupported
+
+Many MCP clients (or sessions without the roots capability) do not expose workspace folders. StarGate keeps the transitional path:
+
+1. Per-tool `workspaceRoot` / `extraRoots` / `repos` on `stargate_discover` and siblings.
+2. `STARGATE_WORKSPACE_ROOT` in MCP env (project or global registration via `init` / `setup`).
+3. `process.cwd()` of the MCP server process.
+
+Operators on multi-root workspaces should either use a roots-capable client (VS Code first) or pass `extraRoots` until roots are available. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
+
+## Related
+
+- [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
+- `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
+- `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
+- `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`

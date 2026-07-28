@@ -209,3 +209,16 @@ export function activeSpecialists(
 ): SpecialistId[] {
   return repo.specialists.filter((s) => s.score >= threshold).map((s) => s.id);
 }
+
+/**
+ * Default specialists for `stargate_index` when `specialistIds` is omitted (ADR-0016 Phase 4).
+ * Always includes `text` (grep corpus); adds `code` when discovery score meets the threshold.
+ */
+export function defaultIndexSpecialistIds(
+  repo: RepoDescriptor,
+  threshold = 10,
+): SpecialistId[] {
+  const ids = new Set<SpecialistId>(activeSpecialists(repo, threshold));
+  ids.add('text');
+  return (['code', 'text'] as SpecialistId[]).filter((id) => ids.has(id));
+}

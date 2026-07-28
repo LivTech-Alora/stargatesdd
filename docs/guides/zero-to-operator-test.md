@@ -1200,7 +1200,7 @@ Missing `"resumeEmbeddings": false`. Retry with that flag and lexical search mod
 
 
 
-Check `lexicalReady`, explicit `repo`, `specialistIds: ["code"]`, and that `STARGATE_CODE_PROFILE=alora` was set before the MCP process started.
+Check `lexicalReady`, explicit `repo`, and that indexing ran with default specialists (omit `specialistIds`, or pass `["code","text"]` when you need both lexical code search and grep corpus). For Alora code units, ensure `STARGATE_CODE_PROFILE=alora` was set before the MCP process started.
 
 
 

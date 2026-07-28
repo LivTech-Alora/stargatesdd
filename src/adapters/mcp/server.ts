@@ -93,7 +93,8 @@ export async function startMcpServer(): Promise<void> {
     },
     {
       name: 'stargate_index',
-      description: 'Incremental or full indexing with resumable embedding jobs.',
+      description:
+        'Incremental or full indexing with resumable embedding jobs. When specialistIds is omitted, always indexes text (grep corpus) plus applicable code.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -101,7 +102,12 @@ export async function startMcpServer(): Promise<void> {
           repos: { type: 'array', items: { type: 'string' } },
           full: { type: 'boolean' },
           resumeEmbeddings: { type: 'boolean' },
-          specialistIds: { type: 'array', items: { type: 'string', enum: ['code', 'text'] } },
+          specialistIds: {
+            type: 'array',
+            items: { type: 'string', enum: ['code', 'text'] },
+            description:
+              'Optional override. Omit to default to text plus applicable code (ADR-0016).',
+          },
         },
       },
       annotations: { destructiveHint: false },
