@@ -14,7 +14,7 @@ Examples use PowerShell on Windows. Use forward slashes inside JSON.
 
 
 
-**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
+**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
 
 
 
@@ -298,7 +298,7 @@ npx -y stargate-sdd doctor
 
 
 
-Default `init` (no `--client`) writes project `.cursor/mcp.json` with the **`mcpServers`** key. **Claude Code** (VS Code plugin) uses project **`<target>/.mcp.json`** with the same **`mcpServers`** shape — hand-edit until [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md) `setup` ships. Human sign-off prompts: [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin).
+Default `init` (no `--client`) writes project `.cursor/mcp.json` with the **`mcpServers`** key. **Claude Code** (VS Code plugin) uses project **`<target>/.mcp.json`** with the same **`mcpServers`** shape — or use `stargate-sdd setup --clients claude-code`. Human sign-off prompts: [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin).
 
 
 
@@ -1230,7 +1230,7 @@ Expected without Ollama/messIA on the lexical path.
 
 - Distribution DX: [ADR-0017](../adr/0017-operator-distribution-npx-init.md)
 
-- Interactive setup: [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
+- Interactive setup: [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
 
 - Later: MCP roots / multi-folder units — [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md)
 

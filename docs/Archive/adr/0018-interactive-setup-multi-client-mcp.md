@@ -1,11 +1,11 @@
 # ADR-0018 — Interactive setup and multi-client MCP registration (VS Code-first)
 
-**Status:** Pending  
-**Date:** 2026-07-27  
-**Architect:** DEFER vs Beta lexical-search exit until after ADR-0017 CLOSEOUT (unless it directly blocks MCP install exit item 1). No LLM / answer / embeddings scope in this ADR.  
-**Depends on:** [ADR-0017](./0017-operator-distribution-npx-init.md) (package bins, `init`, `doctor`; Phase 2 publish)  
-**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce env gymnastics), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace + auto-index; setup may offer policy only)  
-**Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
+**Status:** Implemented  
+**Date:** 2026-07-27 (closed 2026-07-28)  
+**Architect:** NOW — unblocks Beta MCP install exit item 1 (VS Code-first setup wizard). No LLM / answer / embeddings scope.  
+**Depends on:** [ADR-0017](../../adr/0017-operator-distribution-npx-init.md) (package bins, `init`, `doctor`; Phase 2 publish DEFER)  
+**Related:** [ADR-0016](../../adr/0016-mcp-roots-multi-folder-index-units.md) (roots reduce env gymnastics), [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (post-install workspace + auto-index; setup offers policy prompt only)  
+**Docs:** [`../../guides/zero-to-operator-test.md`](../../guides/zero-to-operator-test.md)
 
 ## Objective
 
@@ -90,8 +90,19 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ### Core pending
 
-- **Manual VS Code smoke** on a machine with `code` CLI — primary Phase 3 exit (programmatic tests green; human UI sign-off pending).
-- ADR closeout after manual smoke: mark ADR-0018 **Implemented** and archive when operator confirms.
+(none — closeout complete)
+
+### Resolved at closeout
+
+- **Manual VS Code smoke** — operator confirmed Phase 3 exit (7 MCP tools connected via `setup --yes --global --clients vscode`).
+- **Global init env fix** — global writes omit `STARGATE_WORKSPACE_ROOT` (Phase 5); absorbed from ADR-0017 pending list.
+
+### Deferred
+
+- **npm publish (ADR-0017 Phase 2)** — registry auth blocked; pack/source + local `node dist/...` auto-detect sufficient for Beta.
+- **ADR-0019 auto-index policy** — `setup --auto-index ask` scaffolded; workspace plan/sync/enable and persisted policy deferred to ADR-0019.
+- **`doctor --target` client-aware hints** — current `doctor` mcp-config check ships; per-client repair hints deferred.
+- **Project env omit `STARGATE_WORKSPACE_ROOT`** — transitional until ADR-0016 MCP roots land; global omits now.
 
 ### Open questions
 
@@ -99,7 +110,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 - ~~When both VS Code and Cursor are detected, does the wizard default checkboxes to VS Code only?~~ **Resolved (Phase 2):** yes — VS Code only.
 - Transitional behavior: project `init`/`setup` env omit before ADR-0016 Phase 2 lands, or gate on feature flag? **Resolved (Phase 5):** project writes **keep** `STARGATE_WORKSPACE_ROOT` until ADR-0016 roots land; global writes omit it.
 
-### Nice-to-have
+### Nice-to-have (deferred)
 
 - `setup` dry-run mode printing planned writes without touching disk
 - Detect existing `stargate-sdd` entry and offer repair vs skip
@@ -107,7 +118,10 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0018 **Phases 1–6 implemented** (2026-07-28): `setup` wizard; VS Code global via `code --add-mcp` + `%APPDATA%/Code/User/mcp.json` fallback; Cursor global + Claude Code project; global env omits `STARGATE_WORKSPACE_ROOT`; `doctor` mcp-config check; docs cutover. Tests: **142/142** green (`cli-vscode-global.test.ts`, updated init/setup/doctor tests). **Uncommitted** working tree includes Phase 2–6.
-2. **Session objective:** **Manual VS Code smoke** — run `stargate-sdd setup --yes --global --clients vscode` on a machine with `code` on PATH; confirm MCP panel shows `stargate-sdd` without hand-editing JSON. Then ADR-0018 closeout commit.
-3. **Core pending:** human VS Code global + project smoke; optional `code` CLI absent fallback smoke. **Nice-to-have / DEFER:** dry-run mode; npm publish; ADR-0016/0019/0020.
-4. **Exit criteria:** operator confirms VS Code registration without JSON edits; commit ADR-0018 implementation.
+1. **Starting state:** ADR-0018 **closed** (2026-07-28). `npm test` green (149/149). VS Code manual smoke pass (7 tools connected). `stargate-sdd setup` ships VS Code-first wizard, global `code --add-mcp` + user-profile fallback, multi-client opt-in, global env omits `STARGATE_WORKSPACE_ROOT`.
+2. **Session objective:** **ADR-0017 CLOSEOUT** on pack/source (npm publish DEFER until auth) or schedule **ADR-0016** (MCP roots / multi-folder index units) when post-Beta work is prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have**
+   - **Core:** ADR-0017 CLOSEOUT — archive when user accepts pack/source for Beta or publish lands
+   - **Open questions:** CLOSEOUT without registry publish? Transitional project env vs ADR-0016 roots
+   - **Nice-to-have / DEFER:** ADR-0016 → 0020 → 0019; setup dry-run; npm publish; LLM/embeddings/answer paths
+4. **Exit criteria:** ADR-0017 archived (or publish complete); Beta lexical exit items 1–5 remain green; no regression in `npm test`

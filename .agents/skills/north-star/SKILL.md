@@ -160,5 +160,5 @@ At the start of non-trivial work:
 - [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) — beta validation walkthrough
 - [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md) — messIA HTTP contract (embeddings future)
 - [`docs/adr/0017-operator-distribution-npx-init.md`](../../../docs/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (VS Code first)
-- [`docs/adr/0018-interactive-setup-multi-client-mcp.md`](../../../docs/adr/0018-interactive-setup-multi-client-mcp.md) — setup wizard (post-beta schedule)
+- [`docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md`](../../../docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md) — setup wizard (**Implemented**)
 - [`.cursor/rules/stargate-core.mdc`](../../../.cursor/rules/stargate-core.mdc) — always-on repo rules

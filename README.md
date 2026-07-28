@@ -55,7 +55,7 @@ Reload MCP in VS Code (**Command Palette → Developer: Reload Window**, or rest
 
 Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
 
-`stargate-sdd setup` is the VS Code-first onboarding wizard ([ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level file writer.
+`stargate-sdd setup` is the VS Code-first onboarding wizard ([ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level file writer.
 
 Until the package is published, use a local pack (`npm pack` / `npm run pack:smoke`) or the source fallback below with `init --source`.
 
@@ -135,7 +135,7 @@ Uses **`mcpServers`** key — project `.cursor/mcp.json` or user `%USERPROFILE%\
 }
 ```
 
-Or: `npx -y stargate-sdd init --yes` (default client is Cursor until [ADR-0018](./docs/adr/0018-interactive-setup-multi-client-mcp.md)).
+Or: `npx -y stargate-sdd init --yes` (default client is Cursor; prefer `stargate-sdd setup` per [ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)).
 
 ### Source fallback
 
