@@ -46,7 +46,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 Pending ADRs:
 
-- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**Phase 1–2 done**; Phase 3+ pending; **DEFER** vs Beta lexical exit unless blocks multi-repo; LLM/answer items DEFER further)
+- [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**Phase 1–3 done**; Phase 4+ pending; **DEFER** vs Beta lexical exit unless blocks multi-repo; LLM/answer items DEFER further)
 - [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
 - [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
 - [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
@@ -107,7 +107,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 **Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B. After Beta (or when scheduled): **0016** → **0020** → **0019**.
 
 - [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–1 done** (telemetry enrich + `report search` + tags); Phase 2+ DEFER
-- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**Phase 1–2 done**; Phase 3+; **DEFER** vs Beta unless blocks multi-repo)
+- [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**Phase 1–3 done**; Phase 4+; **DEFER** vs Beta unless blocks multi-repo)
 - [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
 - [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
@@ -139,10 +139,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0017/0018 **closed**. ADR-0016 Phase 1–2 **done** (`resolveIndexUnitRoots` + MCP `roots/list` cache/refresh). `npm test` **167/167** green. Beta exit items 1–5 green.
-2. **Session objective** — **ADR-0016 Phase 3** (discovery rewrite: prefer MCP/tool roots; demote nested-`.git`) when scheduled, or backlog **0020 → 0019 → 0021** Phase 2+.
+1. **Starting state** — ADR-0017/0018 **closed**. ADR-0016 Phase 1–3 **done** (roots resolution + MCP cache + discovery prefers MCP/tool roots; nested-`.git` secondary under single parent). `npm test` green. Beta exit items 1–5 green.
+2. **Session objective** — **ADR-0016 Phase 4** (default text indexing alongside applicable `code`) when scheduled, or backlog **0020 → 0019 → 0021** Phase 2+.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0016 Phase 3 discovery rewrite; npm publish when credentials available
+   - **Core:** ADR-0016 Phase 4 default text index; npm publish when credentials available
    - **Open questions:** Transitional project env vs roots (env remains fallback); `STARGATE_EXTRA_ROOTS` bridge timing; mid-session roots change vs in-flight index jobs
    - **Nice-to-have / DEFER:** ADR-0020 → 0019; 0021 Phase 2+; LLM/embeddings/answer paths; ADR-0016 Phase 6 manual multi-root smoke (deferred/cancelled unless re-authorized)
 4. **Exit criteria** — Next ADR phases verified; `npm test` green; no regression on Beta lexical exit items 1–5

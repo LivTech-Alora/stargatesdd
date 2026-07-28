@@ -8,7 +8,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (Phase 1–2 done). |
+| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (Phase 1–3 done). |
 | [0019](./0019-workspace-sync-auto-index-policy.md) | Pending | Post-install `workspace plan|sync|enable` + auto-index policy (depends on ADR-0016 roots; background jobs via ADR-0020). |
 | [0020](./0020-durable-index-jobs-resume-on-boot.md) | Pending | Durable index job + **lexical** resume-on-boot (DEFER vs beta; embedding drain DEFER further / non-blocking). |
 | [0021](./0021-search-telemetry-reports.md) | Pending | Search telemetry enrich + CLI `report search` — **NOW Phase 0–1** for lexical Beta A/B; Phase 2+ / LLM eval DEFER. |

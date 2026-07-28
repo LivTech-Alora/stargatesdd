@@ -32,26 +32,46 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
     private ignoreDirs: string[],
   ) {}
 
+  /**
+   * Discover index units from resolved roots (ADR-0016 Phase 3).
+   *
+   * Candidate set = workspaceRoot + extraRoots (MCP/tool-supplied). Nested `.git`
+   * expansion is secondary: only when there is a single parent root (no extraRoots)
+   * and only for clones not already in the candidate set.
+   */
   discover(workspaceRoot: string, extraRoots: string[] = []): RepoDescriptor[] {
-    const roots = new Set<string>();
-    const ws = resolveRepoPath(workspaceRoot);
-    roots.add(ws);
+    const roots = new Map<string, string>(); // lowercased key → absolute path
+    const addRoot = (raw: string) => {
+      const abs = resolveRepoPath(raw);
+      const key = abs.toLowerCase();
+      if (!roots.has(key)) roots.set(key, abs);
+    };
 
+    const ws = resolveRepoPath(workspaceRoot);
+    addRoot(ws);
     for (const r of extraRoots) {
-      roots.add(resolveRepoPath(r));
+      addRoot(r);
     }
 
-    // Walk for nested .git boundaries (workspace root already in set)
-    this.findGitRepos(ws, roots);
+    // Secondary heuristic: expand nested clones under a single parent only.
+    // Multi-root (MCP roots / tool extraRoots) already lists intended units.
+    if (extraRoots.length === 0) {
+      this.findGitRepos(ws, roots);
+    }
 
     const repos: RepoDescriptor[] = [];
-    for (const root of roots) {
+    for (const root of roots.values()) {
       repos.push(this.describeRepo(root));
     }
     return repos.sort((a, b) => a.path.localeCompare(b.path));
   }
 
-  private findGitRepos(start: string, out: Set<string>, depth = 0, walkRoot?: string): void {
+  private findGitRepos(
+    start: string,
+    out: Map<string, string>,
+    depth = 0,
+    walkRoot?: string,
+  ): void {
     if (depth > 6) return;
     const root = walkRoot ?? start;
     let entries: fs.Dirent[];
@@ -61,9 +81,11 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
       return;
     }
     const hasGit = entries.some((e) => e.isDirectory() && e.name === '.git');
+    const abs = resolveRepoPath(start);
     // Add nested git repos (not the walk root — already registered as workspace)
-    if (hasGit && resolveRepoPath(start) !== resolveRepoPath(root)) {
-      out.add(resolveRepoPath(start));
+    if (hasGit && abs.toLowerCase() !== resolveRepoPath(root).toLowerCase()) {
+      const key = abs.toLowerCase();
+      if (!out.has(key)) out.set(key, abs);
     }
     for (const e of entries) {
       if (!e.isDirectory()) continue;

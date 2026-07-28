@@ -89,7 +89,7 @@ Expected after this ADR:
 
 - [x] **Phase 1 — Contract and tests** — Define the index-unit descriptor and root-resolution order in code/tests (including “docs folder without `.git`” and “multi-root siblings”). Document fallback when `roots/list` is unsupported.
 - [x] **Phase 2 — MCP roots integration** — Advertise/consume client roots; cache the list; refresh on `notifications/roots/list_changed` when supported; map `file://` URIs to absolute paths safely.
-- [ ] **Phase 3 — Discovery rewrite** — Prefer MCP roots (plus tool `extraRoots`) as the candidate set; keep nested-`.git` scan only as secondary expansion under a single parent root; ensure `hasIndex` / status remain per unit.
+- [x] **Phase 3 — Discovery rewrite** — Prefer MCP roots (plus tool `extraRoots`) as the candidate set; keep nested-`.git` scan only as secondary expansion under a single parent root; ensure `hasIndex` / status remain per unit.
 - [ ] **Phase 4 — Default text indexing** — Default `stargate_index` without `specialistIds` (and operator docs) always run `text` alongside applicable `code`; fix guide examples that index `code` only when the goal includes grep corpus coverage.
 - [ ] **Phase 5 — Operator docs** — Update `docs/guides/zero-to-operator-test.md` (and CONTINUITY MCP notes) with: single-root smoke, multi-root Alora-shaped workspace, roots vs env fallback, and explicit non-goals (`search_global`, db specialist).
 - [ ] **Phase 6 — Validation** — Automated tests for resolution order + a manual multi-folder smoke (docs + at least one Git-backed folder) proving discover → index(`text`[+`code`]) → grep → vertical search with `repo`.
@@ -108,7 +108,7 @@ Expected after this ADR:
 
 ### Core pending
 
-- Implement Phases 3–6 (discovery rewrite → default text index → operator docs → validation). Phase 1–2 done.
+- Implement Phases 4–5 (default text index → operator docs). Phase 1–3 done. Phase 6 manual multi-root smoke deferred/cancelled unless re-authorized.
 - Confirm **VS Code first**, then Cursor, roots behavior in the operator’s real multi-root workspace (not only unit tests) — primary manual validation target per ADR-0017/0018 amendment (Phase 6; currently deferred/cancelled as a separate smoke).
 
 ### Open questions
@@ -135,7 +135,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 Phase 1–2 **done** (2026-07-28): `resolveIndexUnitRoots()` + MCP `roots/list` cache/refresh wired into tool handlers; `npm test` green. Discovery still uses nested-`.git` expansion (Phase 3).
-2. **Session objective** — ADR-0016 **Phase 3** (discovery rewrite: prefer MCP/tool roots; demote nested-`.git` to secondary under a single parent). Do not start Phase 4–5 until Phase 3 lands.
-3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 3–6 as in Phases above; Phase 6 manual multi-root smoke deferred/cancelled unless re-authorized; `STARGATE_EXTRA_ROOTS` bridge TBD.
-4. **Exit criteria** — Phase 3 discovery prefers MCP roots without duplicating them via nested-`.git`; tests green; no LLM/answer/embeddings required.
+1. **Starting state** — ADR-0016 Phase 1–3 **done** (2026-07-28): roots resolution + MCP cache + discovery prefers MCP/tool roots; nested-`.git` only under a single parent; `npm test` green.
+2. **Session objective** — ADR-0016 **Phase 4** (default text indexing alongside applicable `code`) when scheduled. Do not start Phase 5 until Phase 4 lands. Skip Phase 6 manual smoke unless re-authorized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 4–5 as in Phases above; Phase 6 deferred/cancelled; `STARGATE_EXTRA_ROOTS` bridge TBD.
+4. **Exit criteria** — Phase 4 default index always runs `text`; tests green; no LLM/answer/embeddings required.
