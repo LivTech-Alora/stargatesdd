@@ -14,8 +14,9 @@ Open this package alone (no skills-graph / multi-root clutter):
 ## Requirements
 
 - Node.js 20+ (same `node` for install, `npx`, and your MCP client — `better-sqlite3` is native)
-- Optional: [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
-- Optional: messIA for `stargate_answer` generation (`MESSIA_BASE_URL`)
+- **Beta:** lexical text/code search needs neither Ollama nor messIA
+- Optional later (**DEFER**): [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
+- Optional later (**DEFER**): messIA for `stargate_answer` generation (`MESSIA_BASE_URL`)
 
 ## Quick start (operators)
 
@@ -163,19 +164,19 @@ Development without build:
 }
 ```
 
-Optional later: `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`, `STARGATE_CODE_PROFILE=alora`.
+Optional later (**DEFER**): `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`. Profile: `STARGATE_CODE_PROFILE=alora`.
 
 ## MCP tools
 
 | Tool | Purpose |
 |------|---------|
 | `stargate_discover` | Find repos, indexes, inferred specialists |
-| `stargate_index` | Incremental/full index + resumable embeddings; deletes stale paths |
-| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; modes: lexical/semantic/hybrid) |
+| `stargate_index` | Incremental/full **lexical** index (+ optional embeddings queue — **DEFER** investment); deletes stale paths |
+| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; Beta: prefer `lexical`; semantic/hybrid **DEFER**) |
 | `stargate_grep` | Raw FTS file/line search (no query translation) |
 | `stargate_neighbors` | Code symbol graph neighbors |
 | `stargate_status` | Index coverage, embedding queue, provider health |
-| `stargate_answer` | Vertical retrieval + messIA synthesis (same `specialist`/`repo` contract as search) |
+| `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** for Beta — not an exit item) |
 
 ## CLI
 
@@ -204,10 +205,10 @@ Shipped as [`tools/uninstall.ps1`](./tools/uninstall.ps1). Removes `.StarGate-SD
 
 ## Architecture
 
-- **Domain ports**: `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), specialists/`RetrievalEngine` (StarGate), `QueryNormalizer`, `TelemetrySink`
+- **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), `QueryNormalizer`; `TelemetrySink`
 - **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
-- **Retrieval**: BM25/FTS first, optional semantic + RRF fusion; no silent cross-repo fan-out
+- **Retrieval (Beta):** BM25/FTS lexical first; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 
 Documentation index: [`docs/README.md`](docs/README.md). Start-to-finish operator validation: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
 

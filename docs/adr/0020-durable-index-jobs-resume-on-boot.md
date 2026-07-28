@@ -24,7 +24,7 @@ Make indexing **resilient across MCP / IDE session boundaries**: if VS Code (or 
 - One SQLite DB per repo remains ([ADR-0001](../Archive/adr/0001-one-db-per-repo.md)).
 - Seven MCP tools remain; behavior of `stargate_index` / `stargate_status` may grow fields, not new tools.
 - Windows is a primary operator OS; any later detach path must use `windowsHide` and careful stdio handling.
-- Beta north star (0017 publish + text/code search) stays higher priority than this ADR unless the user reorders.
+- Beta north star (MCP install + multi-repo **lexical** text/code search, no LLM) stays higher priority than this ADR unless the user reorders.
 
 ### Decision drivers
 
@@ -56,7 +56,7 @@ Make indexing **resilient across MCP / IDE session boundaries**: if VS Code (or 
 ## Phases
 
 - [ ] Phase 1 — **Job record + lock:** Persist per-repo index job state under `.StarGate-SDD/`; single-writer lock; unit tests for state transitions and concurrent start rejection.
-- [ ] Phase 2 — **Resume-on-boot + CLI resume:** MCP post-`connect` fire-and-forget resume of interrupted jobs; CLI `index` / `--resume` shares the path; handshake not blocked; `stargate_status` exposes job fields.
+- [ ] Phase 2 — **Resume-on-boot + CLI resume (lexical only):** MCP post-`connect` fire-and-forget resume of interrupted **lexical** index jobs; CLI `index` / `--resume` shares the path; handshake not blocked; `stargate_status` exposes job fields. Boot / opportunistic `resumeEmbeddings` drain is **out of Phase 2** (DEFER — non-blocking).
 - [ ] Phase 3 — **Docs + operator contract:** Document “close IDE → resume on reopen”; **lexical-first** resume (embeddings drain **DEFER**); update zero-to-operator troubleshooting (Stopped MCP ≠ lost progress when resume lands).
 - [ ] Phase 4 — **Opt-in FS watcher (optional):** Debounced file reconcile while MCP is running; config flag default off; never required for Phase 1–3 exit.
 - [ ] Phase 5 — **Optional detached CLI worker:** Only if still required after Phase 2 — `stargate_index` may return immediately with `jobId` when `background: true`; child = CLI; lock + log; cancel/status via PID/job record. Default remains sync+resume unless explicitly flipped by a follow-up decision.
@@ -64,11 +64,11 @@ Make indexing **resilient across MCP / IDE session boundaries**: if VS Code (or 
 ## Exit criteria
 
 - `npm test` green; tests cover job state, lock, and resume detection (no second writer).
-- Killing the MCP process mid-index leaves a recoverable job; next MCP boot or CLI `--resume` completes incremental work without full reparse of clean files.
+- Killing the MCP process mid-**lexical**-index leaves a recoverable job; next MCP boot or CLI `--resume` completes incremental **lexical** work without full reparse of clean files.
 - `stargate_status` shows active/last job (`state`, timestamps, optional progress counters).
-- Operator docs state the v1 contract clearly (resume across sessions ≠ daemon while IDE closed).
-- No new MCP tools; ADR-0019 can reference this job model for concurrency 1 background work.
-- Phase 4–5 may remain open at CLOSEOUT if marked deferred with owner — Phases 1–3 are the minimum for Implemented.
+- Operator docs state the v1 contract clearly (resume across sessions ≠ daemon while IDE closed) and that **embedding drain / `resumeEmbeddings` on boot is DEFER** (non-blocking for Implemented).
+- No new MCP tools; ADR-0019 can reference this job model for concurrency 1 **lexical** background work.
+- Phase 4–5 may remain open at CLOSEOUT if marked deferred with owner — Phases 1–3 (lexical job/resume/docs) are the minimum for Implemented; embedding paths must not gate CLOSEOUT.
 
 ## Pending decisions and gaps
 
@@ -92,7 +92,7 @@ Make indexing **resilient across MCP / IDE session boundaries**: if VS Code (or 
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0020 approved intake (Pending). Code still awaits index inside MCP; no job record / resume-on-boot. ADR-0017 Phase 2 publish remains the beta critical path. Conceptual patterns consulted from skills-graph; **no** skills-graph dependency.
-2. **Session objective:** Do **not** implement until scheduled after 0017 CLOSEOUT (unless user reprioritizes). First execution session: **Phase 1 only** — job record + lock + tests.
-3. **Core pending:** Storage shape; default await vs async. **Open questions:** boot resume scope; cancel; 0019 consent. **Nice-to-have:** Phase 4 watcher / Phase 5 detach.
-4. **Exit criteria (first session):** Phase 1 complete — lock + state machine tested; no MCP boot behavior yet.
+1. **Starting state:** ADR-0020 approved intake (Pending) — **DEFER** vs Beta lexical exit. Code still awaits index inside MCP; no job record / resume-on-boot. Beta critical path = MCP install + lexical text/code search (no LLM). Embedding drain / `resumeEmbeddings` = DEFER further. Conceptual patterns consulted from skills-graph; **no** skills-graph dependency.
+2. **Session objective:** Do **not** implement until scheduled after Beta lexical exit / 0017 CLOSEOUT (unless user reprioritizes). First execution: **Phase 1 only** — job record + lock + tests (lexical job model; no embedding drain work).
+3. **Core pending:** Storage shape; default await vs async. **Open questions:** boot resume scope (lexical only); cancel; 0019 consent. **Nice-to-have / DEFER:** Phase 4 watcher; Phase 5 detach; boot embedding drain.
+4. **Exit criteria (first session):** Phase 1 complete — lock + state machine tested; no MCP boot behavior yet; no embeddings work.

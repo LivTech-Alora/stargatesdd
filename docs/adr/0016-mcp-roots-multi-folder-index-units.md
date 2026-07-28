@@ -134,7 +134,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 pending; ADR-0018/0019 approved (pending). Root resolution does not yet use MCP roots. ADR-0015 may still be pending closeout.
-2. **Session objective** — Do **not** start ADR-0016 until the user schedules this workstream (after ADR-0017 publish + ADR-0018 setup per recommended order). First execution: Phase 1 only unless authorized more.
-3. **Core pending** / **Open questions** / **Nice-to-have** — as in Pending decisions and gaps above; VS Code-first multi-root smoke is the primary manual gate.
-4. **Exit criteria** — Unchanged until execution begins; Phase 1 contract tests green before Phase 2 MCP integration.
+1. **Starting state** — ADR-0016 pending — **DEFER** vs Beta lexical exit unless multi-repo with explicit `repo` is insufficient. ADR-0018/0019/0020 also DEFER. Root resolution does not yet use MCP roots. LLM / answer / embeddings work in this ADR is DEFER further.
+2. **Session objective** — Do **not** start until after Beta lexical exit (or user schedules because multi-repo blocks exit item 2). Recommended chain: after 0017 CLOSEOUT + 0018 setup. First execution: Phase 1 only unless authorized more.
+3. **Core pending** / **Open questions** / **Nice-to-have** — as in Pending decisions and gaps above; VS Code-first multi-root **lexical** smoke is the primary manual gate (no Ollama/messIA).
+4. **Exit criteria** — Unchanged until execution begins; Phase 1 contract tests green before Phase 2 MCP integration; no LLM/answer/embeddings required for Implemented.

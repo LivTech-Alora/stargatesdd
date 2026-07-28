@@ -2,8 +2,9 @@
 
 **Status:** Pending  
 **Date:** 2026-07-26 (amended 2026-07-27)  
+**Architect:** NOW for MCP install / VS Code smoke (Beta exit item 1). Phase 2 npm publish is **DEFER** until auth/user asks (local `init`/`npx` from pack or source already supports install validation). No LLM / embeddings / `stargate_answer` / QueryNormalizer scope in this ADR.  
 **Depends on:** None for core delivery  
-**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (durable index jobs / resume-on-boot; backlog after CLOSEOUT — MCP stdio dies with the IDE)  
+**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init — DEFER vs Beta lexical exit), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope), [ADR-0020](./0020-durable-index-jobs-resume-on-boot.md) (durable index jobs / resume-on-boot; DEFER vs Beta — lexical-first when scheduled)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md), [`../guides/publish-npm.md`](../guides/publish-npm.md)
 
 ## Objective
@@ -71,11 +72,12 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 
 ## Exit criteria
 
-- An operator can register StarGate with a standard `npx`-style `mcp.json` without cloning the repo (after publish), or with `init` writing project config.
+- An operator can register StarGate with a standard `npx`-style `mcp.json` without cloning the repo (after publish), or with `init` / pack / source writing project config.
 - No install path mutates editor config without an explicit CLI invocation.
-- `npm test` passes; MCP smoke (discover → index lexical → search) works against a **separate** target repo.
+- `npm test` passes; MCP smoke (discover → **index lexical** → **search lexical** text/code) works against a **separate** target repo — **no** Ollama, messIA, or `stargate_answer` required.
 - Live guides describe tool-vs-target layout and do not require Absolute `C:\Repo\StarGate-SDD` for routine operators.
 - ADR-0016 remains independent; this ADR does not block on roots.
+- CLOSEOUT may proceed after Phase 2 publish **or** when the user accepts local/pack install as sufficient for Beta exit item 1 (publish remains DEFER until auth).
 
 ## Pending decisions and gaps
 
@@ -100,7 +102,7 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 
 ## Next-session prompt
 
-1. **Starting state:** Phases 1, 3, 4, 5, **2b** done + doctor + VS Code `init --client vscode`. Phase 2 prep/dry-run done; **live `npm publish` blocked on auth**. ADR-0018/0019 approved (pending). `init` still defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes. No CLOSEOUT until Phase 2 complete.
-2. **Session objective:** **Phase 2** — `npm login`, `npm publish --access public`, verify `npm view stargate-sdd` + VS Code MCP smoke via `npx`; then CLOSEOUT. Do **not** start ADR-0016 unless scheduled; chain ADR-0018 setup after publish if user prioritizes onboarding.
-3. **Core pending:** npm auth + publish; global init env omit (0018 Phase 5 or patch). **Open questions:** transitional project env vs ADR-0016; Node ABI under client `npx`. **Nice-to-have:** Marketplace (deferred); full `setup` wizard (ADR-0018).
-4. **Exit criteria:** VS Code-first operator path documented; package on npm; `npx -y stargate-sdd doctor` OK; VS Code connects without clone; then Status Implemented + archive per phase-closure.
+1. **Starting state:** Phases 1, 3, 4, 5, **2b** done + doctor + VS Code `init --client vscode`. Local VS Code MCP smoke OK. Phase 2 prep/dry-run done; **live `npm publish` blocked on auth** (DEFER vs Beta unless user asks). ADR-0018/0016/0019/0020 DEFER vs Beta lexical exit. `init` still defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes. LLM/answer/embeddings out of scope.
+2. **Session objective:** Support Beta exit item 1 — MCP install path validated (**lexical** search smoke, no LLM). Publish only when auth unblocks **and** user schedules it. Do **not** start ADR-0016/0018/0019/0020 or any LLM work unless scheduled.
+3. **Core pending:** Confirm VS Code lexical smoke green without Ollama/messIA; npm auth + publish when asked. **Open questions:** CLOSEOUT without registry publish (local/pack sufficient for Beta)? Transitional project env vs ADR-0016. **Nice-to-have / DEFER:** Marketplace; `setup` (0018); LLM paths.
+4. **Exit criteria:** VS Code-first operator path documented; MCP connects (npx/pack/source); lexical discover→index→search smoke green without LLM; then archive when Phase 2 lands or user accepts pack/source for Beta.

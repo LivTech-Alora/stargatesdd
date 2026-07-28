@@ -107,7 +107,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0017 Phases 1/3/4/5 done; Phase 2 npm publish still blocked on auth. ADR-0018 pending (approved intake). No `setup` command in code yet; `init` defaults to Cursor client and sets `STARGATE_WORKSPACE_ROOT` on all writes.
-2. **Session objective:** Execute ADR-0018 Phase 1–2 (contract + `setup` skeleton) **or** complete ADR-0017 Phase 2 publish first if user prioritizes npm — but apply VS Code-first doc pivot in ADR-0017 before calling publish done.
+1. **Starting state:** ADR-0018 pending (approved intake) — **DEFER** vs Beta lexical-search exit. ADR-0017 Phases 1/3/4/5 + 2b done; Phase 2 publish blocked on auth. No `setup` command yet; `init` defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes. No LLM / answer / embeddings scope.
+2. **Session objective:** Do **not** implement until after Beta lexical exit items 1–5 (or until user says it blocks MCP install). Prefer ADR-0017 CLOSEOUT / publish first when scheduled. First execution: Phase 1 only unless authorized more.
 3. **Core pending:** Shared merge + `SetupArgs`; `stargate-sdd setup` wizard; VS Code project path. **Open questions:** VS Code global path vs `code --add-mcp`; transitional env omit before ADR-0016. **Nice-to-have:** dry-run.
-4. **Exit criteria:** Phase 2 done — `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT`.
+4. **Exit criteria (when scheduled):** Phase 2 done — `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT`.

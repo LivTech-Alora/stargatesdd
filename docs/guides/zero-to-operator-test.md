@@ -524,11 +524,15 @@ Pass `repo` whenever discovery returns more than one repository. StarGate never 
 
 
 
-### 4.5 Optional answer
+For **manual lexical A/B** (golden queries, sqlite3 telemetry cheat sheet, before/after notes), see [ADR-0021 Phase 0](../adr/0021-search-telemetry-reports.md) → [`search-quality-manual-tests.md`](./search-quality-manual-tests.md). Use `mode: lexical` only.
 
 
 
-Only if `MESSIA_BASE_URL` is configured:
+### 4.5 Optional answer (**DEFER** — not a Beta exit item)
+
+
+
+Skip for Beta lexical validation. Only if `MESSIA_BASE_URL` is configured **and** you explicitly want post-Beta answer smoke:
 
 
 
@@ -594,17 +598,17 @@ Workspace root resolution order:
 
 | `stargate_status` | Readiness, counts, queues, provider health |
 
-| `stargate_search` | Vertical specialist search (`lexical` / `semantic` / `hybrid`) |
+| `stargate_search` | Vertical specialist search (Beta: `lexical`; semantic/hybrid **DEFER**) |
 
 | `stargate_grep` | Raw FTS; never translates the query |
 
 | `stargate_neighbors` | Graph edges for one code artifact ID |
 
-| `stargate_answer` | Vertical retrieval + messIA synthesis |
+| `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** — not Beta) |
 
 
 
-`stargate_search` and `stargate_answer` require `specialist` (`code` or `text`). Multi-repo discovery also requires `repo`.
+`stargate_search` requires `specialist` (`code` or `text`). Multi-repo discovery also requires `repo`. `stargate_answer` shares that contract when used later (**DEFER**).
 
 
 

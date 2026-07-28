@@ -10,12 +10,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0015](./0015-alora-plus-code-manual-validation.md) | Pending | Validate the `alora-plus` code index with lexical retrieval and no database specialist. |
 | [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (**after** 0017 publish + 0018 setup). |
-| [0017](./0017-operator-distribution-npx-init.md) | Pending | npm/`npx`/`init` — Phases 1/3/4/5 done; **Phase 2 publish blocked**; **Phase 2b VS Code-first pivot** before CLOSEOUT. |
+| [0017](./0017-operator-distribution-npx-init.md) | Pending | npm/`npx`/`init` — Phases 1/3/4/5 + 2b done; **Phase 2 publish blocked** (DEFER until auth/user asks); NOW for MCP install / lexical smoke. |
 | [0018](./0018-interactive-setup-multi-client-mcp.md) | Pending | VS Code-first `stargate-sdd setup` wizard + multi-client MCP registration (`init` = low-level writer). |
 | [0019](./0019-workspace-sync-auto-index-policy.md) | Pending | Post-install `workspace plan|sync|enable` + auto-index policy (depends on ADR-0016 roots; background jobs via ADR-0020). |
-| [0020](./0020-durable-index-jobs-resume-on-boot.md) | Pending | Durable index job record + resume-on-boot (DEFER vs beta; after 0017 CLOSEOUT unless reprioritized). |
+| [0020](./0020-durable-index-jobs-resume-on-boot.md) | Pending | Durable index job + **lexical** resume-on-boot (DEFER vs beta; embedding drain DEFER further / non-blocking). |
+| [0021](./0021-search-telemetry-reports.md) | Pending | Search telemetry enrich + CLI `report search` — **NOW Phase 0–1** for lexical Beta A/B; Phase 2+ / LLM eval DEFER. |
 
-**Recommended execution order:** 0017 (publish + CLOSEOUT) → 0018 (setup) → 0016 (roots) → **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). ADR-0015 closeout remains independent.
+**Recommended execution order:** **Beta NOW** includes [0021](./0021-search-telemetry-reports.md) Phase 0–1 (manual lexical A/B evidence). After Beta (or when they unblock MCP install): 0018 (setup) → 0016 (roots) → **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). ADR-0017 CLOSEOUT (pack/source OK for Beta; publish DEFER) and ADR-0015 closeout remain independent.
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 

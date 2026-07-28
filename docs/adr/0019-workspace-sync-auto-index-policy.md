@@ -61,7 +61,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 - [ ] Phase 1 — **Policy schema and resolution:** Define JSON shapes for user + workspace config; precedence helper; tests for workspace > user > off.
 - [ ] Phase 2 — **JSONC workspace reader:** Parse `.code-workspace` folders; resolve relative paths; unit tests with multi-root fixtures.
 - [ ] Phase 3 — **`workspace plan`:** CLI command listing units, index presence, and effective policy; no writes.
-- [ ] Phase 4 — **`workspace sync`:** Index missing text only when policy is `missing-text` or after interactive confirm when `ask`; concurrency 1; status observable.
+- [ ] Phase 4 — **`workspace sync`:** Index missing **lexical text** only when policy is `missing-text` or after interactive confirm when `ask`; concurrency 1 via ADR-0020; status observable. No embeddings / Ollama requirement (**DEFER**).
 - [ ] Phase 5 — **`workspace enable`:** Persist workspace policy; integrate optional prompt from ADR-0018 setup.
 - [ ] Phase 6 — **Docs and operator guide:** Document roots-first runtime vs CLI fallback; VS Code multi-root smoke; link from CONTINUITY.
 
@@ -96,7 +96,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0019 pending (approved intake). ADR-0016 not started. ADR-0020 defines job/lock/resume substrate (also pending). No `workspace` CLI subcommands. Auto-index policy not persisted.
-2. **Session objective:** Do **not** start until ADR-0016 Phase 1 contract exists (or user explicitly schedules parallel Phase 1 policy-only work). Prefer ADR-0020 Phase 1–2 before ADR-0019 background sync behavior. First execution session: ADR-0019 Phase 1 only unless authorized more.
-3. **Core pending:** Policy schema + precedence tests. **Open questions:** workspace policy anchor; `ask` vs 0020 resume-on-boot. **Nice-to-have:** `--json` plan output.
-4. **Exit criteria:** Phase 1 complete — config load/merge tested; no indexing side effects yet.
+1. **Starting state:** ADR-0019 pending (approved intake) — **DEFER** vs Beta lexical exit. ADR-0016 not started. ADR-0020 defines **lexical** job/lock/resume substrate (also DEFER; embedding drain DEFER further). No `workspace` CLI subcommands. Auto-index policy not persisted. No LLM scope.
+2. **Session objective:** Do **not** start until after Beta lexical exit and ADR-0016 Phase 1 (or user schedules parallel Phase 1 policy-only work). Prefer ADR-0020 Phase 1–2 (lexical) before ADR-0019 background sync. First execution: Phase 1 only unless authorized more.
+3. **Core pending:** Policy schema + precedence tests. **Open questions:** workspace policy anchor; `ask` vs 0020 lexical resume-on-boot. **Nice-to-have / DEFER:** `--json` plan; embeddings-related policy levels.
+4. **Exit criteria:** Phase 1 complete — config load/merge tested; no indexing side effects yet; no Ollama/messIA required.

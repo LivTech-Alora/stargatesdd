@@ -1,15 +1,16 @@
-# Operator guides
-
-Guides for running and configuring StarGate-SDD.
-
-**VS Code first:** operator docs and smoke validation lead with VS Code + `.vscode/mcp.json` (`servers` key). Cursor and Claude Code are documented as secondary clients ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)).
-
-| Guide | Status |
-|-------|--------|
-| Zero-to-operator install + smoke (VS Code / npx / init first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
-| npm publish checklist (ADR-0017 Phase 2) | [`publish-npm.md`](./publish-npm.md) |
-| Package README | See [`../../README.md`](../../README.md) |
-| Code enrichers | [`code-enrichers.md`](./code-enrichers.md) |
-| messIA HTTP contract | [`../messia-api-contract.md`](../messia-api-contract.md) |
-
-Add new operator how-tos here as they appear; keep them English-only.
+# Operator guides
+
+Guides for running and configuring StarGate-SDD.
+
+**VS Code first:** operator docs and smoke validation lead with VS Code + `.vscode/mcp.json` (`servers` key). Cursor and Claude Code are documented as secondary clients ([ADR-0017](../adr/0017-operator-distribution-npx-init.md)).
+
+| Guide | Status |
+|-------|--------|
+| Zero-to-operator install + smoke (VS Code / npx / init first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
+| Search quality manual lexical A/B (ADR-0021 Phase 0) | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) |
+| npm publish checklist (ADR-0017 Phase 2) | [`publish-npm.md`](./publish-npm.md) |
+| Package README | See [`../../README.md`](../../README.md) |
+| Code enrichers | [`code-enrichers.md`](./code-enrichers.md) |
+| messIA HTTP contract | [`../messia-api-contract.md`](../messia-api-contract.md) |
+
+Add new operator how-tos here as they appear; keep them English-only.
