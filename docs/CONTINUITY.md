@@ -143,9 +143,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 ## Next-session prompt
 
 1. **Starting state** — Beta = **search without LLM**. Harness supports `--goldens` and `--repo`. Self-dogfood goldens **10/10** (T5 accepts `docs/adr/` hits). alora-plus goldens **13/18** (`goldens-alora.json`); triage in [`tools/search-quality/runs/alora-triage-before.md`](../tools/search-quality/runs/alora-triage-before.md). `npm test` green; `npm run pack:smoke` pass (2026-07-28 revalidation).
-2. **Session objective** — Human VS Code Copilot Agent UI sign-off (§4.0 in zero-to-operator guide); optional alora ranking improvements (package noise); ADR-0015 closeout.
+2. **Session objective** — Human operator UI sign-off: VS Code Copilot Agent (§4.0) or Claude Code phased checklist (§4.0b) on `C:\Temp\stargate-operator-test\repo-a`; optional alora ranking improvements (package noise); ADR-0015 closeout.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Human VS Code Agent smoke (reload + Configure Tools) on `C:\Temp\stargate-operator-test\repo-a` — 3-step checklist in [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) §4.0
+   - **Core:** Human operator smoke on `C:\Temp\stargate-operator-test\repo-a` — Copilot: 3-step §4.0 in [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md); Claude Code: phased §4.0b (`.mcp.json` + trust + new session)
    - **Resolved:** `--goldens`/`--repo` harness flags; `goldens-alora.json`; T5 golden accepts ADR hits; pack:smoke consumer path; programmatic MCP smoke
    - **Nice-to-have / DEFER:** `packages/` ranking penalty for alora; fix U1/A2/D3 golden expectedPaths; npm publish; ADR-0018/0016/0020/0019
 4. **Exit criteria** — Beta item 1 human UI sign-off recorded; alora goldens ≥15/18 or accepted misses documented; npm publish remains DEFER
@@ -154,7 +154,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 | # | Item | Status |
 |---|------|--------|
-| 1 | MCP install / config (VS Code first) | **Pass (source path)** — programmatic smoke on `C:\Temp\stargate-operator-test\repo-a`. **Human UI pending** — 3-step Agent checklist in [`zero-to-operator-test.md`](./guides/zero-to-operator-test.md) §4.0. |
+| 1 | MCP install / config (VS Code first) | **Pass (source path)** — programmatic smoke on `C:\Temp\stargate-operator-test\repo-a`. **Human UI pending** — Copilot §4.0 or Claude Code phased §4.0b in [`zero-to-operator-test.md`](./guides/zero-to-operator-test.md). |
 | 2 | Multi-repo workspace (`repo` explicit) | **Pass (MCP smoke)** — 3 repos; `repo_required` without explicit `repo`. |
 | 3 | Text specialist lexical | **Pass (self-dogfood)** — 5/5 text goldens (T5 → `docs/adr/`). alora-plus has no text goldens (code-only profile). |
 | 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **13/18** (`goldens-alora.json`). |

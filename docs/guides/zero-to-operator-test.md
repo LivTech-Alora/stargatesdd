@@ -242,7 +242,7 @@ npx -y stargate-sdd doctor
 
 
 
-Default `init` (no `--client`) writes project `.cursor/mcp.json` with the **`mcpServers`** key.
+Default `init` (no `--client`) writes project `.cursor/mcp.json` with the **`mcpServers`** key. **Claude Code** (VS Code plugin) uses project **`<target>/.mcp.json`** with the same **`mcpServers`** shape — hand-edit until [ADR-0018](../adr/0018-interactive-setup-multi-client-mcp.md) `setup` ships. Human sign-off prompts: [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin).
 
 
 
@@ -252,7 +252,9 @@ Default `init` (no `--client`) writes project `.cursor/mcp.json` with the **`mcp
 
 **Global (Cursor):** `%USERPROFILE%\.cursor\mcp.json`  
 
-**Or project-only** (on the *target* repo): `<target>\.cursor\mcp.json`
+**Project (Cursor):** `<target>\.cursor\mcp.json`  
+
+**Project (Claude Code):** `<target>\.mcp.json` → `mcpServers` (see [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin) for JSON examples)
 
 
 
@@ -416,6 +418,183 @@ Programmatic MCP smoke (`init`, `doctor`, discover/index/search/grep/status) can
 
 Record pass/fail in session notes or [`CONTINUITY.md`](../CONTINUITY.md) Beta checklist item 1.
 
+### 4.0b Human sign-off — Claude Code (VS Code plugin)
+
+Programmatic MCP smoke can pass without exercising the **Claude Code** agent UI in VS Code. Use this phased checklist for Beta item 1 sign-off when your enterprise standard is the **Claude Code** extension (not GitHub Copilot Agent). Copilot-specific steps remain in [§4.0](#40-human-sign-off-checklist-vs-code-agent-ui--not-automatable).
+
+**Why phased prompts (not one monolithic prompt):** Claude Agent works best with one goal per turn. A single long prompt mixes MCP wiring, indexing, search, and multi-repo policy — failures become hard to localize, and Phase 5 needs a **folder/workspace change** you must do manually between turns. Paste the **Phase 0 preamble once**, then run **Phases 1–6** as separate messages; stop on first fail.
+
+#### Prerequisites
+
+1. **Test target:** `C:\Temp\stargate-operator-test\repo-a` (single-repo phases) — create or reuse a minimal git repo with a few `.ts`/`.md` files if missing.
+2. **MCP config at project root:** `<target>/.mcp.json` with top-level **`mcpServers`** (Claude Code schema — not `.vscode/mcp.json` / `servers`).
+3. **Trust:** On first connect or after config edits, approve **Trust project MCP** when Claude Code prompts.
+4. **New session:** Start a **new Claude Code chat** after any `.mcp.json` change (or reload the VS Code window).
+5. **Open the right folder:** Phases 1–4 and 6 — open **`C:\Temp\stargate-operator-test\repo-a`** alone. Phase 5 — open the **parent** `C:\Temp\stargate-operator-test` (must contain `repo-a` and `repo-b`).
+
+#### `.mcp.json` examples (Claude Code project)
+
+**Published / npx** (after npm publish, or local tarball install):
+
+```json
+{
+  "mcpServers": {
+    "stargate-sdd": {
+      "command": "npx",
+      "args": ["-y", "stargate-sdd"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Temp/stargate-operator-test/repo-a"
+      }
+    }
+  }
+}
+```
+
+**Source checkout** (contributors — server entry must point at built `dist/adapters/mcp/server.js`):
+
+```json
+{
+  "mcpServers": {
+    "stargate-sdd": {
+      "command": "node",
+      "args": [
+        "C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"
+      ],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Temp/stargate-operator-test/repo-a"
+      }
+    }
+  }
+}
+```
+
+Rules: forward slashes in JSON; `STARGATE_WORKSPACE_ROOT` matches the folder you have open; omit Ollama/messIA env vars for lexical-only smoke; same Node major for terminal build and VS Code.
+
+#### Phase 0 — Preamble (paste once per session)
+
+```text
+You are validating StarGate-SDD MCP for operator Beta sign-off.
+
+Constraints:
+- Lexical search only: always pass "mode": "lexical" on stargate_search; pass "resumeEmbeddings": false on every stargate_index.
+- Do not call stargate_answer or enable embeddings/Ollama.
+- When more than one repo is discovered, stargate_search must include an explicit "repo" path; never assume cross-repo search.
+- Use stargate_* MCP tools only (no terminal index/search unless a tool fails).
+
+Report format for each phase: PASS or FAIL, tool(s) called, and one-line evidence (e.g. tool count, ok flag, hit count, error code).
+```
+
+#### Phase 1 — MCP connectivity and tool list
+
+**Prompt:**
+
+```text
+Phase 1 — MCP connectivity.
+
+Confirm the stargate-sdd MCP server is connected. List every StarGate MCP tool available to you by name.
+
+Pass criteria:
+- Server stargate-sdd is connected (not errored).
+- Exactly seven tools: stargate_discover, stargate_index, stargate_status, stargate_search, stargate_grep, stargate_neighbors, stargate_answer.
+```
+
+**Expected:** PASS with seven tool names. If fewer than seven or connection errors, fix `.mcp.json`, trust, and start a new session before Phase 2.
+
+#### Phase 2 — Discover on repo-a
+
+**Prompt:**
+
+```text
+Phase 2 — Discover.
+
+Call stargate_discover with {}.
+
+Pass criteria:
+- Response ok: true.
+- Lists C:/Temp/stargate-operator-test/repo-a (or repo-a) with inferred specialists (expect code and text).
+```
+
+**Expected:** `ok: true` and `repo-a` in the repo list.
+
+#### Phase 3 — Index (lexical only)
+
+**Prompt:**
+
+```text
+Phase 3 — Index lexical.
+
+Call stargate_index with:
+{
+  "repos": ["C:/Temp/stargate-operator-test/repo-a"],
+  "specialistIds": ["code", "text"],
+  "resumeEmbeddings": false
+}
+
+Pass criteria:
+- Index completes without error.
+- C:\Temp\stargate-operator-test\repo-a\.StarGate-SDD\index.sqlite exists (mention if you can infer from tool output).
+```
+
+**Expected:** successful index; `index.sqlite` on disk.
+
+#### Phase 4 — Search (text + code)
+
+**Prompt:**
+
+```text
+Phase 4 — Lexical search.
+
+On repo C:/Temp/stargate-operator-test/repo-a, run two stargate_search calls:
+
+1) specialist "text", mode "lexical", query something likely in a .md file (e.g. "readme" or "guide"), limit 5, explicit repo.
+2) specialist "code", mode "lexical", query something likely in source (e.g. "function" or "export"), limit 5, explicit repo.
+
+Pass criteria:
+- Both return ok: true with at least one hit each (or explain empty if the fixture repo is truly bare).
+```
+
+**Expected:** ranked hits for text and code specialists with explicit `repo`.
+
+#### Phase 5 — Multi-repo policy (manual folder change)
+
+**Operator step (before prompting):** In VS Code, **File → Open Folder** → `C:\Temp\stargate-operator-test` (parent containing `repo-a` and `repo-b`). Ensure `.mcp.json` at the parent sets `STARGATE_WORKSPACE_ROOT` to `C:/Temp/stargate-operator-test` (or rely on cwd). Trust MCP and start a **new Claude Code session**.
+
+**Prompt:**
+
+```text
+Phase 5 — Multi-repo explicit repo.
+
+1) Call stargate_discover with {} — expect multiple repos (repo-a, repo-b).
+2) Call stargate_search with specialist "text", mode "lexical", a short query, limit 5, and NO "repo" field.
+
+Pass criteria:
+- Step 2 returns repo_required (or equivalent error) — no silent cross-repo search.
+3) Call stargate_search again with the same query but "repo": "C:/Temp/stargate-operator-test/repo-a".
+
+Pass criteria:
+- Step 3 returns ok: true with hits scoped to repo-a.
+```
+
+**Expected:** `repo_required` without `repo`; successful scoped search with explicit `repo`.
+
+#### Phase 6 — Grep and status (optional)
+
+**Prompt:**
+
+```text
+Phase 6 (optional) — Grep and status.
+
+1) stargate_grep with repos ["C:/Temp/stargate-operator-test/repo-a"], a short literal token from the repo, limit 10.
+2) stargate_status with {}.
+
+Pass criteria:
+- Grep returns matches or a clear empty result (not a schema error).
+- Status shows lexicalReady true for the indexed repo; red Ollama/messIA health is OK.
+```
+
+**Expected:** grep + status succeed; lexical readiness confirmed.
+
+Record pass/fail per phase in session notes or [`CONTINUITY.md`](../CONTINUITY.md) Beta checklist item 1 (Claude Code path).
 
 
 ### 4.1 Discover
