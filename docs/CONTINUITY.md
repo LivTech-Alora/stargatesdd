@@ -140,13 +140,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0020 **closed**. ADR-0019 Phases 1–3 done (policy + JSONC + `workspace plan`). `npm test` green (194). Beta exit items 1–5 green.
-2. **Session objective** — ADR-0019 **Phase 4** — `workspace sync` (lexical text; `off`/`ask`/`missing-text`). Then Phase 5–6.
+1. **Starting state** — ADR-0020 **closed**. ADR-0019 Phases 1–4 done (`workspace sync` + `--yes` for `ask`). `npm test` green (198). Beta exit items 1–5 green.
+2. **Session objective** — ADR-0019 **Phase 5** — `workspace enable` + setup policy persist; then Phase 6 → CLOSEOUT.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0019 Phase 4–6; npm publish when credentials available
-   - **Open questions:** `ask` confirmation UX (`--yes`?); `ask` vs 0020 resume-on-boot consent; setup write target for policy
+   - **Core:** ADR-0019 Phase 5–6; npm publish when credentials available
+   - **Open questions:** setup write target (workspace vs user); resume-on-boot vs `ask`
    - **Nice-to-have / DEFER:** 0020 Phase 4/5; 0021 Phase 2+; LLM/embeddings/answer paths
-4. **Exit criteria** — Phase 4 sync respects policies; `npm test` green; no embeddings
+4. **Exit criteria** — Phase 5 enable writes policy; setup persists `--auto-index`; `npm test` green
 
 ### Beta checklist status (items 1–5)
 

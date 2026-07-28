@@ -61,7 +61,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 - [x] Phase 1 — **Policy schema and resolution:** Define JSON shapes for user + workspace config; precedence helper; tests for workspace > user > off.
 - [x] Phase 2 — **JSONC workspace reader:** Parse `.code-workspace` folders; resolve relative paths; unit tests with multi-root fixtures.
 - [x] Phase 3 — **`workspace plan`:** CLI command listing units, index presence, and effective policy; no writes.
-- [ ] Phase 4 — **`workspace sync`:** Index missing **lexical text** only when policy is `missing-text` or after interactive confirm when `ask`; concurrency 1 via ADR-0020; status observable. No embeddings / Ollama requirement (**DEFER**).
+- [x] Phase 4 — **`workspace sync`:** Index missing **lexical text** only when policy is `missing-text` or after `--yes` confirm when `ask`; concurrency 1 via ADR-0020; status observable. No embeddings / Ollama requirement (**DEFER**).
 - [ ] Phase 5 — **`workspace enable`:** Persist workspace policy; integrate optional prompt from ADR-0018 setup.
 - [ ] Phase 6 — **Docs and operator guide:** Document roots-first runtime vs CLI fallback; VS Code multi-root smoke; link from CONTINUITY.
 
@@ -84,6 +84,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 ### Open questions
 
 - CLI `workspace sync`: default **blocking** for scripted ops; optional background only after ADR-0020 Phase 2+ (same lock/job record). Resolved direction: do not invent a parallel worker — reuse ADR-0020.
+- `ask` confirmation UX: **resolved** — non-interactive `--yes` / `-y` confirms; without it sync exits with `WorkspaceSyncNeedsConfirmError`.
 - Where to store workspace policy when operator opens a single repo folder — repo root `.stargate-sdd.json` only?
 - Interaction with ADR-0018: does setup write workspace policy in the target repo or only user policy?
 - Does ADR-0020 resume-on-boot respect `ask` (require prior consent for that repo) vs only resume jobs the operator already started?
@@ -96,7 +97,7 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0020 **Implemented**. ADR-0019 Phases 1–3 done (policy + JSONC + `workspace plan`). `npm test` green.
-2. **Session objective:** ADR-0019 **Phase 4** — CLI `workspace sync` (lexical text; policy `off`/`ask`/`missing-text`; concurrency 1 via ADR-0020).
-3. **Core pending:** Phase 4–6. **Open questions:** `ask` confirmation UX; `ask` vs 0020 resume-on-boot; setup write target. **Nice-to-have:** `--json` plan; watcher.
-4. **Exit criteria:** Phase 4 — sync respects `off` (no-op), `missing-text` (index missing only), `ask` (requires confirm); tests green; no embeddings.
+1. **Starting state:** ADR-0020 **Implemented**. ADR-0019 Phases 1–4 done (`workspace sync` + `--yes` for `ask`). `npm test` green.
+2. **Session objective:** ADR-0019 **Phase 5** — `workspace enable` + setup policy persist; then Phase 6 docs → CLOSEOUT.
+3. **Core pending:** Phase 5–6. **Open questions:** setup write target (workspace vs user); resume-on-boot vs `ask`. **Nice-to-have:** `--json` plan; watcher.
+4. **Exit criteria:** Phase 5 — enable writes `.stargate-sdd.json`; setup persists `--auto-index`; tests green.

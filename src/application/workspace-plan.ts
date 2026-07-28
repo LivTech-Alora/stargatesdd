@@ -23,7 +23,8 @@ export interface WorkspacePlan {
   units: WorkspacePlanUnit[];
 }
 
-function findWorkspaceFile(arg: string): string {
+/** Resolve a `.code-workspace` file from an explicit path or a directory containing one. */
+export function findWorkspaceFile(arg: string): string {
   const abs = path.resolve(arg);
   if (abs.toLowerCase().endsWith('.code-workspace')) {
     return abs;
@@ -43,6 +44,22 @@ function findWorkspaceFile(arg: string): string {
     );
   }
   return path.join(abs, matches[0]!);
+}
+
+/** Directory that anchors `.stargate-sdd.json` for a workspace file or folder. */
+export function workspacePolicyRoot(workspaceArg: string): string {
+  const abs = path.resolve(workspaceArg);
+  if (abs.toLowerCase().endsWith('.code-workspace')) {
+    return path.dirname(abs);
+  }
+  if (fs.existsSync(abs) && fs.statSync(abs).isDirectory()) {
+    try {
+      return path.dirname(findWorkspaceFile(abs));
+    } catch {
+      return abs;
+    }
+  }
+  return path.dirname(findWorkspaceFile(abs));
 }
 
 export class WorkspacePlanUseCase {

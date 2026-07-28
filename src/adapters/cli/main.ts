@@ -76,18 +76,34 @@ async function main(): Promise<void> {
     }
     case 'workspace': {
       const sub = rest[0];
-      if (sub !== 'plan') {
-        console.error('Usage: stargate-sdd workspace plan <path-to.code-workspace|dir>');
-        process.exit(1);
+      if (sub === 'plan') {
+        const target = rest[1] ?? ws;
+        try {
+          const plan = ctx.workspacePlan.execute(target);
+          console.log(JSON.stringify(plan, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
       }
-      const target = rest[1] ?? ws;
-      try {
-        const plan = ctx.workspacePlan.execute(target);
-        console.log(JSON.stringify(plan, null, 2));
-      } catch (e) {
-        console.error(e instanceof Error ? e.message : e);
-        process.exit(1);
+      if (sub === 'sync') {
+        const yes = rest.includes('--yes') || rest.includes('-y');
+        const target =
+          rest.find((a) => a !== 'sync' && a !== '--yes' && a !== '-y' && !a.startsWith('-')) ?? ws;
+        try {
+          const result = await ctx.workspaceSync.execute(target, { yes });
+          console.log(JSON.stringify(result, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
       }
+      console.error(
+        'Usage: stargate-sdd workspace plan|sync [--yes] <path-to.code-workspace|dir>',
+      );
+      process.exit(1);
       break;
     }
     case 'report': {
@@ -122,6 +138,8 @@ async function main(): Promise<void> {
   index [path]   Index workspace or one repo (--resume = interrupted jobs only)
   status         Index / provider status
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
+  workspace sync Apply policy: index missing lexical text (--yes confirms ask)
+                   --yes|-y  <path-to.code-workspace|dir>
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>
                    --mode <mode>  --specialist code|text  --run-label <label>
