@@ -1247,5 +1247,5 @@ Expected without Ollama/messIA on the lexical path.
 
 - Interactive setup: [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
 
-- Multi-root index units / MCP roots: [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md) · design [index-unit-roots.md](../design/index-unit-roots.md)
+- Multi-root index units / MCP roots: [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) · design [index-unit-roots.md](../design/index-unit-roots.md)
 

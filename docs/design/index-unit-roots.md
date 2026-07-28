@@ -58,7 +58,7 @@ Operators on multi-root workspaces should either use a roots-capable client (VS 
 
 ## Related
 
-- [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
+- [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
 - `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
 - `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
 - `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`

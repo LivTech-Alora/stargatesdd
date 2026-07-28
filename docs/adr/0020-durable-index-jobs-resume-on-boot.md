@@ -3,7 +3,7 @@
 **Status:** Pending  
 **Date:** 2026-07-27  
 **Architect:** DEFER — does not unblock Beta lexical text/code search (search without LLM) or ADR-0017 publish; schedule after 0017 CLOSEOUT (and preferably after operator lexical smoke proves the gap). Embedding drain / Ollama paths in this ADR are **DEFER** further — eval local LLM later only if worth it. User-approved intake.  
-**Related:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md) (MCP smoke surfaces the gap), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (auto-index / concurrency consumes this job model), [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (independent)  
+**Related:** [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md) (MCP smoke surfaces the gap), [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (auto-index / concurrency consumes this job model), [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (independent)  
 **Docs:** [`../guides/zero-to-operator-test.md`](../guides/zero-to-operator-test.md)
 
 ## Objective

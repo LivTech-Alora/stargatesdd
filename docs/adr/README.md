@@ -8,12 +8,11 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| [0016](./0016-mcp-roots-multi-folder-index-units.md) | Pending | MCP `roots/list` + multi-folder index units (Phase 1–5 done; Phase 6 deferred/cancelled). |
 | [0019](./0019-workspace-sync-auto-index-policy.md) | Pending | Post-install `workspace plan|sync|enable` + auto-index policy (depends on ADR-0016 roots; background jobs via ADR-0020). |
 | [0020](./0020-durable-index-jobs-resume-on-boot.md) | Pending | Durable index job + **lexical** resume-on-boot (DEFER vs beta; embedding drain DEFER further / non-blocking). |
 | [0021](./0021-search-telemetry-reports.md) | Pending | Search telemetry enrich + CLI `report search` — **NOW Phase 0–1** for lexical Beta A/B; Phase 2+ / LLM eval DEFER. |
 
-**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–5 **done**), [0021](./0021-search-telemetry-reports.md) Phase 0–1 evidence. After Beta (or when scheduled): 0016 (roots) → **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). **Closed:** [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (alora-plus lexical validation), [0017](../Archive/adr/0017-operator-distribution-npx-init.md) (npm/`npx`/`init` distribution; publish DEFER), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (per-repo `text-exclude.json`).
+**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–5 **done**), [0021](./0021-search-telemetry-reports.md) Phase 0–1 evidence. After Beta (or when scheduled): **0020** (index job / resume, **lexical-first**) → 0019 (workspace/auto-index). **Closed:** [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (alora-plus lexical validation), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (MCP roots / multi-folder units; Phase 6 smoke deferred), [0017](../Archive/adr/0017-operator-distribution-npx-init.md) (npm/`npx`/`init` distribution; publish DEFER), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (per-repo `text-exclude.json`).
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 

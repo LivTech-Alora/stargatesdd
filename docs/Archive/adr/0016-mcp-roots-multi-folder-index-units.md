@@ -1,11 +1,12 @@
 # ADR-0016 — MCP roots and multi-folder index units
 
-**Status:** Pending  
-**Date:** 2026-07-26  
+**Status:** Implemented  
+**Date:** 2026-07-26 (closed 2026-07-28)  
 **Architect:** DEFER vs Beta lexical-search exit (schedule after 0017 + 0018 unless it blocks multi-repo lexical validation). LLM / embeddings / `stargate_answer` work in this ADR is **DEFER** further — Beta = search without LLM; eval local LLM later only if worth it.  
 **Depends on:** ADR-0001 (one DB per repo), ADR-0002 (vertical search), ADR-0003 (grep separate)  
-**Blocked by / after:** [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) closed (alora-plus lexical validation 18/18). Single-root `alora-plus` lexical validation is the established manual path.  
-**Related:** [ADR-0019](./0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)
+**Blocked by / after:** [ADR-0015](./0015-alora-plus-code-manual-validation.md) closed (alora-plus lexical validation 18/18). Single-root `alora-plus` lexical validation is the established manual path.  
+**Related:** [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (CLI `.code-workspace` fallback + auto-index; post-install; depends on this ADR for MCP roots path)  
+**Docs:** [`../../design/index-unit-roots.md`](../../design/index-unit-roots.md), [`../../guides/zero-to-operator-test.md`](../../guides/zero-to-operator-test.md)
 
 ## Objective
 
@@ -108,8 +109,8 @@ Expected after this ADR:
 
 ### Core pending
 
-- Phase 1–5 done. Phase 6 manual multi-root smoke deferred/cancelled unless re-authorized — CLOSEOUT may proceed with Phase 6 classified as deferred.
-- Confirm **VS Code first**, then Cursor, roots behavior in the operator’s real multi-root workspace (not only unit tests) — primary manual validation target per ADR-0017/0018 amendment (Phase 6; currently deferred/cancelled as a separate smoke).
+- None for Implemented closeout. Phase 1–5 done.
+- Phase 6 manual multi-root smoke **deferred/cancelled** (2026-07-28 session policy) — exit criterion “roots-capable client without `STARGATE_WORKSPACE_ROOT`” covered by unit tests for resolution order; operator re-authorization required to reopen live VS Code/Cursor smoke.
 
 ### Open questions
 
@@ -135,7 +136,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 Phase 1–5 **done**; Phase 6 manual smoke deferred/cancelled; `npm test` green.
-2. **Session objective** — CLOSEOUT ADR-0016 (archive + CONTINUITY) with Phase 6 deferred, **or** re-authorize Phase 6 manual multi-root smoke. Do not start 0019/0020 unless scheduled (DEFER vs Beta).
-3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 6 deferred; `STARGATE_EXTRA_ROOTS` bridge TBD; mid-session roots change vs in-flight jobs.
-4. **Exit criteria** — ADR-0016 Implemented in Archive (or parked pending Phase 6 re-auth); `npm test` green; no LLM/answer/embeddings required.
+1. **Starting state** — ADR-0016 **Implemented** (Phases 1–5; Phase 6 deferred/cancelled). `npm test` green.
+2. **Session objective** — Backlog after Beta: **0020 → 0019**; or **0021** Phase 2+ if A/B reporting needed. Do not reopen 0016 Phase 6 unless explicitly re-authorized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — `STARGATE_EXTRA_ROOTS` bridge TBD; mid-session roots change vs in-flight jobs; Phase 6 smoke optional.
+4. **Exit criteria** — Next scheduled ADR phases verified; `npm test` green; Beta lexical exit items 1–5 remain green.

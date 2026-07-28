@@ -4,7 +4,7 @@
 **Date:** 2026-07-26 (amended 2026-07-27; closed 2026-07-28)  
 **Architect:** NOW for MCP install / VS Code smoke (Beta exit item 1). Phase 2 npm publish is **DEFER** until auth/user asks (local `init`/`npx` from pack or source supports Beta install validation). No LLM / embeddings / `stargate_answer` / QueryNormalizer scope in this ADR.  
 **Depends on:** None for core delivery  
-**Related:** [ADR-0016](../../adr/0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init — **Implemented**), [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope), [ADR-0020](../../adr/0020-durable-index-jobs-resume-on-boot.md) (durable index jobs / resume-on-boot; DEFER vs Beta — lexical-first when scheduled)  
+**Related:** [ADR-0016](./0016-mcp-roots-multi-folder-index-units.md) (roots reduce `STARGATE_WORKSPACE_ROOT` gymnastics; do not block this ADR), [ADR-0018](./0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard; extends init — **Implemented**), [ADR-0019](../../adr/0019-workspace-sync-auto-index-policy.md) (post-install workspace; not init scope), [ADR-0020](../../adr/0020-durable-index-jobs-resume-on-boot.md) (durable index jobs / resume-on-boot; DEFER vs Beta — lexical-first when scheduled)  
 **Docs:** [`../../guides/zero-to-operator-test.md`](../../guides/zero-to-operator-test.md), [`../../guides/publish-npm.md`](../../guides/publish-npm.md)
 
 ## Objective

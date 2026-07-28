@@ -72,7 +72,7 @@ Defer or reject unless the user **explicitly** reprioritizes:
 - Token budget / response compact features (backlog)
 - New MCP tools without a closed ADR
 - skills-graph runtime dependency or docs bleed
-- ADR-0016 roots, ADR-0018 `setup` wizard, ADR-0019 workspace sync, ADR-0020 durable index jobs — scheduled **after** beta validation unless they directly block items 1–5 above
+- ADR-0019 workspace sync, ADR-0020 durable index jobs — scheduled **after** beta validation unless they directly block items 1–5 above (ADR-0016 roots **Implemented**; Phase 6 manual smoke deferred)
 
 ## Decision filter (mandatory)
 
