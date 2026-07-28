@@ -4,6 +4,7 @@ import { createStarGateContext } from '../../infrastructure/composition.js';
 import { startMcpServer } from '../mcp/server.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
+import { runReportSearch } from './report-search.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -54,8 +55,22 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(await ctx.status.execute(ws), null, 2));
       break;
     }
+    case 'report': {
+      const sub = rest[0];
+      if (sub !== 'search') {
+        console.error('Usage: stargate-sdd report search [--format json|md] [--workspace <path>] …');
+        process.exit(1);
+      }
+      try {
+        await runReportSearch(rest.slice(1), ctx, ws);
+      } catch (e) {
+        console.error(e instanceof Error ? e.message : e);
+        process.exit(1);
+      }
+      break;
+    }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|doctor|discover|index|status] …
+      console.log(`Usage: stargate-sdd [mcp|init|doctor|discover|index|status|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -63,7 +78,11 @@ async function main(): Promise<void> {
   doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
   index [path]   Index workspace or one repo
-  status         Index / provider status`);
+  status         Index / provider status
+  report search  Export retrieval telemetry (json|md)
+                   --format json|md  --workspace <path>  --since <iso>
+                   --mode <mode>  --specialist code|text  --run-label <label>
+                   --limit <n>`);
       process.exit(1);
   }
 }

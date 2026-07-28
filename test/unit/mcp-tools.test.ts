@@ -23,9 +23,21 @@ describe('MCP tool surface', () => {
       repo: z.string().optional(),
       mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
       limit: z.number().int().min(1).max(100).optional(),
+      runLabel: z.string().max(200).optional(),
+      goldenId: z.string().max(200).optional(),
+      expectedPath: z.string().max(500).optional(),
+      operatorNote: z.string().max(200).optional(),
     });
     expect(() => SearchArgs.parse({ query: 'x' })).toThrow();
     expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
+    expect(
+      SearchArgs.parse({
+        query: 'x',
+        specialist: 'code',
+        runLabel: 'before',
+        goldenId: 'C1',
+      }).runLabel,
+    ).toBe('before');
   });
 
   it('stargate_answer requires query and specialist (vertical contract)', () => {

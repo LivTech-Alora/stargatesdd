@@ -3,6 +3,12 @@
     {
       "name": "StarGate-SDD",
       "path": "."
+    },
+    {
+      "path": "../skills-graph"
+    },
+    {
+      "path": "../workspaces/ALORAPLUS-MVC5-Template-Claude-SG-1"
     }
   ],
   "settings": {

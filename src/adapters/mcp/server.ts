@@ -29,6 +29,11 @@ const SearchArgs = z.object({
   repo: z.string().optional(),
   mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
   limit: z.number().int().min(1).max(100).optional(),
+  /** Optional training / A/B tags (ADR-0021 Phase 1). */
+  runLabel: z.string().max(200).optional(),
+  goldenId: z.string().max(200).optional(),
+  expectedPath: z.string().max(500).optional(),
+  operatorNote: z.string().max(200).optional(),
 });
 
 const GrepArgs = z.object({
@@ -104,7 +109,7 @@ export async function startMcpServer(): Promise<void> {
     {
       name: 'stargate_search',
       description:
-        'Vertical specialist search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out.',
+        'Vertical specialist search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B.',
       inputSchema: {
         type: 'object',
         required: ['query', 'specialist'],
@@ -115,6 +120,13 @@ export async function startMcpServer(): Promise<void> {
           repo: { type: 'string' },
           mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
           limit: { type: 'number' },
+          runLabel: { type: 'string', description: 'A/B run tag (e.g. before, after)' },
+          goldenId: { type: 'string', description: 'Golden query id (e.g. T1, C1)' },
+          expectedPath: {
+            type: 'string',
+            description: 'Optional path substring for later expected-path match rate',
+          },
+          operatorNote: { type: 'string', description: 'Short free-text note (max 200 chars)' },
         },
       },
       annotations: { readOnlyHint: true },
@@ -213,6 +225,10 @@ export async function startMcpServer(): Promise<void> {
             repo: a.repo,
             mode: a.mode,
             limit: a.limit,
+            runLabel: a.runLabel,
+            goldenId: a.goldenId,
+            expectedPath: a.expectedPath,
+            operatorNote: a.operatorNote,
           });
           break;
         }

@@ -1,16 +1,15 @@
-# Search quality — manual lexical tests (ADR-0021 Phase 0)
+# Search quality — manual lexical tests (ADR-0021)
 
-Operator harness for **manual A/B** of lexical text and code search. No new CLI is required to start: use MCP `stargate_search` (or equivalent) with `mode: lexical`, then inspect workspace telemetry with `sqlite3`.
+Operator harness for **manual A/B** of lexical text and code search. Phase 0 (sqlite3) remains valid; Phase 1 adds lean retrieval telemetry tags and `stargate-sdd report search`.
 
 **ADR:** [ADR-0021](../adr/0021-search-telemetry-reports.md)  
+**Disposable campaign kit:** [`../../tools/search-quality/`](../../tools/search-quality/) (safe to delete after A/B)  
 **Prerequisite install/smoke:** [`zero-to-operator-test.md`](./zero-to-operator-test.md)  
 **Beta rule:** search **without LLM** — no Ollama, messIA, or `stargate_answer` required.
 
 ## Goal
 
 Capture a repeatable **before** baseline and an **after** run (index/ranking change) so you can compare hit quality for a fixed golden query set.
-
-Phase 1 will add `stargate-sdd report search` (JSON|MD). Until then, use the sqlite3 cheat sheet below plus notes from MCP responses.
 
 ## Layout reminder
 
@@ -19,6 +18,7 @@ Phase 1 will add `stargate-sdd report search` (JSON|MD). Until then, use the sql
 | Workspace under test | `C:\Repos\MyWorkspace` or a single repo root | Telemetry DB lives here |
 | Telemetry DB | `<workspace>/.StarGate-SDD/telemetry.sqlite` | Workspace-scoped (ADR-0006) |
 | Per-repo index | `<repo>/.StarGate-SDD/index.sqlite` | Not the report source |
+| Disposable kit | `tools/search-quality/` | Goldens, checklist, local `runs/` dumps |
 
 Confirm MCP / CLI `STARGATE_WORKSPACE_ROOT` (or discovery cwd) matches the workspace you will query.
 
@@ -31,6 +31,13 @@ Always pass:
 - `"repo": "<absolute-or-discovered-repo-path>"` when more than one repo is present
 - A fixed `"limit"` (recommend `10`)
 
+Optional Phase 1 training tags (stored on retrieval telemetry):
+
+- `runLabel` — e.g. `before` / `after`
+- `goldenId` — e.g. `T1` / `C1`
+- `expectedPath` — path substring for later hit-rate summary
+- `operatorNote` — free text ≤200 chars
+
 Do **not** use hybrid/semantic modes for Beta evidence.
 
 Example MCP args:
@@ -41,7 +48,11 @@ Example MCP args:
   "specialist": "code",
   "repo": "C:/Repos/MyRepo",
   "mode": "lexical",
-  "limit": 10
+  "limit": 10,
+  "runLabel": "before",
+  "goldenId": "C1",
+  "expectedPath": "Controllers/",
+  "operatorNote": "expect primary controller near top"
 }
 ```
 
@@ -49,14 +60,35 @@ Example MCP args:
 
 1. **Index ready** — `stargate_status` shows `lexicalReady: true` for the target repo(s).
 2. **Optional snapshot** — copy `telemetry.sqlite` (and note a wall-clock time) as `telemetry.before.sqlite`.
-3. **Run golden set** — execute every query in the tables below once; record top hit paths/scores from the MCP response (Phase 0) and/or leave events in telemetry.
+3. **Run golden set** — execute every query once with tags (`runLabel=before`); prefer filling [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.json).
 4. **Apply change** — ranking, index, profile, or config under test; reindex if needed.
-5. **Run golden set again** — same queries, same `mode`/`limit`/`repo`.
-6. **Compare** — top-N path overlap, obvious misses, latency from `events.duration_ms`. Prefer the copied before DB vs current DB with the queries below.
+5. **Run golden set again** — same queries, same `mode`/`limit`/`repo`, `runLabel=after`.
+6. **Export / compare** — use CLI report (below) or sqlite3. Prefer JSON for agent analysis.
+
+## CLI report (Phase 1)
+
+```powershell
+stargate-sdd report search --format json --workspace C:\Repos\MyWorkspace --mode lexical --run-label before --limit 100
+stargate-sdd report search --format md --workspace C:\Repos\MyWorkspace --mode lexical --specialist code --limit 50
+```
+
+Flags: `--format json|md`, `--workspace`, `--since <iso>`, `--mode`, `--specialist`, `--run-label`, `--limit`.
+
+The command flushes the live telemetry sink when available, then reads `events` only (does not use unused `queries` table).
+
+JSON includes `summary` (`bySpecialist`, `byGoldenId`, `avgDurationMs`, `expectedPathHitRate` when `expectedPath` was tagged) plus per-event parsed payloads with `topHits` (max 5, no bodies).
+
+### What an agent can do with the export
+
+- Diff before/after top paths per `goldenId`
+- Spot empty or wrong-type result sets via `hitTypes` / `rankChannelCounts`
+- Propose ranking, indexing, or config changes grounded in paths — not LLM judge scores
+
+Dump exports under `tools/search-quality/runs/` during a campaign (gitignored).
 
 ## Golden queries — text specialist
 
-Fill placeholders for the workspace under test. Keep the list short (5–10) and stable across A/B runs.
+Fill placeholders for the workspace under test. Keep the list short (5–10) and stable across A/B runs. Mirror into `tools/search-quality/goldens.json` when using the disposable kit.
 
 | ID | Query | Expected signal (operator note) | Notes |
 |----|-------|----------------------------------|-------|
@@ -78,7 +110,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 
 **Alora-plus example starters** (optional; replace when testing that repo): see lexical examples in [`zero-to-operator-test.md`](./zero-to-operator-test.md) and ADR-0015 notes (e.g. controller / SQL call-site terms). Always keep `"mode": "lexical"`.
 
-## sqlite3 cheat sheet (Phase 0)
+## sqlite3 cheat sheet (still valid)
 
 Requires `sqlite3` on PATH. Adjust the DB path.
 
@@ -104,6 +136,8 @@ SELECT id, ts, specialist,
        json_extract(payload_json, '$.mode') AS mode,
        json_extract(payload_json, '$.query') AS query,
        json_extract(payload_json, '$.resultCount') AS result_count,
+       json_extract(payload_json, '$.runLabel') AS run_label,
+       json_extract(payload_json, '$.goldenId') AS golden_id,
        duration_ms
 FROM events
 WHERE type = 'retrieval'
@@ -124,15 +158,7 @@ GROUP BY specialist;
 
 ### Note on unused tables
 
-Schema may include `queries`, `answers`, `provider_calls`. Search today records into **`events`** only. Phase 0 reports should query `events`. Phase 1 may enrich `payload_json`; do not assume `queries` is populated.
-
-### After Phase 1 (preview)
-
-When implemented: `stargate-sdd report search --format json|md` will summarize the same store. Until then, export manually:
-
-```powershell
-sqlite3 -json $Tel "SELECT id, ts, specialist, duration_ms, payload_json FROM events WHERE type = 'retrieval' ORDER BY id DESC LIMIT 100;" > retrieval-latest.json
-```
+Schema may include `queries`, `answers`, `provider_calls`. Search records into **`events`** only. Prefer `stargate-sdd report search` or query `events`; do not assume `queries` is populated.
 
 ## Recording sheet (copy per run)
 
@@ -141,7 +167,7 @@ sqlite3 -json $Tel "SELECT id, ts, specialist, duration_ms, payload_json FROM ev
 | before | | | | |
 | after | | | | |
 
-Per-query notes: ID → top 3 paths → pass/fail vs expected signal.
+Per-query notes: ID → top 3 paths → pass/fail vs expected signal. Or use [`tools/search-quality/run-checklist.md`](../../tools/search-quality/run-checklist.md).
 
 ## Out of scope for this guide
 
@@ -155,3 +181,4 @@ Per-query notes: ID → top 3 paths → pass/fail vs expected signal.
 - [ADR-0021](../adr/0021-search-telemetry-reports.md)
 - [ADR-0006](../Archive/adr/0006-telemetry-sqlite-sink.md) (telemetry sink — Archive citation)
 - [zero-to-operator-test.md](./zero-to-operator-test.md)
+- [`tools/search-quality/README.md`](../../tools/search-quality/README.md)

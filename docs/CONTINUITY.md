@@ -48,7 +48,7 @@ Pending ADRs:
 - [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**DEFER** vs Beta lexical exit until after 0017 CLOSEOUT unless blocks MCP install)
 - [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
 - [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
-- [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**NOW Phase 0–1** — manual lexical A/B; Phase 2+ / LLM eval DEFER)
+- [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
 
 ## Live docs index
 
@@ -101,11 +101,11 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B harness: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0 ([`guides/search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md)).
+**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done ([`guides/search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md); disposable kit [`../tools/search-quality/`](../tools/search-quality/)).
 
-**Beta NOW ADR order:** **0021** Phase 0 (start manual lexical tests) → Phase 1 when scheduled; **0017** CLOSEOUT on pack/source (publish DEFER). After Beta: **0018** → **0016** → **0020** → **0019**.
+**Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B; **0017** CLOSEOUT on pack/source (publish DEFER). After Beta: **0018** → **0016** → **0020** → **0019**.
 
-- [ADR-0021](./adr/0021-search-telemetry-reports.md) — **start Phase 0 now** (golden queries + sqlite3); Phase 1 CLI report when scheduled; Phase 2+ DEFER
+- [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–1 done** (telemetry enrich + `report search` + tags); Phase 2+ DEFER
 - [ADR-0017](./adr/0017-operator-distribution-npx-init.md) — Phase 2b docs done; Phase 2 npm publish DEFER; CLOSEOUT pack/source OK for Beta
 - [ADR-0018](./adr/0018-interactive-setup-multi-client-mcp.md) — `stargate-sdd setup` wizard + multi-client MCP (**DEFER** vs Beta lexical exit unless blocks install)
 - [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**DEFER** vs Beta unless blocks multi-repo)
@@ -141,20 +141,20 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta = **search without LLM** (lexical text/code). [ADR-0021](./adr/0021-search-telemetry-reports.md) Pending; Phase 0 guide skeleton at [`guides/search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md). ADR-0017 pack/source CLOSEOUT OK for Beta; npm publish DEFER. LLM/answer/embeddings still DEFER. ADR-0020 independent DEFER.
-2. **Session objective** — **Start ADR-0021 Phase 0 immediately** for manual lexical tests: fill golden queries, run before baseline with `mode: lexical`, use sqlite3 cheat sheet. Harden Beta exit items 3–4 with A/B evidence. Do **not** implement Phase 1 CLI unless scheduled; do **not** schedule LLM work.
+1. **Starting state** — Beta = **search without LLM** (lexical text/code). [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done (`report search`, lean `topHits`/tags, kit under `tools/search-quality/`). ADR-0017 pack/source CLOSEOUT OK for Beta; npm publish DEFER. LLM/answer/embeddings still DEFER. ADR-0020 independent DEFER.
+2. **Session objective** — Fill goldens for target workspace; run before/after lexical A/B with MCP tags + `stargate-sdd report search`; use JSON export for ranking/index proposals. Harden Beta exit items 3–4. Do **not** start Phase 2 automation or LLM work unless scheduled.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Complete Phase 0 golden set for target workspace; run before/after manual lexical text+code tests; ADR-0017 CLOSEOUT pack/source when ready
-   - **Open questions:** Phase 1 `topPaths` bounds; events-only vs unused `queries` table; which lexical gaps hurt Beta most
+   - **Core:** Operator golden fill + A/B evidence via report export; ADR-0017 CLOSEOUT pack/source when ready
+   - **Open questions:** which lexical gaps hurt Beta most
    - **Nice-to-have / DEFER:** ADR-0021 Phase 2–3; ADR-0018/0016/0020/0019; Ollama; QueryNormalizer; `stargate_answer`; Marketplace
-4. **Exit criteria** — Phase 0 usable for manual lexical A/B today; Beta checklist progressing without LLM; Phase 1 only when scheduled
+4. **Exit criteria** — Manual lexical A/B evidence captured; Beta checklist progressing without LLM
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 2. Skim this file + [`README.md`](../README.md) + north-star (Beta = search without LLM).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. **Start ADR-0021 Phase 0** — [`guides/search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md); then Beta lexical exit items 1–5. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
+4. **Run ADR-0021 Phase 1 tooling** — fill [`tools/search-quality/goldens.json`](../tools/search-quality/goldens.json); `stargate-sdd report search`; then Beta lexical exit items 1–5. Treat LLM/answer/embeddings and ADR-0016/0018/0019/0020 as DEFER unless they block lexical/MCP install.
 5. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
 
 ### Index alora-plus (optional smoke)

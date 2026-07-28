@@ -11,3 +11,7 @@ coverage/
 
 # dotenv environment variables
 .env
+
+# Disposable search-quality campaign dumps (ADR-0021 harness)
+tools/search-quality/runs/*
+!tools/search-quality/runs/.gitkeep

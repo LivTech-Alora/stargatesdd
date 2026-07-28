@@ -1,0 +1,72 @@
+{
+  "description": "Placeholder golden queries for lexical A/B. Fill query/expectedPath for the workspace under test.",
+  "contract": {
+    "mode": "lexical",
+    "limit": 10,
+    "note": "Always pass mode lexical for Beta evidence. Pass repo when multi-repo."
+  },
+  "text": [
+    {
+      "goldenId": "T1",
+      "query": "_TODO: phrase from README / guide_",
+      "expectedPath": "",
+      "operatorNote": "Top hit should be that doc path"
+    },
+    {
+      "goldenId": "T2",
+      "query": "_TODO: ADR or design keyword_",
+      "expectedPath": "",
+      "operatorNote": "Design/docs hit"
+    },
+    {
+      "goldenId": "T3",
+      "query": "_TODO: operator guide title fragment_",
+      "expectedPath": "",
+      "operatorNote": "Guide markdown"
+    },
+    {
+      "goldenId": "T4",
+      "query": "_TODO_",
+      "expectedPath": "",
+      "operatorNote": ""
+    },
+    {
+      "goldenId": "T5",
+      "query": "_TODO_",
+      "expectedPath": "",
+      "operatorNote": ""
+    }
+  ],
+  "code": [
+    {
+      "goldenId": "C1",
+      "query": "_TODO: type or symbol name_",
+      "expectedPath": "",
+      "operatorNote": "Definition / primary file near top"
+    },
+    {
+      "goldenId": "C2",
+      "query": "_TODO: distinctive method or API string_",
+      "expectedPath": "",
+      "operatorNote": "Call-site or definition"
+    },
+    {
+      "goldenId": "C3",
+      "query": "_TODO: config key or env name_",
+      "expectedPath": "",
+      "operatorNote": "Config / composition hit"
+    },
+    {
+      "goldenId": "C4",
+      "query": "_TODO_",
+      "expectedPath": "",
+      "operatorNote": ""
+    },
+    {
+      "goldenId": "C5",
+      "query": "_TODO_",
+      "expectedPath": "",
+      "operatorNote": ""
+    }
+  ]
+}

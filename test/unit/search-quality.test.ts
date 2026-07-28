@@ -29,6 +29,41 @@ describe('Vertical search contract', () => {
     }
   });
 
+  it('retrieval telemetry payload includes topHits (ADR-0021)', async () => {
+    const { InMemoryTelemetrySink } = await import(
+      '../../src/infrastructure/telemetry/telemetry-sink.js'
+    );
+    const { SearchUseCase } = await import('../../src/application/search.js');
+    const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });
+    await indexFixture(ctx, repo);
+    const sink = new InMemoryTelemetrySink();
+    const search = new SearchUseCase(
+      ctx.specialists,
+      ctx.discovery,
+      ctx.normalizer,
+      sink,
+      'lexical',
+      5,
+    );
+    const res = await search.execute({
+      workspaceRoot: repo,
+      query: 'helloWorld',
+      specialist: 'code',
+      mode: 'lexical',
+      limit: 5,
+      runLabel: 'before',
+      goldenId: 'C1',
+    });
+    expect(res.ok).toBe(true);
+    expect(sink.events).toHaveLength(1);
+    const payload = sink.events[0]!.payload!;
+    expect(Array.isArray(payload.topHits)).toBe(true);
+    expect((payload.topHits as unknown[]).length).toBeGreaterThan(0);
+    expect(payload.rankChannelCounts).toBeDefined();
+    expect(payload.runLabel).toBe('before');
+    expect(payload.goldenId).toBe('C1');
+  });
+
   it('multi-repo without repo returns repo_required (no fan-out)', async () => {
     const ws = tempDir('stargate-multi-');
     const repoA = path.join(ws, 'repo-a');
