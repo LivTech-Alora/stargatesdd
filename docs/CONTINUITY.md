@@ -54,7 +54,7 @@ Pending ADRs:
 ## Live docs index
 
 - [`README.md`](./README.md) — docs layout and archive policy
-- [`guides/`](./guides/) — operator / config guides (incl. [`publish-npm.md`](./guides/publish-npm.md), [`search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md))
+- [`guides/`](./guides/) — operator / config guides (incl. [`publish-npm.md`](./guides/publish-npm.md), [`search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md), [`alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) — supplementary, not SoT)
 - [`design/`](./design/) — living design notes
 - [`messia-api-contract.md`](./messia-api-contract.md) — messIA HTTP contract
 - Package overview: [`../README.md`](../README.md)
@@ -142,10 +142,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta = **search without LLM**. ADR-0022 **closed** (per-repo `text-exclude.json` + `isTextExcludedPath()` in collect/purge/ranking; `doc-archive-policy.ts` removed). ADR-0021 Phase 0–1 done; lexical goldens 9/10 (T5 `CONTINUITY.md` miss pre-existing). `npm test` 97/97 green. Index `lexicalReady: true` for `C:\Repo\StarGate-SDD`.
-2. **Session objective** — Operator MCP validation (Beta exit 1–2 VS Code-first); ADR-0017 CLOSEOUT pack/source. Do **not** start ADR-0021 Phase 2 automation or LLM work unless scheduled.
+1. **Starting state** — Beta = **search without LLM**. ADR-0022 **closed and committed** (`94713f6` — per-repo `text-exclude.json`, `isTextExcludedPath()`, golden harness). ADR-0021 Phase 0–1 done; lexical goldens 9/10 (T5 `CONTINUITY.md` miss pre-existing). `npm test` 97/97 green. Supplementary alora-plus query seeds: [`guides/alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) (not SoT).
+2. **Session objective** — Operator MCP validation (Beta exit 1–2 VS Code-first); ADR-0017 CLOSEOUT pack/source; optional alora-plus golden baseline ([ADR-0015](./adr/0015-alora-plus-code-manual-validation.md)). Do **not** start ADR-0021 Phase 2 automation or LLM work unless scheduled.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** VS Code `init` + MCP smoke on clean target repo; multi-repo golden set on a second workspace; ADR-0017 CLOSEOUT
+   - **Core:** VS Code `init` + MCP smoke on clean target repo; multi-repo golden set on a second workspace; ADR-0017 CLOSEOUT; alora-plus `run-goldens.mjs --run-label before` with measured `expectedPath` values
    - **Resolved:** text archive exclusion via per-repo `.StarGate-SDD/text-exclude.json` (StarGate-SDD seeds `docs/Archive`); code search OK
    - **Nice-to-have / DEFER:** `init`/`doctor` sample `text-exclude.json`; CLI `search` subcommand; ADR-0021 Phase 2–3; ADR-0018/0016/0020/0019; npm publish
 4. **Exit criteria** — Beta checklist items 1–2 operator-validated; item 3–4 evidence extended beyond self-dogfood if needed; ADR-0017 CLOSEOUT when pack/source smoke green
