@@ -91,7 +91,7 @@ Expected after this ADR:
 - [x] **Phase 2 — MCP roots integration** — Advertise/consume client roots; cache the list; refresh on `notifications/roots/list_changed` when supported; map `file://` URIs to absolute paths safely.
 - [x] **Phase 3 — Discovery rewrite** — Prefer MCP roots (plus tool `extraRoots`) as the candidate set; keep nested-`.git` scan only as secondary expansion under a single parent root; ensure `hasIndex` / status remain per unit.
 - [x] **Phase 4 — Default text indexing** — Default `stargate_index` without `specialistIds` always runs `text` alongside applicable `code` via `defaultIndexSpecialistIds`; MCP description + design note; guide troubleshooting no longer implies code-only index for grep corpus.
-- [ ] **Phase 5 — Operator docs** — Update `docs/guides/zero-to-operator-test.md` (and CONTINUITY MCP notes) with: single-root smoke, multi-root Alora-shaped workspace, roots vs env fallback, and explicit non-goals (`search_global`, db specialist).
+- [x] **Phase 5 — Operator docs** — `docs/guides/zero-to-operator-test.md` + CONTINUITY MCP notes: single-root smoke, multi-root Alora-shaped workspace, roots vs env fallback, non-goals (`search_global`, db specialist); default index omits `specialistIds`.
 - [~] **Phase 6 — Validation** — Automated resolution/default-index tests covered in Phases 1–4. Manual multi-folder smoke **deferred/cancelled** (2026-07-28 session policy); re-authorize to reopen.
 
 ## Exit criteria
@@ -108,7 +108,7 @@ Expected after this ADR:
 
 ### Core pending
 
-- Implement Phase 5 (operator docs). Phase 1–4 done. Phase 6 manual multi-root smoke deferred/cancelled unless re-authorized.
+- Phase 1–5 done. Phase 6 manual multi-root smoke deferred/cancelled unless re-authorized — CLOSEOUT may proceed with Phase 6 classified as deferred.
 - Confirm **VS Code first**, then Cursor, roots behavior in the operator’s real multi-root workspace (not only unit tests) — primary manual validation target per ADR-0017/0018 amendment (Phase 6; currently deferred/cancelled as a separate smoke).
 
 ### Open questions
@@ -135,7 +135,7 @@ Expected after this ADR:
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0016 Phase 1–4 **done** (2026-07-28): roots + discovery + default text index (`defaultIndexSpecialistIds`); `npm test` green.
-2. **Session objective** — ADR-0016 **Phase 5** (operator docs: single-root / multi-root / roots vs env / non-goals). Skip Phase 6 manual smoke unless re-authorized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 5 docs; Phase 6 deferred/cancelled; `STARGATE_EXTRA_ROOTS` bridge TBD.
-4. **Exit criteria** — Phase 5 operator guide + CONTINUITY notes updated; `npm test` green; closeout with Phase 6 deferred if policy holds.
+1. **Starting state** — ADR-0016 Phase 1–5 **done**; Phase 6 manual smoke deferred/cancelled; `npm test` green.
+2. **Session objective** — CLOSEOUT ADR-0016 (archive + CONTINUITY) with Phase 6 deferred, **or** re-authorize Phase 6 manual multi-root smoke. Do not start 0019/0020 unless scheduled (DEFER vs Beta).
+3. **Core pending** / **Open questions** / **Nice-to-have** — Phase 6 deferred; `STARGATE_EXTRA_ROOTS` bridge TBD; mid-session roots change vs in-flight jobs.
+4. **Exit criteria** — ADR-0016 Implemented in Archive (or parked pending Phase 6 re-auth); `npm test` green; no LLM/answer/embeddings required.

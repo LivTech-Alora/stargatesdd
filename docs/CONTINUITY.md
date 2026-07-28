@@ -91,14 +91,14 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 | Tool | Role |
 |------|------|
 | `stargate_discover` | Repos, indexes, inferred specialists |
-| `stargate_index` | Incremental/full **lexical** index (+ optional embeddings queue — **DEFER** investment); stale path cleanup |
+| `stargate_index` | Incremental/full **lexical** index (+ optional embeddings queue — **DEFER** investment); stale path cleanup; omit `specialistIds` → always `text` + applicable `code` (ADR-0016) |
 | `stargate_search` | Vertical specialist search |
 | `stargate_grep` | Raw FTS (no translation) |
 | `stargate_neighbors` | Code symbol graph neighbors |
 | `stargate_status` | Coverage, embedding queue, provider health |
 | `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** for Beta — not an exit item) |
 
-**Search contract (Beta):** require `query` + `specialist` (`code` \| `text`); prefer `mode: lexical`. Pass `repo` when multiple repos are present; otherwise expect `repo_required`. Grep stays separate and does not normalize/translate. Semantic/hybrid / answer / QueryNormalizer paths may exist in code — **DEFER** investment until post-Beta LLM eval.
+**Search contract (Beta):** require `query` + `specialist` (`code` \| `text`); prefer `mode: lexical`. Pass `repo` when multiple repos/index units are present; otherwise expect `repo_required`. Index units prefer MCP client roots when available (ADR-0016); `STARGATE_WORKSPACE_ROOT` remains fallback. Grep stays separate and does not normalize/translate. Semantic/hybrid / answer / QueryNormalizer paths may exist in code — **DEFER** investment until post-Beta LLM eval.
 
 ## Backlog (next)
 

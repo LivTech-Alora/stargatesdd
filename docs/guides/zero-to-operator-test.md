@@ -590,9 +590,10 @@ Phase 3 — Index lexical.
 Call stargate_index with:
 {
   "repos": ["C:/Temp/stargate-operator-test/repo-a"],
-  "specialistIds": ["code", "text"],
   "resumeEmbeddings": false
 }
+
+(Omit specialistIds — default indexes text plus applicable code.)
 
 Pass criteria:
 - Index completes without error.
@@ -686,8 +687,6 @@ Expected: `ok: true` and the target path with `hasIndex` / specialists.
 {
 
   "repos": ["C:/Repos/MyRepo"],
-
-  "specialistIds": ["code", "text"],
 
   "resumeEmbeddings": false
 
@@ -825,15 +824,33 @@ Skip for Beta lexical validation. Only if `MESSIA_BASE_URL` is configured **and*
 
 
 
-Workspace root resolution order:
+Workspace root / index-unit resolution order (ADR-0016):
 
+1. MCP client `roots/list` (`file://` workspace folders) when the client advertises roots
+2. Tool arguments: `workspaceRoot`, `extraRoots`, explicit `repos`
+3. `STARGATE_WORKSPACE_ROOT` (and optional future `STARGATE_EXTRA_ROOTS`)
+4. MCP server process cwd
 
+**Single-root smoke:** Open one folder; `stargate_discover` lists that unit; omit `specialistIds` on index (always runs `text`, plus `code` when applicable); search with `specialist` + `mode: "lexical"` (pass `repo` only if multiple units appear).
 
-1. tool argument `workspaceRoot` (MCP)
+**Multi-root (Alora-shaped) smoke:** Prefer a roots-capable client (VS Code first) with sibling folders, for example:
 
-2. `STARGATE_WORKSPACE_ROOT`
+| Folder | SCM | Role |
+|--------|-----|------|
+| `docs/` | none | documentation / text |
+| `alora-plus/` | git | application code (`STARGATE_CODE_PROFILE=alora`) |
+| `aloradatabase/` | git | out of scope for `code`/`text` Beta (no `db` specialist) |
+| `alora-plus-ui/` | git | UI code |
 
-3. server process cwd
+Each folder is its own index unit (`<folder>/.StarGate-SDD/index.sqlite`). Docs without `.git` are first-class. Nested-`.git` expansion runs only under a single parent root when MCP/tool roots are not listing siblings.
+
+**Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. CLI has no MCP roots — pass paths explicitly.
+
+**Non-goals (do not expect):**
+
+- `search_global` / silent ranked multi-repo fan-out (vertical search still requires `repo` when multiple units exist)
+- A `db` specialist beyond existing `code` + `text`
+- Merging products into one graph/index
 
 
 
@@ -847,7 +864,7 @@ Workspace root resolution order:
 
 | `stargate_discover` | List repository candidates, indexes, inferred specialists |
 
-| `stargate_index` | Incremental or full per-repo index |
+| `stargate_index` | Incremental or full per-repo index (omit `specialistIds` → always `text` + applicable `code`) |
 
 | `stargate_status` | Readiness, counts, queues, provider health |
 
@@ -965,13 +982,13 @@ Incremental index:
 
   "repos": ["C:/Repo/alora-plus"],
 
-  "specialistIds": ["code", "text"],
-
   "resumeEmbeddings": false
 
 }
 
 ```
+
+Omit `specialistIds` unless you intentionally override (default = `text` + applicable `code`).
 
 
 
@@ -984,8 +1001,6 @@ Full rebuild only when intentionally resetting enrichment:
 {
 
   "repos": ["C:/Repo/alora-plus"],
-
-  "specialistIds": ["code", "text"],
 
   "full": true,
 
@@ -1232,5 +1247,5 @@ Expected without Ollama/messIA on the lexical path.
 
 - Interactive setup: [ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (`stargate-sdd setup`)
 
-- Later: MCP roots / multi-folder units — [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md)
+- Multi-root index units / MCP roots: [ADR-0016](../adr/0016-mcp-roots-multi-folder-index-units.md) · design [index-unit-roots.md](../design/index-unit-roots.md)
 
