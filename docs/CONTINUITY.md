@@ -46,7 +46,7 @@ Pending ADRs:
 
 - [0016 — MCP roots and multi-folder index units](./adr/0016-mcp-roots-multi-folder-index-units.md) (**DEFER** vs Beta lexical exit unless blocks multi-repo; after 0017 + 0018; LLM/answer items DEFER further)
 - [0017 — operator distribution: npm / npx / init](./adr/0017-operator-distribution-npx-init.md) (Phases 1/3/4/5 + **2b docs done**; **Phase 2 publish blocked**; CLOSEOUT may use pack/source for Beta; publish DEFER)
-- [0018 — interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**DEFER** vs Beta lexical exit until after 0017 CLOSEOUT unless blocks MCP install)
+- [0018 – interactive setup & multi-client MCP](./adr/0018-interactive-setup-multi-client-mcp.md) (**Phase 1 done** 2026-07-28 — `mcp-clients.ts` / `setup.ts` contract; **Phase 2** — register `setup` in `main.ts`)
 - [0019 — workspace sync & auto-index policy](./adr/0019-workspace-sync-auto-index-policy.md) (**DEFER** vs Beta; post-install; embeddings/Ollama DEFER further)
 - [0020 — durable index jobs / resume-on-boot](./adr/0020-durable-index-jobs-resume-on-boot.md) (**DEFER** vs Beta; lexical-first resume; embedding drain **DEFER** further)
 - [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
@@ -112,7 +112,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - [ADR-0016](./adr/0016-mcp-roots-multi-folder-index-units.md) — MCP roots / multi-folder index units (**DEFER** vs Beta unless blocks multi-repo)
 - [ADR-0020](./adr/0020-durable-index-jobs-resume-on-boot.md) — durable index jobs + resume-on-boot (**DEFER** vs Beta; embedding drain DEFER further)
 - [ADR-0019](./adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy (**DEFER** vs Beta)
-- ADR-0018 `setup` wizard + `init --client claude-code` automation (**DEFER**)
+- ADR-0018 Phases 3–6 (VS Code global, secondary clients, env cleanup) after Phase 2
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from ADR-0016
 - Response compact / token budgets
 - MCP smoke tests
@@ -142,14 +142,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta lexical exit items **1–5 human-validated via Claude Code** (Phases 1–6, 2026-07-28). Self-dogfood goldens **10/10**; alora-plus **18/18** (`goldens-alora.json`). `npm test` **102/102** green; `npm run pack:smoke` pass. **ADR-0015 closed** (archived).
-2. **Session objective** — ADR-0017 CLOSEOUT confirmed on pack/source (npm publish **DEFER**); next: ADR-0018 interactive setup unless user reprioritizes.
+1. **Starting state** — ADR-0018 **Phase 1 complete** (2026-07-28): `mcp-clients.ts` (per-client path/schema + detection), `setup.ts` (`SetupArgs`, flag parsing, `resolveSetupClients`); `init` reuses shared helpers. Unit tests `cli-mcp-clients.test.ts`, `cli-setup.test.ts`; `npm test` **118/118** green. No `setup` subcommand in `main.ts` yet.
+2. **Session objective** — ADR-0018 **Phase 2**: register `stargate-sdd setup` in `main.ts`; interactive wizard (client detect, project vs global, confirm); `--yes` / non-TTY behavior; delegate Cursor project path via shared merge.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0018 `stargate-sdd setup` wizard + multi-client MCP (`init --client claude-code` automation)
-   - **Resolved:** alora-plus ranking polish (code lexical re-ranking + golden calibration 13→18); ADR-0015 closeout
-   - **Nice-to-have / DEFER:** npm publish; ADR-0016/0020/0019; LLM/embeddings/answer paths; skip indexing `packages/` at collect time (ranking penalty sufficient for Beta)
-4. **Exit criteria** — ADR-0018 phases or explicit user defer; npm publish remains DEFER
-
+   - **Core:** `runSetup` orchestration; wizard UX; wire Phase 2 exit tests
+   - **Open questions:** `--quick` default clients; wizard defaults when VS Code and Cursor both detected; transitional env omit (ADR-0016)
+   - **Nice-to-have / DEFER:** dry-run; npm publish; ADR-0016/0019/0020; LLM/embeddings/answer paths
+4. **Exit criteria (Phase 2)** — `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT` (Phase 5)
 ### Beta checklist status (items 1–5)
 
 | # | Item | Status |

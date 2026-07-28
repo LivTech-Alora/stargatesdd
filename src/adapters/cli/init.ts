@@ -2,11 +2,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import {
+  projectMcpConfigPath,
+  serversBagKey,
+  userCursorMcpPath as cursorGlobalMcpPath,
+  type InitMcpClientId,
+  type McpClientId,
+} from './mcp-clients.js';
 
 export const MCP_SERVER_KEY = 'stargate-sdd';
 export const RELATIVE_MCP_SERVER = path.join('dist', 'adapters', 'mcp', 'server.js');
 
-export type InitClient = 'cursor' | 'vscode';
+export type InitClient = InitMcpClientId;
 
 export type InitArgs = {
   yes: boolean;
@@ -157,7 +164,7 @@ export function buildServerEntry(target: string, source?: string, deps: InitDeps
 
 export function userCursorMcpPath(deps: InitDeps = {}): string {
   const homedir = deps.homedir ?? os.homedir;
-  return path.join(homedir(), '.cursor', 'mcp.json');
+  return cursorGlobalMcpPath(homedir());
 }
 
 /**
@@ -177,15 +184,10 @@ export function mcpConfigPath(
     }
     return userCursorMcpPath(deps);
   }
-  if (client === 'vscode') {
-    return path.join(target, '.vscode', 'mcp.json');
-  }
-  return path.join(target, '.cursor', 'mcp.json');
+  return projectMcpConfigPath(target, client);
 }
 
-export function serversBagKey(client: InitClient): 'mcpServers' | 'servers' {
-  return client === 'vscode' ? 'servers' : 'mcpServers';
-}
+export { serversBagKey };
 
 /**
  * Merge `stargate-sdd` into existing mcp.json.
@@ -195,7 +197,7 @@ export function mergeMcpConfig(
   existing: McpJson | null,
   entry: McpServerEntry,
   force: boolean,
-  client: InitClient = 'cursor',
+  client: InitClient | McpClientId = 'cursor',
 ): McpJson {
   const key = serversBagKey(client);
   const base: McpJson = existing ? { ...existing } : {};

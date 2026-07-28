@@ -71,7 +71,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ## Phases
 
-- [ ] Phase 1 — **Contract and shared merge:** Extract or reuse `init` merge helpers; define `SetupArgs`, client detection, and per-client path/schema table; unit tests for schema keys and refuse-without-force.
+- [x] Phase 1 — **Contract and shared merge:** Extract or reuse `init` merge helpers; define `SetupArgs`, client detection, and per-client path/schema table; unit tests for schema keys and refuse-without-force.
 - [ ] Phase 2 — **`setup` command skeleton:** Register in `main.ts`; interactive wizard (client detect, project vs global, confirm); delegate to `init` for Cursor project path; `--yes` / non-TTY behavior.
 - [ ] Phase 3 — **VS Code-first paths:** Project `.vscode/mcp.json`; global via `code --add-mcp` with documented fallback; manual smoke on VS Code as primary exit for this phase.
 - [ ] Phase 4 — **Secondary clients:** Cursor global (backup retained); Claude Code project `.mcp.json`; `--clients detected|all|list`; no `.claude/` writes.
@@ -90,7 +90,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ### Core pending
 
-- Implement Phases 1–6 after ADR-0017 Phase 2 publish (or parallel on unpublished tarball if user schedules).
+- Phase 2–6 after Phase 1 contract (Phase 1 done 2026-07-28).
 - Confirm exact VS Code user-profile MCP file path and `code --add-mcp` flag shape on Windows (primary validation OS).
 
 ### Open questions
@@ -107,7 +107,7 @@ Give operators a **single VS Code-first onboarding path** — `stargate-sdd setu
 
 ## Next-session prompt
 
-1. **Starting state:** ADR-0018 pending (approved intake) — **DEFER** vs Beta lexical-search exit. ADR-0017 Phases 1/3/4/5 + 2b done; Phase 2 publish blocked on auth. No `setup` command yet; `init` defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes. No LLM / answer / embeddings scope.
-2. **Session objective:** Do **not** implement until after Beta lexical exit items 1–5 (or until user says it blocks MCP install). Prefer ADR-0017 CLOSEOUT / publish first when scheduled. First execution: Phase 1 only unless authorized more.
-3. **Core pending:** Shared merge + `SetupArgs`; `stargate-sdd setup` wizard; VS Code project path. **Open questions:** VS Code global path vs `code --add-mcp`; transitional env omit before ADR-0016. **Nice-to-have:** dry-run.
-4. **Exit criteria (when scheduled):** Phase 2 done — `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT`.
+1. **Starting state:** ADR-0018 Phase 1 done — `mcp-clients.ts` (per-client path/schema table + detection), `setup.ts` (`SetupArgs` + flag parsing + `resolveSetupClients`); `init` reuses shared `serversBagKey` / `projectMcpConfigPath`. Tests: `cli-mcp-clients.test.ts`, `cli-setup.test.ts` (118/118 green). No `setup` command in `main.ts` yet; `init` still defaults Cursor and sets `STARGATE_WORKSPACE_ROOT` on all writes.
+2. **Session objective:** Phase 2 — register `stargate-sdd setup` in `main.ts`; interactive wizard (client detect, project vs global, confirm); delegate to `init` for Cursor project path; `--yes` / non-TTY behavior.
+3. **Core pending:** `runSetup` orchestration; wizard UX; VS Code project path via shared merge (Phase 3 adds global `code --add-mcp`). **Open questions:** `--quick` default clients (`vscode` vs `detected`); wizard checkbox defaults when both VS Code and Cursor detected; transitional env omit before ADR-0016. **Nice-to-have:** dry-run mode.
+4. **Exit criteria (Phase 2):** `setup` runs interactively and writes VS Code project config via shared merge; tests green; no global `STARGATE_WORKSPACE_ROOT` (Phase 5).
