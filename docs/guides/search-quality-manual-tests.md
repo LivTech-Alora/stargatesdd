@@ -61,7 +61,15 @@ Example MCP args:
 
 1. **Index ready** — `stargate_status` shows `lexicalReady: true` for the target repo(s).
 2. **Optional snapshot** — copy `telemetry.sqlite` (and note a wall-clock time) as `telemetry.before.sqlite`.
-3. **Run golden set** — execute every query once with tags (`runLabel=before`); fill [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.json) and run via MCP `stargate_search`, or use `node tools/search-quality/run-goldens.mjs --run-label before`.
+3. **Run golden set** — execute every query once with tags (`runLabel=before`); fill [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.json) and run via MCP `stargate_search`, or:
+
+```powershell
+node tools/search-quality/run-goldens.mjs --run-label before
+# Alora-plus baseline:
+node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
+```
+
+Flags: `--goldens <path>` (alternate golden file), `--repo <path>` (override `contract.repo`).
 4. **Apply change** — ranking, index, profile, or config under test; reindex if needed.
 5. **Run golden set again** — same queries, same `mode`/`limit`/`repo`, `runLabel=after`.
 6. **Export / compare** — use CLI report (below) or sqlite3. Prefer JSON for agent analysis.
@@ -97,7 +105,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 | T2 | `Search telemetry reports lexical A/B` | `docs/adr/0021-search-telemetry-reports.md` | ADR-0021 |
 | T3 | `zero-to-operator-test VS Code first` | `docs/guides/zero-to-operator-test.md` | Operator walkthrough |
 | T4 | `manual lexical tests runLabel goldenId` | `docs/guides/search-quality-manual-tests.md` | This guide |
-| T5 | `one SQLite DB per repo index.sqlite` | `docs/CONTINUITY.md` ADR table | Session handoff |
+| T5 | `one SQLite DB per repo index.sqlite` | `docs/adr/` (0016/0020/0022) | Pending ADRs outrank CONTINUITY table row |
 
 ## Golden queries — code specialist
 

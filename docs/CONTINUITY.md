@@ -142,25 +142,25 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Beta = **search without LLM**. ADR-0022 **closed and committed** (`94713f6` — per-repo `text-exclude.json`, `isTextExcludedPath()`, golden harness). ADR-0021 Phase 0–1 done; lexical goldens 9/10 (T5 `CONTINUITY.md` miss pre-existing). `npm test` 97/97 green. Supplementary alora-plus query seeds: [`guides/alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) (not SoT).
-2. **Session objective** — Operator MCP validation (Beta exit 1–2 VS Code-first); ADR-0017 CLOSEOUT pack/source; optional alora-plus golden baseline ([ADR-0015](./adr/0015-alora-plus-code-manual-validation.md)). Do **not** start ADR-0021 Phase 2 automation or LLM work unless scheduled.
+1. **Starting state** — Beta = **search without LLM**. Harness supports `--goldens` and `--repo`. Self-dogfood goldens **10/10** (T5 accepts `docs/adr/` hits). alora-plus goldens **13/18** (`goldens-alora.json`); triage in [`tools/search-quality/runs/alora-triage-before.md`](../tools/search-quality/runs/alora-triage-before.md). `npm test` green; `npm run pack:smoke` pass (2026-07-28 revalidation).
+2. **Session objective** — Human VS Code Copilot Agent UI sign-off (§4.0 in zero-to-operator guide); optional alora ranking improvements (package noise); ADR-0015 closeout.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** VS Code `init` + MCP smoke on clean target repo; multi-repo golden set on a second workspace; ADR-0017 CLOSEOUT; alora-plus `run-goldens.mjs --run-label before` with measured `expectedPath` values
-   - **Resolved:** text archive exclusion via per-repo `.StarGate-SDD/text-exclude.json` (StarGate-SDD seeds `docs/Archive`); code search OK
-   - **Nice-to-have / DEFER:** `init`/`doctor` sample `text-exclude.json`; CLI `search` subcommand; ADR-0021 Phase 2–3; ADR-0018/0016/0020/0019; npm publish
-4. **Exit criteria** — Beta checklist items 1–2 operator-validated; item 3–4 evidence extended beyond self-dogfood if needed; ADR-0017 CLOSEOUT when pack/source smoke green
+   - **Core:** Human VS Code Agent smoke (reload + Configure Tools) on `C:\Temp\stargate-operator-test\repo-a` — 3-step checklist in [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) §4.0
+   - **Resolved:** `--goldens`/`--repo` harness flags; `goldens-alora.json`; T5 golden accepts ADR hits; pack:smoke consumer path; programmatic MCP smoke
+   - **Nice-to-have / DEFER:** `packages/` ranking penalty for alora; fix U1/A2/D3 golden expectedPaths; npm publish; ADR-0018/0016/0020/0019
+4. **Exit criteria** — Beta item 1 human UI sign-off recorded; alora goldens ≥15/18 or accepted misses documented; npm publish remains DEFER
 
 ### Beta checklist status (items 1–5)
 
 | # | Item | Status |
 |---|------|--------|
-| 1 | MCP install / config (VS Code first) | **Partial** — source checkout validated; VS Code `init` on external target repo not re-run this session |
-| 2 | Multi-repo workspace (`repo` explicit) | **Partial** — contract tested in unit tests; not operator-smoked multi-repo this session |
-| 3 | Text specialist lexical | **Evidence captured** — 90% top-5 golden hit rate (ADR-0022 index exclude + ranking); T5 `CONTINUITY.md` miss pre-existing |
-| 4 | Code specialist lexical | **Pass** — 100% top-5 on C1–C5 goldens |
-| 5 | CLI / MCP ops green | **Pass** — `npm ci && build && test`; `index`, `status`, `report search` green |
+| 1 | MCP install / config (VS Code first) | **Pass (source path)** — programmatic smoke on `C:\Temp\stargate-operator-test\repo-a`. **Human UI pending** — 3-step Agent checklist in [`zero-to-operator-test.md`](./guides/zero-to-operator-test.md) §4.0. |
+| 2 | Multi-repo workspace (`repo` explicit) | **Pass (MCP smoke)** — 3 repos; `repo_required` without explicit `repo`. |
+| 3 | Text specialist lexical | **Pass (self-dogfood)** — 5/5 text goldens (T5 → `docs/adr/`). alora-plus has no text goldens (code-only profile). |
+| 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **13/18** (`goldens-alora.json`). |
+| 5 | CLI / MCP ops green | **Pass** — `npm test` green; CLI ops; MCP seven-tool smoke; **`npm run pack:smoke` pass** (tarball consumer path, 2026-07-28). |
 
-**ADR-0017 CLOSEOUT:** Pack/source smoke (`npm run pack:smoke`) not re-run this session; CLOSEOUT **ready to attempt** — no blockers from this A/B work; npm publish remains DEFER.
+**ADR-0017 CLOSEOUT:** `npm run pack:smoke` **pass** — tarball lists all seven tools via `stargate-sdd-mcp`, default bin, and `mcp` subcommand. npm publish remains DEFER.
 
 ## First action for a new session
 

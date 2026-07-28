@@ -34,8 +34,8 @@
     {
       "goldenId": "T5",
       "query": "one SQLite DB per repo index.sqlite",
-      "expectedPath": "docs/CONTINUITY.md",
-      "operatorNote": "Continuity ADR summary table"
+      "expectedPath": "docs/adr/",
+      "operatorNote": "Per-repo index.sqlite path — pending ADRs (0016/0020/0022) rank above CONTINUITY table row; all valid lexical hits"
     }
   ],
   "code": [

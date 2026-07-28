@@ -11,7 +11,9 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 
 | Path | Purpose |
 |------|---------|
-| `goldens.json` | Placeholder golden query ids (T1… / C1…) — fill for your workspace |
+| `goldens.json` | Self-dogfood golden queries (T1…T5 / C1…C5) |
+| `goldens-alora.json` | alora-plus code golden queries (A/S/SE/D/U ids) |
+| `run-goldens.mjs` | Disposable runner — `--run-label`, `--goldens`, `--repo` |
 | `run-checklist.md` | Before/after recording sheet |
 | `runs/` | Local report dumps (gitignored) |
 

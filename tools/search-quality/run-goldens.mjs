@@ -15,24 +15,42 @@ const repoRoot = path.resolve(kitDir, '../..');
 
 function parseArgs(argv) {
   let runLabel = 'before';
+  let goldensPath = path.join(kitDir, 'goldens.json');
+  let repoOverride;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--run-label') {
       runLabel = argv[++i];
       if (!runLabel) throw new Error('Missing value for --run-label');
+    } else if (argv[i] === '--goldens') {
+      const value = argv[++i];
+      if (!value) throw new Error('Missing value for --goldens');
+      goldensPath = path.isAbsolute(value) ? value : path.resolve(process.cwd(), value);
+    } else if (argv[i] === '--repo') {
+      const value = argv[++i];
+      if (!value) throw new Error('Missing value for --repo');
+      repoOverride = path.resolve(value).replace(/\\/g, '/');
     } else if (argv[i] === '--help' || argv[i] === '-h') {
-      console.log('Usage: node tools/search-quality/run-goldens.mjs --run-label before|after');
+      console.log(`Usage: node tools/search-quality/run-goldens.mjs [options]
+
+Options:
+  --run-label before|after   Telemetry run label (default: before)
+  --goldens <path>           Golden file path (default: goldens.json in kit dir)
+  --repo <path>              Override contract.repo from the golden file
+  -h, --help                 Show this help`);
       process.exit(0);
     }
   }
-  return { runLabel };
+  return { runLabel, goldensPath, repoOverride };
 }
 
 async function main() {
-  const { runLabel } = parseArgs(process.argv.slice(2));
-  const goldensPath = path.join(kitDir, 'goldens.json');
+  const { runLabel, goldensPath, repoOverride } = parseArgs(process.argv.slice(2));
   const goldens = JSON.parse(fs.readFileSync(goldensPath, 'utf8'));
-  const workspaceRoot = repoRoot;
-  const repo = goldens.contract.repo ?? workspaceRoot.replace(/\\/g, '/');
+  const repoFromContract = goldens.contract.repo
+    ? path.resolve(goldens.contract.repo).replace(/\\/g, '/')
+    : undefined;
+  const repo = repoOverride ?? repoFromContract ?? repoRoot.replace(/\\/g, '/');
+  const workspaceRoot = repoOverride ?? repoFromContract ?? repoRoot;
   const limit = goldens.contract.limit ?? 10;
   const mode = goldens.contract.mode ?? 'lexical';
 

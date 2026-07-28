@@ -406,6 +406,16 @@ Publish maintainers: [`publish-npm.md`](./publish-npm.md).
 
 3. Call tools in order (arguments are JSON objects).
 
+### 4.0 Human sign-off checklist (VS Code Agent UI — not automatable)
+
+Programmatic MCP smoke (`init`, `doctor`, discover/index/search/grep/status) can pass without exercising the Copilot Agent UI. For Beta item 1 sign-off on a clean target such as `C:\Temp\stargate-operator-test\repo-a`:
+
+1. **Reload** — Command Palette → **Developer: Reload Window** (or **MCP: List Servers** → `stargate-sdd` → **Start Server** after config change).
+2. **Configure Tools** — Copilot Chat → **Agent** mode → **Configure Tools** → enable the `stargate-sdd` tool group (`stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_status`, `stargate_neighbors`, `stargate_answer`).
+3. **One Agent turn** — submit a prompt that calls `stargate_discover` with `{}` and confirm the response lists the target repo (e.g. `repo-a`) with expected specialists.
+
+Record pass/fail in session notes or [`CONTINUITY.md`](../CONTINUITY.md) Beta checklist item 1.
+
 
 
 ### 4.1 Discover

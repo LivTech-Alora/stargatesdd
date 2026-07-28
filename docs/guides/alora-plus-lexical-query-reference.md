@@ -126,10 +126,13 @@ Copy [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.js
 }
 ```
 
-Run baseline:
+Run baseline (requires `tools/search-quality/goldens-alora.json` and an indexed `alora-plus`):
 
 ```powershell
-node tools/search-quality/run-goldens.mjs --run-label before --repo C:/Repo/alora-plus
+cd C:\Repo\StarGate-SDD
+$env:STARGATE_CODE_PROFILE = "alora"
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
 stargate-sdd report search --format json --workspace C:\Repo\alora-plus --mode lexical --run-label before
 ```
 
