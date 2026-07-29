@@ -8,9 +8,9 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| _(none)_ | — | Pending queue empty. Closed through [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md). |
+| [0024](./0024-mcp-response-compact-token-budgets.md) | Pending | Lean MCP retrieval payloads: snippet caps, omit empties, minified JSON, opt-in `detail=full` |
 
-**Recommended execution order:** none pending. **Closed (recent):** [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) (VS Code + Claude Code extension primary; live docs hygiene), [0021](../Archive/adr/0021-search-telemetry-reports.md) (search telemetry + `report search` / `report compare`; Phase 3 LLM eval deferred), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md), [0017](../Archive/adr/0017-operator-distribution-npx-init.md), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md). Beta exit items 1–5 **done**.
+**Recommended execution order:** [0024](./0024-mcp-response-compact-token-budgets.md) (token-first post-Beta). **Closed (recent):** [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) (VS Code + Claude Code extension primary; live docs hygiene), [0021](../Archive/adr/0021-search-telemetry-reports.md) (search telemetry + `report search` / `report compare`; Phase 3 LLM eval deferred), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md), [0017](../Archive/adr/0017-operator-distribution-npx-init.md), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md). Beta exit items 1–5 **done**.
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 

@@ -49,7 +49,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 | [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Pending ADRs: _(none — queue empty)_. Closed through [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
+Pending ADRs: [0024](./adr/0024-mcp-response-compact-token-budgets.md) (MCP response compact / token budgets). Closed through [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 ## Live docs index
 
@@ -104,13 +104,13 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) **Implemented** (`report search` / `report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Pending ADR queue:** _(empty)_. **Closed recently:** 0023, 0021, 0022, 0019, 0020.
+**Pending ADR queue:** [0024](./adr/0024-mcp-response-compact-token-budgets.md). **Closed recently:** 0023, 0021, 0022, 0019, 0020.
 
+- [ADR-0024](./adr/0024-mcp-response-compact-token-budgets.md) — **Pending** (lean MCP payloads / token budgets; Phases 0–3)
 - [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) — **Implemented** (Phases 0–2; Phase 3 LLM eval deferred)
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
 - [ADR-0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) — **Implemented** (workspace plan/sync/enable + auto-index policy; setup persist)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from closed ADR-0016
-- Response compact / token budgets
 - MCP smoke tests
 - **DEFER LLM bucket:** messIA embeddings provider; Ollama / QueryNormalizer / TranslateGemma investment; `stargate_answer` validation/expansion; embedding-queue suppress-when-disabled; semantic/hybrid polish dependent on embeddings — eval later only if worth it
 - DB / UI / Docs specialists (beyond `code` + `text`)
@@ -141,13 +141,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0023 **Implemented** and archived. Closed through 0023. Live skills-graph hits = KEEP guardrails only. `status.specialists` includes `text` when `text_files` present. Beta exit items 1–5 green.
-2. **Session objective** — npm publish when registry auth available (ADR-0017 Phase 2); else hold — no pending ADR.
+1. **Starting state** — ADR-0024 **Pending** (`docs/adr/0024-mcp-response-compact-token-budgets.md`). Closed through 0023. Beta exit items 1–5 green. npm publish still blocked (`npm whoami` → ENEEDAUTH). Local mcp.json leftovers uncommitted — leave alone unless asked.
+2. **Session objective** — Execute ADR-0024 Phase 0 (baseline `resultBytes`) then Phase 1 (lean mapper + minified MCP `content` JSON). Do not start LLM/embeddings work.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** npm publish when registry auth available
-   - **Open questions:** none blocking
-   - **Nice-to-have / DEFER:** 0021 Phase 3; 0020 Phase 4/5; LLM/embeddings/answer paths
-4. **Exit criteria** — publish when authorized; keep lexical Beta green
+   - **Core:** Phase 0 baseline sizes; Phase 1 lean mapper wired on search/grep/neighbors
+   - **Open questions:** `detail` vs `compact` flag name; snippet cap (proposal 240); lean both structuredContent + content text?
+   - **Nice-to-have / DEFER:** status/discover trim; `STARGATE_MCP_PRETTY`; MCP smoke max-bytes; npm publish when auth ready; 0021 Phase 3; LLM bucket
+4. **Exit criteria** — Phase 0 numbers in ADR; Phase 1 tests green; seven-tool surface unchanged; no LLM scope creep
 
 ### Beta checklist status (items 1–5)
 
