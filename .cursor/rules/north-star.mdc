@@ -1,5 +1,5 @@
 ---
-description: Mandatory north-star governance — beta MCP focus, decision filter, KISS gate
+description: Mandatory north-star governance — lexical+graph product cut, decision filter, KISS gate
 alwaysApply: true
 ---
 
@@ -9,41 +9,40 @@ alwaysApply: true
 
 ## Mission (one line)
 
-Token-first local retrieval gate (lexical / hybrid-as-implemented). StarGate owns indexing, retrieval, and MCP orchestration; messIA owns LLM flow execution. **Beta = search without LLM** — local LLM / answer / embeddings are DEFER pending later eval.
+Token-first **lexical** local retrieval + **code graph neighbors**. StarGate owns indexing, retrieval, and MCP orchestration. messIA / answer / embeddings are **DEFER** (not operator-facing in the product cut).
 
-## Beta milestone — NOW only
+## Product cut — NOW
 
-Ship operator beta: **MCP configured, multi-repo workspace, text + code lexical search validated — no LLM required.**
+Internal productive release (org): **lexical search/grep + graph neighbors** — no LLM required.
 
-| # | Exit item |
-|---|-----------|
-| 1 | MCP install / config (**VS Code host + Claude Code extension first**) |
-| 2 | Multi-repo workspace setup (explicit `repo`; no silent cross-repo) |
-| 3 | Validate **text** specialist search (lexical; no LLM) |
-| 4 | Validate **code** specialist search (lexical; no LLM) |
-| 5 | CLI / MCP ops green (`init`, `doctor`, `index`, `discover`, `status`) |
+| Priority | Work | ADR |
+|----------|------|-----|
+| 1 | Lexical-only MCP; unlist `stargate_answer` | [0025](../../docs/Archive/adr/0025-lexical-only-product-cut.md) **done** |
+| 2 | alora-plus edges + inbound neighbors | [0026](../../docs/adr/0026-alora-plus-lexical-graph-relations.md) |
 
-NOW search focus: lexicographic / lexical quality for items 3–4. **Defer** unless the user explicitly reprioritizes: local LLM (Ollama embeddings, QueryNormalizer/translate), `stargate_answer` / messIA generation, embeddings hybrid, cosmetic refactors, new MCP tools without ADR, skills-graph runtime, Archive as SoT, npm publish, ADR-0016/0018/0019/0020 unless they directly block items 1–5.
+Beta exit items 1–5 (MCP install, multi-repo, text/code lexical, ops) are **done**. ADR-0025 Implemented. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes.
+
+**Defer:** Ollama embeddings, QueryNormalizer, `stargate_answer`, hybrid/semantic polish, npm publish, Codegraph tool aliases, ALORA template swap, explore-lite/impact (follow-on), skills-graph, Archive as SoT.
 
 ## Decision filter (mandatory)
 
 Before proposing or implementing work:
 
-> **Does this unblock beta MCP install + multi-repo text/code lexical search (no LLM)?**
+> **Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM / no messIA)?**
 
 | Answer | Action |
 |--------|--------|
 | **Yes** | Smallest diff that satisfies the exit item |
-| **No, but user explicitly asked** | Proceed only if it does not delay beta; state trade-off |
+| **No, but user explicitly asked** | Proceed only if it does not delay 0026; state trade-off |
 | **No** | **Defer** — name backlog bucket; do not expand scope |
 
-New ADRs: include `Architect: NOW | DEFER | REJECT — <reason tied to beta north star>`.
+New ADRs: include `Architect: NOW | DEFER | REJECT — <reason tied to product cut>`.
 
 ## KISS gate
 
-1. Does this move MCP install or text/code lexical search validation forward (no LLM)?
+1. Does this move ADR-0026 forward (or protect lexical/graph quality / ADR-0025 contract)?
 2. Smallest change that satisfies the same exit item?
-3. Extend existing seven MCP tools / CLI / contract instead of parallel paths?
+3. Extend existing MCP tools / CLI / contract instead of parallel paths or Codegraph aliases?
 4. No new subsystem without closed ADR + explicit user approval.
 
 If blocked, **stop** — propose the minimal aligned alternative or defer.
@@ -52,5 +51,7 @@ If blocked, **stop** — propose the minimal aligned alternative or defer.
 
 - Apply **stargate-north-star** before other project skills.
 - Wrong-repo work (flow execution, chat UI, second index stack) → messIA, not StarGate-SDD.
+- Do **not** rename or deprecate StarGate APIs for Codegraph 1:1 compatibility; Codegraph is usage context only.
 - messIA mirror: **messia-north-star** at `D:/Compartida/MisRepos/MESSIA/.agents/skills/messia-north-star/SKILL.md`.
 - Repo artifacts English-only; user conversation may follow the user's language.
+- Primary operator path: **VS Code + Claude Code** (`.mcp.json`); Cursor secondary.

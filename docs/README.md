@@ -1,6 +1,6 @@
 ﻿# StarGate-SDD documentation
 
-Live documentation for the **StarGate-SDD** standalone package: per-repository indexing and hybrid retrieval for AI coding agents.
+Live documentation for the **StarGate-SDD** standalone package: per-repository indexing and **lexical** retrieval (+ code graph neighbors) for AI coding agents.
 
 **New session?** Start with [`CONTINUITY.md`](./CONTINUITY.md) (handoff, MCP contract, backlog, constraints).
 

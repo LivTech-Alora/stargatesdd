@@ -50,7 +50,7 @@ Do not open the tool and the target in the same workspace. That mixes discovery 
 
 
 
-Optional later: Ollama (embeddings / translate), messIA (`stargate_answer`). Lexical smoke needs neither.
+Optional later (**DEFER**): Ollama (embeddings / translate), messIA (`stargate_answer` — unlisted from MCP). Lexical smoke needs neither.
 
 
 
@@ -224,7 +224,7 @@ Rules:
 
 
 
-**UI check:** MCP panel shows `stargate-sdd` connected with seven tools. On failure: **Output** → select the MCP / extension log channel.
+**UI check:** MCP panel shows `stargate-sdd` connected with **six** tools (answer unlisted). On failure: **Output** → select the MCP / extension log channel.
 
 
 
@@ -468,7 +468,7 @@ Publish maintainers: [`publish-npm.md`](./publish-npm.md).
 
 1. Open `C:\Repos\MyRepo` alone in **VS Code** (or your secondary client — not the StarGate tool folder).
 
-2. Confirm MCP `stargate-sdd` is connected (seven tools visible). In VS Code: **MCP: List Servers** → Running; Chat → **Agent** → **Configure Tools** shows `stargate_*` enabled. See [VS Code MCP autostart + Agent tools](#vs-code-mcp-autostart--agent-tools-required-for-smoke).
+2. Confirm MCP `stargate-sdd` is connected (**six** tools visible). In VS Code: **MCP: List Servers** → Running; Chat → **Agent** → **Configure Tools** shows `stargate_*` enabled. See [VS Code MCP autostart + Agent tools](#vs-code-mcp-autostart--agent-tools-required-for-smoke).
 
 3. Call tools in order (arguments are JSON objects).
 
@@ -477,7 +477,7 @@ Publish maintainers: [`publish-npm.md`](./publish-npm.md).
 Programmatic MCP smoke (`init`, `doctor`, discover/index/search/grep/status) can pass without exercising the Copilot Agent UI. For Beta item 1 sign-off on a clean target such as `C:\Temp\stargate-operator-test\repo-a`:
 
 1. **Reload** — Command Palette → **Developer: Reload Window** (or **MCP: List Servers** → `stargate-sdd` → **Start Server** after config change).
-2. **Configure Tools** — Copilot Chat → **Agent** mode → **Configure Tools** → enable the `stargate-sdd` tool group (`stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_status`, `stargate_neighbors`, `stargate_answer`).
+2. **Configure Tools** — Copilot Chat → **Agent** mode → **Configure Tools** → enable the `stargate-sdd` tool group (`stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_status`, `stargate_neighbors`).
 3. **One Agent turn** — submit a prompt that calls `stargate_discover` with `{}` and confirm the response lists the target repo (e.g. `repo-a`) with expected specialists.
 
 Record pass/fail in session notes or [`CONTINUITY.md`](../CONTINUITY.md) Beta checklist item 1.
@@ -559,10 +559,11 @@ Confirm the stargate-sdd MCP server is connected. List every StarGate MCP tool a
 
 Pass criteria:
 - Server stargate-sdd is connected (not errored).
-- Exactly seven tools: stargate_discover, stargate_index, stargate_status, stargate_search, stargate_grep, stargate_neighbors, stargate_answer.
+- Exactly six tools: stargate_discover, stargate_index, stargate_status, stargate_search, stargate_grep, stargate_neighbors.
+- stargate_answer must NOT appear in the list (ADR-0025 product cut).
 ```
 
-**Expected:** PASS with seven tool names. If fewer than seven or connection errors, fix `.mcp.json`, trust, and start a new session before Phase 2.
+**Expected:** PASS with six tool names. If count ≠ 6, answer is listed, or connection errors, fix `.mcp.json`, trust, and start a new session before Phase 2.
 
 #### Phase 2 — Discover on repo-a
 
@@ -871,7 +872,7 @@ MCP install (`setup` / `init`) is separate from ongoing multi-root maintenance. 
 
 
 
-## 6. The seven MCP tools
+## 6. The six MCP tools (product cut)
 
 
 
@@ -885,17 +886,15 @@ MCP install (`setup` / `init`) is separate from ongoing multi-root maintenance. 
 
 | `stargate_status` | Readiness, counts, queues, provider health |
 
-| `stargate_search` | Vertical specialist search (Beta: `lexical`; semantic/hybrid **DEFER**) |
+| `stargate_search` | Vertical specialist **lexical** search (mode = lexical only after ADR-0025) |
 
 | `stargate_grep` | Raw FTS; never translates the query |
 
 | `stargate_neighbors` | Graph edges for one code artifact ID |
 
-| `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** — not Beta) |
+`stargate_answer` is **unlisted** from MCP after ADR-0025 (messIA synthesis **DEFER**).
 
-
-
-`stargate_search` requires `specialist` (`code` or `text`). Multi-repo discovery also requires `repo`. `stargate_answer` shares that contract when used later (**DEFER**).
+`stargate_search` requires `specialist` (`code` or `text`). Multi-repo discovery also requires `repo`.
 
 
 

@@ -71,11 +71,21 @@ async function mcpListTools(command, args) {
       'stargate_grep',
       'stargate_neighbors',
       'stargate_status',
-      'stargate_answer',
     ]) {
       if (!names.has(required)) {
         throw new Error(`missing tool ${required}; got ${[...names].join(', ')}`);
       }
+    }
+    if (names.has('stargate_answer')) {
+      throw new Error('stargate_answer must be unlisted after ADR-0025');
+    }
+    if (names.size !== 6) {
+      throw new Error(`expected exactly 6 listed tools; got ${names.size}: ${[...names].join(', ')}`);
+    }
+    const search = (listed.tools ?? []).find((t) => t.name === 'stargate_search');
+    const modeEnum = search?.inputSchema?.properties?.mode?.enum;
+    if (Array.isArray(modeEnum) && (modeEnum.includes('semantic') || modeEnum.includes('hybrid'))) {
+      throw new Error(`stargate_search mode must be lexical-only; got ${JSON.stringify(modeEnum)}`);
     }
   } finally {
     await client.close().catch(() => undefined);

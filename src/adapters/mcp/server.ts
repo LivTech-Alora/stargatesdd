@@ -36,7 +36,8 @@ const SearchArgs = z.object({
   query: z.string().min(1),
   specialist: z.enum(['code', 'text']),
   repo: z.string().optional(),
-  mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
+  /** Legacy callers may still send mode; MCP product cut always forces lexical (ADR-0025). */
+  mode: z.string().optional(),
   limit: z.number().int().min(1).max(100).optional(),
   detail: DetailArg,
   /** Optional training / A/B tags (ADR-0021 Phase 1). */
@@ -124,7 +125,7 @@ export async function startMcpServer(): Promise<void> {
     {
       name: 'stargate_search',
       description:
-        'Vertical specialist search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B.',
+        'Vertical specialist lexical search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only.',
       inputSchema: {
         type: 'object',
         required: ['query', 'specialist'],
@@ -133,7 +134,11 @@ export async function startMcpServer(): Promise<void> {
           query: { type: 'string' },
           specialist: { type: 'string', enum: ['code', 'text'] },
           repo: { type: 'string' },
-          mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
+          mode: {
+            type: 'string',
+            enum: ['lexical'],
+            description: 'Search mode. Product cut exposes lexical only (ADR-0025).',
+          },
           limit: { type: 'number' },
           detail: {
             type: 'string',
@@ -201,25 +206,8 @@ export async function startMcpServer(): Promise<void> {
       },
       annotations: { readOnlyHint: true },
     },
-    {
-      name: 'stargate_answer',
-      description:
-        'Opt-in vertical retrieval (specialist + repo) then messIA synthesis. Same repo rules as stargate_search; QueryNormalizer applies; no multi-repo fan-out.',
-      inputSchema: {
-        type: 'object',
-        required: ['query', 'specialist'],
-        properties: {
-          workspaceRoot: { type: 'string' },
-          query: { type: 'string' },
-          specialist: { type: 'string', enum: ['code', 'text'] },
-          repo: { type: 'string' },
-          mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
-          limit: { type: 'number' },
-          task: { type: 'string', enum: ['synthesize', 'correct', 'translate'] },
-        },
-      },
-      annotations: { readOnlyHint: true },
-    },
+    // stargate_answer intentionally omitted from tools/list (ADR-0025 product cut).
+    // tools/call still answers with an explicit product-cut error if invoked by name.
   ];
 
   const resolveRoots = async (tool?: {
@@ -305,7 +293,8 @@ export async function startMcpServer(): Promise<void> {
             query: a.query,
             specialist: a.specialist,
             repo: a.repo,
-            mode: a.mode,
+            // ADR-0025: MCP path always lexical (ignore legacy semantic/hybrid).
+            mode: 'lexical',
             limit: a.limit,
             runLabel: a.runLabel,
             goldenId: a.goldenId,
@@ -344,19 +333,11 @@ export async function startMcpServer(): Promise<void> {
           break;
         }
         case 'stargate_answer': {
-          const a = AnswerArgs.parse(args);
-          const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
-          structured = await ctx.answer.execute({
-            workspaceRoot: roots.workspaceRoot,
-            extraRoots: roots.extraRoots,
-            query: a.query,
-            specialist: a.specialist,
-            repo: a.repo,
-            mode: a.mode,
-            limit: a.limit,
-            task: a.task,
-          });
-          break;
+          // Keep Zod schema for future re-enable; do not invoke messIA in product cut.
+          AnswerArgs.parse(args);
+          throw new Error(
+            'stargate_answer is not available in this product cut (ADR-0025). Use stargate_search / stargate_grep / stargate_neighbors.',
+          );
         }
         default:
           throw new Error(`Unknown tool: ${name}`);

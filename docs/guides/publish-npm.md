@@ -44,7 +44,7 @@ Before `npm publish`, verify the packed artifact end-to-end in **VS Code**:
 
 1. In a **separate target repo** (not the tool checkout): `npm install -g ./stargate-sdd-*.tgz` from the pack output, or point MCP at the unpacked tarball via `init --source`.
 2. Register MCP: `npx -y stargate-sdd init --yes --client vscode --target C:\Repos\MyRepo` (or hand-edit `.vscode/mcp.json` with `servers`).
-3. Open the target repo alone in VS Code → reload window → confirm `stargate-sdd` shows seven tools.
+3. Open the target repo alone in VS Code → reload window → confirm `stargate-sdd` shows **six** tools (answer unlisted).
 4. Lexical smoke: discover → index (`resumeEmbeddings: false`) → search.
 
 This gate catches bin/path issues before they hit the registry.
@@ -71,7 +71,7 @@ Optional private trial first: `npm publish --access restricted` (scoped packages
 ## Post-publish operator verify
 
 1. On a clean machine (or clean npm cache): in a **separate target repo**, run `npx -y stargate-sdd init --yes --client vscode` (or hand-edit `.vscode/mcp.json` with `servers`).
-2. Open the target in **VS Code** → reload window → confirm seven MCP tools.
+2. Open the target in **VS Code** → reload window → confirm **six** MCP tools.
 3. Lexical smoke: discover → index (`resumeEmbeddings: false`) → search.
 4. **Secondary (optional):** repeat with Cursor (`init --yes` → `.cursor/mcp.json` / `mcpServers`) to confirm cross-client compatibility.
 

@@ -9,8 +9,8 @@ alwaysApply: true
 - **English-only** repo artifacts (code, docs, commits, logs, tests).
 - **Never** depend on or read skills-graph docs (including Achived). No skills-graph runtime dependency.
 - **Vertical search:** route via `specialist.searchRankedResult`; pass `repo` when ambiguous — **no silent cross-repo**.
-- **`stargate_grep` is separate**; **QueryNormalizer only on search** (and answer), never grep.
-- **Lean MCP surface** (seven tools); do not add tools without an ADR.
+- **`stargate_grep` is separate**; **QueryNormalizer only on search** (never grep); answer path DEFER / unlisted after ADR-0025.
+- **Lean MCP surface** — operator-listed tools only (six after ADR-0025: discover, index, search, grep, neighbors, status); do not add tools without an ADR; no Codegraph aliases.
 - **One DB per repo:** `<repo>/.StarGate-SDD/index.sqlite`.
 - **VS Code host + Claude Code extension first:** primary operator path (project `.mcp.json` / `mcpServers`); Cursor and Copilot secondary (ADR-0023; distribution ADR-0017/0018).
 

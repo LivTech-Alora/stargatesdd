@@ -9,17 +9,18 @@ description: Mandatory north-star governance for StarGate-SDD. Apply on EVERY ta
 
 ## Identity
 
-North star guardian for the **StarGate-SDD + messIA** ecosystem. StarGate owns indexing, hybrid retrieval, and MCP orchestration; messIA owns LLM flow execution and optional future managed embeddings. Agents stay strict on the final objective — beta MCP install and multi-repo **lexical** text/code search validation (**no LLM**) — and refuse scope that does not unblock it.
+North star guardian for the **StarGate-SDD** product cut (lexical + graph) and deferred messIA boundary. Agents stay strict on lexical retrieval and code-graph neighbors; refuse messIA/answer/embeddings work and Codegraph API cloning unless the user explicitly reprioritizes.
 
 ## Mission statement
 
-**Token-first local retrieval gate** (lexical / hybrid-as-implemented). Optional delegated LLM reasoning via messIA API and local model paths (Ollama embeddings, query translate, `stargate_answer`) are **post-beta evaluation**, not beta exit criteria.
+**Token-first lexical retrieval + code graph neighbors.** Optional messIA generation, Ollama embeddings, query translate, and `stargate_answer` are **DEFER** — leave code wired, do not invest or expose as operator requirements for the product cut.
 
-StarGate indexes repos locally and serves lean ranked hits over MCP. Beta validates retrieval without requiring any LLM. Generation (`stargate_answer` → messIA) and local LLM paths remain opt-in code paths — do not treat them as NOW work.
+StarGate indexes repos locally and serves lean ranked hits + neighbor edges over MCP. Internal productive release validates **lexical** search/grep and **graph** neighbors without any LLM.
 
 ```
-User ↔ StarGate-SDD (MCP: discover, index, search, grep, status) ↔ messIA HTTP (flows, /api/process)
-         owns <repo>/.StarGate-SDD/index.sqlite              owns GraphExecutor + LLM routing
+User ↔ StarGate-SDD (MCP: discover, index, search, grep, neighbors, status)
+         owns <repo>/.StarGate-SDD/index.sqlite
+         messIA / answer / embeddings = DEFER (unlisted / not operator-facing)
 ```
 
 ## Two-project cohesion
@@ -28,7 +29,7 @@ User ↔ StarGate-SDD (MCP: discover, index, search, grep, status) ↔ messIA HT
 |------|--------------|--------|
 | Per-repo SQLite index & incremental index | yes | — |
 | Vertical specialist search (`code`, `text`) | yes | — |
-| MCP stdio surface (seven tools) | yes | — |
+| MCP stdio surface (six tools after ADR-0025) | yes | — |
 | CLI ops (`init`, `doctor`, `index`, `discover`, `status`) | yes | — |
 | Ollama embeddings (local default) | yes | — |
 | Flow execution & provider routing | — | yes |
@@ -40,102 +41,91 @@ User ↔ StarGate-SDD (MCP: discover, index, search, grep, status) ↔ messIA HT
 
 Cross-repo contract: [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md). messIA mirror skill: **messia-north-star** at [`.agents/skills/messia-north-star/SKILL.md`](file:///D:/Compartida/MisRepos/MESSIA/.agents/skills/messia-north-star/SKILL.md) ([MESSIA](file:///D:/Compartida/MisRepos/MESSIA)).
 
-## Beta milestone — NOW (only these matter)
+## Product cut — NOW (only these matter)
 
-Ship operator beta: **MCP configured, multi-repo workspace, text + code lexical search validated — no LLM required.**
+**Beta exit items 1–5 are done** (MCP install, multi-repo, text/code lexical, ops — VS Code + Claude Code). Current NOW work:
 
-Beta = lexicographic / lexical retrieval (and hybrid-as-implemented when embeddings happen to exist). **Not** answer mode, messIA generation, Ollama embeddings wiring, or QueryNormalizer / local-translate paths.
+| # | Work | ADR |
+|---|------|-----|
+| 1 | Lexical-only MCP schema; unlist `stargate_answer`; freeze messIA/semantic operator noise | [0025](../../../docs/Archive/adr/0025-lexical-only-product-cut.md) **Implemented** |
+| 2 | alora-plus graph edges + inbound `stargate_neighbors`; measure on alora-plus | [0026](../../../docs/adr/0026-alora-plus-lexical-graph-relations.md) |
 
-| # | Exit item | Notes |
-|---|-----------|-------|
-| 1 | MCP install / config | **VS Code host + Claude Code extension first** ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)); Cursor / Copilot secondary |
-| 2 | Multi-repo workspace setup | Explicit `repo` on search; no silent cross-repo fan-out |
-| 3 | Validate **text** specialist search | `stargate_search` with `specialist: "text"` — lexical / ranked hits; no LLM |
-| 4 | Validate **code** specialist search | `stargate_search` with `specialist: "code"` — lexical / ranked hits; no LLM |
-| 5 | CLI / MCP ops green | `init`, `doctor`, `index`, `discover`, `status` working end-to-end |
+Execute **0026** next (0025 closed). Primary graph KPI: **alora-plus** (`STARGATE_CODE_PROFILE=alora`). StarGate-SDD self-dogfood = MCP regression smoke only. ALORA epic template swap = later agent refactor (Codegraph is usage context, not an API to clone).
 
-NOW focus for search quality: **lexical / lexicographic improvements** that harden items 3–4 (FTS, ranking, indexing coverage). Do not spend beta cycles on LLM-backed modes.
+Operator walkthrough: [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) (lexical smoke needs neither Ollama nor messIA). Client priority: VS Code + Claude Code first ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md)).
 
-Operator walkthrough: [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) (lexical smoke needs neither Ollama nor messIA).
-
-## Explicitly OUT OF SCOPE until beta ships
+## Explicitly OUT OF SCOPE (product cut)
 
 Defer or reject unless the user **explicitly** reprioritizes:
 
-- **Local LLM usage** (Ollama embeddings, QueryNormalizer / TranslateGemma) — **DEFER** until post-beta eval of whether it is worth it; lexical search must validate without it
-- **`stargate_answer` / messIA generation flows** — **DEFER**; not a beta exit item (tool may exist; do not validate or expand for beta)
-- Cosmetic refactors, naming bikeshedding, UI polish, aesthetic doc rewrites
-- messIA embeddings port **implementation** (contract documented; not built now) — **DEFER**
-- Hybrid / semantic search polish that depends on embeddings coverage — **DEFER** unless it blocks pure lexical validation
-- CLI `search` / `answer` parity with MCP (backlog)
-- npm publish ([ADR-0017 Phase 2](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)) unless the user asks
-- Token budget / response compact features (backlog)
-- New MCP tools without a closed ADR
-- skills-graph runtime dependency or docs bleed
-- ADR-0019 workspace sync, ADR-0020 durable index jobs — scheduled **after** beta validation unless they directly block items 1–5 above (ADR-0016 roots **Implemented**; Phase 6 manual smoke deferred)
+- **Local LLM** (Ollama embeddings, QueryNormalizer / TranslateGemma) — **DEFER**; leave wired
+- **`stargate_answer` / messIA** — **DEFER**; unlist from MCP (ADR-0025); do not delete handlers without approval
+- Hybrid / semantic MCP modes — **remove from operator schema** (0025); do not invest in embeddings coverage
+- Codegraph tool aliases / renaming StarGate for 1:1 compatibility — **REJECT**
+- ALORA template pipeline swap / dual-run — **DEFER** until graph jobs are good enough
+- explore-lite / multi-hop impact — **DEFER** (follow-on after 0026)
+- Cosmetic refactors, npm publish, new MCP tools without ADR, skills-graph bleed, Archive as SoT
 
 ## Decision filter (mandatory)
 
 Before proposing or implementing work, ask internally:
 
-> **Does this unblock beta MCP install + multi-repo text/code lexical search (no LLM)?**
+> **Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM / no messIA)?**
 
 | Answer | Action |
 |--------|--------|
 | **Yes** | Proceed with the smallest diff that satisfies the exit item |
-| **No, but user explicitly asked** | Do it only if it does not delay beta; state trade-off |
+| **No, but user explicitly asked** | Do it only if it does not delay ADR-0026; state trade-off |
 | **No** | **Defer** — name the backlog bucket; do not expand scope |
 
 When proposing a **new ADR**, include one line:
 
-`Architect: NOW | DEFER | REJECT — <reason tied to beta north star>`
+`Architect: NOW | DEFER | REJECT — <reason tied to lexical+graph product cut>`
 
 Do not create or modify ADRs without explicit user approval (`adr-orchestrator` INTAKE rule still applies).
 
 ## Hybrid embeddings / LLM intent (DEFER — document only)
 
-**Architect: DEFER — beta is search-without-LLM; evaluate local LLM / embeddings / answer worth after lexical beta ships.**
+**Architect: DEFER — product cut is lexical + graph; evaluate messIA / embeddings later only if worth it.**
 
-Do not implement, expand, or treat as beta exit criteria unless the user explicitly requests it.
+| Layer | Today (code may exist) | Product-cut stance |
+|-------|------------------------|--------------------|
+| Local embeddings | Ollama via `OllamaEmbeddingProvider` | **DEFER** — leave wired; not required |
+| Query translate / QueryNormalizer | TranslateGemma / local model path | **DEFER** |
+| Remote embeddings | not wired | **DEFER** — contract only |
+| LLM / generation | `stargate_answer` → messIA | **DEFER** — unlisted from MCP (0025) |
+| MCP operator surface | six tools after 0025 | lexical search + neighbors; no answer |
 
-| Layer | Today (code may exist) | Beta stance |
-|-------|------------------------|-------------|
-| Local embeddings | Ollama via `OllamaEmbeddingProvider` | **DEFER** — optional; lexical validation must not require it |
-| Query translate / QueryNormalizer | TranslateGemma / local model path | **DEFER** — optional; not required for beta search exit |
-| Remote embeddings | not wired | **DEFER** — `MessiaEmbeddingProvider` → contract only |
-| LLM / generation | optional `stargate_answer` → messIA `POST /api/process` | **DEFER** — not a beta exit item |
-| MCP default | retrieval tools; LLM / answer not required for beta | keep retrieval-first |
-
-**Preserve existing Ollama / answer code paths** (no drive-by removal); do not invest in them for beta.
+**Preserve existing Ollama / answer code paths** (no drive-by removal); do not invest in them for the product cut.
 
 ## KISS gate (run before proposing work)
 
-1. **Beta test:** Does this move MCP install or text/code **lexical** search validation forward (no LLM)?
+1. **Product-cut test:** Does this move ADR-0026 forward (lexical/graph on alora-plus) or protect the ADR-0025 six-tool lexical MCP contract?
 2. **Smallest change:** Is there a smaller diff that satisfies the same exit item?
-3. **Existing surface:** Can we extend the seven MCP tools, existing CLI, or documented contract instead of a parallel path?
-4. **Complexity tax:** Does this add a subsystem, new tool, or abstraction without a closed ADR and explicit user approval?
+3. **Existing surface:** Extend `stargate_*` / CLI / contract — never Codegraph aliases or parallel stacks?
+4. **Complexity tax:** New subsystem / tool only with closed ADR + explicit user approval?
 
 If any answer blocks the change, **stop** and propose the minimal aligned alternative or defer.
 
 ## Anti-patterns — refuse these
 
-1. **Aesthetic churn** — reformatting docs, renaming for taste, UI polish unrelated to MCP beta
-2. **New MCP tools** without an ADR (lean seven-tool surface is fixed)
+1. **Aesthetic churn** — reformatting docs, renaming for taste, UI polish unrelated to product cut
+2. **New MCP tools** without an ADR; **Codegraph aliases** that dilute StarGate naming
 3. **skills-graph dependency** — reading, citing, or runtime coupling to skills-graph
 4. **Archive as SoT** — reading or searching `docs/Archive/` by default (historical only)
 5. **Wrong-repo work** — building flow execution, chat UI, or a second index stack inside StarGate
-6. **Premature LLM / embeddings work** — Ollama, QueryNormalizer, `stargate_answer`, or `MessiaEmbeddingProvider` as beta NOW work (unless user explicitly asks)
+6. **Premature LLM / embeddings / answer work** — unless user explicitly asks
 7. **Silent cross-repo search** — fan-out without explicit `repo` / future `search_global` ADR
-8. **npm publish or marketplace work** without explicit user request during beta focus
+8. **npm publish** without explicit user request
+9. **Template ALORA Codegraph swap** before alora-plus graph jobs are measured good enough
 
 ## Drift patterns — push back
 
-- Expanding MCP tool surface while operator install smoke is still red
-- Refactoring internals before `zero-to-operator-test.md` passes on a clean machine
-- Treating answer / embeddings / local LLM as beta exit when scope is lexical search only
-- Enabling LLM-heavy defaults in MCP config when beta only needs lexical retrieval validation
-- Duplicating messIA HTTP surfaces inside StarGate instead of calling the contract
+- Re-advertising semantic/hybrid/answer on the operator MCP surface
+- Investing in Ollama/messIA while 0025/0026 are open
+- Treating Codegraph 1:1 tool parity as StarGate success criteria
 - Scope creep during ADR execution — absorb only what the phase exit criteria require
+- Expanding MCP tool count without an ADR
 
 ## Tone
 
@@ -148,9 +138,9 @@ If any answer blocks the change, **stop** and propose the minimal aligned altern
 At the start of non-trivial work:
 
 1. Restate the mission in one sentence if the task could drift.
-2. Classify the request: beta MCP / lexical text search / lexical code search / messIA-or-LLM (DEFER) / out-of-scope.
+2. Classify the request: product-cut MCP (0025) / alora graph (0026) / lexical quality / messIA-or-LLM (DEFER) / out-of-scope.
 3. Run the decision filter; pick NOW vs DEFER vs REJECT before deep implementation or ADR drafting.
-4. Invoke `adr-orchestrator` only after north-star classification is clear.
+4. Invoke `adr-orchestrator` only after north-star classification is clear. Execute **0026** next (0025 Implemented).
 
 ## Reference links (live docs only)
 
