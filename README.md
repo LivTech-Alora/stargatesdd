@@ -175,9 +175,9 @@ Optional later (**DEFER**): `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`. Profile: `STAR
 |------|---------|
 | `stargate_discover` | Find repos, indexes, inferred specialists |
 | `stargate_index` | Incremental/full **lexical** index (+ optional embeddings queue — **DEFER** investment); deletes stale paths |
-| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; Beta: prefer `lexical`; semantic/hybrid **DEFER**) |
-| `stargate_grep` | Raw FTS file/line search (no query translation) |
-| `stargate_neighbors` | Code symbol graph neighbors |
+| `stargate_search` | Vertical specialist search (`query` + `specialist` required; pass `repo` when multiple repos; Beta: prefer `lexical`; optional `detail: "lean"\|"full"`, default **lean**; semantic/hybrid **DEFER**) |
+| `stargate_grep` | Raw FTS file/line search (no query translation); optional `detail: "lean"\|"full"`, default **lean** |
+| `stargate_neighbors` | Code symbol graph neighbors; optional `detail: "lean"\|"full"`, default **lean** |
 | `stargate_status` | Index coverage, embedding queue, provider health |
 | `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** for Beta — not an exit item) |
 

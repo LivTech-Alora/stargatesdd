@@ -49,7 +49,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 | [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Pending ADRs: [0024](./adr/0024-mcp-response-compact-token-budgets.md) (MCP response compact / token budgets). Closed through [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
+No pending ADRs. Closed through [0024](./Archive/adr/0024-mcp-response-compact-token-budgets.md) (lean MCP payloads; `detail=full` escape hatch).
 
 ## Live docs index
 
@@ -92,21 +92,23 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 |------|------|
 | `stargate_discover` | Repos, indexes, inferred specialists |
 | `stargate_index` | Incremental/full **lexical** index (+ optional embeddings queue — **DEFER** investment); stale path cleanup; omit `specialistIds` → always `text` + applicable `code` (ADR-0016) |
-| `stargate_search` | Vertical specialist search |
-| `stargate_grep` | Raw FTS (no translation) |
-| `stargate_neighbors` | Code symbol graph neighbors |
+| `stargate_search` | Vertical specialist search; optional `detail: "lean"\|"full"` (default **lean**: omit empties, cap snippets 240 chars, drop hit metadata; **full**: complete domain payload) |
+| `stargate_grep` | Raw FTS (no translation); same `detail` flag |
+| `stargate_neighbors` | Code symbol graph neighbors; same `detail` flag |
 | `stargate_status` | Coverage, embedding queue, provider health |
 | `stargate_answer` | Vertical retrieval + messIA synthesis (**DEFER** for Beta — not an exit item) |
 
 **Search contract (Beta):** require `query` + `specialist` (`code` \| `text`); prefer `mode: lexical`. Pass `repo` when multiple repos/index units are present; otherwise expect `repo_required`. Index units prefer MCP client roots when available (ADR-0016); `STARGATE_WORKSPACE_ROOT` remains fallback. Grep stays separate and does not normalize/translate. Semantic/hybrid / answer / QueryNormalizer paths may exist in code — **DEFER** investment until post-Beta LLM eval.
 
+**MCP response format (ADR-0024):** `content[].text` is always **minified JSON**. Retrieval tools (`stargate_search`, `stargate_grep`, `stargate_neighbors`) default to `detail: "lean"` — pass `detail: "full"` to recover the complete domain payload.
+
 ## Backlog (next)
 
 **Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) **Implemented** (`report search` / `report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Pending ADR queue:** [0024](./adr/0024-mcp-response-compact-token-budgets.md). **Closed recently:** 0023, 0021, 0022, 0019, 0020.
+**No pending ADR queue.** **Closed recently:** 0024, 0023, 0021, 0022, 0019, 0020.
 
-- [ADR-0024](./adr/0024-mcp-response-compact-token-budgets.md) — **Pending** (Phases 0–1 done; Phase 2 `detail=full`; Phase 3 docs)
+- [ADR-0024](./Archive/adr/0024-mcp-response-compact-token-budgets.md) — **Implemented** (lean MCP payloads; `detail=full`; minified content; `npm test` 220 green)
 - [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) — **Implemented** (Phases 0–2; Phase 3 LLM eval deferred)
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
 - [ADR-0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) — **Implemented** (workspace plan/sync/enable + auto-index policy; setup persist)
@@ -141,13 +143,11 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0024 **Pending**; Phases **0–1 done** (baseline + lean mapper / minified MCP content). Closed through 0023. Beta exit items 1–5 green. `npm test` 218 green. npm publish still blocked (`npm whoami` → ENEEDAUTH). Local mcp.json leftovers uncommitted — leave alone unless asked. Restart MCP host if still serving pre-lean `dist/`.
-2. **Session objective** — Execute ADR-0024 Phase 2 (`detail: lean|full` on search/grep/neighbors; default lean) then Phase 3 (docs). No LLM/embeddings work.
+1. **Starting state** — ADR-0024 **Implemented** (all Phases 0–3 done). No pending ADRs. Beta exit items 1–5 green. `npm test` 220 green. MCP responses lean by default; `detail: "full"` available on search/grep/neighbors. npm publish still blocked (`npm whoami` → ENEEDAUTH). Local mcp.json leftovers uncommitted — leave alone unless asked. Restart MCP host to pick up lean `dist/` if not already done.
+2. **Session objective** — No open ADRs. Next work is user-driven: propose a new ADR (INTAKE) or validate lean payloads in production smoke. Do not start LLM/embeddings work without explicit user request.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Phase 2 `detail` schema + lean vs full tests; Phase 3 README/CONTINUITY lean note
-   - **Open questions:** `STARGATE_MCP_PRETTY=1`?
-   - **Nice-to-have / DEFER:** status/discover trim; MCP smoke max-bytes; CLI JSON parity; npm publish when auth ready; 0021 Phase 3; LLM bucket
-4. **Exit criteria** — Phase 2 schema + tests; Phase 3 docs mention default lean + `detail=full`; seven-tool surface unchanged; no LLM scope creep
+   - **Nice-to-have / DEFER:** status/discover lean trim; `STARGATE_MCP_PRETTY=1`; MCP smoke max-bytes; CLI JSON parity; npm publish when auth ready; 0021 Phase 3 LLM eval; LLM bucket
+4. **Exit criteria** — (no pending ADR) — next session define a new exit item
 
 ### Beta checklist status (items 1–5)
 
