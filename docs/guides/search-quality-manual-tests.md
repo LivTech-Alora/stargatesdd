@@ -2,7 +2,7 @@
 
 Operator harness for **manual A/B** of lexical text and code search. Phase 0 (sqlite3) remains valid; Phase 1 adds lean retrieval telemetry tags and `stargate-sdd report search`.
 
-**ADR:** [ADR-0021](../adr/0021-search-telemetry-reports.md)  
+**ADR:** [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md)  
 **Disposable campaign kit:** [`../../tools/search-quality/`](../../tools/search-quality/) (safe to delete after A/B)  
 **Prerequisite install/smoke:** [`zero-to-operator-test.md`](./zero-to-operator-test.md)  
 **Beta rule:** search **without LLM** — no Ollama, messIA, or `stargate_answer` required.
@@ -119,7 +119,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 | ID | Query | Expected signal (operator note) | Notes |
 |----|-------|----------------------------------|-------|
 | T1 | `token-first hybrid retrieval` | Top hit should be `README.md` tagline | Package README |
-| T2 | `Search telemetry reports lexical A/B` | `docs/adr/0021-search-telemetry-reports.md` | ADR-0021 |
+| T2 | `Search telemetry reports lexical A/B` | `docs/Archive/adr/0021-search-telemetry-reports.md` | ADR-0021 |
 | T3 | `zero-to-operator-test VS Code first` | `docs/guides/zero-to-operator-test.md` | Operator walkthrough |
 | T4 | `manual lexical tests runLabel goldenId` | `docs/guides/search-quality-manual-tests.md` | This guide |
 | T5 | `one SQLite DB per repo index.sqlite` | `docs/adr/` (0016/0020/0022) | Pending ADRs outrank CONTINUITY table row |
@@ -208,7 +208,7 @@ Text specialist lexical re-ranking knobs (archive penalty, path-token boost, REA
 
 ## Related
 
-- [ADR-0021](../adr/0021-search-telemetry-reports.md)
+- [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md)
 - [ADR-0006](../Archive/adr/0006-telemetry-sqlite-sink.md) (telemetry sink — Archive citation)
 - [zero-to-operator-test.md](./zero-to-operator-test.md)
 - [`tools/search-quality/README.md`](../../tools/search-quality/README.md)

@@ -3,7 +3,7 @@
 **Status:** Implemented  
 **Date:** 2026-07-28  
 **Architect:** NOW — unblocks Beta lexical validation across repos with different structures; small diff; aligns [ADR-0001](./0001-one-db-per-repo.md) one-db-per-repo.  
-**Related:** [ADR-0001](./0001-one-db-per-repo.md) (per-repo `.StarGate-SDD/`), [ADR-0015](../../adr/0015-alora-plus-code-manual-validation.md) (alora-plus lexical validation), [ADR-0021](../../adr/0021-search-telemetry-reports.md) (lexical A/B evidence; archive penalty multiplier lives in `text-lexical-ranking.ts`)
+**Related:** [ADR-0001](./0001-one-db-per-repo.md) (per-repo `.StarGate-SDD/`), [ADR-0015](./0015-alora-plus-code-manual-validation.md) (alora-plus lexical validation), [ADR-0021](./0021-search-telemetry-reports.md) (lexical A/B evidence; archive penalty multiplier lives in `text-lexical-ranking.ts`)
 
 ## Objective
 

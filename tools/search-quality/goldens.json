@@ -16,7 +16,7 @@
     {
       "goldenId": "T2",
       "query": "Search telemetry reports lexical A/B",
-      "expectedPath": "docs/adr/0021-search-telemetry-reports.md",
+      "expectedPath": "docs/Archive/adr/0021-search-telemetry-reports.md",
       "operatorNote": "ADR-0021 title or objective section"
     },
     {

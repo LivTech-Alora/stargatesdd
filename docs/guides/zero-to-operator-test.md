@@ -776,7 +776,7 @@ Pass `repo` whenever discovery returns more than one repository. StarGate never 
 
 
 
-For **manual lexical A/B** (golden queries, sqlite3 telemetry cheat sheet, before/after notes), see [ADR-0021 Phase 0](../adr/0021-search-telemetry-reports.md) → [`search-quality-manual-tests.md`](./search-quality-manual-tests.md). Use `mode: lexical` only.
+For **manual lexical A/B** (golden queries, sqlite3 telemetry cheat sheet, before/after notes), see [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md) → [`search-quality-manual-tests.md`](./search-quality-manual-tests.md). Use `mode: lexical` only.
 
 
 

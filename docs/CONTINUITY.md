@@ -19,7 +19,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0020, 0022)
+## Closed ADRs (0001–0022)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -45,11 +45,10 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md) | VS Code-first `stargate-sdd setup` wizard; multi-client MCP registration; global env omits `STARGATE_WORKSPACE_ROOT` |
 | [0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) | Workspace `plan`/`sync`/`enable` + auto-index policy (`off`/`ask`/`missing-text`); CLI fallback vs MCP roots |
 | [0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) | Durable index job + lexical resume-on-boot; Phase 4–5 (watcher / detach) deferred |
+| [0021](./Archive/adr/0021-search-telemetry-reports.md) | Search telemetry enrich + CLI `report search` / `report compare`; disposable goldens kit; Phase 3 LLM eval deferred |
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 
-Pending ADRs:
-
-- [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–2 done** — enrich + `report search` / `report compare`; Phase 3 LLM eval DEFER)
+Pending ADRs: **none** (queue empty).
 
 ## Live docs index
 
@@ -102,11 +101,11 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–2 done (`report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
+**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) **Implemented** (`report search` / `report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Beta NOW ADR order:** **0021** Phase 0–2 done → CLOSEOUT with Phase 3 deferred. **0020** and **0019 Implemented**.
+**Pending ADR queue:** empty. **Closed recently:** 0019, 0020, 0021, 0022.
 
-- [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–2 done** (telemetry enrich + `report search` / `report compare` + tags); Phase 3 DEFER
+- [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) — **Implemented** (Phases 0–2; Phase 3 LLM eval deferred)
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
 - [ADR-0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) — **Implemented** (workspace plan/sync/enable + auto-index policy; setup persist)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from closed ADR-0016
@@ -141,13 +140,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0021 Phase 0–2 done (`report compare`); `npm test` green (208). Beta exit items 1–5 green.
-2. **Session objective** — CLOSEOUT [ADR-0021](./adr/0021-search-telemetry-reports.md) with Phase 3 deferred, or npm publish when credentials available.
+1. **Starting state** — ADR-0021 **closed** (Phases 0–2; Phase 3 deferred). Pending ADR queue empty. `npm test` green (208). Beta exit items 1–5 green.
+2. **Session objective** — npm publish when registry auth available, or backlog (response compact / MCP smoke / lexical polish).
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** ADR-0021 CLOSEOUT (Phase 3 deferred); npm publish when registry auth available
+   - **Core:** npm publish when registry auth available
    - **Open questions:** none blocking
    - **Nice-to-have / DEFER:** 0021 Phase 3 dashboards/LLM eval; 0020 Phase 4/5 watcher; 0019 watch/`missing-text+code`; LLM/embeddings/answer paths
-4. **Exit criteria** — ADR-0021 archived; pending ADR queue empty (or next backlog item); lexical Beta stays green
+4. **Exit criteria** — Pick next workstream; keep lexical Beta green
 
 ### Beta checklist status (items 1–5)
 

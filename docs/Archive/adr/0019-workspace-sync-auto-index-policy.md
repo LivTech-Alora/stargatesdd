@@ -98,6 +98,6 @@ Separate **one-time MCP install** from **ongoing workspace operation**: when a m
 ## Next-session prompt
 
 1. **Starting state:** ADR-0019 **Implemented** (archived). `npm test` green. Beta exit items 1–5 green.
-2. **Session objective:** Next pending ADR — [0021](../../adr/0021-search-telemetry-reports.md) Phase 2+ (DEFER) or backlog (npm publish when credentials).
+2. **Session objective:** Next work — backlog / npm publish when credentials (ADR-0021 closed).
 3. **Core pending:** npm publish auth; 0021 Phase 2+ / LLM eval DEFER. **Open questions:** none for 0019. **Nice-to-have:** watcher; `missing-text+code`.
 4. **Exit criteria:** Pick next workstream; keep lexical Beta green.

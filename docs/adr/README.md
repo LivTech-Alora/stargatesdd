@@ -8,9 +8,9 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| [0021](./0021-search-telemetry-reports.md) | Pending | Search telemetry enrich + CLI `report search` / `report compare` — **Phase 0–2 done**; Phase 3 LLM eval DEFER. |
+| — | — | **No pending ADRs.** Next work is backlog / npm publish when auth available. |
 
-**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–5 **done**), [0021](./0021-search-telemetry-reports.md) Phase 0–2 done → CLOSEOUT (Phase 3 deferred). **Closed:** [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (alora-plus lexical validation), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (MCP roots / multi-folder units; Phase 6 smoke deferred), [0017](../Archive/adr/0017-operator-distribution-npx-init.md) (npm/`npx`/`init` distribution; publish DEFER), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md) (VS Code-first `setup` wizard), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md) (workspace plan/sync/enable + auto-index policy), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md) (durable index jobs + lexical resume-on-boot; Phase 4–5 deferred), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (per-repo `text-exclude.json`).
+**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–5 **done**). **Closed (recent):** [0021](../Archive/adr/0021-search-telemetry-reports.md) (search telemetry + `report search` / `report compare`; Phase 3 LLM eval deferred), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md), [0017](../Archive/adr/0017-operator-distribution-npx-init.md), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md).
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 
@@ -22,6 +22,7 @@ No separate pending ADR for LLM integration. Existing code paths and archived AD
 | `stargate_answer` / messIA generation | **DEFER** | Not a Beta exit item |
 | messIA remote embeddings port | **DEFER** | Contract only; not Beta |
 | Embedding-queue suppress-when-disabled / boot embedding drain | **DEFER** | LLM-path debt; lexical Beta must not depend on it |
+| ADR-0021 Phase 3 dashboards / LLM eval | **DEFER** | Non-goal for Implemented 0021; post-Beta only if worth it |
 
 When a pending ADR mentions answer/embeddings, treat those bullets as post-Beta unless they block pure lexical validation.
 
