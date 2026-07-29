@@ -17,6 +17,7 @@ function parseArgs(argv) {
   let runLabel = 'before';
   let goldensPath = path.join(kitDir, 'goldens.json');
   let repoOverride;
+  let outPath;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--run-label') {
       runLabel = argv[++i];
@@ -29,6 +30,10 @@ function parseArgs(argv) {
       const value = argv[++i];
       if (!value) throw new Error('Missing value for --repo');
       repoOverride = path.resolve(value).replace(/\\/g, '/');
+    } else if (argv[i] === '--out') {
+      const value = argv[++i];
+      if (!value) throw new Error('Missing value for --out');
+      outPath = path.isAbsolute(value) ? value : path.resolve(process.cwd(), value);
     } else if (argv[i] === '--help' || argv[i] === '-h') {
       console.log(`Usage: node tools/search-quality/run-goldens.mjs [options]
 
@@ -36,15 +41,16 @@ Options:
   --run-label before|after   Telemetry run label (default: before)
   --goldens <path>           Golden file path (default: goldens.json in kit dir)
   --repo <path>              Override contract.repo from the golden file
+  --out <path>               Write lean fixture dump JSON (Phase 2)
   -h, --help                 Show this help`);
       process.exit(0);
     }
   }
-  return { runLabel, goldensPath, repoOverride };
+  return { runLabel, goldensPath, repoOverride, outPath };
 }
 
 async function main() {
-  const { runLabel, goldensPath, repoOverride } = parseArgs(process.argv.slice(2));
+  const { runLabel, goldensPath, repoOverride, outPath } = parseArgs(process.argv.slice(2));
   const goldens = JSON.parse(fs.readFileSync(goldensPath, 'utf8'));
   const repoFromContract = goldens.contract.repo
     ? path.resolve(goldens.contract.repo).replace(/\\/g, '/')
@@ -79,7 +85,7 @@ async function main() {
     });
     const topPaths =
       res.ok && res.results.length
-        ? res.results.slice(0, 3).map((h) => h.path)
+        ? res.results.slice(0, 5).map((h) => h.path)
         : [];
     const hit = res.ok && g.expectedPath
       ? res.results.some((h) => h.path.includes(g.expectedPath.replace(/\\/g, '/')))
@@ -87,13 +93,14 @@ async function main() {
     results.push({
       goldenId: g.goldenId,
       specialist: g.specialist,
+      expectedPath: g.expectedPath ?? null,
       ok: res.ok,
       hit,
       topPaths,
       resultCount: res.ok ? res.results.length : 0,
     });
     console.log(
-      `${g.goldenId} [${g.specialist}] ${hit ? 'PASS' : 'MISS'} — top: ${topPaths.join(' | ') || '(empty)'}`,
+      `${g.goldenId} [${g.specialist}] ${hit ? 'PASS' : 'MISS'} — top: ${topPaths.slice(0, 3).join(' | ') || '(empty)'}`,
     );
   }
 
@@ -102,6 +109,25 @@ async function main() {
   }
 
   const passed = results.filter((r) => r.hit).length;
+  if (outPath) {
+    const fixture = {
+      kind: 'search-quality-fixture',
+      runLabel,
+      workspaceRoot,
+      repo,
+      mode,
+      limit,
+      goldensPath,
+      passed,
+      total: results.length,
+      expectedPathHitRate: results.length ? passed / results.length : null,
+      results,
+    };
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
+    console.log(`Wrote fixture dump: ${outPath}`);
+  }
+
   console.log(`\n${runLabel}: ${passed}/${results.length} expectedPath hits`);
   process.exit(passed === results.length ? 0 : 1);
 }

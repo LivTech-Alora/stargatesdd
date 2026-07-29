@@ -6,6 +6,7 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 
 - Lean retrieval telemetry (`topHits`, tags) from `stargate_search`
 - CLI export: `stargate-sdd report search --format json|md`
+- CLI A/B dump: `stargate-sdd report compare --before … --after …`
 
 ## Contents
 
@@ -13,7 +14,7 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 |------|---------|
 | `goldens.json` | Self-dogfood golden queries (T1…T5 / C1…C5) |
 | `goldens-alora.json` | alora-plus code golden queries (A/S/SE/D/U ids) |
-| `run-goldens.mjs` | Disposable runner — `--run-label`, `--goldens`, `--repo` |
+| `run-goldens.mjs` | Disposable runner — `--run-label`, `--goldens`, `--repo`, `--out` |
 | `run-checklist.md` | Before/after recording sheet |
 | `runs/` | Local report dumps (gitignored) |
 
@@ -21,31 +22,27 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 
 1. Fill `goldens.json` for the workspace under test.
 2. Ensure the target repo is indexed (`stargate_status` → `lexicalReady`).
-3. Run each golden via MCP `stargate_search` with `mode: "lexical"` plus tags:
+3. Run each golden via MCP `stargate_search` with `mode: "lexical"` plus tags, **or** the disposable runner:
 
-```json
-{
-  "query": "<from goldens>",
-  "specialist": "code",
-  "repo": "<repo path>",
-  "mode": "lexical",
-  "limit": 10,
-  "runLabel": "before",
-  "goldenId": "C1",
-  "expectedPath": "optional/path/fragment",
-  "operatorNote": "optional note"
-}
+```powershell
+node tools/search-quality/run-goldens.mjs --run-label before --out tools/search-quality/runs/fixture-before.json
 ```
 
-4. Apply ranking/index change; re-run with `"runLabel": "after"`.
-5. Export:
+4. Apply ranking/index change; re-run with `"runLabel": "after"` (and optional `--out`).
+5. Export telemetry reports:
 
 ```powershell
 stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label before --limit 100 > tools/search-quality/runs/before.json
-stargate-sdd report search --format md --workspace <workspace> --mode lexical --run-label after --limit 100 > tools/search-quality/runs/after.md
+stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label after --limit 100 > tools/search-quality/runs/after.json
 ```
 
-6. Compare JSON summaries (`byGoldenId`, `expectedPathHitRate`, per-event `topHits`).
+6. Structured before/after dump (Phase 2):
+
+```powershell
+stargate-sdd report compare --before tools/search-quality/runs/before.json --after tools/search-quality/runs/after.json --format md
+```
+
+Compare JSON summaries (`improved` / `regressed` / per-`goldenId` top paths). Lean `--out` fixtures are for campaign notes; **`report compare` requires `report search` JSON**.
 
 Full operator guide: [`docs/guides/search-quality-manual-tests.md`](../../docs/guides/search-quality-manual-tests.md).
 

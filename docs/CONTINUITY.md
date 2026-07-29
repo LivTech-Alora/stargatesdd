@@ -49,7 +49,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 Pending ADRs:
 
-- [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–1 done** — enrich + `report search`; Phase 2+ / LLM eval DEFER)
+- [0021 — search telemetry reports](./adr/0021-search-telemetry-reports.md) (**Phase 0–2 done** — enrich + `report search` / `report compare`; Phase 3 LLM eval DEFER)
 
 ## Live docs index
 
@@ -102,11 +102,11 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–1 done; **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
+**Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 0–2 done (`report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Beta NOW ADR order:** **0021** Phase 0–1 done → use report export for A/B. **0020** and **0019 Implemented**.
+**Beta NOW ADR order:** **0021** Phase 0–2 done → CLOSEOUT with Phase 3 deferred. **0020** and **0019 Implemented**.
 
-- [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–1 done** (telemetry enrich + `report search` + tags); Phase 2+ DEFER
+- [ADR-0021](./adr/0021-search-telemetry-reports.md) — **Phase 0–2 done** (telemetry enrich + `report search` / `report compare` + tags); Phase 3 DEFER
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
 - [ADR-0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) — **Implemented** (workspace plan/sync/enable + auto-index policy; setup persist)
 - `search_global` (explicit multi-repo only; never silent fan-out) — separate from closed ADR-0016
@@ -141,13 +141,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0019 **closed** (Phases 1–6). ADR-0020 closed. `npm test` green (203). Beta exit items 1–5 green.
-2. **Session objective** — Next pending: [ADR-0021](./adr/0021-search-telemetry-reports.md) Phase 2+ (**DEFER**) or npm publish when credentials available.
+1. **Starting state** — ADR-0021 Phase 0–2 done (`report compare`); `npm test` green (208). Beta exit items 1–5 green.
+2. **Session objective** — CLOSEOUT [ADR-0021](./adr/0021-search-telemetry-reports.md) with Phase 3 deferred, or npm publish when credentials available.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** npm publish when registry auth available; 0021 Phase 2+ only if scheduled
+   - **Core:** ADR-0021 CLOSEOUT (Phase 3 deferred); npm publish when registry auth available
    - **Open questions:** none blocking
-   - **Nice-to-have / DEFER:** 0020 Phase 4/5 watcher; 0019 watch/`missing-text+code`; LLM/embeddings/answer paths
-4. **Exit criteria** — Pick next workstream; keep lexical Beta green
+   - **Nice-to-have / DEFER:** 0021 Phase 3 dashboards/LLM eval; 0020 Phase 4/5 watcher; 0019 watch/`missing-text+code`; LLM/embeddings/answer paths
+4. **Exit criteria** — ADR-0021 archived; pending ADR queue empty (or next backlog item); lexical Beta stays green
 
 ### Beta checklist status (items 1–5)
 

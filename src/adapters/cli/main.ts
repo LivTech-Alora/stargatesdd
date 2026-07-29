@@ -4,6 +4,7 @@ import { createStarGateContext } from '../../infrastructure/composition.js';
 import { startMcpServer } from '../mcp/server.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
+import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
 import { runSetup, SetupError } from './setup.js';
 
@@ -137,16 +138,30 @@ async function main(): Promise<void> {
     }
     case 'report': {
       const sub = rest[0];
-      if (sub !== 'search') {
-        console.error('Usage: stargate-sdd report search [--format json|md] [--workspace <path>] …');
-        process.exit(1);
+      if (sub === 'search') {
+        try {
+          await runReportSearch(rest.slice(1), ctx, ws);
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
       }
-      try {
-        await runReportSearch(rest.slice(1), ctx, ws);
-      } catch (e) {
-        console.error(e instanceof Error ? e.message : e);
-        process.exit(1);
+      if (sub === 'compare') {
+        try {
+          runReportCompare(rest.slice(1));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
       }
+      console.error(
+        'Usage: stargate-sdd report search|compare …\n' +
+          '  search   [--format json|md] [--workspace <path>] …\n' +
+          '  compare  --before <json> --after <json> [--format json|md]',
+      );
+      process.exit(1);
       break;
     }
     default:
@@ -174,7 +189,9 @@ async function main(): Promise<void> {
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>
                    --mode <mode>  --specialist code|text  --run-label <label>
-                   --limit <n>`);
+                   --limit <n>
+  report compare Structured before/after dump from two report JSON files
+                   --before <path>  --after <path>  --format json|md`);
       process.exit(1);
   }
 }

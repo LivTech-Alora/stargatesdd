@@ -95,6 +95,23 @@ JSON includes `summary` (`bySpecialist`, `byGoldenId`, `avgDurationMs`, `expecte
 
 Dump exports under `tools/search-quality/runs/` during a campaign (gitignored).
 
+## Structured A/B compare (Phase 2)
+
+After exporting `before.json` / `after.json` from `report search`:
+
+```powershell
+stargate-sdd report compare --before tools/search-quality/runs/before.json --after tools/search-quality/runs/after.json --format md
+stargate-sdd report compare --before tools/search-quality/runs/before.json --after tools/search-quality/runs/after.json --format json
+```
+
+Output is a **structured before/after dump**: hit-rate delta, per-`goldenId` status (`improved` | `regressed` | `unchanged_pass` | `unchanged_fail` | `added` | `removed`), and top paths. No LLM scoring.
+
+Optional lean fixture from the disposable runner (campaign notes; not an input to `report compare`):
+
+```powershell
+node tools/search-quality/run-goldens.mjs --run-label before --out tools/search-quality/runs/fixture-before.json
+```
+
 ## Golden queries — text specialist
 
 Fill placeholders for the workspace under test. Keep the list short (5–10) and stable across A/B runs. Mirror into `tools/search-quality/goldens.json` when using the disposable kit.
@@ -184,7 +201,7 @@ Text specialist lexical re-ranking knobs (archive penalty, path-token boost, REA
 
 ## Out of scope for this guide
 
-- LLM-as-judge or auto scoring (ADR-0021 Phase 3 — DEFER)
+- LLM-as-judge, dashboards, or auto scoring beyond expectedPath hit/miss (ADR-0021 Phase 3 — deferred)
 - Answer / provider metrics
 - Hybrid/semantic quality
 - New MCP tools
