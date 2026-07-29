@@ -85,6 +85,7 @@ describe('runDoctor', () => {
 
   it('reports missing MCP config and passes when stargate-sdd is registered', () => {
     const root = makeTempDir();
+    const fakeHome = makeTempDir();
     const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
     fs.mkdirSync(path.dirname(serverJs), { recursive: true });
     fs.writeFileSync(serverJs, '// stub\n', 'utf8');
@@ -94,6 +95,7 @@ describe('runDoctor', () => {
       enginesNode: '>=20',
       packageRoot: root,
       workspaceRoot: root,
+      homedir: () => fakeHome,
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });
@@ -113,6 +115,7 @@ describe('runDoctor', () => {
       enginesNode: '>=20',
       packageRoot: root,
       workspaceRoot: root,
+      homedir: () => fakeHome,
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });

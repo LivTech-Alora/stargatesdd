@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
+import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
 import { resolveToolRoots } from './resolve-tool-roots.js';
 
 const DiscoverArgs = z.object({
@@ -334,17 +335,21 @@ export async function startMcpServer(): Promise<void> {
           throw new Error(`Unknown tool: ${name}`);
       }
 
+      // ADR-0024 Phase 1: lean retrieval payloads + minified MCP content text.
+      const lean = mapMcpStructured(name, structured);
+      const contentText = stringifyMcpContent(lean);
+
       ctx.telemetry.record({
         type: 'mcp_tool',
         ts: new Date().toISOString(),
         tool: name,
         durationMs: Date.now() - start,
-        payload: { resultBytes: JSON.stringify(structured).length },
+        payload: { resultBytes: contentText.length },
       });
 
       return {
-        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-        structuredContent: structured as Record<string, unknown>,
+        content: [{ type: 'text', text: contentText }],
+        structuredContent: lean as Record<string, unknown>,
       };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

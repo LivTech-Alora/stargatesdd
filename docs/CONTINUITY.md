@@ -106,7 +106,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Pending ADR queue:** [0024](./adr/0024-mcp-response-compact-token-budgets.md). **Closed recently:** 0023, 0021, 0022, 0019, 0020.
 
-- [ADR-0024](./adr/0024-mcp-response-compact-token-budgets.md) — **Pending** (lean MCP payloads / token budgets; Phases 0–3)
+- [ADR-0024](./adr/0024-mcp-response-compact-token-budgets.md) — **Pending** (Phases 0–1 done; Phase 2 `detail=full`; Phase 3 docs)
 - [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) — **Implemented** (Phases 0–2; Phase 3 LLM eval deferred)
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
 - [ADR-0019](./Archive/adr/0019-workspace-sync-auto-index-policy.md) — **Implemented** (workspace plan/sync/enable + auto-index policy; setup persist)
@@ -141,13 +141,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0024 **Pending** (`docs/adr/0024-mcp-response-compact-token-budgets.md`). Closed through 0023. Beta exit items 1–5 green. npm publish still blocked (`npm whoami` → ENEEDAUTH). Local mcp.json leftovers uncommitted — leave alone unless asked.
-2. **Session objective** — Execute ADR-0024 Phase 0 (baseline `resultBytes`) then Phase 1 (lean mapper + minified MCP `content` JSON). Do not start LLM/embeddings work.
+1. **Starting state** — ADR-0024 **Pending**; Phases **0–1 done** (baseline + lean mapper / minified MCP content). Closed through 0023. Beta exit items 1–5 green. `npm test` 218 green. npm publish still blocked (`npm whoami` → ENEEDAUTH). Local mcp.json leftovers uncommitted — leave alone unless asked. Restart MCP host if still serving pre-lean `dist/`.
+2. **Session objective** — Execute ADR-0024 Phase 2 (`detail: lean|full` on search/grep/neighbors; default lean) then Phase 3 (docs). No LLM/embeddings work.
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Core:** Phase 0 baseline sizes; Phase 1 lean mapper wired on search/grep/neighbors
-   - **Open questions:** `detail` vs `compact` flag name; snippet cap (proposal 240); lean both structuredContent + content text?
-   - **Nice-to-have / DEFER:** status/discover trim; `STARGATE_MCP_PRETTY`; MCP smoke max-bytes; npm publish when auth ready; 0021 Phase 3; LLM bucket
-4. **Exit criteria** — Phase 0 numbers in ADR; Phase 1 tests green; seven-tool surface unchanged; no LLM scope creep
+   - **Core:** Phase 2 `detail` schema + lean vs full tests; Phase 3 README/CONTINUITY lean note
+   - **Open questions:** `STARGATE_MCP_PRETTY=1`?
+   - **Nice-to-have / DEFER:** status/discover trim; MCP smoke max-bytes; CLI JSON parity; npm publish when auth ready; 0021 Phase 3; LLM bucket
+4. **Exit criteria** — Phase 2 schema + tests; Phase 3 docs mention default lean + `detail=full`; seven-tool surface unchanged; no LLM scope creep
 
 ### Beta checklist status (items 1–5)
 
