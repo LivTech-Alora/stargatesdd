@@ -1,4 +1,4 @@
----
+﻿---
 name: stargate-north-star
 description: Mandatory north-star governance for StarGate-SDD. Apply on EVERY task, response, ADR proposal, and code change in this repository. Keeps focus on token-first local retrieval, MCP operator beta, and the StarGate ↔ messIA service boundary; enforces KISS, beta milestone priorities, and now-vs-defer architect decisions.
 ---
@@ -48,7 +48,7 @@ Beta = lexicographic / lexical retrieval (and hybrid-as-implemented when embeddi
 
 | # | Exit item | Notes |
 |---|-----------|-------|
-| 1 | MCP install / config | **VS Code first** ([ADR-0017](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)); Cursor / Claude Code secondary |
+| 1 | MCP install / config | **VS Code host + Claude Code extension first** ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md)); Cursor / Copilot secondary |
 | 2 | Multi-repo workspace setup | Explicit `repo` on search; no silent cross-repo fan-out |
 | 3 | Validate **text** specialist search | `stargate_search` with `specialist: "text"` — lexical / ranked hits; no LLM |
 | 4 | Validate **code** specialist search | `stargate_search` with `specialist: "code"` — lexical / ranked hits; no LLM |
@@ -159,6 +159,7 @@ At the start of non-trivial work:
 - [`README.md`](../../../README.md) — operator quick start
 - [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) — beta validation walkthrough
 - [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md) — messIA HTTP contract (embeddings future)
-- [`docs/Archive/adr/0017-operator-distribution-npx-init.md`](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (VS Code first)
+- [`docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md`](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) — operator client priority (VS Code + Claude Code first)
+- [`docs/Archive/adr/0017-operator-distribution-npx-init.md`](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (distribution)
 - [`docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md`](../../../docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md) — setup wizard (**Implemented**)
 - [`.cursor/rules/stargate-core.mdc`](../../../.cursor/rules/stargate-core.mdc) — always-on repo rules

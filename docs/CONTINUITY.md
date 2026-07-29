@@ -1,4 +1,4 @@
-# Continuity — StarGate-SDD session handoff
+﻿# Continuity — StarGate-SDD session handoff
 
 Use this doc as the first read when starting a new agent/human session on this package.
 
@@ -9,7 +9,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Path | `C:\Repo\StarGate-SDD` |
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
-| Operator client priority | **VS Code first** — defaults, setup, docs, manual validation; Cursor and Claude Code secondary ([ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
+| Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 | **Beta scope (NOW)** | **Search without LLM** — MCP install, multi-repo, text + code **lexical** search, CLI/MCP ops. Lexicographic / lexical quality improvements are in scope. Local LLM, embeddings work, and `stargate_answer` / messIA generation are **DEFER** until post-beta eval. |
 
 ## Forbidden
@@ -19,7 +19,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 - Do **not** read, list, or search `docs/Archive/` by default (exclude `docs/Archive/**` on repo-wide search). Exception: user explicitly asks to review historical / archived ideas.
 - Do not treat `docs/Archive/` as live architecture truth.
 
-## Closed ADRs (0001–0022)
+## Closed ADRs (0001–0023)
 
 Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
@@ -47,8 +47,9 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) | Durable index job + lexical resume-on-boot; Phase 4–5 (watcher / detach) deferred |
 | [0021](./Archive/adr/0021-search-telemetry-reports.md) | Search telemetry enrich + CLI `report search` / `report compare`; disposable goldens kit; Phase 3 LLM eval deferred |
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
+| [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Pending ADRs: **none** (queue empty).
+Pending ADRs: _(none — queue empty)_. Closed through [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 ## Live docs index
 
@@ -71,13 +72,13 @@ npm run cli -- discover      # ops CLI: discover | index | status | init | setup
 npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 ```
 
-Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code-first `setup` / `init --client vscode` / `.vscode/mcp.json`; Cursor secondary). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md).
+Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code: `setup --clients claude-code` / project `.mcp.json`; Cursor / Copilot secondary). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 **Beta:** lexical search validation needs neither Ollama nor messIA. Optional later (DEFER): Ollama for embeddings / query translate; `MESSIA_BASE_URL` for `stargate_answer`.
 
 ## Beta exit checklist (NOW — search without LLM)
 
-1. MCP install / config (**VS Code first**; Claude Code §4.0b human sign-off **PASS** 2026-07-28; Copilot §4.0 alternate)
+1. MCP install / config (**VS Code + Claude Code extension first**; Claude Code §4.0b human sign-off **PASS** 2026-07-28; Copilot §4.0 alternate)
 2. Multi-repo workspace setup (explicit `repo`; no silent cross-repo)
 3. Validate **text** specialist search — lexical / ranked hits; no LLM
 4. Validate **code** specialist search — lexical / ranked hits; no LLM
@@ -103,7 +104,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Beta NOW:** lexical search validation + MCP ops (see Beta exit checklist above). Lexicographic / lexical ranking/index improvements that harden exit items 3–4 are in scope. Manual A/B: [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) **Implemented** (`report search` / `report compare`); **self-dogfood A/B evidence** in [`tools/search-quality/runs/`](../tools/search-quality/runs/) (`before.json`, `after.json`, `ab-analysis.md`).
 
-**Pending ADR queue:** empty. **Closed recently:** 0019, 0020, 0021, 0022.
+**Pending ADR queue:** _(empty)_. **Closed recently:** 0023, 0021, 0022, 0019, 0020.
 
 - [ADR-0021](./Archive/adr/0021-search-telemetry-reports.md) — **Implemented** (Phases 0–2; Phase 3 LLM eval deferred)
 - [ADR-0020](./Archive/adr/0020-durable-index-jobs-resume-on-boot.md) — **Implemented** (job/lock + lexical resume-on-boot + docs; Phase 4–5 deferred)
@@ -127,7 +128,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - **Token-first** — lean retrieval payloads; prefer ranked hits over dumps
 - **English-only** repo artifacts (code, docs, commits, messages)
 - **No MCP tool proliferation** — keep the seven-tool surface unless an ADR says otherwise
-- **VS Code first** — primary operator MCP client for defaults and validation
+- **VS Code host + Claude Code extension first** — primary operator path (`.mcp.json`); Cursor / Copilot secondary
 
 ## Session transition (after a milestone / ADR)
 
@@ -140,19 +141,19 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0021 **closed** (Phases 0–2; Phase 3 deferred). Pending ADR queue empty. `npm test` green (208). Beta exit items 1–5 green.
-2. **Session objective** — npm publish when registry auth available, or backlog (response compact / MCP smoke / lexical polish).
+1. **Starting state** — ADR-0023 **Implemented** and archived. Closed through 0023. Live skills-graph hits = KEEP guardrails only. `status.specialists` includes `text` when `text_files` present. Beta exit items 1–5 green.
+2. **Session objective** — npm publish when registry auth available (ADR-0017 Phase 2); else hold — no pending ADR.
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **Core:** npm publish when registry auth available
    - **Open questions:** none blocking
-   - **Nice-to-have / DEFER:** 0021 Phase 3 dashboards/LLM eval; 0020 Phase 4/5 watcher; 0019 watch/`missing-text+code`; LLM/embeddings/answer paths
-4. **Exit criteria** — Pick next workstream; keep lexical Beta green
+   - **Nice-to-have / DEFER:** 0021 Phase 3; 0020 Phase 4/5; LLM/embeddings/answer paths
+4. **Exit criteria** — publish when authorized; keep lexical Beta green
 
 ### Beta checklist status (items 1–5)
 
 | # | Item | Status |
 |---|------|--------|
-| 1 | MCP install / config (VS Code first) | **Pass** — programmatic smoke + **Claude Code human sign-off PASS** (Phases 1–6, 2026-07-28; [§4.0b](./guides/zero-to-operator-test.md)) + **VS Code `setup` smoke PASS** (7 tools, 2026-07-28). Enterprise path: Claude Code plugin + project `.mcp.json` (not Copilot). Evidence: repo-a single-repo (`discover`, `index`, text+code search); parent multi-repo (`repo_required`, isolated repo-a/b); `grep` + `status`. Copilot §4.0 remains alternate. |
+| 1 | MCP install / config (VS Code + Claude Code extension first) | **Pass** — programmatic smoke + **Claude Code human sign-off PASS** (Phases 1–6, 2026-07-28; [§4.0b](./guides/zero-to-operator-test.md)) + **VS Code `setup` smoke PASS** (7 tools, 2026-07-28). Primary path: Claude Code extension + project `.mcp.json` (not Copilot). Evidence: repo-a single-repo (`discover`, `index`, text+code search); parent multi-repo (`repo_required`, isolated repo-a/b); `grep` + `status`. Copilot §4.0 / Cursor remain secondary. |
 | 2 | Multi-repo workspace (`repo` explicit) | **Pass (MCP smoke)** — 3 repos; `repo_required` without explicit `repo`. |
 | 3 | Text specialist lexical | **Pass (self-dogfood)** — 5/5 text goldens (T5 → `docs/adr/`). alora-plus has no text goldens (code-only profile). |
 | 4 | Code specialist lexical | **Pass** — 5/5 self-dogfood C1–C5; alora-plus **18/18** (`goldens-alora.json`; triage [`alora-triage-after.md`](../tools/search-quality/runs/alora-triage-after.md)). |

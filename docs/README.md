@@ -1,4 +1,4 @@
-# StarGate-SDD documentation
+﻿# StarGate-SDD documentation
 
 Live documentation for the **StarGate-SDD** standalone package: per-repository indexing and hybrid retrieval for AI coding agents.
 
@@ -35,5 +35,5 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 - Code enricher contract and activation: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
 - Search quality decisions (implemented): [`Archive/search-quality-v1.md`](./Archive/search-quality-v1.md)
 - Research baseline (copied for independence): [`Archive/architecture-start-point-research.md`](./Archive/architecture-start-point-research.md)
-- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (`0001`–`0014`)
-- Pending ADRs: [`adr/`](./adr/) (0015–0017; see [`adr/README.md`](./adr/README.md))
+- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (closed through **0023**)
+- Pending ADRs: [`adr/`](./adr/) (queue empty; see [`adr/README.md`](./adr/README.md))

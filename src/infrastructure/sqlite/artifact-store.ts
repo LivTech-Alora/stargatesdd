@@ -404,11 +404,19 @@ export class SqliteArtifactStore implements ArtifactStore {
     const db = this.db(repoPath);
     const fileCount = (db.prepare('SELECT COUNT(*) as n FROM file_state').get() as { n: number }).n;
     const artifactCount = (db.prepare('SELECT COUNT(*) as n FROM artifacts').get() as { n: number }).n;
-    const specs = db
-      .prepare('SELECT DISTINCT source FROM artifacts')
-      .all()
-      .map((r) => (r as { source: string }).source);
-    return { fileCount, artifactCount, specialists: specs };
+    // Code (and other artifact-backed specialists) live in `artifacts.source`.
+    // Text is stored in `text_files` / `text_fts`, not artifacts — include it when present.
+    const specs = new Set(
+      db
+        .prepare('SELECT DISTINCT source FROM artifacts')
+        .all()
+        .map((r) => (r as { source: string }).source),
+    );
+    const textFileCount = (
+      db.prepare('SELECT COUNT(*) as n FROM text_files').get() as { n: number }
+    ).n;
+    if (textFileCount > 0) specs.add('text');
+    return { fileCount, artifactCount, specialists: [...specs].sort() };
   }
 
   static contentHash(content: string): string {

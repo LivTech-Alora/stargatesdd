@@ -8,9 +8,9 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| — | — | **No pending ADRs.** Next work is backlog / npm publish when auth available. |
+| _(none)_ | — | Pending queue empty. Closed through [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md). |
 
-**Recommended execution order:** **Beta NOW** — operator MCP validation (exit items 1–5 **done**). **Closed (recent):** [0021](../Archive/adr/0021-search-telemetry-reports.md) (search telemetry + `report search` / `report compare`; Phase 3 LLM eval deferred), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md), [0017](../Archive/adr/0017-operator-distribution-npx-init.md), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md).
+**Recommended execution order:** none pending. **Closed (recent):** [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) (VS Code + Claude Code extension primary; live docs hygiene), [0021](../Archive/adr/0021-search-telemetry-reports.md) (search telemetry + `report search` / `report compare`; Phase 3 LLM eval deferred), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md), [0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md), [0017](../Archive/adr/0017-operator-distribution-npx-init.md), [0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md), [0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md), [0020](../Archive/adr/0020-durable-index-jobs-resume-on-boot.md), [0022](../Archive/adr/0022-per-repo-text-exclude-paths.md). Beta exit items 1–5 **done**.
 
 ## LLM / answer / embeddings — DEFER (post Beta)
 

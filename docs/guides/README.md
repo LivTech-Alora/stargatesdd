@@ -1,12 +1,12 @@
-# Operator guides
+﻿# Operator guides
 
 Guides for running and configuring StarGate-SDD.
 
-**VS Code first:** operator docs and smoke validation lead with VS Code + `.vscode/mcp.json` (`servers` key). Cursor and Claude Code are documented as secondary clients ([ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)).
+**VS Code host + Claude Code extension first:** operator docs and smoke validation lead with VS Code + Claude Code (project `.mcp.json` / `mcpServers`). Cursor and Copilot are secondary ([ADR-0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)).
 
 | Guide | Status |
 |-------|--------|
-| Zero-to-operator install + smoke (VS Code / npx / init first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
+| Zero-to-operator install + smoke (VS Code + Claude Code first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
 | Post-install workspace plan/sync/enable (ADR-0019) | [`zero-to-operator-test.md#post-install-workspace-cli-adr-0019`](./zero-to-operator-test.md#post-install-workspace-cli-adr-0019) |
 | Per-repo text path exclusions (`text-exclude.json`, ADR-0022) | [`zero-to-operator-test.md#per-repo-text-exclusions-adr-0022`](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
 | Search quality manual lexical A/B (ADR-0021 Phase 0) | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) |

@@ -17,7 +17,7 @@ Ship operator beta: **MCP configured, multi-repo workspace, text + code lexical 
 
 | # | Exit item |
 |---|-----------|
-| 1 | MCP install / config (**VS Code first**) |
+| 1 | MCP install / config (**VS Code host + Claude Code extension first**) |
 | 2 | Multi-repo workspace setup (explicit `repo`; no silent cross-repo) |
 | 3 | Validate **text** specialist search (lexical; no LLM) |
 | 4 | Validate **code** specialist search (lexical; no LLM) |

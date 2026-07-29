@@ -12,7 +12,7 @@ alwaysApply: true
 - **`stargate_grep` is separate**; **QueryNormalizer only on search** (and answer), never grep.
 - **Lean MCP surface** (seven tools); do not add tools without an ADR.
 - **One DB per repo:** `<repo>/.StarGate-SDD/index.sqlite`.
-- **VS Code first:** primary operator MCP client for defaults, setup, docs, and validation; Cursor and Claude Code secondary (ADR-0017/0018).
+- **VS Code host + Claude Code extension first:** primary operator path (project `.mcp.json` / `mcpServers`); Cursor and Copilot secondary (ADR-0023; distribution ADR-0017/0018).
 
 ## Archive isolation (anti-hallucination)
 

@@ -1,4 +1,4 @@
-# StarGate-SDD v1
+﻿# StarGate-SDD v1
 
 Standalone per-repository indexing and token-first hybrid retrieval for AI coding agents.
 
@@ -20,26 +20,19 @@ Open this package alone (no skills-graph / multi-root clutter):
 
 ## Quick start (operators)
 
-**VS Code first** — preferred path once the package is on npm (see [publish checklist](./docs/guides/publish-npm.md) — **first publish may still be pending**):
+**VS Code host + Claude Code extension first** — preferred path once the package is on npm (see [publish checklist](./docs/guides/publish-npm.md) — **first publish may still be pending**):
 
 ```powershell
 # In the target repo (not a tool clone)
-npx -y stargate-sdd setup --yes --quick
+npx -y stargate-sdd setup --yes --clients claude-code
 npx -y stargate-sdd doctor
 ```
 
-Low-level alternative:
-
-```powershell
-npx -y stargate-sdd init --yes --client vscode
-npx -y stargate-sdd doctor
-```
-
-Or paste this into the target repo `.vscode/mcp.json`:
+Or paste this into the target repo `.mcp.json`:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "stargate-sdd": {
       "command": "npx",
       "args": ["-y", "stargate-sdd"],
@@ -51,23 +44,26 @@ Or paste this into the target repo `.vscode/mcp.json`:
 }
 ```
 
-Reload MCP in VS Code (**Command Palette → Developer: Reload Window**, or restart the MCP server from the MCP panel). Open **only** the target repo. Then: discover → index (`resumeEmbeddings: false`) → search.
+Reload MCP in VS Code (**Developer: Reload Window** or restart Claude Code / MCP). Trust project MCP when prompted. Open **only** the target repo. Then: discover → index (`resumeEmbeddings: false`) → search.
 
-Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
+Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md) ([§4.0b](./docs/guides/zero-to-operator-test.md#40b-human-sign-off--claude-code-vs-code-plugin)).
 
-`stargate-sdd setup` is the VS Code-first onboarding wizard ([ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level file writer.
+`stargate-sdd setup` is the preferred onboarding wizard ([ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level writer for Cursor/Copilot. Client priority: [ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 Until the package is published, use a local pack (`npm pack` / `npm run pack:smoke`) or the source fallback below with `init --source`.
 
-### Cursor / Claude Code (secondary)
+### Cursor / Copilot (secondary)
 
 ```powershell
-npx -y stargate-sdd init --yes
+# Cursor project .cursor/mcp.json:
+npx -y stargate-sdd init --yes --client cursor
 # optional user-profile Cursor config:
 # npx -y stargate-sdd init --yes --global
+# Copilot / VS Code Agent (.vscode/mcp.json, servers key):
+npx -y stargate-sdd init --yes --client vscode
 ```
 
-Project `.cursor/mcp.json` (Cursor) or Claude Desktop config uses the `mcpServers` key — see [MCP configuration](#mcp-configuration) below.
+Project `.cursor/mcp.json` (Cursor) uses `mcpServers`; `.vscode/mcp.json` (Copilot) uses `servers` — see [MCP configuration](#mcp-configuration) below.
 
 ## Setup (developers / contributors)
 

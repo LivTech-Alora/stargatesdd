@@ -99,6 +99,12 @@ describe('IndexUseCase default specialistIds', () => {
     ) as { specialists: string[] };
     expect(manifest.specialists).toContain('text');
     expect(manifest.specialists).not.toContain('code');
+
+    // Status must report text even though text lives in text_files, not artifacts.source
+    const stats = ctx.store.getRepoStats(docs);
+    expect(stats.specialists).toContain('text');
+    const status = await ctx.status.execute(docs);
+    expect(status.repos[0]?.specialists).toContain('text');
   });
 
   it('honors explicit specialistIds override (code only)', async () => {

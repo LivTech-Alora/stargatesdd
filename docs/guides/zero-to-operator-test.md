@@ -1,4 +1,4 @@
-# Zero-to-operator test guide
+﻿# Zero-to-operator test guide
 
 
 
@@ -14,7 +14,7 @@ Examples use PowerShell on Windows. Use forward slashes inside JSON.
 
 
 
-**Client priority:** **VS Code first** for registration, reload, and smoke validation. Cursor and Claude Code are secondary ([ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes.
+**Client priority:** **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`). Cursor and Copilot are secondary ([ADR-0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes. Human sign-off for the primary path: [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin).
 
 
 
@@ -46,7 +46,7 @@ Do not open the tool and the target in the same workspace. That mixes discovery 
 
 - npm
 
-- An MCP client that can launch a local stdio process (**VS Code** recommended; Cursor or Claude Desktop also supported)
+- An MCP client that can launch a local stdio process (**VS Code + Claude Code extension** recommended; Cursor or Copilot also supported)
 
 
 
