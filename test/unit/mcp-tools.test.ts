@@ -40,6 +40,27 @@ describe('MCP tool surface', () => {
     ).toBe('before');
   });
 
+  it('stargate_search accepts detail lean|full and defaults to undefined (lean at handler)', () => {
+    const DetailArg = z.enum(['lean', 'full']).optional();
+    const SearchArgs = z.object({
+      query: z.string().min(1),
+      specialist: z.enum(['code', 'text']),
+      detail: DetailArg,
+    });
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).detail).toBeUndefined();
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'lean' }).detail).toBe('lean');
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'full' }).detail).toBe('full');
+    expect(() => SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'other' })).toThrow();
+  });
+
+  it('stargate_grep and stargate_neighbors also accept detail', () => {
+    const DetailArg = z.enum(['lean', 'full']).optional();
+    const GrepArgs = z.object({ query: z.string(), detail: DetailArg });
+    const NeighborsArgs = z.object({ repoPath: z.string(), artifactId: z.string(), detail: DetailArg });
+    expect(GrepArgs.parse({ query: 'q', detail: 'full' }).detail).toBe('full');
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', detail: 'lean' }).detail).toBe('lean');
+  });
+
   it('stargate_answer requires query and specialist (vertical contract)', () => {
     const AnswerArgs = z.object({
       query: z.string().min(1),

@@ -134,7 +134,8 @@ const LEAN_TOOLS = new Set(['stargate_search', 'stargate_grep', 'stargate_neighb
 
 /**
  * Apply lean mapping for retrieval tools. Other tools pass through unchanged.
- * Phase 1: always lean for LEAN_TOOLS (Phase 2 adds detail=full escape).
+ * detail="lean" (default): omit empties, cap snippets, drop hit metadata.
+ * detail="full": return the complete domain payload (still minified JSON via stringifyMcpContent).
  */
 export function mapMcpStructured(
   toolName: string,

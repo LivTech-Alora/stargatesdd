@@ -134,6 +134,14 @@ describe('lean-response (ADR-0024)', () => {
       expect(mapMcpStructured('stargate_status', statusIn)).toBe(statusIn);
 
       expect(mapMcpStructured('stargate_search', searchInFull(), 'full')).toEqual(searchInFull());
+
+      // detail=full on grep also passes through untouched
+      const grepIn = { ok: true, query: 'q', mode: 'grep', results: [{ id: '1', metadata: { x: 1 } }], pagination: {} };
+      expect(mapMcpStructured('stargate_grep', grepIn, 'full')).toBe(grepIn);
+
+      // detail=full on neighbors passes through untouched
+      const nIn = { ok: true, neighbors: [{ sourceId: '1', targetName: 'X', relation: 'calls', path: '' }] };
+      expect(mapMcpStructured('stargate_neighbors', nIn, 'full')).toBe(nIn);
     });
 
     it('leans neighbors', () => {

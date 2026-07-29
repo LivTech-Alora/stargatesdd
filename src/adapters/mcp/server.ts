@@ -26,6 +26,11 @@ const IndexArgs = z.object({
   specialistIds: z.array(z.enum(['code', 'text'])).optional(),
 });
 
+const DetailArg = z
+  .enum(['lean', 'full'])
+  .optional()
+  .describe('Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.');
+
 const SearchArgs = z.object({
   workspaceRoot: z.string().optional(),
   query: z.string().min(1),
@@ -33,6 +38,7 @@ const SearchArgs = z.object({
   repo: z.string().optional(),
   mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
   limit: z.number().int().min(1).max(100).optional(),
+  detail: DetailArg,
   /** Optional training / A/B tags (ADR-0021 Phase 1). */
   runLabel: z.string().max(200).optional(),
   goldenId: z.string().max(200).optional(),
@@ -46,6 +52,7 @@ const GrepArgs = z.object({
   query: z.string(),
   limit: z.number().int().min(1).max(100).optional(),
   offset: z.number().int().min(0).optional(),
+  detail: DetailArg,
 });
 
 const NeighborsArgs = z.object({
@@ -53,6 +60,7 @@ const NeighborsArgs = z.object({
   artifactId: z.string(),
   limit: z.number().int().optional(),
   relation: z.string().optional(),
+  detail: DetailArg,
 });
 
 const StatusArgs = z.object({
@@ -127,6 +135,11 @@ export async function startMcpServer(): Promise<void> {
           repo: { type: 'string' },
           mode: { type: 'string', enum: ['lexical', 'semantic', 'hybrid'] },
           limit: { type: 'number' },
+          detail: {
+            type: 'string',
+            enum: ['lean', 'full'],
+            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
+          },
           runLabel: { type: 'string', description: 'A/B run tag (e.g. before, after)' },
           goldenId: { type: 'string', description: 'Golden query id (e.g. T1, C1)' },
           expectedPath: {
@@ -150,6 +163,11 @@ export async function startMcpServer(): Promise<void> {
           query: { type: 'string' },
           limit: { type: 'number' },
           offset: { type: 'number' },
+          detail: {
+            type: 'string',
+            enum: ['lean', 'full'],
+            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
+          },
         },
       },
       annotations: { readOnlyHint: true },
@@ -165,6 +183,11 @@ export async function startMcpServer(): Promise<void> {
           artifactId: { type: 'string' },
           limit: { type: 'number' },
           relation: { type: 'string' },
+          detail: {
+            type: 'string',
+            enum: ['lean', 'full'],
+            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
+          },
         },
       },
       annotations: { readOnlyHint: true },
@@ -229,6 +252,7 @@ export async function startMcpServer(): Promise<void> {
 
     try {
       let structured: unknown;
+      let detail: import('./lean-response.js').DetailLevel = 'lean';
 
       switch (name) {
         case 'stargate_discover': {
@@ -273,6 +297,7 @@ export async function startMcpServer(): Promise<void> {
         }
         case 'stargate_search': {
           const a = SearchArgs.parse(args);
+          detail = a.detail ?? 'lean';
           const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
           structured = await ctx.search.execute({
             workspaceRoot: roots.workspaceRoot,
@@ -291,6 +316,7 @@ export async function startMcpServer(): Promise<void> {
         }
         case 'stargate_grep': {
           const a = GrepArgs.parse(args);
+          detail = a.detail ?? 'lean';
           const roots = await resolveRoots({
             workspaceRoot: a.workspaceRoot,
             repos: a.repos,
@@ -307,6 +333,7 @@ export async function startMcpServer(): Promise<void> {
         }
         case 'stargate_neighbors': {
           const a = NeighborsArgs.parse(args);
+          detail = a.detail ?? 'lean';
           structured = await ctx.neighbors.execute(a.repoPath, a.artifactId, a);
           break;
         }
@@ -335,8 +362,8 @@ export async function startMcpServer(): Promise<void> {
           throw new Error(`Unknown tool: ${name}`);
       }
 
-      // ADR-0024 Phase 1: lean retrieval payloads + minified MCP content text.
-      const lean = mapMcpStructured(name, structured);
+      // ADR-0024 Phase 1–2: lean retrieval payloads + minified MCP content text.
+      const lean = mapMcpStructured(name, structured, detail);
       const contentText = stringifyMcpContent(lean);
 
       ctx.telemetry.record({

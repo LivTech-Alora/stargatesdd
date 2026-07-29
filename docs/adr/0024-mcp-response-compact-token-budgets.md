@@ -43,8 +43,8 @@ Cut default MCP retrieval payload size (search / grep / neighbors / status) so a
 
 - [x] **Phase 0 — Baseline** — Sample `resultBytes` for search (text+code), grep, status on StarGate-SDD; document typical sizes and fattest fields in this ADR (Pending notes). Verification: numbers recorded; no code change required.
 - [x] **Phase 1 — Lean mapper** — Shared helper maps tool results → lean DTO (omit empties, cap snippets, drop lean-unsafe metadata). Wire MCP `content` to minified JSON; default lean. Verification: unit tests for mapper; `npm test` green.
-- [ ] **Phase 2 — Opt-in full detail** — Add `detail` (or agreed name) to search/grep/neighbors schemas; `full` preserves today’s field richness (still minified JSON unless tests need readable dumps). Verification: schema + tests for lean vs full; existing goldens / search tests unchanged in ranking.
-- [ ] **Phase 3 — Docs + handoff** — Operator note in README / CONTINUITY MCP contract table; refresh next-session prompt. Verification: live docs mention default lean + `detail=full` escape hatch.
+- [x] **Phase 2 — Opt-in full detail** — Add `detail` (or agreed name) to search/grep/neighbors schemas; `full` preserves today’s field richness (still minified JSON unless tests need readable dumps). Verification: schema + tests for lean vs full; existing goldens / search tests unchanged in ranking.
+- [~] **Phase 3 — Docs + handoff** — Operator note in README / CONTINUITY MCP contract table; refresh next-session prompt. Verification: live docs mention default lean + `detail=full` escape hatch.
 
 ## Exit criteria
 
