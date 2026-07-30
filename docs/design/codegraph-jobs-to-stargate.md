@@ -12,8 +12,8 @@ Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Pr
 | callees / outbound relations | `stargate_neighbors` `direction: "out"` (default) | Edges where the artifact is the source |
 | callers / inbound relations | `stargate_neighbors` `direction: "in"` | Prefer interfaces for DI/service callers; uses `target_id` plus dangling `target_name` fallback |
 | both directions | `stargate_neighbors` `direction: "both"` | Out then in; shared `limit` |
-| how-does-X / explore multi-hop | **Deferred** | Compose search + neighbors; explore-lite later ADR |
-| impact / blast radius | **Deferred** | Multi-hop follow-on |
+| how-does-X / explore multi-hop | `stargate_neighbors` + hop budget | **[ADR-0028](../adr/0028-explore-lite-multi-hop-neighbors.md)** Pending |
+| impact / blast radius | `stargate_neighbors` multi-hop `in` | Same ADR-0028 (bounded; not whole-repo) |
 
 ## Operator recipe (alora-plus)
 

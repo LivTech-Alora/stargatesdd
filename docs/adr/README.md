@@ -4,11 +4,11 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0027 Implemented.** Pending ADRs: none.
+**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0027 Implemented.** Pending: **[0028](./0028-explore-lite-multi-hop-neighbors.md)** (explore-lite / multi-hop).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| — | — | No pending product-cut ADRs |
+| [0028](./0028-explore-lite-multi-hop-neighbors.md) | Pending | Explore-lite / multi-hop impact via `stargate_neighbors` hop budget |
 
 **Closed (recent):** [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md) (unambiguous `target_id` backfill on index), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md) (alora-plus edges + inbound neighbors), [0025](../Archive/adr/0025-lexical-only-product-cut.md) (lexical-only MCP; unlist answer), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
 
@@ -22,7 +22,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | ALORA template Codegraph → StarGate swap | **DEFER** | Graph jobs (0026/0027) measured; agent/template refactor later |
-| explore-lite / multi-hop impact | **DEFER** | Follow-on after 0027 outbound ids are good enough |
+| Dogfood G2/G3 (type-as-method; interface ranking bury) | **DEFER** until user approves fix/ADR | Logged in dogfood gaps |
 
 ## Living ADR shape (pending)
 

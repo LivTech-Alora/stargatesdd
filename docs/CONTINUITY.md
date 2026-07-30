@@ -105,10 +105,12 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Product cut 0025–0026 + ADR-0027 Implemented.** Live alora-plus **26920** `target_id` resolved; outbound neighbors carry ids for unambiguous targets. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 
+**Pending ADR:** [0028](./adr/0028-explore-lite-multi-hop-neighbors.md) — explore-lite / multi-hop on `stargate_neighbors`.
+
 **Closed recently:** 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
-- Dogfood remaining: type-as-`method` mis-tags; `IOasisEService` interface ranking bury — see dogfood log
-- explore-lite / multi-hop — only if product asks (outbound ids now usable)
+- Dogfood open (log only): type-as-`method` (G2); `IOasisEService` interface ranking bury (G3) — see dogfood log; no fix without approval
+- **NOW:** ADR-0028 explore-lite / multi-hop
 - `search_global` (explicit multi-repo only) — backlog
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
@@ -136,10 +138,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025–0027 Implemented. Status lexical-only + SQLite-lock `indexJob.hint` shipped (`npm test` 258 green). Live alora-plus **26920** resolved; outbound ids usable. Primary host: VS Code + Claude Code + `.mcp.json`. Reload MCP after build.
-2. **Session objective** — User pick: dogfood (type-tag / interface ranking); explore-lite ADR only if product asks; or other. No messIA/answer/semantic unless prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — type-as-`method`; interface ranking bury; explore-lite; `search_global`; ALORA template swap; LLM DEFER.
-4. **Exit criteria** — Chosen item closed with tests/smoke + CONTINUITY updated; or explicit defer; no scope creep into answer/embeddings.
+1. **Starting state** — ADR-0025–0027 Implemented. Status lexical-only + lock hint committed (`6975516`). ADR-0028 Pending (explore-lite). Dogfood G2/G3 reconfirmed (log only). Primary host: VS Code + Claude Code + `.mcp.json`.
+2. **Session objective** — Execute ADR-0028 Phase 1 (neighbors hop contract) unless user prioritizes G2/G3 fix/ADR.
+3. **Core pending** / **Open questions** / **Nice-to-have** — 0028 hops name/cap; dangling beyond hop 1; G2/G3; `search_global`; ALORA template swap; LLM DEFER.
+4. **Exit criteria** — 0028 Phase 1 done with tests; or explicit defer; no answer/embeddings scope creep.
 
 ### Beta checklist status (items 1–5)
 
