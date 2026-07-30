@@ -79,6 +79,29 @@ describe('tree-sitter code parser', () => {
     expect(edges.some((e) => e.relation === 'calls' && e.targetName === 'Load')).toBe(true);
   });
 
+  it('keeps C# class artifact when a constructor shares the type name (dogfood G2)', async () => {
+    const filePath = path.join(fixtureDir, 'ctor-class.cs');
+    const { symbols, edges } = await parseSource(readFixture('ctor-class.cs'), filePath);
+
+    const named = symbols.filter((s) => s.name === 'OAExportE');
+    expect(named).toHaveLength(1);
+    expect(named[0]?.type).toBe('class');
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'OAExportE' &&
+          e.targetName === 'IOasisExporter' &&
+          e.relation === 'implements',
+      ),
+    ).toBe(true);
+    // Refs inside the ctor body still attach to the class (enclosing def).
+    expect(
+      edges.some(
+        (e) => e.sourceName === 'OAExportE' && e.targetName === 'SetDefaults' && e.relation === 'calls',
+      ),
+    ).toBe(true);
+  });
+
   it('parses Razor views with render-graph edges', async () => {
     const filePath = path.join(fixtureDir, 'sample.cshtml');
     const { symbols, edges } = await parseSource(readFixture('sample.cshtml'), filePath);

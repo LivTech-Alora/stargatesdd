@@ -109,7 +109,8 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Closed recently:** 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
-- Dogfood open (log only): type-as-`method` (G2); `IOasisEService` interface ranking bury (G3) — see dogfood log; no fix without approval
+- Dogfood open (log only): `IOasisEService` interface ranking bury (G3) — see dogfood log; no fix without approval
+- Done: dogfood G2 — skip C# constructors as symbols so class rows are not overwritten (`UNIQUE(path,name,source)`); re-index alora-plus to refresh live tags
 - `search_global` (explicit multi-repo only) — backlog
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
@@ -138,10 +139,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025–0028 Implemented. Status lean + lock hint; neighbors `hops` multi-hop. `npm test` 261 green. Live alora-plus outbound/inbound hop=2 smoke PASS. Primary host: VS Code + Claude Code + `.mcp.json`. Reload MCP after build.
-2. **Session objective** — User pick: dogfood G2/G3 fix ADR; more dogfood; or other backlog. No messIA/answer/semantic unless prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — G2/G3; `search_global`; ALORA template swap; LLM DEFER.
-4. **Exit criteria** — Chosen item closed with tests/smoke + CONTINUITY; or explicit defer; no answer/embeddings creep.
+1. **Starting state** — ADR-0025–0028 Implemented. G2 C# ctor/class overwrite fixed in parser (re-index needed for live alora-plus). `npm test` green. Primary host: VS Code + Claude Code + `.mcp.json`.
+2. **Session objective** — User pick: G3 ranking ADR/fix; alora-plus re-index to apply G2; or other backlog.
+3. **Core pending** / **Open questions** / **Nice-to-have** — G3; `search_global`; ALORA template swap; LLM DEFER.
+4. **Exit criteria** — Chosen item closed; or explicit defer; no answer/embeddings creep.
 
 ### Beta checklist status (items 1–5)
 

@@ -4,8 +4,9 @@
 (method_declaration
   name: (identifier) @name) @definition.method
 
-(constructor_declaration
-  name: (identifier) @name) @definition.method
+; Constructors share the class name. Indexing them as @definition.method
+; collides with UNIQUE(path, name, source) and overwrites the class artifact
+; (dogfood G2). Skip — ctor body refs still attach to the enclosing class.
 
 (local_function_statement
   name: (identifier) @name) @definition.function
