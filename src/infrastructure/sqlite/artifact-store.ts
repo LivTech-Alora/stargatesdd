@@ -95,6 +95,66 @@ export class SqliteArtifactStore implements ArtifactStore {
     return this.getMeta(repoPath, 'index_version') ?? INDEX_VERSION;
   }
 
+  /**
+   * Resolve dangling edges whose target_name maps to an unambiguous code artifact.
+   * Same rules as resolve-at-write / ADR-0026 offline backfill (unique name, then unique preferred type).
+   * Safe to run on every index to repair stale DBs that skipped writeBatch.
+   */
+  backfillUnambiguousTargets(repoPath: string): { resolved: number } {
+    const db = this.db(repoPath);
+    db.pragma('busy_timeout = 10000');
+    const preferredList = [...PREFERRED_TARGET_TYPES].map((t) => `'${t}'`).join(',');
+    const tx = db.transaction(() => {
+      db.exec(`DROP TABLE IF EXISTS uniq_name`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_name AS
+        SELECT name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'code'
+        GROUP BY name
+        HAVING COUNT(*) = 1
+      `);
+
+      const r1 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (SELECT id FROM uniq_name u WHERE u.name = edges.target_name)
+        WHERE target_id IS NULL
+          AND EXISTS (SELECT 1 FROM uniq_name u WHERE u.name = edges.target_name)
+      `,
+        )
+        .run();
+
+      db.exec(`DROP TABLE IF EXISTS uniq_preferred`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_preferred AS
+        SELECT name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'code'
+          AND type IN (${preferredList})
+        GROUP BY name
+        HAVING COUNT(*) = 1
+      `);
+
+      const r2 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (SELECT id FROM uniq_preferred u WHERE u.name = edges.target_name)
+        WHERE target_id IS NULL
+          AND EXISTS (SELECT 1 FROM uniq_preferred u WHERE u.name = edges.target_name)
+      `,
+        )
+        .run();
+
+      db.exec(`DROP TABLE IF EXISTS uniq_name`);
+      db.exec(`DROP TABLE IF EXISTS uniq_preferred`);
+      return { resolved: Number(r1.changes) + Number(r2.changes) };
+    });
+    return tx();
+  }
+
   writeBatch(
     repoPath: string,
     batch: {

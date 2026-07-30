@@ -171,4 +171,42 @@ describe('neighbors direction out/in/both (ADR-0026)', () => {
 
     store.close(repo);
   });
+
+  it('backfillUnambiguousTargets repairs stale dangling edges without rewrite (ADR-0027)', () => {
+    const store = new SqliteArtifactStore();
+    const repo = tempDir('stargate-neighbors-stale-backfill-');
+    store.open(repo);
+
+    store.writeBatch(repo, {
+      artifacts: [
+        art('Caller', 'a.cs', 'class', 'h-c'),
+        art('ITarget', 'b.cs', 'interface', 'h-t'),
+      ],
+      edges: [],
+    });
+
+    const dbPath = indexDbPath(repo);
+    let db = new Database(dbPath);
+    const caller = db.prepare(`SELECT id FROM artifacts WHERE name = 'Caller'`).get() as {
+      id: number;
+    };
+    const target = db.prepare(`SELECT id FROM artifacts WHERE name = 'ITarget'`).get() as {
+      id: number;
+    };
+    db.prepare(
+      `INSERT INTO edges(source_id, target_id, target_name, relation, source) VALUES (?, NULL, ?, ?, 'explicit')`,
+    ).run(caller.id, 'ITarget', 'depends-on');
+    db.close();
+
+    const { resolved } = store.backfillUnambiguousTargets(repo);
+    expect(resolved).toBeGreaterThanOrEqual(1);
+
+    db = new Database(dbPath, { readonly: true });
+    const linked = (db.prepare(`SELECT target_id FROM edges`).get() as { target_id: number | null })
+      .target_id;
+    db.close();
+    expect(linked).toBe(target.id);
+
+    store.close(repo);
+  });
 });

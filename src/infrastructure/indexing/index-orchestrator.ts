@@ -132,6 +132,9 @@ export class IndexOrchestrator {
       this.store.ensureManifest(repoPath, ids);
       progress.artifactsWritten = artifactsWritten;
 
+      // ADR-0027: repair dangling edges even when incremental skipped writeBatch.
+      this.store.backfillUnambiguousTargets(repoPath);
+
       if (options.resumeEmbeddings !== false && this.config.embeddings.enabled) {
         const emb = await this.embeddingQueue.drain(repoPath);
         progress.embeddingsDone = emb.done;
