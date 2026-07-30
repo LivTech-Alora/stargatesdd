@@ -1,0 +1,57 @@
+import path from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { resolveSearchRepo } from '../../src/application/resolve-repo.js';
+import type { RepoDescriptor } from '../../src/domain/types.js';
+
+function desc(repoPath: string, name?: string): RepoDescriptor {
+  return {
+    path: repoPath,
+    name: name ?? path.basename(repoPath),
+    indexPath: `${repoPath}/.StarGate-SDD/index.sqlite`,
+    manifestPath: `${repoPath}/.StarGate-SDD/manifest.json`,
+    hasIndex: true,
+    specialists: [],
+  };
+}
+
+describe('resolveSearchRepo', () => {
+  const alora = 'C:/Repo/alora-plus';
+  const stargate = 'C:/Repo/StarGate-SDD';
+  const units = [desc(stargate), desc(alora)];
+
+  it('returns matched unit for explicit repo (case-insensitive on win)', () => {
+    const res = resolveSearchRepo(units, 'c:/Repo/alora-plus');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.repoPath.toLowerCase()).toBe(path.resolve(alora).toLowerCase());
+    }
+  });
+
+  it('returns repo_unknown for invented nested companion path', () => {
+    const res = resolveSearchRepo(units, 'C:/Repo/StarGate-SDD/alora-plus');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('repo_unknown');
+      expect(res.message).toMatch(/Unknown repo/i);
+      expect(res.message).toMatch(/stargate_discover/i);
+      expect(res.repos.map((r) => r.name).sort()).toEqual(['StarGate-SDD', 'alora-plus'].sort());
+    }
+  });
+
+  it('returns repo_required when multi-unit and repo omitted', () => {
+    const res = resolveSearchRepo(units);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('repo_required');
+      expect(res.repos.length).toBe(2);
+    }
+  });
+
+  it('uses sole discovered unit when repo omitted', () => {
+    const res = resolveSearchRepo([desc(alora)]);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.repoPath.toLowerCase()).toContain('alora-plus');
+    }
+  });
+});

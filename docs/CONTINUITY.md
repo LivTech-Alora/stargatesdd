@@ -103,14 +103,16 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Product cut 0025–0026 closed.** Graph KPI notes: [`tools/search-quality/runs/adr-0026-phase0-baseline.md`](../tools/search-quality/runs/adr-0026-phase0-baseline.md), [`adr-0026-phase2-remeasure.md`](../tools/search-quality/runs/adr-0026-phase2-remeasure.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
+**Product cut 0025–0026 closed; operator smokes PASS.** Current focus: **dogfood** (real alora-plus investigate loops) before opening follow-on ADRs. Graph KPI notes: [`tools/search-quality/runs/adr-0026-phase0-baseline.md`](../tools/search-quality/runs/adr-0026-phase0-baseline.md), [`adr-0026-phase2-remeasure.md`](../tools/search-quality/runs/adr-0026-phase2-remeasure.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 
 **Closed recently:** 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
+- Dogfood gaps → only then explore-lite / multi-hop impact
 - `search_global` (explicit multi-repo only) — backlog
-- explore-lite / multi-hop impact — deferred follow-on
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
+- Optional: clearer `stargate_status` hint when `indexJob.error` is SQLite lock (multi-MCP hosts)
+- Done (dogfood): `repo_unknown` when search `repo` is not a discovered unit (no silent empty hits)
 - DB / UI / Docs specialists; html/css opt-in; ADR-0013 parking items; enricher plugin loader
 - ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — deferred unless product asks
 
@@ -133,10 +135,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — `setup`/`init` write sticky `STARGATE_EXTRA_ROOTS` from `.code-workspace` or `--extra-roots`; MCP `initialize` instructions = lexical playbook. No new ADR (design already specified). ADR-0025–0026 **Implemented**. Reload host MCP after pulling / re-running setup.
-2. **Session objective** — Operator smoke: re-run `setup --yes --quick --force` on StarGate-SDD (workspace lists alora-plus) → mcp.json has `STARGATE_EXTRA_ROOTS`; discover/status list companion without tool `extraRoots`. Only open explore-lite / impact / template swap if explicitly prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — explore-lite / impact / template swap deferred; `search_global` backlog.
-4. **Exit criteria** — IDE MCP shows companion from env written by setup; lexical playbook instructions present after reload; alora-plus callers smoke still PASS when used.
+1. **Starting state** — Product cut **0025–0026 Implemented**. Operator smokes PASS (2026-07-29/30): sticky `STARGATE_EXTRA_ROOTS` on project `.mcp.json`; discover `unitCount` 2 via `mcp_roots` (no per-call `extraRoots`); alora-plus `IDocumentTypeService` search id **48159** → neighbors `direction=in` **5** inbound; ADR-0024 lean vs full on StarGate-SDD PASS. Primary host: **VS Code + Claude Code** reading `.mcp.json`. Multiple concurrent `node …/dist/adapters/mcp/server.js` (Cursor + VS Code) can fail index with `database is locked` — keep one StarGate MCP process when indexing.
+2. **Session objective** — **Dogfood** lexical + graph on real alora-plus tasks (VS Code + Claude Code): `search` → `neighbors` in/out; note retrieval gaps before any new ADR. No forced ADR. Do not reopen messIA/answer/semantic unless explicitly prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — explore-lite / multi-hop impact / ALORA template swap / `search_global` deferred; optional KISS status hint when `indexJob.error` is SQLite lock; clear stale alora-plus failed job + re-index only if lexical drift appears. Search returns `repo_unknown` (with discover unit list) when `repo` is invented/nested — reload MCP after build to pick up.
+4. **Exit criteria** — Operator can complete a real alora-plus investigate loop without invented paths; gaps logged for a possible follow-on ADR; CONTINUITY still accurate; no LLM/answer scope creep.
 
 ### Beta checklist status (items 1–5)
 
@@ -150,17 +152,19 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 **ADR-0025 smoke (2026-07-29):** agent `tools/list` against built `dist` — 6 tools; answer absent; search mode `["lexical"]`; lexical search PASS; answer call → product-cut error. No Ollama.
 
-**ADR-0024 smoke (2026-07-29):** lean vs full PASS on VS Code + Claude Code (StarGate-SDD).
+**ADR-0024 smoke (2026-07-29; recheck 2026-07-30):** lean vs full PASS on VS Code + Claude Code (StarGate-SDD only) — `originalQuery` absent in lean when equal to `query`; snippets capped ~240; code lean hits without snippets; `repo` isolation.
+
+**ADR-0026 operator smoke (2026-07-29):** VS Code + Claude Code — discover 2 units (`mcp_roots`); search `IDocumentTypeService` → id **48159**; neighbors `in` → 5 (DocumentTypeService implements; four controllers depends-on). Sticky companion via `.mcp.json` `STARGATE_EXTRA_ROOTS`.
 
 **ADR-0017 closed (2026-07-28):** pack/source distribution sufficient for Beta exit item 1; `npm run pack:smoke` pass. npm publish Phase 2 **DEFER** until registry auth. **`setup`/`init` auto-local:** when run from a built checkout, MCP config uses `node …/dist/adapters/mcp/server.js` (no npm 404); `--npx` forces published entry post-publish.
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; next = 0026).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0026 closed — next is dogfood / user-prioritized follow-on).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
-4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
-5. Run adr-orchestrator only when a pending ADR exists under `docs/adr/` (product cut 0025–0026 closed).
+4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed).
+5. Run adr-orchestrator only when a pending ADR exists under `docs/adr/` (none required for product cut).
 
 ### Index alora-plus (graph / ADR-0026)
 

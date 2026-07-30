@@ -40,9 +40,11 @@ export interface NormalizedQuery {
   translatedText?: string;
 }
 
+/** Structured repo resolution failure for vertical search (and answer when re-enabled). */
 export interface RepoRequiredError {
   ok: false;
-  error: 'repo_required';
+  /** `repo_required` = omit/ambiguous; `repo_unknown` = explicit path not in discovered units. */
+  error: 'repo_required' | 'repo_unknown';
   message: string;
   repos: Array<{ path: string; name: string; hasIndex: boolean }>;
 }

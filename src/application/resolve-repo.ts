@@ -5,9 +5,26 @@ export type ResolveRepoResult =
   | { ok: true; repoPath: string }
   | RepoRequiredError;
 
+function sameRepoPath(a: string, b: string): boolean {
+  const left = resolveRepoPath(a);
+  const right = resolveRepoPath(b);
+  return process.platform === 'win32'
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
+}
+
+function repoList(discovered: RepoDescriptor[]) {
+  return discovered.map((d) => ({
+    path: toPosix(d.path),
+    name: d.name,
+    hasIndex: d.hasIndex,
+  }));
+}
+
 /**
  * Resolve a single search repo. Never silently fans out across multiple repos.
- * - Explicit `repo` → use it
+ * - Explicit `repo` matching a discovered unit → use it
+ * - Explicit `repo` not in discovered units → repo_unknown (do not open a phantom path)
  * - Exactly one discovered repo → use it
  * - Multiple without `repo` → structured repo_required error
  */
@@ -16,9 +33,17 @@ export function resolveSearchRepo(
   repo?: string,
 ): ResolveRepoResult {
   if (repo) {
-    const target = resolveRepoPath(repo);
-    const match = discovered.find((d) => resolveRepoPath(d.path) === target);
-    return { ok: true, repoPath: match ? resolveRepoPath(match.path) : target };
+    const match = discovered.find((d) => sameRepoPath(d.path, repo));
+    if (!match) {
+      return {
+        ok: false,
+        error: 'repo_unknown',
+        message:
+          `Unknown repo "${toPosix(resolveRepoPath(repo))}". Pass an exact path from stargate_discover (do not invent or nest companion roots).`,
+        repos: repoList(discovered),
+      };
+    }
+    return { ok: true, repoPath: resolveRepoPath(match.path) };
   }
 
   if (discovered.length === 1) {
@@ -39,11 +64,6 @@ export function resolveSearchRepo(
     error: 'repo_required',
     message:
       'Multiple repositories found. Pass repo explicitly — silent cross-repo fan-out is disabled.',
-    repos: discovered.map((d) => ({
-      path: toPosix(d.path),
-      name: d.name,
-      hasIndex: d.hasIndex,
-    })),
+    repos: repoList(discovered),
   };
 }
-

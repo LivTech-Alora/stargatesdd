@@ -1228,11 +1228,11 @@ VS Code project config must use **`servers`**, not `mcpServers`. Re-run `init --
 
 ### Search returns `repo_required`
 
+Multiple index units and no `repo` argument → structured error listing units. Pass an absolute `repo` from `stargate_discover`. Zero discovered units: pass explicit `repo` / open a workspace root, or set `STARGATE_WORKSPACE_ROOT`.
 
+### Search returns `repo_unknown`
 
-Zero or multiple repos discovered. Pass explicit `repo` (and `workspaceRoot` if needed), or narrow `STARGATE_WORKSPACE_ROOT`.
-
-
+`repo` was set but does not match any discovered unit (e.g. invented `…/StarGate-SDD/alora-plus`). Response lists valid units — copy an exact path; do not nest companions under another repo.
 
 ### Indexing attempts Ollama
 

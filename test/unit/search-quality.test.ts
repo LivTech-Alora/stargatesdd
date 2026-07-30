@@ -123,6 +123,38 @@ describe('Vertical search contract', () => {
       expect(res.results.some((r) => r.name === 'onlyInA')).toBe(true);
     }
   });
+
+  it('multi-repo with unknown nested repo path returns repo_unknown', async () => {
+    const ws = tempDir('stargate-multi-unknown-');
+    const repoA = path.join(ws, 'repo-a');
+    const repoB = path.join(ws, 'repo-b');
+    for (const r of [repoA, repoB]) {
+      fs.mkdirSync(path.join(r, '.git'), { recursive: true });
+      fs.mkdirSync(path.join(r, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(r, 'package.json'), '{"name":"x"}');
+      fs.writeFileSync(path.join(r, 'src', 'main.ts'), 'export function marker() { return 1; }\n');
+    }
+
+    const ctx = createTestContext({ workspaceRoot: ws, embeddingsEnabled: false });
+    await ctx.index.execute(ws, { repos: [repoA, repoB], resumeEmbeddings: false });
+
+    const res = await ctx.search.execute({
+      workspaceRoot: ws,
+      query: 'marker',
+      specialist: 'code',
+      mode: 'lexical',
+      repo: path.join(repoA, 'repo-b'),
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('repo_unknown');
+      expect(res.repos.length).toBeGreaterThanOrEqual(2);
+      expect(res.message).toMatch(/Unknown repo/i);
+      expect(res.repos.some((r) => path.resolve(r.path) === path.resolve(path.join(repoA, 'repo-b')))).toBe(
+        false,
+      );
+    }
+  });
 });
 
 describe('QueryNormalizer + TranslateGemma', () => {
