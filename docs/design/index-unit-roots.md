@@ -54,9 +54,11 @@ Many MCP clients (or sessions without the roots capability) do not expose worksp
 2. `STARGATE_WORKSPACE_ROOT` and sticky `STARGATE_EXTRA_ROOTS` in MCP env (project or global registration via `init` / `setup`).
 3. `process.cwd()` of the MCP server process.
 
+`setup` / `init` auto-write sticky companions when known: folders from a `.code-workspace` next to `--target` (excluding the primary root), or explicit `--extra-roots <csv>` / `--workspace <file.code-workspace>`. Unrelated env keys on an existing `stargate-sdd` entry are preserved on `--force` replace.
+
 `STARGATE_EXTRA_ROOTS` accepts a CSV of absolute paths (`c:/Repo/alora-plus,c:/Repo/other`) or a JSON array string (`["c:/Repo/alora-plus"]`). Prefer CSV in `.mcp.json` `env` blocks. Paths merge with MCP `roots/list` and optional per-call `extraRoots` (deduped).
 
-Operators on multi-root workspaces should either use a roots-capable client (VS Code first), set `STARGATE_EXTRA_ROOTS` for sticky companions, or pass `extraRoots` per call. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
+Operators on multi-root workspaces should either use a roots-capable client (VS Code first), let `setup`/`init` write `STARGATE_EXTRA_ROOTS`, or pass `extraRoots` per call. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
 
 ## CLI workspace fallback (ADR-0019)
 

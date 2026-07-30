@@ -179,12 +179,14 @@ async function main(): Promise<void> {
                    --yes  --force  --global  --client cursor|vscode
                    --source <toolRoot>  --local  --npx
                    --cwd|--target <dir>
+                   --extra-roots <csv>  --workspace <file.code-workspace>
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code
                    --auto-index off|ask|missing-text
                    --source <toolRoot>  --local  --npx
                    --cwd|--target <dir>
+                   --extra-roots <csv>  --workspace <file.code-workspace>
   doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
   index [path]   Index workspace or one repo (--full = all files; --resume = interrupted jobs only)

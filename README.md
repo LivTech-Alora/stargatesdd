@@ -169,7 +169,7 @@ Development without build:
 
 Optional later (**DEFER**): `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`. Profile: `STARGATE_CODE_PROFILE=alora`.
 
-Sticky companion repos (no per-call `extraRoots`): set `STARGATE_EXTRA_ROOTS` to a CSV of absolute paths, or a JSON array string:
+Sticky companion repos (no per-call `extraRoots`): `setup` / `init` write `STARGATE_EXTRA_ROOTS` when a multi-folder `.code-workspace` is present (or via `--extra-roots` CSV). Prefer CSV of absolute paths:
 
 ```json
 "env": {
@@ -179,6 +179,13 @@ Sticky companion repos (no per-call `extraRoots`): set `STARGATE_EXTRA_ROOTS` to
 ```
 
 CSV example: `"C:/Repo/alora-plus,C:/Repo/other"`. Paths merge with MCP roots and optional tool `extraRoots` (see [`docs/design/index-unit-roots.md`](./docs/design/index-unit-roots.md)).
+
+```powershell
+# Auto-detect companions from StarGate-SDD.code-workspace (alora-plus):
+npm run cli -- setup --yes --quick --clients claude-code --force
+# Or explicit:
+npm run cli -- init --yes --client cursor --force --extra-roots C:/Repo/alora-plus
+```
 
 ## MCP tools
 

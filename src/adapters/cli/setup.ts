@@ -5,6 +5,8 @@ import {
   writeWorkspaceAutoIndexPolicy,
   type AutoIndexPolicy,
 } from '../../domain/auto-index-policy.js';
+import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
+import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
 import {
   describeServerEntryMode,
   isInitMcpClient,
@@ -40,6 +42,10 @@ export type SetupArgs = {
   source?: string;
   local?: boolean;
   npx?: boolean;
+  /** Explicit companion roots (CSV); wins over `.code-workspace` detection. */
+  extraRoots?: string[];
+  /** Optional path to a `.code-workspace` used to detect companion folders. */
+  workspaceFile?: string;
 };
 
 export class SetupError extends Error {
@@ -109,6 +115,8 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let source: string | undefined;
   let local = false;
   let npx = false;
+  let extraRoots: string[] | undefined;
+  let workspaceFile: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -163,6 +171,22 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
       source = value;
       continue;
     }
+    if (arg === '--extra-roots') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing value after --extra-roots (CSV of absolute paths).');
+      }
+      extraRoots = parseExtraRootsEnv(value);
+      continue;
+    }
+    if (arg === '--workspace') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing path after --workspace (expected a .code-workspace file).');
+      }
+      workspaceFile = value;
+      continue;
+    }
     if (arg === '--local') {
       local = true;
       continue;
@@ -195,6 +219,8 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     source: source ? path.resolve(cwd, source) : undefined,
     local: local || undefined,
     npx: npx || undefined,
+    extraRoots,
+    workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
   };
 }
 
@@ -366,6 +392,12 @@ function buildInitArgv(
   if (args.npx) {
     argv.push('--npx');
   }
+  if (args.extraRoots && args.extraRoots.length > 0) {
+    argv.push('--extra-roots', formatExtraRootsCsv(args.extraRoots));
+  }
+  if (args.workspaceFile) {
+    argv.push('--workspace', args.workspaceFile);
+  }
   return argv;
 }
 
@@ -398,12 +430,23 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   }
 
   const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
+  const companions = resolveCompanionExtraRoots(
+    {
+      target: args.target,
+      explicitExtraRoots: args.extraRoots,
+      workspaceFile: args.workspaceFile,
+    },
+    deps,
+  );
   const scopeLabel = global ? 'user-profile (--global)' : 'project';
   log('StarGate-SDD setup');
   log(`  target: ${args.target}`);
   log(`  scope: ${scopeLabel}`);
   log(`  clients: ${selected.join(', ')}`);
   log(`  entry: ${mode}`);
+  if (companions.length > 0) {
+    log(`  STARGATE_EXTRA_ROOTS: ${formatExtraRootsCsv(companions)}`);
+  }
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   log('  planned writes:');
   for (const client of selected) {
@@ -441,6 +484,8 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         local: args.local,
         npx: args.npx,
         force: args.force,
+        extraRoots: args.extraRoots,
+        workspaceFile: args.workspaceFile,
       },
       deps,
     );

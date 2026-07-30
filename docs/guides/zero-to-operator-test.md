@@ -102,7 +102,7 @@ npx -y stargate-sdd doctor
 
 
 
-`setup --quick` detects MCP clients and defaults to **VS Code only** when both VS Code and Cursor are present. It writes project `.vscode/mcp.json` with the **`servers`** key, a local `node …/server.js` entry when running from a built checkout (otherwise `npx -y stargate-sdd` after publish), and `STARGATE_WORKSPACE_ROOT` set to the target.
+`setup --quick` detects MCP clients and defaults to **VS Code only** when both VS Code and Cursor are present. It writes project `.vscode/mcp.json` with the **`servers`** key, a local `node …/server.js` entry when running from a built checkout (otherwise `npx -y stargate-sdd` after publish), and `STARGATE_WORKSPACE_ROOT` set to the target. When the target directory has a multi-folder `.code-workspace` (or you pass `--extra-roots` / `--workspace`), it also writes sticky `STARGATE_EXTRA_ROOTS` (CSV) so companion units stay visible without hand-editing mcp.json.
 
 
 
@@ -845,7 +845,7 @@ Workspace root / index-unit resolution order (ADR-0016):
 
 Each folder is its own index unit (`<folder>/.StarGate-SDD/index.sqlite`). Docs without `.git` are first-class. Nested-`.git` expansion runs only under a single parent root when MCP/tool roots are not listing siblings.
 
-**Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. Sticky companions: set `STARGATE_EXTRA_ROOTS` in MCP `env` (CSV preferred, e.g. `"C:/Repo/alora-plus"`) so discover/status/search see them without per-call `extraRoots`. CLI has no MCP roots — pass paths explicitly or set the same env.
+**Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. Sticky companions: `setup` / `init` write `STARGATE_EXTRA_ROOTS` from a multi-folder `.code-workspace` or `--extra-roots` CSV (preferred in MCP `env`, e.g. `"C:/Repo/alora-plus"`) so discover/status/search see them without per-call `extraRoots`. CLI has no MCP roots — pass paths explicitly or set the same env.
 
 ### Post-install workspace CLI (ADR-0019)
 

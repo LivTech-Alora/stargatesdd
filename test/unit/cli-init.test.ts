@@ -8,6 +8,7 @@ import {
   buildServerEntry,
   describeServerEntryMode,
   mergeMcpConfig,
+  mergeServerEntryEnv,
   mcpConfigPath,
   normalizeWorkspaceRootEnv,
   packageRootFromHere,
@@ -48,6 +49,8 @@ describe('parseInitArgs', () => {
       source: undefined,
       local: undefined,
       npx: undefined,
+      extraRoots: undefined,
+      workspaceFile: undefined,
     });
     const parsed = parseInitArgs(
       ['--yes', '--force', '--target', 'nested', '--source', '../tool'],
@@ -59,6 +62,16 @@ describe('parseInitArgs', () => {
     expect(parsed.client).toBe('cursor');
     expect(parsed.target).toBe(path.resolve(cwd, 'nested'));
     expect(parsed.source).toBe(path.resolve(cwd, '../tool'));
+  });
+
+  it('parses --extra-roots CSV and --workspace', () => {
+    const cwd = path.resolve('/tmp/project');
+    const parsed = parseInitArgs(
+      ['--extra-roots', 'C:/Repo/alora-plus,C:/Repo/other', '--workspace', 'app.code-workspace'],
+      cwd,
+    );
+    expect(parsed.extraRoots).toEqual(['C:/Repo/alora-plus', 'C:/Repo/other']);
+    expect(parsed.workspaceFile).toBe(path.resolve(cwd, 'app.code-workspace'));
   });
 
   it('accepts --cwd as an alias for --target', () => {
@@ -188,6 +201,16 @@ describe('buildServerEntry', () => {
     expect(entry.env).toBeUndefined();
   });
 
+  it('writes STARGATE_EXTRA_ROOTS CSV when companions are provided', () => {
+    const target = path.resolve('/repos/my-app');
+    const entry = buildServerEntry(target, undefined, { existsSync: () => false }, {
+      npx: true,
+      extraRoots: ['C:\\Repo\\alora-plus', 'C:/Repo/other'],
+    });
+    expect(entry.env?.STARGATE_EXTRA_ROOTS).toBe('C:/Repo/alora-plus,C:/Repo/other');
+    expect(entry.env?.STARGATE_WORKSPACE_ROOT).toBe(normalizeWorkspaceRootEnv(target));
+  });
+
   it('builds a node source entry when --source server.js exists', () => {
     const target = makeTempDir();
     const sourceRoot = makeTempDir();
@@ -211,6 +234,47 @@ describe('buildServerEntry', () => {
     const sourceRoot = makeTempDir();
     expect(() => buildServerEntry(makeTempDir(), sourceRoot)).toThrow(InitError);
     expect(() => buildServerEntry(makeTempDir(), sourceRoot)).toThrow(/Source MCP server not found/);
+  });
+});
+
+describe('mergeServerEntryEnv', () => {
+  it('preserves unrelated env keys when replacing stargate-sdd', () => {
+    const previous = {
+      command: 'npx',
+      args: ['-y', 'stargate-sdd'],
+      env: {
+        STARGATE_WORKSPACE_ROOT: '/old',
+        CUSTOM_FLAG: 'keep-me',
+        STARGATE_EXTRA_ROOTS: 'C:/Repo/old-companion',
+      },
+    };
+    const next = {
+      command: 'npx',
+      args: ['-y', 'stargate-sdd'],
+      env: {
+        STARGATE_WORKSPACE_ROOT: '/new',
+        STARGATE_EXTRA_ROOTS: 'C:/Repo/alora-plus',
+      },
+    };
+    expect(mergeServerEntryEnv(previous, next)).toEqual({
+      command: 'npx',
+      args: ['-y', 'stargate-sdd'],
+      env: {
+        STARGATE_WORKSPACE_ROOT: '/new',
+        CUSTOM_FLAG: 'keep-me',
+        STARGATE_EXTRA_ROOTS: 'C:/Repo/alora-plus',
+      },
+    });
+  });
+
+  it('strips WORKSPACE_ROOT for global merges', () => {
+    const merged = mergeServerEntryEnv(
+      { command: 'npx', args: ['-y', 'stargate-sdd'], env: { STARGATE_WORKSPACE_ROOT: '/x' } },
+      { command: 'npx', args: ['-y', 'stargate-sdd'], env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/a' } },
+      { global: true },
+    );
+    expect(merged.env?.STARGATE_WORKSPACE_ROOT).toBeUndefined();
+    expect(merged.env?.STARGATE_EXTRA_ROOTS).toBe('C:/Repo/a');
   });
 });
 
@@ -301,6 +365,43 @@ describe('runInit (filesystem)', () => {
       );
     }
     expect(logs.some((l) => l.includes(filePath))).toBe(true);
+  });
+
+  it('writes STARGATE_EXTRA_ROOTS from --extra-roots', async () => {
+    const target = makeTempDir();
+    const companion = path.resolve(makeTempDir());
+    const filePath = await runInit(
+      ['--yes', '--target', target, '--extra-roots', companion, '--npx'],
+      { log: () => undefined, existsSync: () => false },
+    );
+    const doc = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
+    };
+    expect(doc.mcpServers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS).toBe(
+      companion.replace(/\\/g, '/'),
+    );
+  });
+
+  it('writes STARGATE_EXTRA_ROOTS from multi-folder .code-workspace', async () => {
+    const target = makeTempDir();
+    const companion = makeTempDir();
+    fs.writeFileSync(
+      path.join(target, 'demo.code-workspace'),
+      JSON.stringify({
+        folders: [{ path: '.' }, { path: companion.replace(/\\/g, '/') }],
+      }),
+      'utf8',
+    );
+    const filePath = await runInit(['--yes', '--target', target, '--npx'], {
+      log: () => undefined,
+      existsSync: (p) => fs.existsSync(p),
+    });
+    const doc = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
+    };
+    expect(doc.mcpServers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS).toBe(
+      path.resolve(companion).replace(/\\/g, '/'),
+    );
   });
 
   it('refuses overwrite without --force', async () => {

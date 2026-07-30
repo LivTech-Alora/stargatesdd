@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { MCP_SERVER_INSTRUCTIONS } from '../../src/adapters/mcp/instructions.js';
 import { loadConfig } from '../../src/domain/config.js';
-import { parseExtraRootsEnv } from '../../src/domain/extra-roots-env.js';
+import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../src/domain/extra-roots-env.js';
 
 describe('parseExtraRootsEnv', () => {
   it('returns empty for missing or blank input', () => {
@@ -28,6 +29,24 @@ describe('parseExtraRootsEnv', () => {
 
   it('falls back to CSV when JSON is malformed', () => {
     expect(parseExtraRootsEnv('[not-json,c:/Repo/b')).toEqual(['[not-json', 'c:/Repo/b']);
+  });
+});
+
+describe('formatExtraRootsCsv', () => {
+  it('joins paths with forward slashes', () => {
+    expect(formatExtraRootsCsv(['C:\\Repo\\a', 'C:/Repo/b'])).toBe('C:/Repo/a,C:/Repo/b');
+  });
+});
+
+describe('MCP_SERVER_INSTRUCTIONS', () => {
+  it('includes lexical playbook reminders', () => {
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/stargate_discover/i);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/stargate_search/i);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/stargate_neighbors/i);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/pass repo/i);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/Never invent file paths/i);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/no LLM/i);
+    expect(MCP_SERVER_INSTRUCTIONS).not.toMatch(/messIA/i);
   });
 });
 

@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { MCP_SERVER_INSTRUCTIONS } from './instructions.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
 import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
 import { resolveToolRoots } from './resolve-tool-roots.js';
@@ -87,7 +88,7 @@ export async function startMcpServer(): Promise<void> {
 
   const server = new Server(
     { name: 'stargate-sdd', version: '1.0.0' },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: MCP_SERVER_INSTRUCTIONS },
   );
 
   const tools = [

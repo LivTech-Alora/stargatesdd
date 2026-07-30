@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
+import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
 import {
   projectMcpConfigPath,
   serversBagKey,
@@ -30,6 +32,10 @@ export type InitArgs = {
   local?: boolean;
   /** Force published npx entry (skip auto-local when dist exists). */
   npx?: boolean;
+  /** Explicit companion roots (CSV); wins over `.code-workspace` detection. */
+  extraRoots?: string[];
+  /** Optional path to a `.code-workspace` used to detect companion folders. */
+  workspaceFile?: string;
 };
 
 export type McpServerEntry = {
@@ -83,6 +89,8 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let source: string | undefined;
   let local = false;
   let npx = false;
+  let extraRoots: string[] | undefined;
+  let workspaceFile: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -125,6 +133,22 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       source = value;
       continue;
     }
+    if (arg === '--extra-roots') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new InitError('Missing value after --extra-roots (CSV of absolute paths).');
+      }
+      extraRoots = parseExtraRootsEnv(value);
+      continue;
+    }
+    if (arg === '--workspace') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new InitError('Missing path after --workspace (expected a .code-workspace file).');
+      }
+      workspaceFile = value;
+      continue;
+    }
     if (arg === '--local') {
       local = true;
       continue;
@@ -158,6 +182,8 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
     source: source ? path.resolve(cwd, source) : undefined,
     local: local || undefined,
     npx: npx || undefined,
+    extraRoots,
+    workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
   };
 }
 
@@ -172,6 +198,8 @@ export type BuildServerEntryOptions = {
   local?: boolean;
   /** Force published npx entry (skip auto-local when dist exists). */
   npx?: boolean;
+  /** Sticky companion roots written as `STARGATE_EXTRA_ROOTS` CSV. */
+  extraRoots?: string[];
 };
 
 /** Package root from this module (src/ or dist/ adapters/cli → ../../..). */
@@ -257,6 +285,9 @@ export function buildServerEntry(
   if (!opts.global) {
     env.STARGATE_WORKSPACE_ROOT = normalizeWorkspaceRootEnv(target);
   }
+  if (opts.extraRoots && opts.extraRoots.length > 0) {
+    env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
+  }
 
   const sourceRoot = resolveSourceRoot(source, opts, deps);
   if (!sourceRoot) {
@@ -279,6 +310,54 @@ export function buildServerEntry(
     args: [serverJs.replace(/\\/g, '/')],
     ...(Object.keys(env).length > 0 ? { env } : {}),
   };
+}
+
+/**
+ * Merge env when replacing an existing `stargate-sdd` entry: keep unrelated keys,
+ * overlay new STARGATE_* values, strip WORKSPACE_ROOT for global registrations.
+ */
+export function mergeServerEntryEnv(
+  previous: McpServerEntry | undefined,
+  next: McpServerEntry,
+  opts: { global?: boolean } = {},
+): McpServerEntry {
+  const prevEnv =
+    previous?.env && typeof previous.env === 'object' && !Array.isArray(previous.env)
+      ? { ...previous.env }
+      : {};
+  const nextEnv = next.env ?? {};
+  const env: Record<string, string> = { ...prevEnv, ...nextEnv };
+  if (opts.global) {
+    delete env.STARGATE_WORKSPACE_ROOT;
+  }
+  const keys = Object.keys(env);
+  if (keys.length === 0) {
+    const { env: _drop, ...rest } = next;
+    return rest;
+  }
+  return { ...next, env };
+}
+
+function readExistingServerEntry(
+  doc: McpJson | null,
+  client: InitClient | McpClientId,
+): McpServerEntry | undefined {
+  if (!doc) return undefined;
+  const mapKey = serversBagKey(client);
+  const current = doc[mapKey];
+  if (!current || typeof current !== 'object' || Array.isArray(current)) {
+    return undefined;
+  }
+  const servers = current as Record<string, unknown>;
+  const raw = servers[MCP_SERVER_KEY];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const entry = raw as McpServerEntry;
+  if (typeof entry.command !== 'string' || !Array.isArray(entry.args)) {
+    return undefined;
+  }
+  return entry;
 }
 
 export function userCursorMcpPath(deps: InitDeps = {}): string {
@@ -408,16 +487,29 @@ export function writeProjectMcpConfig(
     local?: boolean;
     npx?: boolean;
     force: boolean;
+    extraRoots?: string[];
+    workspaceFile?: string;
   },
   deps: InitDeps = {},
 ): string {
-  const entry = buildServerEntry(opts.target, opts.source, deps, {
+  const companions = resolveCompanionExtraRoots(
+    {
+      target: opts.target,
+      explicitExtraRoots: opts.extraRoots,
+      workspaceFile: opts.workspaceFile,
+    },
+    deps,
+  );
+  const built = buildServerEntry(opts.target, opts.source, deps, {
     global: false,
     local: opts.local,
     npx: opts.npx,
+    extraRoots: companions,
   });
   const filePath = projectMcpConfigPath(opts.target, opts.client);
   const existing = readMcpJson(filePath, deps);
+  const previous = readExistingServerEntry(existing, opts.client);
+  const entry = mergeServerEntryEnv(previous, built, { global: false });
   const merged = mergeMcpConfig(existing, entry, opts.force, opts.client);
   writeMcpJson(filePath, merged, deps);
   return filePath;
@@ -475,12 +567,29 @@ export async function writeVscodeGlobalMcpConfig(
 export async function runInit(argv: string[], deps: InitDeps = {}): Promise<string> {
   const log = deps.log ?? console.log;
   const args = parseInitArgs(argv);
-  const entryOpts = { global: args.global, local: args.local, npx: args.npx };
-  const entry = buildServerEntry(args.target, args.source, deps, entryOpts);
+  const companions = resolveCompanionExtraRoots(
+    {
+      target: args.target,
+      explicitExtraRoots: args.extraRoots,
+      workspaceFile: args.workspaceFile,
+    },
+    deps,
+  );
+  const entryOpts = {
+    global: args.global,
+    local: args.local,
+    npx: args.npx,
+    extraRoots: companions,
+  };
+  const built = buildServerEntry(args.target, args.source, deps, entryOpts);
   const filePath = mcpConfigPath(args.target, { global: args.global, client: args.client }, deps);
   const mode = describeServerEntryMode(args.source, entryOpts, deps);
 
   if (args.global && args.client === 'vscode') {
+    const existingGlobal = readMcpJson(filePath, deps);
+    const previous = readExistingServerEntry(existingGlobal, 'vscode');
+    const entry = mergeServerEntryEnv(previous, built, { global: true });
+
     log(`Will write VS Code user-profile MCP config:`);
     log(`  scope: user-profile (--global)`);
     log(`  method: code --add-mcp (fallback: ${filePath})`);
@@ -489,6 +598,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
       log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
     } else {
       log(`  STARGATE_WORKSPACE_ROOT: omitted (global registration)`);
+    }
+    if (entry.env?.STARGATE_EXTRA_ROOTS) {
+      log(`  STARGATE_EXTRA_ROOTS=${entry.env.STARGATE_EXTRA_ROOTS}`);
     }
 
     if (!args.yes) {
@@ -503,6 +615,8 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   }
 
   const existing = readMcpJson(filePath, deps);
+  const previous = readExistingServerEntry(existing, args.client);
+  const entry = mergeServerEntryEnv(previous, built, { global: args.global });
   const merged = mergeMcpConfig(existing, entry, args.force, args.client);
 
   const scope = args.global ? 'user-profile (--global)' : `project (${args.client})`;
@@ -514,6 +628,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
   } else if (args.global) {
     log(`  STARGATE_WORKSPACE_ROOT: omitted (global registration)`);
+  }
+  if (entry.env?.STARGATE_EXTRA_ROOTS) {
+    log(`  STARGATE_EXTRA_ROOTS=${entry.env.STARGATE_EXTRA_ROOTS}`);
   }
 
   if (!args.yes) {

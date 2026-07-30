@@ -31,3 +31,13 @@ export function parseExtraRootsEnv(raw: string | undefined | null): string[] {
     .map((s) => s.trim())
     .filter((p) => p.length > 0);
 }
+
+/**
+ * Format companion roots for MCP `env.STARGATE_EXTRA_ROOTS` (CSV, forward slashes).
+ */
+export function formatExtraRootsCsv(paths: string[]): string {
+  return paths
+    .map((p) => String(p).trim().replace(/\\/g, '/'))
+    .filter((p) => p.length > 0)
+    .join(',');
+}

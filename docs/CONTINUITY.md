@@ -133,10 +133,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Sticky `STARGATE_EXTRA_ROOTS` wired (CSV/JSON → config → `resolveToolRoots` / MCP). No new ADR (design already specified). ADR-0026 **Implemented**. Reload host MCP after pulling.
-2. **Session objective** — Operator smoke: MCP roots = StarGate-SDD only + `STARGATE_EXTRA_ROOTS=C:/Repo/alora-plus` → discover/status list companion without tool `extraRoots`. Only open explore-lite / impact / template swap if explicitly prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — `setup`/`init` auto-writing `STARGATE_EXTRA_ROOTS` = **DEFER**; explore-lite / impact / template swap deferred.
-4. **Exit criteria** — IDE MCP shows companion from env; alora-plus callers smoke still PASS when used.
+1. **Starting state** — `setup`/`init` write sticky `STARGATE_EXTRA_ROOTS` from `.code-workspace` or `--extra-roots`; MCP `initialize` instructions = lexical playbook. No new ADR (design already specified). ADR-0025–0026 **Implemented**. Reload host MCP after pulling / re-running setup.
+2. **Session objective** — Operator smoke: re-run `setup --yes --quick --force` on StarGate-SDD (workspace lists alora-plus) → mcp.json has `STARGATE_EXTRA_ROOTS`; discover/status list companion without tool `extraRoots`. Only open explore-lite / impact / template swap if explicitly prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — explore-lite / impact / template swap deferred; `search_global` backlog.
+4. **Exit criteria** — IDE MCP shows companion from env written by setup; lexical playbook instructions present after reload; alora-plus callers smoke still PASS when used.
 
 ### Beta checklist status (items 1–5)
 

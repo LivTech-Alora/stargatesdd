@@ -56,6 +56,8 @@ describe('parseSetupArgs', () => {
       source: undefined,
       local: undefined,
       npx: undefined,
+      extraRoots: undefined,
+      workspaceFile: undefined,
     });
   });
 
@@ -74,6 +76,10 @@ describe('parseSetupArgs', () => {
         'nested',
         '--source',
         '../tool',
+        '--extra-roots',
+        'C:/Repo/alora-plus',
+        '--workspace',
+        'ws.code-workspace',
       ],
       cwd,
     );
@@ -86,6 +92,8 @@ describe('parseSetupArgs', () => {
       autoIndex: 'missing-text',
       target: path.resolve(cwd, 'nested'),
       source: path.resolve(cwd, '../tool'),
+      extraRoots: ['C:/Repo/alora-plus'],
+      workspaceFile: path.resolve(cwd, 'ws.code-workspace'),
     });
   });
 
@@ -168,6 +176,27 @@ describe('runSetup', () => {
     expect(JSON.parse(fs.readFileSync(written[1]!, 'utf8')).autoIndex).toBe('ask');
     expect(runInitFn).toHaveBeenCalledWith(
       ['--yes', '--client', 'vscode', '--target', target],
+      expect.any(Object),
+    );
+  });
+
+  it('forwards --extra-roots to init argv', async () => {
+    const target = makeTempDir();
+    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
+    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+
+    await runSetup(
+      ['--yes', '--quick', '--target', target, '--extra-roots', 'C:/Repo/alora-plus'],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        runInitFn,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(runInitFn).toHaveBeenCalledWith(
+      expect.arrayContaining(['--extra-roots', 'C:/Repo/alora-plus']),
       expect.any(Object),
     );
   });
