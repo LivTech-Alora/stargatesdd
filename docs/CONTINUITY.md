@@ -112,7 +112,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
 - Optional: clearer `stargate_status` hint when `indexJob.error` is SQLite lock (multi-MCP hosts)
-- Done (dogfood): `repo_unknown` when search `repo` is not a discovered unit (no silent empty hits)
+- Done (dogfood): `repo_unknown` when search `repo` is not a discovered unit (no silent empty hits) — VS Code smoke PASS 2026-07-30
 - DB / UI / Docs specialists; html/css opt-in; ADR-0013 parking items; enricher plugin loader
 - ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — deferred unless product asks
 
@@ -135,10 +135,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0026 Implemented**. Operator smokes PASS (2026-07-29/30): sticky `STARGATE_EXTRA_ROOTS` on project `.mcp.json`; discover `unitCount` 2 via `mcp_roots` (no per-call `extraRoots`); alora-plus `IDocumentTypeService` search id **48159** → neighbors `direction=in` **5** inbound; ADR-0024 lean vs full on StarGate-SDD PASS. Primary host: **VS Code + Claude Code** reading `.mcp.json`. Multiple concurrent `node …/dist/adapters/mcp/server.js` (Cursor + VS Code) can fail index with `database is locked` — keep one StarGate MCP process when indexing.
-2. **Session objective** — **Dogfood** lexical + graph on real alora-plus tasks (VS Code + Claude Code): `search` → `neighbors` in/out; note retrieval gaps before any new ADR. No forced ADR. Do not reopen messIA/answer/semantic unless explicitly prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — explore-lite / multi-hop impact / ALORA template swap / `search_global` deferred; optional KISS status hint when `indexJob.error` is SQLite lock; clear stale alora-plus failed job + re-index only if lexical drift appears. Search returns `repo_unknown` (with discover unit list) when `repo` is invented/nested — reload MCP after build to pick up.
-4. **Exit criteria** — Operator can complete a real alora-plus investigate loop without invented paths; gaps logged for a possible follow-on ADR; CONTINUITY still accurate; no LLM/answer scope creep.
+1. **Starting state** — Product cut **0025–0026 Implemented**. `repo_unknown` shipped (`aa89ac0`); VS Code smoke PASS (2026-07-30): invented `…/StarGate-SDD/alora-plus` → `repo_unknown` + unit list; `OasisExportResult` → id **67397**; neighbors `in` → 3 callers. Prior smokes: sticky EXTRA_ROOTS / mcp_roots unitCount 2; `IDocumentTypeService` **48159** → 5 inbound; ADR-0024 lean/full. Primary host: VS Code + Claude Code + project `.mcp.json`. Avoid concurrent StarGate MCP processes when indexing (SQLite lock).
+2. **Session objective** — User-prioritized follow-on only (no forced ADR). Prefer: (A) more alora-plus dogfood → log gaps, or (B) small ops polish (`stargate_status` hint on SQLite lock), or (C) open ADR for explore-lite / impact / dangling `targetId` resolution if product asks. Do not reopen messIA/answer/semantic unless explicitly prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — dangling edge names without `targetId` (e.g. `OAExportE`); multi-MCP index lock UX; explore-lite / multi-hop; `search_global`; ALORA template swap; LLM bucket DEFER.
+4. **Exit criteria** — Chosen item closed with tests/smoke + CONTINUITY updated; or explicit defer recorded; no scope creep into answer/embeddings.
 
 ### Beta checklist status (items 1–5)
 
@@ -155,6 +155,8 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 **ADR-0024 smoke (2026-07-29; recheck 2026-07-30):** lean vs full PASS on VS Code + Claude Code (StarGate-SDD only) — `originalQuery` absent in lean when equal to `query`; snippets capped ~240; code lean hits without snippets; `repo` isolation.
 
 **ADR-0026 operator smoke (2026-07-29):** VS Code + Claude Code — discover 2 units (`mcp_roots`); search `IDocumentTypeService` → id **48159**; neighbors `in` → 5 (DocumentTypeService implements; four controllers depends-on). Sticky companion via `.mcp.json` `STARGATE_EXTRA_ROOTS`.
+
+**`repo_unknown` smoke (2026-07-30):** VS Code + Claude Code — invented nested path → `error: repo_unknown` + unit list; `OasisExportResult` → **67397**; neighbors `in` → 3 callers.
 
 **ADR-0017 closed (2026-07-28):** pack/source distribution sufficient for Beta exit item 1; `npm run pack:smoke` pass. npm publish Phase 2 **DEFER** until registry auth. **`setup`/`init` auto-local:** when run from a built checkout, MCP config uses `node …/dist/adapters/mcp/server.js` (no npm 404); `--npx` forces published entry post-publish.
 
