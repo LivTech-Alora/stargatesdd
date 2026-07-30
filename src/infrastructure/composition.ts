@@ -140,7 +140,7 @@ export function createStarGateContext(
     ),
     grep: new GrepUseCase(retrieval, telemetry),
     neighbors: new NeighborsUseCase(retrieval, store, telemetry),
-    status: new StatusUseCase(discovery, store, embedder, generator, telemetry, config),
+    status: new StatusUseCase(discovery, store, telemetry),
     answer: new AnswerUseCase(
       specialists,
       discovery,

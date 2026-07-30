@@ -96,7 +96,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 | `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `detail: "lean"\|"full"` |
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
 | `stargate_neighbors` | Code symbol graph neighbors (`direction: out\|in\|both`; ADR-0026); same `detail` flag |
-| `stargate_status` | Coverage, queue, provider health |
+| `stargate_status` | Lexical readiness, durable index job (no provider health / embedding queue) |
 | `stargate_answer` | **Unlisted** after ADR-0025 — messIA synthesis **DEFER** |
 
 **Search contract:** require `query` + `specialist` (`code` \| `text`); MCP mode = **lexical only** (ADR-0025). Pass `repo` when multiple units present. ADR-0024: minified `content[].text`; default `detail: lean`. Six listed tools; `stargate_answer` unlisted.
@@ -112,7 +112,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - `search_global` (explicit multi-repo only) — backlog
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
-- Optional: clearer `stargate_status` hint when `indexJob.error` is SQLite lock (multi-MCP hosts)
+- Done: `stargate_status` lexical-only payload (no Ollama/messIA health probes; omit `providers` / `embeddingQueue` / `semanticReady`); SQLite-lock `indexJob.hint`
 - Done: `repo_unknown`; ADR-0027 live repair (`OAExportE`→`IOasisExporter` outbound id)
 - DB / UI / Docs specialists; html/css opt-in; ADR-0013 parking items; enricher plugin loader
 - ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — deferred unless product asks
@@ -136,9 +136,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — **ADR-0027 Implemented** (archived). Product cut 0025–0026 + edge repair 0027. Live alora-plus **26920** resolved; `OAExportE`→`IOasisExporter` outbound **67246**. `npm test` 254 green. Primary host: VS Code + Claude Code + `.mcp.json`. Reload MCP after build.
-2. **Session objective** — User pick: Track **(B)** SQLite lock status hint; more dogfood (type-tag / interface ranking); or explore-lite ADR only if product asks. No messIA/answer/semantic unless prioritized.
-3. **Core pending** / **Open questions** / **Nice-to-have** — type-as-`method`; interface ranking bury; multi-MCP lock UX; explore-lite; `search_global`; ALORA template swap; LLM DEFER.
+1. **Starting state** — ADR-0025–0027 Implemented. Status lexical-only + SQLite-lock `indexJob.hint` shipped (`npm test` 258 green). Live alora-plus **26920** resolved; outbound ids usable. Primary host: VS Code + Claude Code + `.mcp.json`. Reload MCP after build.
+2. **Session objective** — User pick: dogfood (type-tag / interface ranking); explore-lite ADR only if product asks; or other. No messIA/answer/semantic unless prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — type-as-`method`; interface ranking bury; explore-lite; `search_global`; ALORA template swap; LLM DEFER.
 4. **Exit criteria** — Chosen item closed with tests/smoke + CONTINUITY updated; or explicit defer; no scope creep into answer/embeddings.
 
 ### Beta checklist status (items 1–5)

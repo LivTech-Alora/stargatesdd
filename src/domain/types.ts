@@ -153,7 +153,11 @@ export interface GrepHit {
 export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];
-  providers: ProviderHealth[];
+  /**
+   * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
+   * Type retained for a future DEFER re-enable.
+   */
+  providers?: ProviderHealth[];
   telemetry?: TelemetryStatus;
 }
 
@@ -164,9 +168,11 @@ export interface RepoStatus {
   specialists: SpecialistId[];
   fileCount: number;
   artifactCount: number;
-  embeddingQueue: { pending: number; done: number; failed: number };
+  /** DEFER — omitted from product-cut status. */
+  embeddingQueue?: { pending: number; done: number; failed: number };
   lexicalReady: boolean;
-  semanticReady: boolean;
+  /** DEFER — omitted from product-cut status. */
+  semanticReady?: boolean;
   /** Durable index job (ADR-0020). */
   indexJob?: {
     jobId: string;
@@ -177,6 +183,8 @@ export interface RepoStatus {
     filesTotal?: number;
     filesParsed?: number;
     error?: string;
+    /** Present for known recoverable failures (e.g. SQLite lock / multi-MCP). */
+    hint?: string;
   };
 }
 

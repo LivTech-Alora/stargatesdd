@@ -15,7 +15,7 @@
 
 - **MCP:** after `connect`, fire-and-forget `resumeInterrupted` for repos under `STARGATE_WORKSPACE_ROOT` / cwd that are `interrupted` (lexical only; `resumeEmbeddings: false`).
 - **CLI:** `stargate-sdd index --resume` [path] — same path.
-- **Status:** `stargate_status` / CLI `status` includes `repos[].indexJob`.
+- **Status:** `stargate_status` / CLI `status` includes `repos[].indexJob` and lexical readiness. Product cut omits `providers`, `embeddingQueue`, and `semanticReady` (no Ollama/messIA health probes). When `indexJob.error` looks like SQLite lock (`database is locked` / `SQLITE_BUSY`), status adds `indexJob.hint` (multi-MCP / close duplicate hosts).
 
 In-process callers for the same repo are queued; a live lock from another process is rejected (`IndexJobBusyError`).
 

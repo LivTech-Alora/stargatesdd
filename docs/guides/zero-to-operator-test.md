@@ -884,7 +884,7 @@ MCP install (`setup` / `init`) is separate from ongoing multi-root maintenance. 
 
 | `stargate_index` | Incremental or full per-repo index (omit `specialistIds` → always `text` + applicable `code`) |
 
-| `stargate_status` | Readiness, counts, queues, provider health |
+| `stargate_status` | Lexical readiness, counts, durable index job |
 
 | `stargate_search` | Vertical specialist **lexical** search (mode = lexical only after ADR-0025) |
 

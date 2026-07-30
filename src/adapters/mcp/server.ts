@@ -208,7 +208,7 @@ export async function startMcpServer(): Promise<void> {
     },
     {
       name: 'stargate_status',
-      description: 'Index versions, coverage, queue failures, and provider health.',
+      description: 'Index versions, lexical readiness, and durable index job status.',
       inputSchema: {
         type: 'object',
         properties: { workspaceRoot: { type: 'string' } },
