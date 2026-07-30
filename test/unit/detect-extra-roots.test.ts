@@ -1,0 +1,78 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  resolveCompanionExtraRoots,
+  tryFindCodeWorkspaceFile,
+} from '../../src/adapters/cli/detect-extra-roots.js';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-detect-roots-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('tryFindCodeWorkspaceFile', () => {
+  it('returns undefined when no workspace file exists', () => {
+    expect(tryFindCodeWorkspaceFile(makeTempDir())).toBeUndefined();
+  });
+
+  it('finds a single .code-workspace in the target directory', () => {
+    const target = makeTempDir();
+    const ws = path.join(target, 'app.code-workspace');
+    fs.writeFileSync(ws, '{"folders":[{"path":"."}]}', 'utf8');
+    expect(tryFindCodeWorkspaceFile(target)).toBe(ws);
+  });
+});
+
+describe('resolveCompanionExtraRoots', () => {
+  it('prefers explicit --extra-roots over workspace folders', () => {
+    const target = makeTempDir();
+    const companion = path.resolve(makeTempDir());
+    fs.writeFileSync(
+      path.join(target, 'app.code-workspace'),
+      JSON.stringify({ folders: [{ path: '.' }, { path: 'C:/Repo/ignored' }] }),
+      'utf8',
+    );
+    expect(
+      resolveCompanionExtraRoots({
+        target,
+        explicitExtraRoots: [companion],
+      }),
+    ).toEqual([companion.replace(/\\/g, '/')]);
+  });
+
+  it('extracts companions from .code-workspace excluding primary target', () => {
+    const target = makeTempDir();
+    const companion = makeTempDir();
+    fs.writeFileSync(
+      path.join(target, 'app.code-workspace'),
+      JSON.stringify({
+        folders: [{ path: '.' }, { path: companion.replace(/\\/g, '/') }],
+      }),
+      'utf8',
+    );
+    expect(resolveCompanionExtraRoots({ target })).toEqual([
+      path.resolve(companion).replace(/\\/g, '/'),
+    ]);
+  });
+
+  it('returns empty when workspace has only the primary folder', () => {
+    const target = makeTempDir();
+    fs.writeFileSync(
+      path.join(target, 'app.code-workspace'),
+      JSON.stringify({ folders: [{ path: '.' }] }),
+      'utf8',
+    );
+    expect(resolveCompanionExtraRoots({ target })).toEqual([]);
+  });
+});

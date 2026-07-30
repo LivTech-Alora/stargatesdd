@@ -1,0 +1,505 @@
+import readline from 'node:readline';
+import path from 'node:path';
+import {
+  writeUserAutoIndexPolicy,
+  writeWorkspaceAutoIndexPolicy,
+  type AutoIndexPolicy,
+} from '../../domain/auto-index-policy.js';
+import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
+import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
+import {
+  describeServerEntryMode,
+  isInitMcpClient,
+  mcpConfigPath,
+  runInit,
+  writeProjectMcpConfig,
+  type InitDeps,
+} from './init.js';
+import { hasCodeCliSync, userVscodeMcpPath } from './vscode-global.js';
+import {
+  ALL_MCP_CLIENT_IDS,
+  detectClients,
+  isMcpClientId,
+  MCP_CLIENT_DESCRIPTORS,
+  projectMcpConfigPath,
+  type DetectClientsDeps,
+  type InitMcpClientId,
+  type McpClientId,
+} from './mcp-clients.js';
+
+export type SetupClientsMode = 'detected' | 'all' | McpClientId[];
+
+export type { AutoIndexPolicy };
+
+export type SetupArgs = {
+  yes: boolean;
+  force: boolean;
+  quick: boolean;
+  global: boolean;
+  clients: SetupClientsMode;
+  autoIndex: AutoIndexPolicy;
+  target: string;
+  source?: string;
+  local?: boolean;
+  npx?: boolean;
+  /** Explicit companion roots (CSV); wins over `.code-workspace` detection. */
+  extraRoots?: string[];
+  /** Optional path to a `.code-workspace` used to detect companion folders. */
+  workspaceFile?: string;
+};
+
+export class SetupError extends Error {
+  constructor(
+    message: string,
+    readonly exitCode: number = 1,
+  ) {
+    super(message);
+    this.name = 'SetupError';
+  }
+}
+
+export type SetupDeps = InitDeps &
+  DetectClientsDeps & {
+    isTTY?: () => boolean;
+    ask?: (prompt: string) => Promise<string>;
+    runInitFn?: typeof runInit;
+    /** Persist auto-index policy after MCP writes (ADR-0019 Phase 5). */
+    persistAutoIndex?: (
+      policy: AutoIndexPolicy,
+      scope: 'workspace' | 'user',
+      target: string,
+    ) => string;
+  };
+
+const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
+
+function defaultPersistAutoIndex(
+  policy: AutoIndexPolicy,
+  scope: 'workspace' | 'user',
+  target: string,
+): string {
+  return scope === 'user'
+    ? writeUserAutoIndexPolicy(policy)
+    : writeWorkspaceAutoIndexPolicy(target, policy);
+}
+
+function parseClientsFlag(value: string): SetupClientsMode {
+  if (value === 'detected' || value === 'all') {
+    return value;
+  }
+  const ids = value.split(',').map((part) => part.trim());
+  if (ids.length === 0) {
+    throw new SetupError('Empty --clients value. Use detected, all, or a comma-separated client list.');
+  }
+  for (const id of ids) {
+    if (!isMcpClientId(id)) {
+      throw new SetupError(
+        `Unknown MCP client: ${id}. Use cursor, vscode, or claude-code (comma-separated).`,
+      );
+    }
+  }
+  return ids as McpClientId[];
+}
+
+/**
+ * Parse `stargate-sdd setup` flags from argv (everything after `setup`).
+ */
+export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): SetupArgs {
+  let yes = false;
+  let force = false;
+  let quick = false;
+  let global = false;
+  let clients: SetupClientsMode = 'detected';
+  let autoIndex: AutoIndexPolicy = 'ask';
+  let target: string | undefined;
+  let source: string | undefined;
+  let local = false;
+  let npx = false;
+  let extraRoots: string[] | undefined;
+  let workspaceFile: string | undefined;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--yes' || arg === '-y') {
+      yes = true;
+      continue;
+    }
+    if (arg === '--force') {
+      force = true;
+      continue;
+    }
+    if (arg === '--quick') {
+      quick = true;
+      continue;
+    }
+    if (arg === '--global') {
+      global = true;
+      continue;
+    }
+    if (arg === '--clients') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing value after --clients (expected detected, all, or client list).');
+      }
+      clients = parseClientsFlag(value);
+      continue;
+    }
+    if (arg === '--auto-index') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing value after --auto-index (expected off, ask, or missing-text).');
+      }
+      if (!AUTO_INDEX_VALUES.includes(value as AutoIndexPolicy)) {
+        throw new SetupError(`Unknown --auto-index value: ${value}. Use off, ask, or missing-text.`);
+      }
+      autoIndex = value as AutoIndexPolicy;
+      continue;
+    }
+    if (arg === '--cwd' || arg === '--target') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError(`Missing path after ${arg}.`);
+      }
+      target = value;
+      continue;
+    }
+    if (arg === '--source') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing path after --source.');
+      }
+      source = value;
+      continue;
+    }
+    if (arg === '--extra-roots') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing value after --extra-roots (CSV of absolute paths).');
+      }
+      extraRoots = parseExtraRootsEnv(value);
+      continue;
+    }
+    if (arg === '--workspace') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing path after --workspace (expected a .code-workspace file).');
+      }
+      workspaceFile = value;
+      continue;
+    }
+    if (arg === '--local') {
+      local = true;
+      continue;
+    }
+    if (arg === '--npx') {
+      npx = true;
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      throw new SetupError(`Unknown setup flag: ${arg}`);
+    }
+    throw new SetupError(`Unexpected argument: ${arg}`);
+  }
+
+  if (local && npx) {
+    throw new SetupError('Use either --local or --npx, not both.');
+  }
+  if (npx && source) {
+    throw new SetupError('Use either --source or --npx, not both.');
+  }
+
+  return {
+    yes,
+    force,
+    quick,
+    global,
+    clients,
+    autoIndex,
+    target: path.resolve(cwd, target ?? cwd),
+    source: source ? path.resolve(cwd, source) : undefined,
+    local: local || undefined,
+    npx: npx || undefined,
+    extraRoots,
+    workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
+  };
+}
+
+/**
+ * Resolve `--clients` to a concrete client list (VS Code-first order preserved).
+ */
+export function resolveSetupClients(
+  args: Pick<SetupArgs, 'clients' | 'target'>,
+  deps: DetectClientsDeps = {},
+): McpClientId[] {
+  if (args.clients === 'all') {
+    return [...ALL_MCP_CLIENT_IDS];
+  }
+  if (args.clients === 'detected') {
+    return detectClients(args.target, deps);
+  }
+  const order = new Map(ALL_MCP_CLIENT_IDS.map((id, index) => [id, index]));
+  return [...args.clients].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
+/** `--quick` default: VS Code only when detected, else first detected client. */
+export function quickDefaultClients(detected: McpClientId[]): McpClientId[] {
+  if (detected.includes('vscode')) {
+    return ['vscode'];
+  }
+  return detected.length > 0 ? [detected[0]!] : ['vscode'];
+}
+
+/** Interactive wizard default when VS Code and Cursor are both detected. */
+export function wizardDefaultClients(detected: McpClientId[]): McpClientId[] {
+  if (detected.includes('vscode') && detected.includes('cursor')) {
+    return ['vscode'];
+  }
+  return [...detected];
+}
+
+function sortClients(ids: McpClientId[]): McpClientId[] {
+  const order = new Map(ALL_MCP_CLIENT_IDS.map((id, index) => [id, index]));
+  return [...ids].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
+function parseClientSelection(raw: string, allowed: McpClientId[]): McpClientId[] {
+  const ids = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (ids.length === 0) {
+    throw new SetupError('Select at least one MCP client.');
+  }
+  const allowedSet = new Set(allowed);
+  for (const id of ids) {
+    if (!isMcpClientId(id)) {
+      throw new SetupError(`Unknown MCP client: ${id}. Use cursor, vscode, or claude-code.`);
+    }
+    if (!allowedSet.has(id)) {
+      throw new SetupError(`Client not available for this setup: ${id}.`);
+    }
+  }
+  return sortClients(ids as McpClientId[]);
+}
+
+function validateGlobalClient(client: McpClientId): void {
+  const descriptor = MCP_CLIENT_DESCRIPTORS[client];
+  if (!descriptor.supportsGlobal) {
+    throw new SetupError(
+      `Global registration is not supported for ${client}. Omit --global or choose a different client.`,
+    );
+  }
+}
+
+function describeWriteTarget(client: McpClientId, target: string, global: boolean, deps: InitDeps): string {
+  if (global) {
+    if (client === 'vscode') {
+      if (deps.hasCodeCli?.() ?? hasCodeCliSync(deps)) {
+        return 'vscode user profile (code --add-mcp)';
+      }
+      return userVscodeMcpPath(deps);
+    }
+    return mcpConfigPath(target, { global: true, client: 'cursor' }, deps);
+  }
+  return projectMcpConfigPath(target, client);
+}
+
+async function defaultAsk(prompt: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    throw new SetupError(
+      'Refusing to run setup without confirmation. Re-run with --yes (non-interactive) or use an interactive terminal.',
+    );
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await new Promise<string>((resolve) => {
+      rl.question(prompt, resolve);
+    });
+  } finally {
+    rl.close();
+  }
+}
+
+async function defaultConfirm(message: string): Promise<boolean> {
+  const answer = await defaultAsk(`${message} [y/N] `);
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+async function resolveInteractiveClients(
+  args: SetupArgs,
+  detected: McpClientId[],
+  deps: SetupDeps,
+): Promise<McpClientId[]> {
+  if (args.clients !== 'detected') {
+    return resolveSetupClients(args, deps);
+  }
+  if (args.quick) {
+    return quickDefaultClients(detected);
+  }
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+  if (!isTTY || args.yes) {
+    return detected;
+  }
+  const defaults = wizardDefaultClients(detected);
+  const ask = deps.ask ?? defaultAsk;
+  const answer = await ask(
+    `Detected MCP clients: ${detected.join(', ')}\nClients to configure [${defaults.join(',')}]: `,
+  );
+  return parseClientSelection(answer.trim() || defaults.join(','), detected);
+}
+
+async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promise<boolean> {
+  if (args.global) {
+    return true;
+  }
+  if (args.quick || args.yes) {
+    return false;
+  }
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+  if (!isTTY) {
+    return false;
+  }
+  const ask = deps.ask ?? defaultAsk;
+  const answer = await ask('Registration scope — [p]roject or [g]lobal? [p]: ');
+  const choice = answer.trim().toLowerCase();
+  if (!choice || choice.startsWith('p')) {
+    return false;
+  }
+  if (choice.startsWith('g')) {
+    return true;
+  }
+  throw new SetupError('Invalid scope. Enter p for project or g for global.');
+}
+
+function buildInitArgv(
+  client: InitMcpClientId,
+  args: SetupArgs,
+  global: boolean,
+): string[] {
+  const argv = ['--yes', '--client', client, '--target', args.target];
+  if (args.force) {
+    argv.push('--force');
+  }
+  if (global) {
+    argv.push('--global');
+  }
+  if (args.source) {
+    argv.push('--source', args.source);
+  }
+  if (args.local) {
+    argv.push('--local');
+  }
+  if (args.npx) {
+    argv.push('--npx');
+  }
+  if (args.extraRoots && args.extraRoots.length > 0) {
+    argv.push('--extra-roots', formatExtraRootsCsv(args.extraRoots));
+  }
+  if (args.workspaceFile) {
+    argv.push('--workspace', args.workspaceFile);
+  }
+  return argv;
+}
+
+/**
+ * Interactive onboarding wizard — detects clients, confirms scope, delegates writes to `init`.
+ */
+export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
+  const log = deps.log ?? console.log;
+  const args = parseSetupArgs(argv);
+  const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
+
+  if (!args.yes && !isTTY) {
+    throw new SetupError(
+      'Refusing to run setup without confirmation. Re-run with --yes (non-interactive) or use an interactive terminal.',
+    );
+  }
+
+  const detected = resolveSetupClients({ clients: 'detected', target: args.target }, deps);
+  const selected = await resolveInteractiveClients(args, detected, deps);
+  const global = await resolveInteractiveScope(args, deps);
+
+  if (selected.length === 0) {
+    throw new SetupError('No MCP clients selected.');
+  }
+
+  for (const client of selected) {
+    if (global) {
+      validateGlobalClient(client);
+    }
+  }
+
+  const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
+  const companions = resolveCompanionExtraRoots(
+    {
+      target: args.target,
+      explicitExtraRoots: args.extraRoots,
+      workspaceFile: args.workspaceFile,
+    },
+    deps,
+  );
+  const scopeLabel = global ? 'user-profile (--global)' : 'project';
+  log('StarGate-SDD setup');
+  log(`  target: ${args.target}`);
+  log(`  scope: ${scopeLabel}`);
+  log(`  clients: ${selected.join(', ')}`);
+  log(`  entry: ${mode}`);
+  if (companions.length > 0) {
+    log(`  STARGATE_EXTRA_ROOTS: ${formatExtraRootsCsv(companions)}`);
+  }
+  log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
+  log('  planned writes:');
+  for (const client of selected) {
+    log(`    - ${client}: ${describeWriteTarget(client, args.target, global, deps)}`);
+  }
+
+  if (!args.yes) {
+    const confirm = deps.confirm ?? defaultConfirm;
+    const ok = await confirm('Apply this setup?');
+    if (!ok) {
+      throw new SetupError('Aborted; MCP config was not modified.', 0);
+    }
+  }
+
+  const runInitFn = deps.runInitFn ?? runInit;
+  const written: string[] = [];
+
+  for (const client of selected) {
+    if (isInitMcpClient(client)) {
+      const initArgv = buildInitArgv(client, args, global);
+      const filePath = await runInitFn(initArgv, deps);
+      written.push(filePath);
+      continue;
+    }
+
+    if (global) {
+      validateGlobalClient(client);
+    }
+
+    const filePath = writeProjectMcpConfig(
+      {
+        client,
+        target: args.target,
+        source: args.source,
+        local: args.local,
+        npx: args.npx,
+        force: args.force,
+        extraRoots: args.extraRoots,
+        workspaceFile: args.workspaceFile,
+      },
+      deps,
+    );
+    log(`Wrote ${filePath}`);
+    written.push(filePath);
+  }
+
+  const policyPath = (deps.persistAutoIndex ?? defaultPersistAutoIndex)(
+    args.autoIndex,
+    global ? 'user' : 'workspace',
+    args.target,
+  );
+  log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);
+  written.push(policyPath);
+
+  return written;
+}

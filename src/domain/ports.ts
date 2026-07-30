@@ -274,7 +274,21 @@ export interface RetrievalEngine {
 
   grep(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
 
-  neighbors(repoPath: string, artifactId: string, options?: { limit?: number; relation?: string }): Promise<NeighborHit[]>;
+  neighbors(
+    repoPath: string,
+    artifactId: string,
+    options?: {
+      limit?: number;
+      relation?: string;
+      /** Default `out` (callees). `in` = callers; `both` = out then in. */
+      direction?: 'out' | 'in' | 'both';
+      /**
+       * Max graph distance from the seed (ADR-0028). Default 1; hard-capped at 3.
+       * Multi-hop only follows edges with a resolved neighbor id.
+       */
+      hops?: number;
+    },
+  ): Promise<NeighborHit[]>;
 
   lexicalSearch(repo: string, query: string, limit: number, specialist?: SpecialistId): SearchHit[];
 

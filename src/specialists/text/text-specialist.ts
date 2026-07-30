@@ -9,6 +9,7 @@ import type {
   Specialist,
   SpecialistDetectContext,
 } from '../../domain/ports.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { scoreTextSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
 import { isIgnoredDir, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
 
@@ -67,6 +68,7 @@ export class TextSpecialist implements Specialist {
 
   async collect(repoPath: string, options: CollectOptions = {}): Promise<CollectResult> {
     const root = resolveRepoPath(repoPath);
+    const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
     const textSnippets: TextSnippetRecord[] = [];
     const files = this.listFiles(root, options.changedPaths);
 
@@ -86,6 +88,7 @@ export class TextSpecialist implements Specialist {
       }
       if (!isProbablyText(buf)) continue;
       const rel = toPosix(path.relative(root, abs));
+      if (isTextExcludedPath(rel, textExcludePrefixes)) continue;
       textSnippets.push({
         path: rel,
         content: buf.toString('utf8'),

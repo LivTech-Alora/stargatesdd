@@ -3,21 +3,51 @@
   "version": "1.0.0",
   "description": "StarGate-SDD v1 — per-repo MCP indexing and token-first hybrid retrieval",
   "type": "module",
+  "license": "UNLICENSED",
+  "private": false,
   "engines": {
     "node": ">=20"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LivTech-Alora/stargatesdd.git"
+  },
+  "homepage": "https://github.com/LivTech-Alora/stargatesdd#readme",
+  "bugs": {
+    "url": "https://github.com/LivTech-Alora/stargatesdd/issues"
+  },
+  "keywords": [
+    "mcp",
+    "stargate",
+    "retrieval",
+    "indexing",
+    "sqlite",
+    "cursor"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "bin": {
-    "stargate-sdd": "dist/adapters/cli/main.js"
+    "stargate-sdd": "dist/adapters/cli/main.js",
+    "stargate-sdd-mcp": "dist/adapters/mcp/server.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "tools/uninstall.ps1"
+  ],
   "scripts": {
     "build": "tsc && node ./scripts/copy-queries.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node dist/adapters/mcp/server.js",
     "dev": "tsx src/adapters/mcp/server.ts",
-    "cli": "node dist/adapters/cli/main.js"
+    "cli": "node dist/adapters/cli/main.js",
+    "pack:smoke": "node ./scripts/pack-smoke.mjs",
+    "prepublishOnly": "npm run build && npm test && npm run pack:smoke"
   },
+
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
     "better-sqlite3": "^11.9.1",

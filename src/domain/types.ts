@@ -40,9 +40,11 @@ export interface NormalizedQuery {
   translatedText?: string;
 }
 
+/** Structured repo resolution failure for vertical search (and answer when re-enabled). */
 export interface RepoRequiredError {
   ok: false;
-  error: 'repo_required';
+  /** `repo_required` = omit/ambiguous; `repo_unknown` = explicit path not in discovered units. */
+  error: 'repo_required' | 'repo_unknown';
   message: string;
   repos: Array<{ path: string; name: string; hasIndex: boolean }>;
 }
@@ -71,12 +73,24 @@ export interface TextSnippetRecord {
 /** @deprecated Prefer RankedHit; kept as alias for grep/answer paths. */
 export type SearchHit = RankedHit;
 
+export type NeighborDirection = 'out' | 'in';
+
 export interface NeighborHit {
+  /** Queried artifact id (graph anchor). */
   sourceId: string;
+  /** Neighbor artifact id (callee for out, caller for in). */
   targetId?: string;
+  /** Neighbor symbol name. */
   targetName: string;
   relation: string;
   path?: string;
+  /** Edge traversal direction relative to the queried artifact. Default out when omitted (legacy). */
+  direction?: NeighborDirection;
+  /**
+   * Distance from the seed artifact (ADR-0028).
+   * Omitted when `hops` is 1 (default) so single-hop payloads stay bit-compatible.
+   */
+  hop?: number;
 }
 
 export interface RepoDescriptor {
@@ -144,7 +158,11 @@ export interface GrepHit {
 export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];
-  providers: ProviderHealth[];
+  /**
+   * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
+   * Type retained for a future DEFER re-enable.
+   */
+  providers?: ProviderHealth[];
   telemetry?: TelemetryStatus;
 }
 
@@ -155,9 +173,24 @@ export interface RepoStatus {
   specialists: SpecialistId[];
   fileCount: number;
   artifactCount: number;
-  embeddingQueue: { pending: number; done: number; failed: number };
+  /** DEFER — omitted from product-cut status. */
+  embeddingQueue?: { pending: number; done: number; failed: number };
   lexicalReady: boolean;
-  semanticReady: boolean;
+  /** DEFER — omitted from product-cut status. */
+  semanticReady?: boolean;
+  /** Durable index job (ADR-0020). */
+  indexJob?: {
+    jobId: string;
+    state: 'running' | 'interrupted' | 'completed' | 'failed';
+    startedAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+    filesTotal?: number;
+    filesParsed?: number;
+    error?: string;
+    /** Present for known recoverable failures (e.g. SQLite lock / multi-MCP). */
+    hint?: string;
+  };
 }
 
 export interface ProviderHealth {

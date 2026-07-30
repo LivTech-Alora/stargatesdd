@@ -1,11 +1,25 @@
-import type { SearchHit } from '../../domain/types.js';
+import { applyCodeLexicalRanking } from '../../domain/code-lexical-ranking.js';
+import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
+import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import type { NeighborHit, SearchHit } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
+import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { blobToVector, cosineSimilarity, resolveRepoPath } from '../utils.js';
 import { fuseRankings } from './fusion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
+
+/** @deprecated Prefer `applyTextLexicalRanking` from `text-lexical-ranking.ts`. */
+export function adjustTextLexicalScore(
+  path: string,
+  query: string,
+  score: number,
+  textExcludePrefixes: readonly string[] = [],
+): number {
+  return applyTextLexicalRanking(path, query, score, textExcludePrefixes);
+}
 
 export class SqliteRetrievalEngine {
   private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
@@ -76,13 +90,103 @@ export class SqliteRetrievalEngine {
   async neighbors(
     repoPath: string,
     artifactId: string,
-    options: { limit?: number; relation?: string } = {},
+    options: {
+      limit?: number;
+      relation?: string;
+      direction?: 'out' | 'in' | 'both';
+      hops?: number;
+    } = {},
   ) {
     const root = resolveRepoPath(repoPath);
     this.store.open(root);
     const db = new Database(indexDbPath(root), { readonly: true });
     const id = parseInt(artifactId, 10);
     const limit = options.limit ?? 20;
+    const direction = options.direction ?? 'out';
+    const hops = clampNeighborsHops(options.hops);
+
+    try {
+      if (hops === 1) {
+        if (direction === 'out') {
+          return this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation);
+        }
+        if (direction === 'in') {
+          return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+        }
+        const outLimit = Math.ceil(limit / 2);
+        const inLimit = Math.max(limit - outLimit, 0);
+        const out = this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation);
+        const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+        return [...out, ...inbound].slice(0, limit);
+      }
+
+      // Multi-hop (ADR-0028): BFS over resolved neighbor ids only.
+      if (direction === 'out') {
+        return this.bfsNeighbors(db, artifactId, id, limit, hops, 'out', options.relation);
+      }
+      if (direction === 'in') {
+        return this.bfsNeighbors(db, artifactId, id, limit, hops, 'in', options.relation);
+      }
+      const outLimit = Math.ceil(limit / 2);
+      const inLimit = Math.max(limit - outLimit, 0);
+      const out = this.bfsNeighbors(db, artifactId, id, outLimit, hops, 'out', options.relation);
+      const inbound = this.bfsNeighbors(db, artifactId, id, inLimit, hops, 'in', options.relation);
+      return [...out, ...inbound].slice(0, limit);
+    } finally {
+      db.close();
+    }
+  }
+
+  /**
+   * Multi-hop BFS. Only expands nodes with a resolved neighbor id.
+   * Hop-1 inbound dangling-name matches are not used as expansion seeds.
+   */
+  private bfsNeighbors(
+    db: Database.Database,
+    seedArtifactId: string,
+    seedId: number,
+    limit: number,
+    hops: number,
+    dir: 'out' | 'in',
+    relation?: string,
+  ): NeighborHit[] {
+    const results: NeighborHit[] = [];
+    const visited = new Set<number>([seedId]);
+    let frontier: number[] = [seedId];
+
+    for (let hop = 1; hop <= hops && results.length < limit && frontier.length > 0; hop++) {
+      const nextFrontier: number[] = [];
+      for (const nodeId of frontier) {
+        if (results.length >= limit) break;
+        const remaining = limit - results.length;
+        const edges =
+          dir === 'out'
+            ? this.queryOutboundNeighbors(db, seedArtifactId, nodeId, remaining, relation)
+            : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
+
+        for (const edge of edges) {
+          if (results.length >= limit) break;
+          results.push({ ...edge, hop });
+          const nextId = edge.targetId ? parseInt(edge.targetId, 10) : NaN;
+          if (!Number.isFinite(nextId) || visited.has(nextId)) continue;
+          visited.add(nextId);
+          nextFrontier.push(nextId);
+        }
+      }
+      frontier = nextFrontier;
+    }
+
+    return results;
+  }
+
+  /** Callees / outbound: edges where the queried artifact is the source. */
+  private queryOutboundNeighbors(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
     let sql = `
       SELECT e.relation, e.target_name as targetName, t.id as targetId, t.path
       FROM edges e
@@ -90,9 +194,9 @@ export class SqliteRetrievalEngine {
       WHERE e.source_id = ?
     `;
     const params: unknown[] = [id];
-    if (options.relation) {
+    if (relation) {
       sql += ' AND e.relation = ?';
-      params.push(options.relation);
+      params.push(relation);
     }
     sql += ' LIMIT ?';
     params.push(limit);
@@ -102,13 +206,63 @@ export class SqliteRetrievalEngine {
       targetId: number | null;
       path: string | null;
     }>;
-    db.close();
     return rows.map((r) => ({
       sourceId: artifactId,
       targetId: r.targetId?.toString(),
       targetName: r.targetName,
       relation: r.relation,
       path: r.path ?? undefined,
+      direction: 'out' as const,
+    }));
+  }
+
+  /**
+   * Callers / inbound: edges pointing at the queried artifact.
+   * Prefer target_id; also match dangling edges by target_name (pre-resolution indexes).
+   * Neighbor fields describe the *caller* (edge source).
+   */
+  private queryInboundNeighbors(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
+    let sql = `
+      SELECT e.relation,
+             s.id as neighborId,
+             s.name as neighborName,
+             s.path as neighborPath
+      FROM edges e
+      JOIN artifacts s ON s.id = e.source_id
+      WHERE (
+        e.target_id = ?
+        OR (
+          e.target_id IS NULL
+          AND e.target_name = (SELECT name FROM artifacts WHERE id = ?)
+        )
+      )
+    `;
+    const params: unknown[] = [id, id];
+    if (relation) {
+      sql += ' AND e.relation = ?';
+      params.push(relation);
+    }
+    sql += ' LIMIT ?';
+    params.push(limit);
+    const rows = db.prepare(sql).all(...params) as Array<{
+      relation: string;
+      neighborId: number;
+      neighborName: string;
+      neighborPath: string | null;
+    }>;
+    return rows.map((r) => ({
+      sourceId: artifactId,
+      targetId: r.neighborId.toString(),
+      targetName: r.neighborName,
+      relation: r.relation,
+      path: r.neighborPath ?? undefined,
+      direction: 'in' as const,
     }));
   }
 
@@ -121,6 +275,11 @@ export class SqliteRetrievalEngine {
   lexicalSearch(repo: string, query: string, limit: number, specialist?: string): SearchHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
+    const isCode = specialist === 'code';
+    const fetchLimit = isCode
+      ? Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit)
+      : limit;
+    const textExcludePrefixes = isCode ? loadTextExcludePrefixes(repo) : [];
     try {
       const ftsQuery = this.ftsQuery(query);
       let sql = `
@@ -135,7 +294,7 @@ export class SqliteRetrievalEngine {
         params.push(specialist);
       }
       sql += ' ORDER BY rank LIMIT ?';
-      params.push(limit);
+      params.push(fetchLimit);
 
       const rows = db.prepare(sql).all(...params) as Array<{
         id: number;
@@ -153,14 +312,27 @@ export class SqliteRetrievalEngine {
 
       const byId = new Map<number, SearchHit>();
       for (const r of rows) {
-        byId.set(r.id, this.toHit(root, r, Math.abs(r.rank), 'lexical'));
+        let score = Math.abs(r.rank);
+        if (isCode) {
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+        }
+        byId.set(r.id, this.toHit(root, r, score, 'lexical'));
       }
       for (const r of exact) {
+        let score = 10;
+        if (isCode) {
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+        }
         const existing = byId.get(r.id);
-        if (existing) existing.score = Math.max(existing.score, 10);
-        else byId.set(r.id, this.toHit(root, r, 10, 'exact-name'));
+        if (existing) existing.score = Math.max(existing.score, score);
+        else byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
       }
-      return [...byId.values()];
+      const hits = [...byId.values()];
+      if (isCode) {
+        hits.sort((a, b) => b.score - a.score);
+        return hits.slice(0, limit);
+      }
+      return hits;
     } catch {
       return [];
     } finally {
@@ -179,20 +351,27 @@ export class SqliteRetrievalEngine {
     const root = resolveRepoPath(repo);
     try {
       const ftsQ = this.ftsQuery(query);
+      const fetchLimit = Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit);
       const rows = db
         .prepare(`
           SELECT path, snippet(text_fts, 1, '<b>', '</b>', '…', 32) as snippet, bm25(text_fts) as rank
           FROM text_fts WHERE text_fts MATCH ? ORDER BY rank LIMIT ?
         `)
-        .all(ftsQ, limit) as Array<{ path: string; snippet: string; rank: number }>;
-      return rows.map((r, i) => ({
+        .all(ftsQ, fetchLimit) as Array<{ path: string; snippet: string; rank: number }>;
+      const textExcludePrefixes = loadTextExcludePrefixes(repo);
+      const scored = rows.map((r) => ({
+        ...r,
+        score: adjustTextLexicalScore(r.path, query, Math.abs(r.rank), textExcludePrefixes),
+      }));
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, limit).map((r, i) => ({
         id: `text:${r.path}:${i}`,
         repoPath: root,
         specialist: 'text' as const,
         name: r.path.split('/').pop() ?? r.path,
         type: 'file',
         path: r.path,
-        score: Math.abs(r.rank),
+        score: r.score,
         snippet: r.snippet,
         matchedBy: 'text-fts',
       }));

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS edges (
 
 CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source_id);
 CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(target_id);
+CREATE INDEX IF NOT EXISTS idx_edges_target_name ON edges(target_name);
 
 CREATE TABLE IF NOT EXISTS embeddings (
   artifact_id INTEGER PRIMARY KEY,

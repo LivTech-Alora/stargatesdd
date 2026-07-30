@@ -1,32 +1,208 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { startMcpServer } from '../mcp/server.js';
+import { runDoctor } from './doctor.js';
+import { InitError, runInit } from './init.js';
+import { runReportCompare } from './report-compare.js';
+import { runReportSearch } from './report-search.js';
+import { runSetup, SetupError } from './setup.js';
 
 const [, , cmd, ...rest] = process.argv;
 
 async function main(): Promise<void> {
+  // Default / explicit: stdio MCP server (npx stargate-sdd → MCP for client mcp.json).
+  if (!cmd || cmd === 'mcp') {
+    await startMcpServer();
+    return;
+  }
+
+  if (cmd === 'init') {
+    try {
+      await runInit(rest);
+    } catch (e) {
+      if (e instanceof InitError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'setup') {
+    try {
+      await runSetup(rest);
+    } catch (e) {
+      if (e instanceof SetupError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'doctor') {
+    const report = runDoctor();
+    process.exit(report.ok ? 0 : 1);
+    return;
+  }
+
   const config = loadConfig();
   const ctx = createStarGateContext(config);
   const ws = config.workspaceRoot ?? process.cwd();
 
   switch (cmd) {
     case 'discover': {
-      console.log(JSON.stringify(ctx.discover.execute(ws), null, 2));
+      console.log(JSON.stringify(ctx.discover.execute(ws, config.extraRoots), null, 2));
       break;
     }
     case 'index': {
-      const repo = rest[0];
-      const results = await ctx.index.execute(ws, repo ? { repos: [repo] } : {});
+      const resume = rest.includes('--resume');
+      const full = rest.includes('--full');
+      const repo = rest.find((a) => a !== '--resume' && a !== '--full' && !a.startsWith('-'));
+      const results = resume
+        ? await ctx.index.resumeInterrupted(ws, {
+            ...(repo ? { repos: [repo] } : {}),
+            extraRoots: config.extraRoots,
+          })
+        : await ctx.index.execute(ws, {
+            ...(repo ? { repos: [repo] } : {}),
+            ...(full ? { full: true } : {}),
+            extraRoots: config.extraRoots,
+          });
       console.log(JSON.stringify(results, null, 2));
       break;
     }
     case 'status': {
-      console.log(JSON.stringify(await ctx.status.execute(ws), null, 2));
+      console.log(JSON.stringify(await ctx.status.execute(ws, config.extraRoots), null, 2));
+      break;
+    }
+    case 'workspace': {
+      const sub = rest[0];
+      if (sub === 'plan') {
+        const target = rest[1] ?? ws;
+        try {
+          const plan = ctx.workspacePlan.execute(target);
+          console.log(JSON.stringify(plan, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
+      if (sub === 'sync') {
+        const yes = rest.includes('--yes') || rest.includes('-y');
+        const target =
+          rest.find((a) => a !== 'sync' && a !== '--yes' && a !== '-y' && !a.startsWith('-')) ?? ws;
+        try {
+          const result = await ctx.workspaceSync.execute(target, { yes });
+          console.log(JSON.stringify(result, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
+      if (sub === 'enable') {
+        const user = rest.includes('--user');
+        const positional = rest.filter(
+          (a) => a !== 'enable' && a !== '--user' && !a.startsWith('-'),
+        );
+        const policyArg = positional[0];
+        const target = positional[1] ?? ws;
+        if (!policyArg || !['off', 'ask', 'missing-text'].includes(policyArg)) {
+          console.error(
+            'Usage: stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]',
+          );
+          process.exit(1);
+        }
+        try {
+          const result = ctx.workspaceEnable.execute(
+            policyArg as 'off' | 'ask' | 'missing-text',
+            target,
+            { user },
+          );
+          console.log(JSON.stringify(result, null, 2));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
+      console.error(
+        'Usage: stargate-sdd workspace plan|sync|enable …\n' +
+          '  plan  <path-to.code-workspace|dir>\n' +
+          '  sync  [--yes] <path-to.code-workspace|dir>\n' +
+          '  enable <off|ask|missing-text> [--user] [path]',
+      );
+      process.exit(1);
+      break;
+    }
+    case 'report': {
+      const sub = rest[0];
+      if (sub === 'search') {
+        try {
+          await runReportSearch(rest.slice(1), ctx, ws);
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
+      if (sub === 'compare') {
+        try {
+          runReportCompare(rest.slice(1));
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
+      console.error(
+        'Usage: stargate-sdd report search|compare …\n' +
+          '  search   [--format json|md] [--workspace <path>] …\n' +
+          '  compare  --before <json> --after <json> [--format json|md]',
+      );
+      process.exit(1);
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd <discover|index|status> [repoPath]`);
-      process.exit(cmd ? 1 : 0);
+      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|discover|index|status|workspace|report] …
+  mcp (default)  Start the stdio MCP server
+  init           Write MCP config (Cursor project .cursor/mcp.json by default)
+                   --yes  --force  --global  --client cursor|vscode
+                   --source <toolRoot>  --local  --npx
+                   --cwd|--target <dir>
+                   --extra-roots <csv>  --workspace <file.code-workspace>
+  setup          Interactive MCP onboarding (VS Code-first; delegates to init)
+                   --yes  --force  --quick  --global
+                   --clients detected|all|cursor,vscode,claude-code
+                   --auto-index off|ask|missing-text
+                   --source <toolRoot>  --local  --npx
+                   --cwd|--target <dir>
+                   --extra-roots <csv>  --workspace <file.code-workspace>
+  doctor         Check Node version, dist layout, better-sqlite3 load
+  discover       List repository candidates
+  index [path]   Index workspace or one repo (--full = all files; --resume = interrupted jobs only)
+  status         Index / provider status
+  workspace plan List .code-workspace units + effective auto-index policy (no writes)
+  workspace sync Apply policy: index missing lexical text (--yes confirms ask)
+                   --yes|-y  <path-to.code-workspace|dir>
+  workspace enable Persist auto-index policy (workspace .stargate-sdd.json or --user)
+                   <off|ask|missing-text>  [--user]  [path]
+  report search  Export retrieval telemetry (json|md)
+                   --format json|md  --workspace <path>  --since <iso>
+                   --mode <mode>  --specialist code|text  --run-label <label>
+                   --limit <n>
+  report compare Structured before/after dump from two report JSON files
+                   --before <path>  --after <path>  --format json|md`);
+      process.exit(1);
   }
 }
 

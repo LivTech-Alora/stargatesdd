@@ -3,6 +3,10 @@
     {
       "name": "StarGate-SDD",
       "path": "."
+    },
+    {
+      "name": "alora-plus",
+      "path": "C:/Repo/alora-plus"
     }
   ],
   "settings": {

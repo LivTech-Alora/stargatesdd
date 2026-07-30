@@ -1,6 +1,9 @@
-import type { IndexProgress } from '../domain/types.js';
+import type { IndexProgress, SpecialistId } from '../domain/types.js';
 import type { RepoDiscovery } from '../domain/ports.js';
+import { needsIndexResume, readIndexJob } from '../domain/index-job.js';
+import { defaultIndexSpecialistIds } from '../infrastructure/discovery/repo-discovery.js';
 import { IndexOrchestrator } from '../infrastructure/indexing/index-orchestrator.js';
+import { resolveRepoPath } from '../infrastructure/utils.js';
 
 export class IndexUseCase {
   constructor(
@@ -12,22 +15,70 @@ export class IndexUseCase {
     workspaceRoot: string,
     options: {
       repos?: string[];
+      /** Sibling roots when MCP/tool resolution yields multiple units (ADR-0016). */
+      extraRoots?: string[];
       full?: boolean;
       resumeEmbeddings?: boolean;
       specialistIds?: string[];
     } = {},
   ): Promise<IndexProgress[]> {
+    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
     const repos = options.repos?.length
       ? options.repos
-      : this.discovery.discover(workspaceRoot).map((r) => r.path);
+      : discovered.map((r) => r.path);
+
+    const byPath = new Map(
+      discovered.map((r) => [resolveRepoPath(r.path).toLowerCase(), r] as const),
+    );
 
     const results: IndexProgress[] = [];
     for (const repo of repos) {
+      let specialistIds = options.specialistIds as SpecialistId[] | undefined;
+      if (!specialistIds?.length) {
+        const key = resolveRepoPath(repo).toLowerCase();
+        const desc = byPath.get(key) ?? this.discovery.discover(repo)[0];
+        specialistIds = desc ? defaultIndexSpecialistIds(desc) : ['text'];
+      }
       results.push(
         await this.orchestrator.indexRepo(repo, {
           full: options.full,
           resumeEmbeddings: options.resumeEmbeddings,
-          specialistIds: options.specialistIds,
+          specialistIds,
+        }),
+      );
+    }
+    return results;
+  }
+
+  /**
+   * Resume interrupted lexical index jobs (ADR-0020 Phase 2).
+   * Embedding drain is intentionally off (`resumeEmbeddings: false`).
+   */
+  async resumeInterrupted(
+    workspaceRoot: string,
+    options: { repos?: string[]; extraRoots?: string[] } = {},
+  ): Promise<IndexProgress[]> {
+    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
+    const filter = options.repos?.length
+      ? new Set(options.repos.map((r) => resolveRepoPath(r).toLowerCase()))
+      : null;
+
+    const results: IndexProgress[] = [];
+    for (const desc of discovered) {
+      const key = resolveRepoPath(desc.path).toLowerCase();
+      if (filter && !filter.has(key)) continue;
+      if (!needsIndexResume(desc.path)) continue;
+
+      const job = readIndexJob(desc.path);
+      const fromJob = job?.specialistIds?.filter(Boolean) as SpecialistId[] | undefined;
+      const specialistIds =
+        fromJob && fromJob.length > 0 ? fromJob : defaultIndexSpecialistIds(desc);
+
+      results.push(
+        await this.orchestrator.indexRepo(desc.path, {
+          full: job?.full,
+          specialistIds,
+          resumeEmbeddings: false,
         }),
       );
     }

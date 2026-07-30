@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 
 describe('MCP tool surface', () => {
-  it('defines seven stargate tools with expected names', () => {
+  it('defines six listed stargate tools (answer unlisted after ADR-0025)', () => {
     const expected = [
       'stargate_discover',
       'stargate_index',
@@ -10,25 +10,85 @@ describe('MCP tool surface', () => {
       'stargate_grep',
       'stargate_neighbors',
       'stargate_status',
-      'stargate_answer',
     ];
-    expect(expected).toHaveLength(7);
-    expect(new Set(expected).size).toBe(7);
+    expect(expected).toHaveLength(6);
+    expect(new Set(expected).size).toBe(6);
+    expect(expected).not.toContain('stargate_answer');
   });
 
-  it('stargate_search requires query and specialist', () => {
+  it('stargate_search requires query and specialist; mode schema is lexical-only', () => {
     const SearchArgs = z.object({
       query: z.string().min(1),
       specialist: z.enum(['code', 'text']),
       repo: z.string().optional(),
-      mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
+      mode: z.enum(['lexical']).optional(),
       limit: z.number().int().min(1).max(100).optional(),
+      runLabel: z.string().max(200).optional(),
+      goldenId: z.string().max(200).optional(),
+      expectedPath: z.string().max(500).optional(),
+      operatorNote: z.string().max(200).optional(),
     });
     expect(() => SearchArgs.parse({ query: 'x' })).toThrow();
     expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code', mode: 'lexical' }).mode).toBe(
+      'lexical',
+    );
+    expect(() =>
+      SearchArgs.parse({ query: 'x', specialist: 'code', mode: 'hybrid' }),
+    ).toThrow();
+    expect(() =>
+      SearchArgs.parse({ query: 'x', specialist: 'code', mode: 'semantic' }),
+    ).toThrow();
+    expect(
+      SearchArgs.parse({
+        query: 'x',
+        specialist: 'code',
+        runLabel: 'before',
+        goldenId: 'C1',
+      }).runLabel,
+    ).toBe('before');
   });
 
-  it('stargate_answer requires query and specialist (vertical contract)', () => {
+  it('stargate_search accepts detail lean|full and defaults to undefined (lean at handler)', () => {
+    const DetailArg = z.enum(['lean', 'full']).optional();
+    const SearchArgs = z.object({
+      query: z.string().min(1),
+      specialist: z.enum(['code', 'text']),
+      detail: DetailArg,
+    });
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).detail).toBeUndefined();
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'lean' }).detail).toBe('lean');
+    expect(SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'full' }).detail).toBe('full');
+    expect(() => SearchArgs.parse({ query: 'x', specialist: 'code', detail: 'other' })).toThrow();
+  });
+
+  it('stargate_grep and stargate_neighbors also accept detail', () => {
+    const DetailArg = z.enum(['lean', 'full']).optional();
+    const GrepArgs = z.object({ query: z.string(), detail: DetailArg });
+    const NeighborsArgs = z.object({
+      repoPath: z.string(),
+      artifactId: z.string(),
+      detail: DetailArg,
+      direction: z.enum(['out', 'in', 'both']).optional(),
+      hops: z.number().int().min(1).max(3).optional(),
+    });
+    expect(GrepArgs.parse({ query: 'q', detail: 'full' }).detail).toBe('full');
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', detail: 'lean' }).detail).toBe(
+      'lean',
+    );
+    expect(
+      NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'in' }).direction,
+    ).toBe('in');
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 2 }).hops).toBe(2);
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1' }).hops).toBeUndefined();
+    expect(() =>
+      NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'sideways' }),
+    ).toThrow();
+    expect(() => NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 4 })).toThrow();
+    expect(() => NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 0 })).toThrow();
+  });
+
+  it('stargate_answer args schema remains for future re-enable but tool is unlisted', () => {
     const AnswerArgs = z.object({
       query: z.string().min(1),
       specialist: z.enum(['code', 'text']),
@@ -41,4 +101,3 @@ describe('MCP tool surface', () => {
     expect(AnswerArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
   });
 });
-

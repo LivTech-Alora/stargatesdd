@@ -28,6 +28,9 @@ import { GrepUseCase } from '../application/grep.js';
 import { NeighborsUseCase } from '../application/neighbors.js';
 import { StatusUseCase } from '../application/status.js';
 import { AnswerUseCase } from '../application/answer.js';
+import { WorkspacePlanUseCase } from '../application/workspace-plan.js';
+import { WorkspaceSyncUseCase } from '../application/workspace-sync.js';
+import { WorkspaceEnableUseCase } from '../application/workspace-enable.js';
 
 export interface StarGateContext {
   config: StarGateConfig;
@@ -50,6 +53,9 @@ export interface StarGateContext {
   neighbors: NeighborsUseCase;
   status: StatusUseCase;
   answer: AnswerUseCase;
+  workspacePlan: WorkspacePlanUseCase;
+  workspaceSync: WorkspaceSyncUseCase;
+  workspaceEnable: WorkspaceEnableUseCase;
 }
 
 export function createStarGateContext(
@@ -105,6 +111,9 @@ export function createStarGateContext(
     telemetry,
   );
 
+  const index = new IndexUseCase(indexOrchestrator, discovery);
+  const workspacePlan = new WorkspacePlanUseCase(discovery);
+
   return {
     config,
     store,
@@ -120,7 +129,7 @@ export function createStarGateContext(
     embeddingQueue,
     indexOrchestrator,
     discover: new DiscoverUseCase(discovery),
-    index: new IndexUseCase(indexOrchestrator, discovery),
+    index,
     search: new SearchUseCase(
       specialists,
       discovery,
@@ -131,7 +140,7 @@ export function createStarGateContext(
     ),
     grep: new GrepUseCase(retrieval, telemetry),
     neighbors: new NeighborsUseCase(retrieval, store, telemetry),
-    status: new StatusUseCase(discovery, store, embedder, generator, telemetry, config),
+    status: new StatusUseCase(discovery, store, telemetry),
     answer: new AnswerUseCase(
       specialists,
       discovery,
@@ -142,5 +151,8 @@ export function createStarGateContext(
       config.retrieval.defaultSearchMode,
       Math.min(config.retrieval.defaultLimit, 10),
     ),
+    workspacePlan,
+    workspaceSync: new WorkspaceSyncUseCase(workspacePlan, index),
+    workspaceEnable: new WorkspaceEnableUseCase(),
   };
 }

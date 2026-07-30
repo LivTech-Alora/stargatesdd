@@ -22,6 +22,30 @@ interface Manifest {
 
 const INDEX_VERSION = '1.0.0';
 
+/** Prefer unique structural types when resolving edge targets by name (ADR-0026). */
+const PREFERRED_TARGET_TYPES = new Set([
+  'class',
+  'interface',
+  'struct',
+  'enum',
+  'record',
+  'binding',
+]);
+
+/**
+ * Resolve an artifact id by name when unambiguous.
+ * Exactly one code artifact → use it; else exactly one preferred-type hit → use that; else null.
+ */
+export function resolveUnambiguousArtifactId(
+  candidates: Array<{ id: number; type: string }>,
+): number | null {
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0]!.id;
+  const preferred = candidates.filter((c) => PREFERRED_TARGET_TYPES.has(c.type));
+  if (preferred.length === 1) return preferred[0]!.id;
+  return null;
+}
+
 export class SqliteArtifactStore implements ArtifactStore {
   private dbs = new Map<string, Database.Database>();
 
@@ -69,6 +93,66 @@ export class SqliteArtifactStore implements ArtifactStore {
 
   getIndexVersion(repoPath: string): string {
     return this.getMeta(repoPath, 'index_version') ?? INDEX_VERSION;
+  }
+
+  /**
+   * Resolve dangling edges whose target_name maps to an unambiguous code artifact.
+   * Same rules as resolve-at-write / ADR-0026 offline backfill (unique name, then unique preferred type).
+   * Safe to run on every index to repair stale DBs that skipped writeBatch.
+   */
+  backfillUnambiguousTargets(repoPath: string): { resolved: number } {
+    const db = this.db(repoPath);
+    db.pragma('busy_timeout = 10000');
+    const preferredList = [...PREFERRED_TARGET_TYPES].map((t) => `'${t}'`).join(',');
+    const tx = db.transaction(() => {
+      db.exec(`DROP TABLE IF EXISTS uniq_name`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_name AS
+        SELECT name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'code'
+        GROUP BY name
+        HAVING COUNT(*) = 1
+      `);
+
+      const r1 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (SELECT id FROM uniq_name u WHERE u.name = edges.target_name)
+        WHERE target_id IS NULL
+          AND EXISTS (SELECT 1 FROM uniq_name u WHERE u.name = edges.target_name)
+      `,
+        )
+        .run();
+
+      db.exec(`DROP TABLE IF EXISTS uniq_preferred`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_preferred AS
+        SELECT name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'code'
+          AND type IN (${preferredList})
+        GROUP BY name
+        HAVING COUNT(*) = 1
+      `);
+
+      const r2 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (SELECT id FROM uniq_preferred u WHERE u.name = edges.target_name)
+        WHERE target_id IS NULL
+          AND EXISTS (SELECT 1 FROM uniq_preferred u WHERE u.name = edges.target_name)
+      `,
+        )
+        .run();
+
+      db.exec(`DROP TABLE IF EXISTS uniq_name`);
+      db.exec(`DROP TABLE IF EXISTS uniq_preferred`);
+      return { resolved: Number(r1.changes) + Number(r2.changes) };
+    });
+    return tx();
   }
 
   writeBatch(
@@ -151,6 +235,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         if (existing && existing.content_hash === a.contentHash) {
           artifactIds.push(existing.id);
           pathToId.set(`${a.path}::${a.name}`, existing.id);
+          pathToId.set(`${relPath}::${a.name}`, existing.id);
           continue;
         }
 
@@ -169,6 +254,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         artifactIds.push(row.id);
         dirtyIds.push(row.id);
         pathToId.set(`${a.path}::${a.name}`, row.id);
+        pathToId.set(`${relPath}::${a.name}`, row.id);
         enqueueEmb.run(row.id);
       }
 
@@ -191,15 +277,47 @@ export class SqliteArtifactStore implements ArtifactStore {
         VALUES (?, ?, ?, ?, 'explicit')
       `);
 
+      const selectByPathName = db.prepare(
+        `SELECT id FROM artifacts WHERE path = ? AND name = ? AND source = 'code'`,
+      );
+      const selectByName = db.prepare(
+        `SELECT id, type FROM artifacts WHERE name = ? AND source = 'code'`,
+      );
+      const backfillDangling = db.prepare(`
+        UPDATE edges SET target_id = ?
+        WHERE target_id IS NULL AND target_name = ?
+      `);
+
+      const resolveTargetId = (e: EdgeRecord): number | null => {
+        if (e.targetPath) {
+          const rawKey = `${e.targetPath}::${e.targetName}`;
+          const posixKey = `${toPosix(e.targetPath)}::${e.targetName}`;
+          const fromBatch = pathToId.get(rawKey) ?? pathToId.get(posixKey);
+          if (fromBatch != null) return fromBatch;
+          const row = selectByPathName.get(toPosix(e.targetPath), e.targetName) as
+            | { id: number }
+            | undefined;
+          if (row) return row.id;
+        }
+        const candidates = selectByName.all(e.targetName) as Array<{ id: number; type: string }>;
+        return resolveUnambiguousArtifactId(candidates);
+      };
+
       for (const e of batch.edges) {
         const sourceKey = `${e.sourcePath}::${e.sourceName}`;
-        const sourceId = pathToId.get(sourceKey);
+        const sourceId =
+          pathToId.get(sourceKey) ?? pathToId.get(`${toPosix(e.sourcePath)}::${e.sourceName}`);
         if (!sourceId) continue;
-        let targetId: number | null = null;
-        if (e.targetPath) {
-          targetId = pathToId.get(`${e.targetPath}::${e.targetName}`) ?? null;
-        }
+        const targetId = resolveTargetId(e);
         insertEdge.run(sourceId, targetId, e.targetName, e.relation);
+      }
+
+      // Backfill previously dangling edges when this batch made a target name unambiguous.
+      const namesToBackfill = new Set(batch.artifacts.map((a) => a.name));
+      for (const name of namesToBackfill) {
+        const candidates = selectByName.all(name) as Array<{ id: number; type: string }>;
+        const id = resolveUnambiguousArtifactId(candidates);
+        if (id != null) backfillDangling.run(id, name);
       }
 
       if (batch.textSnippets?.length) {
@@ -404,11 +522,19 @@ export class SqliteArtifactStore implements ArtifactStore {
     const db = this.db(repoPath);
     const fileCount = (db.prepare('SELECT COUNT(*) as n FROM file_state').get() as { n: number }).n;
     const artifactCount = (db.prepare('SELECT COUNT(*) as n FROM artifacts').get() as { n: number }).n;
-    const specs = db
-      .prepare('SELECT DISTINCT source FROM artifacts')
-      .all()
-      .map((r) => (r as { source: string }).source);
-    return { fileCount, artifactCount, specialists: specs };
+    // Code (and other artifact-backed specialists) live in `artifacts.source`.
+    // Text is stored in `text_files` / `text_fts`, not artifacts — include it when present.
+    const specs = new Set(
+      db
+        .prepare('SELECT DISTINCT source FROM artifacts')
+        .all()
+        .map((r) => (r as { source: string }).source),
+    );
+    const textFileCount = (
+      db.prepare('SELECT COUNT(*) as n FROM text_files').get() as { n: number }
+    ).n;
+    if (textFileCount > 0) specs.add('text');
+    return { fileCount, artifactCount, specialists: [...specs].sort() };
   }
 
   static contentHash(content: string): string {

@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { parseExtraRootsEnv } from './extra-roots-env.js';
 
 export const StarGateConfigSchema = z.object({
   workspaceRoot: z.string().optional(),
+  /** Sticky companion roots from `STARGATE_EXTRA_ROOTS` (CSV or JSON array). */
+  extraRoots: z.array(z.string()).default([]),
   /** Code specialist: languages / enrichers / profile (ADR-0011). */
   code: z
     .object({
@@ -91,6 +94,9 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
   if (process.env.STARGATE_WORKSPACE_ROOT) {
     envOverrides.workspaceRoot = process.env.STARGATE_WORKSPACE_ROOT;
   }
+  if (process.env.STARGATE_EXTRA_ROOTS) {
+    envOverrides.extraRoots = parseExtraRootsEnv(process.env.STARGATE_EXTRA_ROOTS);
+  }
   if (process.env.OLLAMA_BASE_URL) {
     envOverrides.embeddings = {
       ...defaults.embeddings,
@@ -143,6 +149,9 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
 export const INDEX_DIR = '.StarGate-SDD';
 export const INDEX_DB = 'index.sqlite';
 export const MANIFEST_FILE = 'manifest.json';
+export const TEXT_EXCLUDE_FILE = 'text-exclude.json';
+export const INDEX_JOB_FILE = 'index-job.json';
+export const INDEX_JOB_LOCK = 'index-job.lock';
 export const TELEMETRY_DB = 'telemetry.sqlite';
 
 export function indexDirForRepo(repoPath: string): string {
@@ -155,6 +164,18 @@ export function indexDbPath(repoPath: string): string {
 
 export function manifestPath(repoPath: string): string {
   return `${indexDirForRepo(repoPath)}/${MANIFEST_FILE}`;
+}
+
+export function textExcludeConfigPath(repoPath: string): string {
+  return `${indexDirForRepo(repoPath)}/${TEXT_EXCLUDE_FILE}`;
+}
+
+export function indexJobPath(repoPath: string): string {
+  return `${indexDirForRepo(repoPath)}/${INDEX_JOB_FILE}`;
+}
+
+export function indexJobLockPath(repoPath: string): string {
+  return `${indexDirForRepo(repoPath)}/${INDEX_JOB_LOCK}`;
 }
 
 export function telemetryDbPath(workspaceRoot: string): string {

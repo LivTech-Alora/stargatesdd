@@ -5,15 +5,25 @@ import type {
   Specialist,
   TelemetrySink,
 } from '../domain/ports.js';
+import {
+  buildRetrievalPayload,
+  type RetrievalTrainingTags,
+} from '../infrastructure/telemetry/retrieval-payload.js';
 import { resolveSearchRepo } from './resolve-repo.js';
 
 export interface SearchRequest {
   workspaceRoot: string;
+  /** Additional index-unit roots (ADR-0016 MCP / tool extraRoots). */
+  extraRoots?: string[];
   query: string;
   specialist: SpecialistId;
   repo?: string;
   mode?: SearchMode;
   limit?: number;
+  runLabel?: string;
+  goldenId?: string;
+  expectedPath?: string;
+  operatorNote?: string;
 }
 
 export class SearchUseCase {
@@ -28,7 +38,7 @@ export class SearchUseCase {
 
   async execute(req: SearchRequest): Promise<SearchResponse | RepoRequiredError> {
     const start = Date.now();
-    const discovered = this.discovery.discover(req.workspaceRoot);
+    const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots);
     const resolved = resolveSearchRepo(discovered, req.repo);
     if (!resolved.ok) return resolved;
 
@@ -53,16 +63,24 @@ export class SearchUseCase {
     });
     const results = ranked.hits;
 
+    const tags: RetrievalTrainingTags = {
+      runLabel: req.runLabel,
+      goldenId: req.goldenId,
+      expectedPath: req.expectedPath,
+      operatorNote: req.operatorNote,
+    };
+
     this.telemetry.record({
       type: 'retrieval',
       ts: new Date().toISOString(),
       durationMs: Date.now() - start,
       repo: resolved.repoPath,
       specialist: req.specialist,
-      payload: {
-        stage: 'search',
+      payload: buildRetrievalPayload({
+        ok: true,
         mode,
-        resultCount: results.length,
+        limit,
+        hits: results,
         query: normalized.original,
         originalQuery: normalized.original,
         translatedQuery: normalized.translatedText,
@@ -70,7 +88,8 @@ export class SearchUseCase {
         detectedLanguage: normalized.detectedLanguage,
         semanticSkipped: ranked.semanticSkipped,
         embeddingsCoverage: ranked.embeddingsCoverage,
-      },
+        tags,
+      }),
     });
 
     return {
@@ -97,4 +116,3 @@ export class SearchUseCase {
     };
   }
 }
-

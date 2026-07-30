@@ -1,0 +1,120 @@
+{
+  "description": "Golden queries for alora-plus lexical validation (ADR-0015). Calibrated against indexed repo with STARGATE_CODE_PROFILE=alora.",
+  "contract": {
+    "mode": "lexical",
+    "limit": 10,
+    "repo": "C:/Repo/alora-plus",
+    "note": "Set STARGATE_CODE_PROFILE=alora and STARGATE_WORKSPACE_ROOT to alora-plus before running."
+  },
+  "text": [],
+  "code": [
+    {
+      "goldenId": "A1",
+      "query": "Services.DataServices constructor inject repository not IService",
+      "expectedPath": "DataServices",
+      "operatorNote": "Service layer DI pattern; top hit may be test or concrete service under DataServices/"
+    },
+    {
+      "goldenId": "A2",
+      "query": "controller bypass service save business data",
+      "expectedPath": "Services/Abstract",
+      "operatorNote": "Thin controller; Services/Abstract call sites — path-token boost deprioritizes generic Scripts noise"
+    },
+    {
+      "goldenId": "A3",
+      "query": "DataLayer repository materialize IEnumerable not IQueryable",
+      "expectedPath": "Repository.cs",
+      "operatorNote": "Repo return-type boundary; Core/Database/Patterns/Repository/Concrete/Repository.cs"
+    },
+    {
+      "goldenId": "A4",
+      "query": "Ninject interface binding WebUI",
+      "expectedPath": "NinjectDependencyResolver",
+      "operatorNote": "DI binding / interface-binding enricher edges — package XML may outrank WebUI resolver"
+    },
+    {
+      "goldenId": "S1",
+      "query": "alora-common.js Ajax modal toastr",
+      "expectedPath": "alora-common.js",
+      "operatorNote": "Scripts/alora-common.js shared UI wrappers"
+    },
+    {
+      "goldenId": "S2",
+      "query": "alora-lookup select2 remote options",
+      "expectedPath": "alora-lookup",
+      "operatorNote": "Scripts/alora-lookup.js lookup pattern — hyphenated path token; vendor packages/ penalized"
+    },
+    {
+      "goldenId": "S3",
+      "query": "ViewModelsHelpers PatAdmViewModelHelper mapping",
+      "expectedPath": "PatAdmViewModelHelper",
+      "operatorNote": "Infrastructure/ViewModelsHelpers orchestration"
+    },
+    {
+      "goldenId": "S4",
+      "query": "EVVUtilsFactory AloraWebApp.WebUI Utils Evv",
+      "expectedPath": "EVVUtilsFactory",
+      "operatorNote": "EVV helper factory layer"
+    },
+    {
+      "goldenId": "SE1",
+      "query": "AloraContext StoreUMInSession UM",
+      "expectedPath": "AloraContext.cs",
+      "operatorNote": "Utils/AloraContext.cs — not raw Session[\"UM\"]"
+    },
+    {
+      "goldenId": "SE2",
+      "query": "IsViewSkilledNursing suffixed Session key",
+      "expectedPath": "SkilledNursingController",
+      "operatorNote": "ViewOnly flow; suffixed per-document flag"
+    },
+    {
+      "goldenId": "SE3",
+      "query": "OasisEActionFilter default init IsView",
+      "expectedPath": "OasisEActionFilter",
+      "operatorNote": "ActionFilter Session default-in pattern"
+    },
+    {
+      "goldenId": "SE4",
+      "query": "VerbalOrderController TabVerbalOrder QaSession POST re-check",
+      "expectedPath": "VerbalOrderController",
+      "operatorNote": "QA Center flow; POST Session re-read"
+    },
+    {
+      "goldenId": "D1",
+      "query": "PRC_GET_OASIS CommandSolver calls-sql-strong",
+      "expectedPath": "OasisRepository",
+      "operatorNote": "Stored proc call site — OasisRepository ranks before literal proc name"
+    },
+    {
+      "goldenId": "D2",
+      "query": "SummaryRepository complex grid stored procedure",
+      "expectedPath": "SummaryRepository",
+      "operatorNote": "Grid SP path vs controller LINQ"
+    },
+    {
+      "goldenId": "D3",
+      "query": "SqlCommand IDbCommand DataLayer",
+      "expectedPath": "DataLayer/Concrete",
+      "operatorNote": "Persistence boundary in DataLayer/Concrete repos — SqlCommand is body token, not symbol name"
+    },
+    {
+      "goldenId": "U1",
+      "query": "GetRuleViolations ViewModel validation fail JSON",
+      "expectedPath": "SNNotePlusControllerTests",
+      "operatorNote": "SNNotePlus controller tests exercise GetRuleViolations + validation JSON shape"
+    },
+    {
+      "goldenId": "U2",
+      "query": "Scripts views js feature folder per-screen",
+      "expectedPath": "Scripts/views/js",
+      "operatorNote": "Scripts/views/js/<Feature>/ convention"
+    },
+    {
+      "goldenId": "U3",
+      "query": "exposes-endpoint Account Login route",
+      "expectedPath": "WebUI/Controllers/AccountController",
+      "operatorNote": "MVC route / controller action enrichment token"
+    }
+  ]
+}

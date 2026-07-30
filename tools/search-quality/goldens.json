@@ -1,0 +1,73 @@
+{
+  "description": "Golden queries for StarGate-SDD self-dogfood lexical A/B (ADR-0021).",
+  "contract": {
+    "mode": "lexical",
+    "limit": 10,
+    "repo": "C:/Repo/StarGate-SDD",
+    "note": "Always pass mode lexical for Beta evidence."
+  },
+  "text": [
+    {
+      "goldenId": "T1",
+      "query": "token-first hybrid retrieval",
+      "expectedPath": "README.md",
+      "operatorNote": "Top hit should be package README tagline"
+    },
+    {
+      "goldenId": "T2",
+      "query": "Search telemetry reports lexical A/B",
+      "expectedPath": "docs/Archive/adr/0021-search-telemetry-reports.md",
+      "operatorNote": "ADR-0021 title or objective section"
+    },
+    {
+      "goldenId": "T3",
+      "query": "zero-to-operator-test VS Code first",
+      "expectedPath": "docs/guides/zero-to-operator-test.md",
+      "operatorNote": "Operator walkthrough guide"
+    },
+    {
+      "goldenId": "T4",
+      "query": "manual lexical tests runLabel goldenId",
+      "expectedPath": "docs/guides/search-quality-manual-tests.md",
+      "operatorNote": "Search quality manual test harness guide"
+    },
+    {
+      "goldenId": "T5",
+      "query": "one SQLite DB per repo index.sqlite",
+      "expectedPath": "docs/adr/",
+      "operatorNote": "Per-repo index.sqlite path — pending ADRs (0016/0020/0022) rank above CONTINUITY table row; all valid lexical hits"
+    }
+  ],
+  "code": [
+    {
+      "goldenId": "C1",
+      "query": "SearchUseCase",
+      "expectedPath": "src/application/search.ts",
+      "operatorNote": "Primary vertical search use case definition"
+    },
+    {
+      "goldenId": "C2",
+      "query": "runReportSearch",
+      "expectedPath": "src/adapters/cli/report-search.ts",
+      "operatorNote": "CLI report search entrypoint"
+    },
+    {
+      "goldenId": "C3",
+      "query": "buildRetrievalPayload",
+      "expectedPath": "src/infrastructure/telemetry/retrieval-payload.ts",
+      "operatorNote": "Telemetry enrichment helper for topHits"
+    },
+    {
+      "goldenId": "C4",
+      "query": "createStarGateContext",
+      "expectedPath": "src/infrastructure/composition.ts",
+      "operatorNote": "DI composition root for CLI and MCP"
+    },
+    {
+      "goldenId": "C5",
+      "query": "STARGATE_WORKSPACE_ROOT",
+      "expectedPath": "src/domain/config.ts",
+      "operatorNote": "Workspace root env override in loadConfig"
+    }
+  ]
+}

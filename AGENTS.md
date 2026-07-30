@@ -1,14 +1,16 @@
-# Agents — StarGate-SDD
+﻿# Agents — StarGate-SDD
 
-Standalone indexing / hybrid retrieval package. **Code is SoT.**
+Standalone indexing / **lexical** retrieval + code graph package. **Code is SoT.**
 
-1. Session handoff: [`docs/CONTINUITY.md`](docs/CONTINUITY.md)
-2. Always-on rule: [`.cursor/rules/stargate-core.mdc`](.cursor/rules/stargate-core.mdc)
-3. Milestone / ADR close: [`.cursor/rules/phase-closure.mdc`](.cursor/rules/phase-closure.mdc)
-4. ADR intake and execution: [`.cursor/skills/adr-orchestrator/`](.cursor/skills/adr-orchestrator/)
-5. Pre-commit doc hygiene: [`.cursor/skills/doc-keeper/`](.cursor/skills/doc-keeper/) (invoke **doc-keeper**)
-6. Artifact language guard: [`.cursor/skills/english-only-code/`](.cursor/skills/english-only-code/)
-7. Open clean: `StarGate-SDD.code-workspace` (this folder alone)
+1. North star (always on): [`.cursor/rules/north-star.mdc`](.cursor/rules/north-star.mdc) enforces [`.agents/skills/north-star/SKILL.md`](.agents/skills/north-star/SKILL.md) (**stargate-north-star**) at session start and before non-trivial work — before other project skills. **Product cut NOW:** lexical + graph (ADR-0025 / ADR-0026 Implemented); messIA/answer/semantic DEFER.
+2. Session handoff: [`docs/CONTINUITY.md`](docs/CONTINUITY.md)
+3. Core governance (always on): [`.cursor/rules/stargate-core.mdc`](.cursor/rules/stargate-core.mdc)
+4. Milestone / ADR close: [`.cursor/rules/phase-closure.mdc`](.cursor/rules/phase-closure.mdc)
+5. ADR intake and execution: [`.cursor/skills/adr-orchestrator/`](.cursor/skills/adr-orchestrator/)
+6. Pre-commit doc hygiene: [`.cursor/skills/doc-keeper/`](.cursor/skills/doc-keeper/) (invoke **doc-keeper**)
+7. Artifact language guard: [`.cursor/skills/english-only-code/`](.cursor/skills/english-only-code/)
+8. Open clean: `StarGate-SDD.code-workspace` (this folder alone)
+9. **VS Code host + Claude Code extension first:** primary operator path (project `.mcp.json` / `mcpServers`); Cursor and Copilot secondary ([ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](./docs/Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)).
 
-Do not read skills-graph docs or `docs/Archive/` by default. Prefer `stargate_*` MCP tools over Archive re-derivation.
-|
+Do not read skills-graph docs or `docs/Archive/` by default. Prefer `stargate_*` MCP tools over Archive re-derivation. Do not add Codegraph aliases or deprecate StarGate names for template compatibility.
+

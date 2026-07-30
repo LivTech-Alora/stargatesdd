@@ -1,0 +1,55 @@
+# Search quality harness (disposable)
+
+**Safe to delete this folder** after the Beta lexical A/B campaign.
+
+This kit is **not** part of the published npm package (`package.json` `files` is dist-only aside from README / uninstall). It only helps operators run manual training with the permanent core:
+
+- Lean retrieval telemetry (`topHits`, tags) from `stargate_search`
+- CLI export: `stargate-sdd report search --format json|md`
+- CLI A/B dump: `stargate-sdd report compare --before … --after …`
+
+## Contents
+
+| Path | Purpose |
+|------|---------|
+| `goldens.json` | Self-dogfood golden queries (T1…T5 / C1…C5) |
+| `goldens-alora.json` | alora-plus code golden queries (A/S/SE/D/U ids) |
+| `run-goldens.mjs` | Disposable runner — `--run-label`, `--goldens`, `--repo`, `--out` |
+| `run-checklist.md` | Before/after recording sheet |
+| `runs/` | Local report dumps (gitignored) |
+
+## How to run
+
+1. Fill `goldens.json` for the workspace under test.
+2. Ensure the target repo is indexed (`stargate_status` → `lexicalReady`).
+3. Run each golden via MCP `stargate_search` with `mode: "lexical"` plus tags, **or** the disposable runner:
+
+```powershell
+node tools/search-quality/run-goldens.mjs --run-label before --out tools/search-quality/runs/fixture-before.json
+```
+
+4. Apply ranking/index change; re-run with `"runLabel": "after"` (and optional `--out`).
+5. Export telemetry reports:
+
+```powershell
+stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label before --limit 100 > tools/search-quality/runs/before.json
+stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label after --limit 100 > tools/search-quality/runs/after.json
+```
+
+6. Structured before/after dump (Phase 2):
+
+```powershell
+stargate-sdd report compare --before tools/search-quality/runs/before.json --after tools/search-quality/runs/after.json --format md
+```
+
+Compare JSON summaries (`improved` / `regressed` / per-`goldenId` top paths). Lean `--out` fixtures are for campaign notes; **`report compare` requires `report search` JSON**.
+
+Full operator guide: [`docs/guides/search-quality-manual-tests.md`](../../docs/guides/search-quality-manual-tests.md).
+
+## What an agent can do with the export
+
+- Diff before/after top paths per `goldenId`
+- Spot systematic misses (wrong type, wrong channel, empty `topHits`)
+- Propose ranking / index / config changes grounded in `rankChannelCounts` and `hitTypes`
+
+Do **not** put campaign scripts under `src/`. Core stays permanent; this folder stays disposable.

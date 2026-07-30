@@ -12,6 +12,8 @@ import { resolveSearchRepo } from './resolve-repo.js';
 
 export interface AnswerRequest {
   workspaceRoot: string;
+  /** Additional index-unit roots (ADR-0016 MCP / tool extraRoots). */
+  extraRoots?: string[];
   query: string;
   specialist: SpecialistId;
   repo?: string;
@@ -38,7 +40,7 @@ export class AnswerUseCase {
 
   async execute(req: AnswerRequest) {
     const correlationId = randomUUID();
-    const discovered = this.discovery.discover(req.workspaceRoot);
+    const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots);
     const resolved = resolveSearchRepo(discovered, req.repo);
     if (!resolved.ok) return resolved satisfies RepoRequiredError;
 
