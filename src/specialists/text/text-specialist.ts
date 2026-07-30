@@ -11,17 +11,9 @@ import type {
 } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { scoreTextSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { isIgnoredDir, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
+import { isIgnoredDir, isProbablyText, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
 
 const DEFAULT_MAX = 2 * 1024 * 1024;
-
-function isProbablyText(buf: Buffer): boolean {
-  const len = Math.min(buf.length, 8000);
-  for (let i = 0; i < len; i++) {
-    if (buf[i] === 0) return false;
-  }
-  return true;
-}
 
 export class TextSpecialist implements Specialist {
   readonly id = 'text' as const;

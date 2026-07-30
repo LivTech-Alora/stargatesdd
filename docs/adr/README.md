@@ -4,13 +4,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0029 Implemented.** Pending ADRs: none.
+**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0031 Implemented.** No pending product ADRs; ops/dogfood residuals only.
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| — | — | No pending product-cut ADRs |
+| — | — | No pending ADRs |
 
-**Closed (recent):** [0029](../Archive/adr/0029-code-path-exclude-hard-skip.md) (code hard-skip for `text-exclude.json`), [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (neighbors `hops` 1–3 multi-hop), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
+**Closed (recent):** [0031](../Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient), [0030](../Archive/adr/0030-indexer-latency-cheap-change-detection.md) (cheap change detection + latency pack), [0029](../Archive/adr/0029-code-path-exclude-hard-skip.md), [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -22,7 +22,12 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | ALORA template Codegraph → StarGate swap | **DEFER** | Graph jobs measured; agent/template refactor later |
-| Dogfood G2/G3 (type-as-method; interface ranking bury) | **DEFER** until user approves fix/ADR | Logged in dogfood gaps |
+| Dogfood G3 (interface ranking bury) | **DEFER** until user approves fix/ADR | Logged in dogfood gaps |
+| Method overloads / signatures (UNIQUE collapse) | **DEFER** | Conceptual proof before any ADR; dogfood **G6** |
+| Dogfood G4/G5 (gov docs ≠ code; Cursor roots) | **DEFER** | Not core product bugs |
+| Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog; not indexer latency |
+| VACUUM / aggressive SQLite optimize | **DEFER** | Low priority ops note only |
+| Indexer latency follow-ons (single-read, text_fts skip, heartbeat, parse pool) | **DEFER** unless metrics regress | ADR-0031 Phase 0 skipped all |
 
 ## Living ADR shape (pending)
 

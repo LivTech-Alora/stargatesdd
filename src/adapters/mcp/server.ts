@@ -25,6 +25,8 @@ const IndexArgs = z.object({
   full: z.boolean().optional(),
   resumeEmbeddings: z.boolean().optional(),
   specialistIds: z.array(z.enum(['code', 'text'])).optional(),
+  /** ADR-0030: run unambiguous edge target_id backfill even on warm noop. */
+  repairTargets: z.boolean().optional(),
 });
 
 const DetailArg = z
@@ -117,6 +119,11 @@ export async function startMcpServer(): Promise<void> {
           repos: { type: 'array', items: { type: 'string' } },
           full: { type: 'boolean' },
           resumeEmbeddings: { type: 'boolean' },
+          repairTargets: {
+            type: 'boolean',
+            description:
+              'Run unambiguous edge target_id backfill even when no code batch was written (ADR-0030).',
+          },
           specialistIds: {
             type: 'array',
             items: { type: 'string', enum: ['code', 'text'] },

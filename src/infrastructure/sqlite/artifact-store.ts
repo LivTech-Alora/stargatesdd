@@ -57,9 +57,20 @@ export class SqliteArtifactStore implements ArtifactStore {
     if (this.dbs.has(root)) return;
     const db = new Database(dbFile);
     db.pragma('journal_mode = WAL');
+    db.pragma('busy_timeout = 10000');
+    db.pragma('synchronous = NORMAL');
     db.exec(SCHEMA);
+    this.ensureFileStateSizeColumn(db);
     this.dbs.set(root, db);
     this.ensureManifest(root, []);
+  }
+
+  /** ADR-0030: migrate pre-size file_state tables (CREATE IF NOT EXISTS will not alter). */
+  private ensureFileStateSizeColumn(db: Database.Database): void {
+    const cols = db.prepare('PRAGMA table_info(file_state)').all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'size')) {
+      db.exec('ALTER TABLE file_state ADD COLUMN size INTEGER');
+    }
   }
 
   close(repoPath: string): void {
@@ -453,30 +464,83 @@ export class SqliteArtifactStore implements ArtifactStore {
     }>;
   }
 
-  getFileStates(repoPath: string): Map<string, { contentHash: string; specialist: string }> {
+  getFileStates(repoPath: string): Map<
+    string,
+    { contentHash: string; specialist: string; mtime: number; size: number | null }
+  > {
     const db = this.db(repoPath);
     const rows = db
-      .prepare('SELECT path, content_hash, specialist FROM file_state')
-      .all() as Array<{ path: string; content_hash: string; specialist: string }>;
-    const map = new Map<string, { contentHash: string; specialist: string }>();
+      .prepare('SELECT path, content_hash, specialist, mtime, size FROM file_state')
+      .all() as Array<{
+      path: string;
+      content_hash: string;
+      specialist: string;
+      mtime: number;
+      size: number | null;
+    }>;
+    const map = new Map<
+      string,
+      { contentHash: string; specialist: string; mtime: number; size: number | null }
+    >();
     for (const r of rows) {
-      map.set(r.path, { contentHash: r.content_hash, specialist: r.specialist });
+      map.set(r.path, {
+        contentHash: r.content_hash,
+        specialist: r.specialist,
+        mtime: r.mtime,
+        size: r.size ?? null,
+      });
     }
     return map;
   }
 
-  setFileState(repoPath: string, filePath: string, contentHash: string, specialist: string): void {
-    this.db(repoPath)
-      .prepare(`
-        INSERT INTO file_state(path, content_hash, mtime, specialist)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(path) DO UPDATE SET
-          content_hash = excluded.content_hash,
-          mtime = excluded.mtime,
-          specialist = excluded.specialist,
-          indexed_at = datetime('now')
-      `)
-      .run(toPosix(filePath), contentHash, Date.now(), specialist);
+  setFileState(
+    repoPath: string,
+    filePath: string,
+    contentHash: string,
+    specialist: string,
+    mtime?: number,
+    size?: number,
+  ): void {
+    this.setFileStatesBatch(repoPath, [
+      {
+        path: filePath,
+        contentHash,
+        specialist,
+        mtime: mtime ?? Date.now(),
+        size: size ?? null,
+      },
+    ]);
+  }
+
+  /** ADR-0030: stamp many file_state rows in one transaction. */
+  setFileStatesBatch(
+    repoPath: string,
+    states: Array<{
+      path: string;
+      contentHash: string;
+      specialist: string;
+      mtime: number;
+      size: number | null;
+    }>,
+  ): void {
+    if (!states.length) return;
+    const db = this.db(repoPath);
+    const stmt = db.prepare(`
+      INSERT INTO file_state(path, content_hash, mtime, size, specialist)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(path) DO UPDATE SET
+        content_hash = excluded.content_hash,
+        mtime = excluded.mtime,
+        size = excluded.size,
+        specialist = excluded.specialist,
+        indexed_at = datetime('now')
+    `);
+    const tx = db.transaction(() => {
+      for (const s of states) {
+        stmt.run(toPosix(s.path), s.contentHash, s.mtime, s.size, s.specialist);
+      }
+    });
+    tx();
   }
 
   /**

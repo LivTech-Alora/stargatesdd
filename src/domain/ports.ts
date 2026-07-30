@@ -326,9 +326,29 @@ export interface ArtifactStore {
 
   getIndexVersion(repoPath: string): string;
 
-  getFileStates?(repoPath: string): Map<string, { contentHash: string; specialist: string }>;
+  getFileStates?(
+    repoPath: string,
+  ): Map<string, { contentHash: string; specialist: string; mtime: number; size: number | null }>;
 
-  setFileState?(repoPath: string, path: string, contentHash: string, specialist: string): void;
+  setFileState?(
+    repoPath: string,
+    path: string,
+    contentHash: string,
+    specialist: string,
+    mtime?: number,
+    size?: number,
+  ): void;
+
+  setFileStatesBatch?(
+    repoPath: string,
+    states: Array<{
+      path: string;
+      contentHash: string;
+      specialist: string;
+      mtime: number;
+      size: number | null;
+    }>,
+  ): void;
 
   /** Remove artifacts / text / file_state for deleted disk paths. */
   removeByPaths?(repoPath: string, paths: string[]): number;

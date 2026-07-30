@@ -20,6 +20,8 @@ export class IndexUseCase {
       full?: boolean;
       resumeEmbeddings?: boolean;
       specialistIds?: string[];
+      /** ADR-0030: force edge target_id backfill without dirty code writes. */
+      repairTargets?: boolean;
     } = {},
   ): Promise<IndexProgress[]> {
     const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
@@ -44,6 +46,7 @@ export class IndexUseCase {
           full: options.full,
           resumeEmbeddings: options.resumeEmbeddings,
           specialistIds,
+          repairTargets: options.repairTargets,
         }),
       );
     }

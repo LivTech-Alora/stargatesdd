@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS file_state (
   path         TEXT PRIMARY KEY,
   content_hash TEXT NOT NULL,
   mtime        INTEGER NOT NULL,
+  size         INTEGER,
   specialist   TEXT NOT NULL,
   indexed_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );

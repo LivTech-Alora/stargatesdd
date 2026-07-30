@@ -65,7 +65,14 @@ async function main(): Promise<void> {
     case 'index': {
       const resume = rest.includes('--resume');
       const full = rest.includes('--full');
-      const repo = rest.find((a) => a !== '--resume' && a !== '--full' && !a.startsWith('-'));
+      const repairTargets = rest.includes('--repair-targets');
+      const repo = rest.find(
+        (a) =>
+          a !== '--resume' &&
+          a !== '--full' &&
+          a !== '--repair-targets' &&
+          !a.startsWith('-'),
+      );
       const results = resume
         ? await ctx.index.resumeInterrupted(ws, {
             ...(repo ? { repos: [repo] } : {}),
@@ -74,6 +81,7 @@ async function main(): Promise<void> {
         : await ctx.index.execute(ws, {
             ...(repo ? { repos: [repo] } : {}),
             ...(full ? { full: true } : {}),
+            ...(repairTargets ? { repairTargets: true } : {}),
             extraRoots: config.extraRoots,
           });
       console.log(JSON.stringify(results, null, 2));
@@ -189,7 +197,7 @@ async function main(): Promise<void> {
                    --extra-roots <csv>  --workspace <file.code-workspace>
   doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
-  index [path]   Index workspace or one repo (--full = all files; --resume = interrupted jobs only)
+  index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill; --resume = interrupted jobs only)
   status         Index / provider status
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
   workspace sync Apply policy: index missing lexical text (--yes confirms ask)
