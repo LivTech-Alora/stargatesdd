@@ -169,6 +169,17 @@ Development without build:
 
 Optional later (**DEFER**): `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`. Profile: `STARGATE_CODE_PROFILE=alora`.
 
+Sticky companion repos (no per-call `extraRoots`): set `STARGATE_EXTRA_ROOTS` to a CSV of absolute paths, or a JSON array string:
+
+```json
+"env": {
+  "STARGATE_WORKSPACE_ROOT": "C:/Repo/StarGate-SDD",
+  "STARGATE_EXTRA_ROOTS": "C:/Repo/alora-plus"
+}
+```
+
+CSV example: `"C:/Repo/alora-plus,C:/Repo/other"`. Paths merge with MCP roots and optional tool `extraRoots` (see [`docs/design/index-unit-roots.md`](./docs/design/index-unit-roots.md)).
+
 ## MCP tools
 
 | Tool | Purpose |

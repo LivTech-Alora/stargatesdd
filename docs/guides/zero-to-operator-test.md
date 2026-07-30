@@ -829,7 +829,7 @@ Workspace root / index-unit resolution order (ADR-0016):
 
 1. MCP client `roots/list` (`file://` workspace folders) when the client advertises roots
 2. Tool arguments: `workspaceRoot`, `extraRoots`, explicit `repos`
-3. `STARGATE_WORKSPACE_ROOT` (and optional future `STARGATE_EXTRA_ROOTS`)
+3. `STARGATE_WORKSPACE_ROOT` and sticky `STARGATE_EXTRA_ROOTS` (CSV or JSON array of absolute paths)
 4. MCP server process cwd
 
 **Single-root smoke:** Open one folder; `stargate_discover` lists that unit; omit `specialistIds` on index (always runs `text`, plus `code` when applicable); search with `specialist` + `mode: "lexical"` (pass `repo` only if multiple units appear).
@@ -845,7 +845,7 @@ Workspace root / index-unit resolution order (ADR-0016):
 
 Each folder is its own index unit (`<folder>/.StarGate-SDD/index.sqlite`). Docs without `.git` are first-class. Nested-`.git` expansion runs only under a single parent root when MCP/tool roots are not listing siblings.
 
-**Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. CLI has no MCP roots — pass paths explicitly.
+**Roots vs env:** With roots, you do not need `STARGATE_WORKSPACE_ROOT`. Keep env (or per-tool `workspaceRoot` / `extraRoots`) as fallback for clients without roots. Sticky companions: set `STARGATE_EXTRA_ROOTS` in MCP `env` (CSV preferred, e.g. `"C:/Repo/alora-plus"`) so discover/status/search see them without per-call `extraRoots`. CLI has no MCP roots — pass paths explicitly or set the same env.
 
 ### Post-install workspace CLI (ADR-0019)
 

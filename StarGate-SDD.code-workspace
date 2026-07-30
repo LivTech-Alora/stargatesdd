@@ -5,13 +5,8 @@
       "path": "."
     },
     {
-      "path": "../skills-graph"
-    },
-    {
-      "path": "../workspaces/ALORAPLUS-MVC5-Template-Claude-SG-1"
-    },
-    {
-      "path": "../alora-plus"
+      "name": "alora-plus",
+      "path": "C:/Repo/alora-plus"
     }
   ],
   "settings": {

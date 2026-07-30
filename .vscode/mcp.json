@@ -6,7 +6,8 @@
         "C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"
       ],
       "env": {
-        "STARGATE_WORKSPACE_ROOT": "c:/Repo/StarGate-SDD"
+        "STARGATE_WORKSPACE_ROOT": "C:/Repo/StarGate-SDD",
+        "STARGATE_EXTRA_ROOTS": "C:/Repo/alora-plus"
       }
     }
   }

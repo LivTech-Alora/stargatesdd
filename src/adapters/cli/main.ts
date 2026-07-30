@@ -59,7 +59,7 @@ async function main(): Promise<void> {
 
   switch (cmd) {
     case 'discover': {
-      console.log(JSON.stringify(ctx.discover.execute(ws), null, 2));
+      console.log(JSON.stringify(ctx.discover.execute(ws, config.extraRoots), null, 2));
       break;
     }
     case 'index': {
@@ -67,16 +67,20 @@ async function main(): Promise<void> {
       const full = rest.includes('--full');
       const repo = rest.find((a) => a !== '--resume' && a !== '--full' && !a.startsWith('-'));
       const results = resume
-        ? await ctx.index.resumeInterrupted(ws, repo ? { repos: [repo] } : {})
+        ? await ctx.index.resumeInterrupted(ws, {
+            ...(repo ? { repos: [repo] } : {}),
+            extraRoots: config.extraRoots,
+          })
         : await ctx.index.execute(ws, {
             ...(repo ? { repos: [repo] } : {}),
             ...(full ? { full: true } : {}),
+            extraRoots: config.extraRoots,
           });
       console.log(JSON.stringify(results, null, 2));
       break;
     }
     case 'status': {
-      console.log(JSON.stringify(await ctx.status.execute(ws), null, 2));
+      console.log(JSON.stringify(await ctx.status.execute(ws, config.extraRoots), null, 2));
       break;
     }
     case 'workspace': {

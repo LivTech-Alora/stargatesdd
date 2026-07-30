@@ -133,10 +133,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0026 **Implemented** (archived). `npm test` 225/225 PASS. Inbound neighbors + edge target resolution shipped. Live alora-plus index may still need exclusive `index --full` or `adr-0026-backfill-targets.cjs` (MCP held lock during closeout). Reload host MCP for `direction` on `stargate_neighbors`.
-2. **Session objective** — Operator smoke on alora-plus (search → neighbors in/out). Only open explore-lite / impact / template swap if explicitly prioritized — no pending product-cut ADR.
-3. **Core pending** / **Open questions** / **Nice-to-have** — apply live-index backfill when unlocked; explore-lite / impact / template swap deferred.
-4. **Exit criteria** — IDE MCP shows `direction`; alora-plus callers smoke PASS; optional resolved-edge count > 0 on live DB after backfill/full index.
+1. **Starting state** — Sticky `STARGATE_EXTRA_ROOTS` wired (CSV/JSON → config → `resolveToolRoots` / MCP). No new ADR (design already specified). ADR-0026 **Implemented**. Reload host MCP after pulling.
+2. **Session objective** — Operator smoke: MCP roots = StarGate-SDD only + `STARGATE_EXTRA_ROOTS=C:/Repo/alora-plus` → discover/status list companion without tool `extraRoots`. Only open explore-lite / impact / template swap if explicitly prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — `setup`/`init` auto-writing `STARGATE_EXTRA_ROOTS` = **DEFER**; explore-lite / impact / template swap deferred.
+4. **Exit criteria** — IDE MCP shows companion from env; alora-plus callers smoke still PASS when used.
 
 ### Beta checklist status (items 1–5)
 

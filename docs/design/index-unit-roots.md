@@ -14,10 +14,10 @@ One IDE workspace folder (or explicit root) maps to one SQLite index at `<unit>/
 |----------|--------|-----------|
 | 1 | MCP `roots/list` (`file://` URIs) | Client advertises roots capability and returns a non-empty list |
 | 2 | Tool args | `workspaceRoot`, `extraRoots`, explicit `repos` on MCP tools / CLI paths |
-| 3 | Environment | `STARGATE_WORKSPACE_ROOT`, optional `STARGATE_EXTRA_ROOTS` (future) |
+| 3 | Environment | `STARGATE_WORKSPACE_ROOT`, sticky `STARGATE_EXTRA_ROOTS` (CSV or JSON array of absolute paths) |
 | 4 | `process.cwd()` | Last resort when nothing else is set |
 
-`resolveIndexUnitRoots()` implements tiers 1–4. MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
+`resolveIndexUnitRoots()` implements tiers 1–4. Sticky `STARGATE_EXTRA_ROOTS` merge into the MCP and tool tiers (same pattern as per-call `extraRoots` on the MCP tier) so companion repos stay visible without repeating tool args. MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
 
 ## Discovery (Phase 3)
 
@@ -51,10 +51,12 @@ Explicit `specialistIds` remains an operator override (e.g. `["code"]` only skip
 Many MCP clients (or sessions without the roots capability) do not expose workspace folders. StarGate keeps the transitional path:
 
 1. Per-tool `workspaceRoot` / `extraRoots` / `repos` on `stargate_discover` and siblings.
-2. `STARGATE_WORKSPACE_ROOT` in MCP env (project or global registration via `init` / `setup`).
+2. `STARGATE_WORKSPACE_ROOT` and sticky `STARGATE_EXTRA_ROOTS` in MCP env (project or global registration via `init` / `setup`).
 3. `process.cwd()` of the MCP server process.
 
-Operators on multi-root workspaces should either use a roots-capable client (VS Code first) or pass `extraRoots` until roots are available. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
+`STARGATE_EXTRA_ROOTS` accepts a CSV of absolute paths (`c:/Repo/alora-plus,c:/Repo/other`) or a JSON array string (`["c:/Repo/alora-plus"]`). Prefer CSV in `.mcp.json` `env` blocks. Paths merge with MCP `roots/list` and optional per-call `extraRoots` (deduped).
+
+Operators on multi-root workspaces should either use a roots-capable client (VS Code first), set `STARGATE_EXTRA_ROOTS` for sticky companions, or pass `extraRoots` per call. Do not require `STARGATE_WORKSPACE_ROOT` once roots integration is complete and validated.
 
 ## CLI workspace fallback (ADR-0019)
 

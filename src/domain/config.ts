@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { parseExtraRootsEnv } from './extra-roots-env.js';
 
 export const StarGateConfigSchema = z.object({
   workspaceRoot: z.string().optional(),
+  /** Sticky companion roots from `STARGATE_EXTRA_ROOTS` (CSV or JSON array). */
+  extraRoots: z.array(z.string()).default([]),
   /** Code specialist: languages / enrichers / profile (ADR-0011). */
   code: z
     .object({
@@ -90,6 +93,9 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
   const envOverrides: Partial<StarGateConfig> = {};
   if (process.env.STARGATE_WORKSPACE_ROOT) {
     envOverrides.workspaceRoot = process.env.STARGATE_WORKSPACE_ROOT;
+  }
+  if (process.env.STARGATE_EXTRA_ROOTS) {
+    envOverrides.extraRoots = parseExtraRootsEnv(process.env.STARGATE_EXTRA_ROOTS);
   }
   if (process.env.OLLAMA_BASE_URL) {
     envOverrides.embeddings = {

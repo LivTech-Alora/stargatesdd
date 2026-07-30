@@ -23,11 +23,13 @@ export type ResolvedToolRoots = {
 /**
  * Build ADR-0016 root resolution from MCP cache + tool args + env/cwd fallbacks.
  * Maps the result to the existing discover(workspaceRoot, extraRoots) shape.
+ * Sticky `envExtraRoots` (from `STARGATE_EXTRA_ROOTS`) merge across MCP/tool/env tiers.
  */
 export function resolveToolRoots(input: {
   cache: McpRootsCache;
   tool?: ToolRootsArgs;
   envWorkspaceRoot?: string;
+  envExtraRoots?: string[];
   cwd?: string;
 }): ResolvedToolRoots {
   const tool = input.tool ?? {};
@@ -37,6 +39,7 @@ export function resolveToolRoots(input: {
     toolExtraRoots: tool.extraRoots,
     toolExplicitRepos: tool.repos,
     envWorkspaceRoot: input.envWorkspaceRoot,
+    envExtraRoots: input.envExtraRoots,
     cwd: input.cwd,
   };
   const resolution = resolveIndexUnitRoots(resolutionInput);

@@ -72,4 +72,24 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
     expect(result.unitPaths).toHaveLength(2);
   });
+
+  it('merges sticky envExtraRoots with MCP roots (companion without tool extraRoots)', () => {
+    const cache = new McpRootsCache();
+    cache.applyList([{ uri: 'file:///C:/Repo/StarGate-SDD' }], true);
+
+    const result = resolveToolRoots({
+      cache,
+      envExtraRoots: ['C:/Repo/alora-plus'],
+    });
+
+    expect(result.resolution.resolutionTier).toBe('mcp_roots');
+    expect(result.unitPaths).toEqual([
+      path.resolve('C:/Repo/alora-plus'),
+      path.resolve('C:/Repo/StarGate-SDD'),
+    ]);
+    expect(result.resolution.units.map((u) => u.source).sort()).toEqual([
+      'env_extra_root',
+      'mcp_root',
+    ]);
+  });
 });

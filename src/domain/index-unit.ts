@@ -74,8 +74,11 @@ function addUnit(
  * Resolve index-unit candidate paths in ADR-0016 order:
  * 1. MCP client roots (`roots/list`) when non-empty
  * 2. Tool args: workspaceRoot, extraRoots, explicit repos
- * 3. Env: STARGATE_WORKSPACE_ROOT (+ optional STARGATE_EXTRA_ROOTS)
+ * 3. Env: STARGATE_WORKSPACE_ROOT (+ STARGATE_EXTRA_ROOTS)
  * 4. process.cwd()
+ *
+ * Sticky `envExtraRoots` merge into MCP and tool tiers (same as tool `extraRoots`
+ * on the MCP tier) so companion repos stay visible without per-call args.
  *
  * Nested `.git` expansion is a secondary heuristic applied in discovery (Phase 3), not here.
  */
@@ -91,6 +94,9 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     }
     for (const extra of input.toolExtraRoots ?? []) {
       addUnit(seen, units, extra, 'tool_extra_root');
+    }
+    for (const extra of input.envExtraRoots ?? []) {
+      addUnit(seen, units, extra, 'env_extra_root');
     }
     return {
       units: sortUnits(units),
@@ -112,6 +118,9 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
   if (toolPaths.length > 0) {
     for (const entry of toolPaths) {
       addUnit(seen, units, entry.path, entry.source);
+    }
+    for (const extra of input.envExtraRoots ?? []) {
+      addUnit(seen, units, extra, 'env_extra_root');
     }
     return {
       units: sortUnits(units),

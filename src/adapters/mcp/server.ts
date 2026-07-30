@@ -228,6 +228,7 @@ export async function startMcpServer(): Promise<void> {
       cache: rootsCache,
       tool,
       envWorkspaceRoot: config.workspaceRoot,
+      envExtraRoots: config.extraRoots,
     });
   };
 

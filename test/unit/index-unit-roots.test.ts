@@ -93,6 +93,35 @@ describe('resolveIndexUnitRoots (ADR-0016 Phase 1)', () => {
     expect(result.units).toHaveLength(2);
   });
 
+  it('merges sticky envExtraRoots into MCP roots tier', () => {
+    const result = resolveIndexUnitRoots({
+      mcpRootUris: ['file:///workspace/stargate'],
+      envExtraRoots: ['/workspace/alora-plus'],
+      uriToPath: posixUriToPath,
+    });
+
+    expect(result.resolutionTier).toBe('mcp_roots');
+    expect(result.mcpRootsFallback).toBe(false);
+    expect(result.units).toHaveLength(2);
+    expect(result.units.map((u) => u.source).sort()).toEqual(['env_extra_root', 'mcp_root']);
+    expect(result.units.map((u) => path.basename(u.path)).sort()).toEqual([
+      'alora-plus',
+      'stargate',
+    ]);
+  });
+
+  it('merges sticky envExtraRoots into tool tier without dropping tool extras', () => {
+    const result = resolveIndexUnitRoots({
+      toolWorkspaceRoot: '/ws/parent',
+      toolExtraRoots: ['/ws/sibling-api'],
+      envExtraRoots: ['/ws/alora-plus', '/ws/sibling-api'],
+    });
+
+    expect(result.resolutionTier).toBe('tool');
+    expect(result.units).toHaveLength(3);
+    expect(result.units.filter((u) => u.source === 'env_extra_root')).toHaveLength(1);
+  });
+
   it('decodes Windows file URIs with drive letters', () => {
     const result = resolveIndexUnitRoots({
       mcpRootUris: ['file:///C:/Repo/alora-plus'],
