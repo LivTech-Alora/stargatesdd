@@ -1,9 +1,10 @@
 import { applyCodeLexicalRanking } from '../../domain/code-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import type { SearchHit } from '../../domain/types.js';
+import type { NeighborHit, SearchHit } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
+import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { blobToVector, cosineSimilarity, resolveRepoPath } from '../utils.js';
 import { fuseRankings } from './fusion.js';
@@ -93,6 +94,7 @@ export class SqliteRetrievalEngine {
       limit?: number;
       relation?: string;
       direction?: 'out' | 'in' | 'both';
+      hops?: number;
     } = {},
   ) {
     const root = resolveRepoPath(repoPath);
@@ -101,23 +103,80 @@ export class SqliteRetrievalEngine {
     const id = parseInt(artifactId, 10);
     const limit = options.limit ?? 20;
     const direction = options.direction ?? 'out';
+    const hops = clampNeighborsHops(options.hops);
 
     try {
+      if (hops === 1) {
+        if (direction === 'out') {
+          return this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation);
+        }
+        if (direction === 'in') {
+          return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+        }
+        const outLimit = Math.ceil(limit / 2);
+        const inLimit = Math.max(limit - outLimit, 0);
+        const out = this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation);
+        const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+        return [...out, ...inbound].slice(0, limit);
+      }
+
+      // Multi-hop (ADR-0028): BFS over resolved neighbor ids only.
       if (direction === 'out') {
-        return this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation);
+        return this.bfsNeighbors(db, artifactId, id, limit, hops, 'out', options.relation);
       }
       if (direction === 'in') {
-        return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+        return this.bfsNeighbors(db, artifactId, id, limit, hops, 'in', options.relation);
       }
-      // both: split budget roughly half/half, out first
       const outLimit = Math.ceil(limit / 2);
       const inLimit = Math.max(limit - outLimit, 0);
-      const out = this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation);
-      const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+      const out = this.bfsNeighbors(db, artifactId, id, outLimit, hops, 'out', options.relation);
+      const inbound = this.bfsNeighbors(db, artifactId, id, inLimit, hops, 'in', options.relation);
       return [...out, ...inbound].slice(0, limit);
     } finally {
       db.close();
     }
+  }
+
+  /**
+   * Multi-hop BFS. Only expands nodes with a resolved neighbor id.
+   * Hop-1 inbound dangling-name matches are not used as expansion seeds.
+   */
+  private bfsNeighbors(
+    db: Database.Database,
+    seedArtifactId: string,
+    seedId: number,
+    limit: number,
+    hops: number,
+    dir: 'out' | 'in',
+    relation?: string,
+  ): NeighborHit[] {
+    const results: NeighborHit[] = [];
+    const visited = new Set<number>([seedId]);
+    let frontier: number[] = [seedId];
+
+    for (let hop = 1; hop <= hops && results.length < limit && frontier.length > 0; hop++) {
+      const nextFrontier: number[] = [];
+      for (const nodeId of frontier) {
+        if (results.length >= limit) break;
+        const remaining = limit - results.length;
+        const edges =
+          dir === 'out'
+            ? this.queryOutboundNeighbors(db, seedArtifactId, nodeId, remaining, relation)
+            : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
+
+        for (const edge of edges) {
+          if (results.length >= limit) break;
+          results.push({ ...edge, hop });
+          const nextId = edge.targetId ? parseInt(edge.targetId, 10) : NaN;
+          if (!Number.isFinite(nextId) || visited.has(nextId)) continue;
+          visited.add(nextId);
+          nextFrontier.push(nextId);
+        }
+      }
+      frontier = nextFrontier;
+    }
+
+    return results;
   }
 
   /** Callees / outbound: edges where the queried artifact is the source. */

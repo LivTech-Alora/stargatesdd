@@ -10,7 +10,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
-| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0027 Implemented.** messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0028 Implemented.** messIA / answer / embeddings **DEFER**. |
 
 
 ## Forbidden
@@ -50,7 +50,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 | [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Closed through [0027](./Archive/adr/0027-unambiguous-edge-target-id-repair.md) (unambiguous edge `target_id` repair on index). Product-cut ADRs **0025–0026** Implemented; graph repair **0027** Implemented.
+Closed through [0028](./Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (`stargate_neighbors` `hops` multi-hop). Product-cut **0025–0026**; graph **0027–0028** Implemented.
 
 ## Live docs index
 
@@ -95,7 +95,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 | `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment) |
 | `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `detail: "lean"\|"full"` |
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
-| `stargate_neighbors` | Code symbol graph neighbors (`direction: out\|in\|both`; ADR-0026); same `detail` flag |
+| `stargate_neighbors` | Code symbol graph neighbors (`direction: out\|in\|both`; `hops` 1–3 ADR-0028); same `detail` flag |
 | `stargate_status` | Lexical readiness, durable index job (no provider health / embedding queue) |
 | `stargate_answer` | **Unlisted** after ADR-0025 — messIA synthesis **DEFER** |
 
@@ -103,18 +103,18 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Product cut 0025–0026 + ADR-0027 Implemented.** Live alora-plus **26920** `target_id` resolved; outbound neighbors carry ids for unambiguous targets. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
+**Product cut 0025–0028 Implemented.** Live alora-plus **26920** `target_id` resolved; multi-hop neighbors via `hops`. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 
-**Pending ADR:** [0028](./adr/0028-explore-lite-multi-hop-neighbors.md) — explore-lite / multi-hop on `stargate_neighbors`.
+**Pending ADR:** none.
 
-**Closed recently:** 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 - Dogfood open (log only): type-as-`method` (G2); `IOasisEService` interface ranking bury (G3) — see dogfood log; no fix without approval
-- **NOW:** ADR-0028 explore-lite / multi-hop
 - `search_global` (explicit multi-repo only) — backlog
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
-- Done: `stargate_status` lexical-only payload (no Ollama/messIA health probes; omit `providers` / `embeddingQueue` / `semanticReady`); SQLite-lock `indexJob.hint`
+- Done: ADR-0028 `stargate_neighbors` `hops` (1–3) multi-hop BFS
+- Done: `stargate_status` lexical-only payload + SQLite-lock `indexJob.hint`
 - Done: `repo_unknown`; ADR-0027 live repair (`OAExportE`→`IOasisExporter` outbound id)
 - DB / UI / Docs specialists; html/css opt-in; ADR-0013 parking items; enricher plugin loader
 - ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — deferred unless product asks
@@ -138,10 +138,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025–0027 Implemented. Status lexical-only + lock hint committed (`6975516`). ADR-0028 Pending (explore-lite). Dogfood G2/G3 reconfirmed (log only). Primary host: VS Code + Claude Code + `.mcp.json`.
-2. **Session objective** — Execute ADR-0028 Phase 1 (neighbors hop contract) unless user prioritizes G2/G3 fix/ADR.
-3. **Core pending** / **Open questions** / **Nice-to-have** — 0028 hops name/cap; dangling beyond hop 1; G2/G3; `search_global`; ALORA template swap; LLM DEFER.
-4. **Exit criteria** — 0028 Phase 1 done with tests; or explicit defer; no answer/embeddings scope creep.
+1. **Starting state** — ADR-0025–0028 Implemented. Status lean + lock hint; neighbors `hops` multi-hop. `npm test` 261 green. Live alora-plus outbound/inbound hop=2 smoke PASS. Primary host: VS Code + Claude Code + `.mcp.json`. Reload MCP after build.
+2. **Session objective** — User pick: dogfood G2/G3 fix ADR; more dogfood; or other backlog. No messIA/answer/semantic unless prioritized.
+3. **Core pending** / **Open questions** / **Nice-to-have** — G2/G3; `search_global`; ALORA template swap; LLM DEFER.
+4. **Exit criteria** — Chosen item closed with tests/smoke + CONTINUITY; or explicit defer; no answer/embeddings creep.
 
 ### Beta checklist status (items 1–5)
 
@@ -163,12 +163,14 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 **ADR-0027 smoke (2026-07-30):** live alora-plus backfill → **26920** `target_id`; `neighbors(OAExportE#67344, out)` → `IOasisExporter` **67246** with path. Index path calls `backfillUnambiguousTargets` every run.
 
+**ADR-0028 smoke (2026-07-30):** `neighbors(OAExportE#67344, out, hops=2)` → hop2≥1 with resolved ids; `neighbors(IOasisExporter#67246, in, hops=2)` → hop1=3 / hop2=15 with ids. Reload MCP after build for VS Code.
+
 **ADR-0017 closed (2026-07-28):** pack/source distribution sufficient for Beta exit item 1; `npm run pack:smoke` pass. npm publish Phase 2 **DEFER** until registry auth. **`setup`/`init` auto-local:** when run from a built checkout, MCP config uses `node …/dist/adapters/mcp/server.js` (no npm 404); `--npx` forces published entry post-publish.
 
 ## First action for a new session
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0027 closed — next is dogfood / user-prioritized follow-on).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0028 closed — next is dogfood G2/G3 or user-prioritized follow-on).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed).
 5. Run adr-orchestrator only when a pending ADR exists under `docs/adr/` (none required for product cut).

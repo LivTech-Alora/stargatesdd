@@ -147,9 +147,12 @@ describe('lean-response (ADR-0024)', () => {
     it('leans neighbors', () => {
       const lean = mapMcpStructured('stargate_neighbors', {
         ok: true,
-        neighbors: [{ sourceId: '1', targetName: 'X', relation: 'calls', path: '' }],
+        neighbors: [
+          { sourceId: '1', targetName: 'X', relation: 'calls', path: '', hop: 2 },
+        ],
       }) as Record<string, unknown>;
       expect((lean.neighbors as Record<string, unknown>[])[0].path).toBeUndefined();
+      expect((lean.neighbors as Record<string, unknown>[])[0].hop).toBe(2);
     });
   });
 

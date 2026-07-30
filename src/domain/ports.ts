@@ -282,6 +282,11 @@ export interface RetrievalEngine {
       relation?: string;
       /** Default `out` (callees). `in` = callers; `both` = out then in. */
       direction?: 'out' | 'in' | 'both';
+      /**
+       * Max graph distance from the seed (ADR-0028). Default 1; hard-capped at 3.
+       * Multi-hop only follows edges with a resolved neighbor id.
+       */
+      hops?: number;
     },
   ): Promise<NeighborHit[]>;
 

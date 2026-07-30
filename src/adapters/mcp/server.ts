@@ -64,6 +64,8 @@ const NeighborsArgs = z.object({
   relation: z.string().optional(),
   /** Default out (callees). in = callers; both = out then in. */
   direction: z.enum(['out', 'in', 'both']).optional(),
+  /** Max graph distance from seed (ADR-0028). Default 1; max 3. */
+  hops: z.number().int().min(1).max(3).optional(),
   detail: DetailArg,
 });
 
@@ -182,7 +184,8 @@ export async function startMcpServer(): Promise<void> {
     },
     {
       name: 'stargate_neighbors',
-      description: 'Direct graph relationships for code symbols.',
+      description:
+        'Code-graph neighbors for a symbol (direct or multi-hop). Optional hops (1–3, default 1).',
       inputSchema: {
         type: 'object',
         required: ['repoPath', 'artifactId'],
@@ -196,6 +199,11 @@ export async function startMcpServer(): Promise<void> {
             enum: ['out', 'in', 'both'],
             description:
               'Graph traversal relative to artifactId. "out" (default) = callees / outbound edges; "in" = callers / inbound; "both" = out then in.',
+          },
+          hops: {
+            type: 'number',
+            description:
+              'Max graph distance from the seed (ADR-0028). Default 1 (single edge). Max 3. Multi-hop only expands resolved neighbor ids.',
           },
           detail: {
             type: 'string',

@@ -890,7 +890,7 @@ MCP install (`setup` / `init`) is separate from ongoing multi-root maintenance. 
 
 | `stargate_grep` | Raw FTS; never translates the query |
 
-| `stargate_neighbors` | Graph edges for one code artifact ID |
+| `stargate_neighbors` | Graph edges for one code artifact ID (`hops` 1–3 optional; ADR-0028) |
 
 `stargate_answer` is **unlisted** from MCP after ADR-0025 (messIA synthesis **DEFER**).
 

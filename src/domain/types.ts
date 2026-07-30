@@ -86,6 +86,11 @@ export interface NeighborHit {
   path?: string;
   /** Edge traversal direction relative to the queried artifact. Default out when omitted (legacy). */
   direction?: NeighborDirection;
+  /**
+   * Distance from the seed artifact (ADR-0028).
+   * Omitted when `hops` is 1 (default) so single-hop payloads stay bit-compatible.
+   */
+  hop?: number;
 }
 
 export interface RepoDescriptor {

@@ -70,6 +70,7 @@ describe('MCP tool surface', () => {
       artifactId: z.string(),
       detail: DetailArg,
       direction: z.enum(['out', 'in', 'both']).optional(),
+      hops: z.number().int().min(1).max(3).optional(),
     });
     expect(GrepArgs.parse({ query: 'q', detail: 'full' }).detail).toBe('full');
     expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', detail: 'lean' }).detail).toBe(
@@ -78,9 +79,13 @@ describe('MCP tool surface', () => {
     expect(
       NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'in' }).direction,
     ).toBe('in');
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 2 }).hops).toBe(2);
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1' }).hops).toBeUndefined();
     expect(() =>
       NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'sideways' }),
     ).toThrow();
+    expect(() => NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 4 })).toThrow();
+    expect(() => NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 0 })).toThrow();
   });
 
   it('stargate_answer args schema remains for future re-enable but tool is unlisted', () => {

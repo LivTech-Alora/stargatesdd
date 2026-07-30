@@ -4,7 +4,7 @@
  */
 export const MCP_SERVER_INSTRUCTIONS = [
   'StarGate: lexical local retrieval + code-graph neighbors (no LLM).',
-  'Playbook: stargate_discover → stargate_index (if needed) → stargate_search (specialist code|text; pass repo when multi-unit) → stargate_neighbors for symbol edges.',
+  'Playbook: stargate_discover → stargate_index (if needed) → stargate_search (specialist code|text; pass repo when multi-unit) → stargate_neighbors (optional hops 1–3) for symbol edges.',
   'repo must be an exact path from stargate_discover — never invent or nest companion roots under another unit.',
   'Never invent file paths — use paths from tool hits only. Do not use answer, semantic, or hybrid.',
   'stargate_grep is raw FTS (no translate). Prefer discover before search when unsure of units.',
