@@ -162,6 +162,7 @@ export class SqliteArtifactStore implements ArtifactStore {
       edges: EdgeRecord[];
       textSnippets?: TextSnippetRecord[];
     },
+    options?: { enqueueEmbeddings?: boolean },
   ): { artifactIds: number[]; dirtyIds: number[] } {
     const db = this.db(repoPath);
     const artifactIds: number[] = [];
@@ -169,6 +170,7 @@ export class SqliteArtifactStore implements ArtifactStore {
     const pathToId = new Map<string, number>();
     /** path+source → names present in this batch (for orphan reconcile). */
     const keepByPathSource = new Map<string, { path: string; source: string; names: Set<string> }>();
+    const enqueueEmbeddings = options?.enqueueEmbeddings !== false;
 
     const dirtyPaths = new Set<string>();
     for (const a of batch.artifacts) dirtyPaths.add(toPosix(a.path));
@@ -191,13 +193,15 @@ export class SqliteArtifactStore implements ArtifactStore {
       'SELECT id FROM artifacts WHERE path = ? AND name = ? AND source = ?',
     );
 
-    const enqueueEmb = db.prepare(`
+    const enqueueEmb = enqueueEmbeddings
+      ? db.prepare(`
       INSERT INTO embedding_queue(artifact_id, state) VALUES (?, 'pending')
       ON CONFLICT(artifact_id) DO UPDATE SET
         state = CASE WHEN embedding_queue.state = 'done' THEN 'pending' ELSE embedding_queue.state END,
         updated_at = datetime('now')
       WHERE embedding_queue.state != 'failed'
-    `);
+    `)
+      : null;
 
     const selectExisting = db.prepare(
       'SELECT id, content_hash FROM artifacts WHERE path = ? AND name = ? AND source = ?',
@@ -255,7 +259,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         dirtyIds.push(row.id);
         pathToId.set(`${a.path}::${a.name}`, row.id);
         pathToId.set(`${relPath}::${a.name}`, row.id);
-        enqueueEmb.run(row.id);
+        enqueueEmb?.run(row.id);
       }
 
       // ADR-0013 Phase 1: drop intra-file orphans not present in this batch.

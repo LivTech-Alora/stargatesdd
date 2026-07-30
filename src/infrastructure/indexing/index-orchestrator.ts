@@ -120,7 +120,9 @@ export class IndexOrchestrator {
           filesTotal: progress.filesTotal,
           filesParsed: progress.filesParsed,
         });
-        const { dirtyIds } = this.store.writeBatch(repoPath, collected);
+        const { dirtyIds } = this.store.writeBatch(repoPath, collected, {
+          enqueueEmbeddings: this.config.embeddings.enabled,
+        });
         artifactsWritten += dirtyIds.length;
       }
 

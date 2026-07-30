@@ -133,7 +133,7 @@ node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/sea
 stargate-sdd report search --format json --workspace C:\Repo\alora-plus --mode lexical --run-label before
 ```
 
-Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady: true` per [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md). Optional per-repo text exclusions: [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) (`text-exclude.json`).
+Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady: true` per [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md). Optional per-repo path exclusions (`text-exclude.json`): [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) + code hard-skip [ADR-0029](../Archive/adr/0029-code-path-exclude-hard-skip.md) (Grunt bundles: `Scripts/site.js`, etc.).
 
 ---
 

@@ -4,13 +4,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0028 Implemented.** Pending ADRs: none.
+**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0029 Implemented.** Pending ADRs: none.
 
 | ADR | Status | Summary |
 |-----|--------|---------|
 | — | — | No pending product-cut ADRs |
 
-**Closed (recent):** [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (neighbors `hops` 1–3 multi-hop), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
+**Closed (recent):** [0029](../Archive/adr/0029-code-path-exclude-hard-skip.md) (code hard-skip for `text-exclude.json`), [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (neighbors `hops` 1–3 multi-hop), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

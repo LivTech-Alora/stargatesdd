@@ -1112,10 +1112,25 @@ Optional operator file: `<repo>/.StarGate-SDD/text-exclude.json`
 
 | Repo | Typical `pathPrefixes` |
 |------|------------------------|
-| StarGate-SDD | `["docs/Archive"]` — skip historical docs cemetery at index + ranking penalty |
-| alora-plus | omit file or `[]` — index all text paths unless you add repo-specific cemeteries |
+| StarGate-SDD | `["docs/Archive"]` — skip historical docs cemetery at text + code index; ranking penalty as defense |
+| alora-plus | Grunt bundle outputs (operator-local), e.g. `Scripts/site.js`, `Scripts/site-basic.js`, `Content/site.css`, `Scripts/templates/js` — see ADR-0029 |
 
-Semantics: repo-relative posix prefixes (case-insensitive). Missing or invalid file → no exclusions. Re-index purges stale excluded paths from `index.sqlite`. Ranking penalty multiplier stays in code (`text-lexical-ranking.ts`), not in this file.
+Semantics: repo-relative posix prefixes (case-insensitive). Missing or invalid file → no exclusions. **Text and code** specialists hard-skip matching paths at collect (ADR-0022 + ADR-0029). Re-index purges stale excluded paths from `index.sqlite`. Ranking penalty multiplier stays in code (`text-lexical-ranking.ts` / `code-lexical-ranking.ts`), not in this file.
+
+**alora-plus Grunt seed example** (`C:\Repo\alora-plus\.StarGate-SDD\text-exclude.json`):
+
+```json
+{
+  "pathPrefixes": [
+    "AloraWebApp.WebUI/Scripts/site.js",
+    "AloraWebApp.WebUI/Scripts/site-basic.js",
+    "AloraWebApp.WebUI/Content/site.css",
+    "AloraWebApp.WebUI/Scripts/templates/js"
+  ]
+}
+```
+
+Add more prefixes locally as needed; re-index after edits.
 
 SQLite may also create `-wal` / `-shm` while the process is open.
 

@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS artifacts (
 CREATE INDEX IF NOT EXISTS idx_artifacts_name ON artifacts(name);
 CREATE INDEX IF NOT EXISTS idx_artifacts_path ON artifacts(path);
 CREATE INDEX IF NOT EXISTS idx_artifacts_source ON artifacts(source);
+-- name+source composite: writeBatch selectByName (name=? AND source='code') must not
+-- pick idx_artifacts_source alone (catastrophic on large alora-plus indexes).
+CREATE INDEX IF NOT EXISTS idx_artifacts_name_source ON artifacts(name, source);
 
 CREATE TABLE IF NOT EXISTS edges (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

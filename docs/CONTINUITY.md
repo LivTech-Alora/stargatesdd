@@ -10,7 +10,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
-| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0028 Implemented.** messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0029 Implemented.** messIA / answer / embeddings **DEFER**. |
 
 
 ## Forbidden
@@ -50,7 +50,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 | [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Closed through [0028](./Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (`stargate_neighbors` `hops` multi-hop). Product-cut **0025–0026**; graph **0027–0028** Implemented.
+Closed through [0029](./Archive/adr/0029-code-path-exclude-hard-skip.md) (`text-exclude.json` hard-skips **code** collect too). Product-cut **0025–0026**; graph **0027–0028**; exclude **0029** Implemented.
 
 ## Live docs index
 
@@ -92,7 +92,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 | Tool | Role |
 |------|------|
 | `stargate_discover` | Repos, indexes, inferred specialists |
-| `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment) |
+| `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment; default `embeddings.enabled=false`) |
 | `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `detail: "lean"\|"full"` |
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
 | `stargate_neighbors` | Code symbol graph neighbors (`direction: out\|in\|both`; `hops` 1–3 ADR-0028); same `detail` flag |
@@ -103,14 +103,15 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**Product cut 0025–0028 Implemented.** Live alora-plus **26920** `target_id` resolved; multi-hop neighbors via `hops`. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
+**Product cut 0025–0029 Implemented.** Live alora-plus **26920** `target_id` resolved; multi-hop neighbors via `hops`. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 
 **Pending ADR:** none.
 
-**Closed recently:** 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 - Dogfood open (log only): `IOasisEService` interface ranking bury (G3) — see dogfood log; no fix without approval
 - Done: dogfood G2 — skip C# constructors as symbols so class rows are not overwritten (`UNIQUE(path,name,source)`); re-index alora-plus to refresh live tags
+- Done: ADR-0029 — `text-exclude.json` hard-skips code collect; alora-plus Grunt seed local; **re-index alora-plus** to purge `site.js` / templates from index
 - `search_global` (explicit multi-repo only) — backlog
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
@@ -139,9 +140,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025–0028 Implemented. G2 C# ctor/class overwrite fixed in parser (re-index needed for live alora-plus). `npm test` green. Primary host: VS Code + Claude Code + `.mcp.json`.
-2. **Session objective** — User pick: G3 ranking ADR/fix; alora-plus re-index to apply G2; or other backlog.
-3. **Core pending** / **Open questions** / **Nice-to-have** — G3; `search_global`; ALORA template swap; LLM DEFER.
+1. **Starting state** — ADR-0025–0029 Implemented. `text-exclude.json` hard-skips text + code. alora-plus Grunt prefixes seeded locally. `npm test` 268/268 green. Primary host: VS Code + Claude Code + `.mcp.json`.
+2. **Session objective** — Re-index alora-plus (apply 0029 + G2); or user pick G3 ranking ADR/fix / other backlog.
+3. **Core pending** / **Open questions** / **Nice-to-have** — G3; `search_global`; ALORA template swap; LLM DEFER; `doctor` pathPrefixes report.
 4. **Exit criteria** — Chosen item closed; or explicit defer; no answer/embeddings creep.
 
 ### Beta checklist status (items 1–5)

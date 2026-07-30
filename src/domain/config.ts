@@ -35,7 +35,8 @@ export const StarGateConfigSchema = z.object({
     .default({}),
   embeddings: z
     .object({
-      enabled: z.boolean().default(true),
+      /** Product cut default off (DEFER); set true / STARGATE_EMBEDDINGS_ENABLED=1 to opt in. */
+      enabled: z.boolean().default(false),
       provider: z.enum(['ollama', 'messia']).default('ollama'),
       model: z.string().default('nomic-embed-text'),
       ollamaBaseUrl: z.string().default('http://127.0.0.1:11434'),
@@ -97,9 +98,22 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
   if (process.env.STARGATE_EXTRA_ROOTS) {
     envOverrides.extraRoots = parseExtraRootsEnv(process.env.STARGATE_EXTRA_ROOTS);
   }
+  if (process.env.STARGATE_EMBEDDINGS_ENABLED !== undefined) {
+    const raw = process.env.STARGATE_EMBEDDINGS_ENABLED.trim().toLowerCase();
+    const on = raw === '1' || raw === 'true' || raw === 'yes';
+    const off = raw === '0' || raw === 'false' || raw === 'no';
+    if (on || off) {
+      envOverrides.embeddings = {
+        ...defaults.embeddings,
+        ...(envOverrides.embeddings ?? {}),
+        enabled: on,
+      };
+    }
+  }
   if (process.env.OLLAMA_BASE_URL) {
     envOverrides.embeddings = {
       ...defaults.embeddings,
+      ...(envOverrides.embeddings ?? {}),
       ollamaBaseUrl: process.env.OLLAMA_BASE_URL,
     };
     envOverrides.search = {

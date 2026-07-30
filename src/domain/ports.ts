@@ -316,6 +316,8 @@ export interface ArtifactStore {
 
     batch: { artifacts: ArtifactRecord[]; edges: EdgeRecord[]; textSnippets?: CollectResult['textSnippets'] },
 
+    options?: { enqueueEmbeddings?: boolean },
+
   ): { artifactIds: number[]; dirtyIds: number[] };
 
   getMeta(repoPath: string, key: string): string | undefined;

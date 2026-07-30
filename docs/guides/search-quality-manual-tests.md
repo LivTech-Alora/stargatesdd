@@ -18,7 +18,7 @@ Capture a repeatable **before** baseline and an **after** run (index/ranking cha
 | Workspace under test | `C:\Repos\MyWorkspace` or a single repo root | Telemetry DB lives here |
 | Telemetry DB | `<workspace>/.StarGate-SDD/telemetry.sqlite` | Workspace-scoped (ADR-0006) |
 | Per-repo index | `<repo>/.StarGate-SDD/index.sqlite` | Not the report source |
-| Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo cemetery paths; see [zero-to-operator-test](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
+| Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo path prefixes; hard-skip text + code index (ADR-0022 / ADR-0029); see [zero-to-operator-test](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
 | Disposable kit | `tools/search-quality/` | Goldens, checklist, local `runs/` dumps |
 
 Confirm MCP / CLI `STARGATE_WORKSPACE_ROOT` (or discovery cwd) matches the workspace you will query.

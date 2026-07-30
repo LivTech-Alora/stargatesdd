@@ -13,6 +13,10 @@ import { scoreCodeSpecialist } from '../../infrastructure/discovery/repo-discove
 import { hashContent, isIgnoredDir, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
 import { buildEmbeddingText, shortRepoName } from '../../infrastructure/indexing/embedding-text.js';
 import { fuseRankings } from '../../infrastructure/retrieval/fusion.js';
+import {
+  isTextExcludedPath,
+  loadTextExcludePrefixes,
+} from '../../domain/text-exclude-config.js';
 import { parseSource } from './parsers/index.js';
 import { buildExtMap } from './parsers/languages.js';
 import { resolveCodeOptions } from './profiles.js';
@@ -145,6 +149,7 @@ export class CodeSpecialist implements Specialist {
   async collect(repoPath: string, options: CollectOptions = {}): Promise<CollectResult> {
     const root = resolveRepoPath(repoPath);
     const repo = shortRepoName(root);
+    const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
     const artifacts: ArtifactRecord[] = [];
     const edges: EdgeRecord[] = [];
     const files = this.listFiles(root, options.changedPaths);
@@ -159,6 +164,8 @@ export class CodeSpecialist implements Specialist {
         continue;
       }
       const rel = toPosix(path.relative(root, abs));
+      // ADR-0029: same pathPrefixes as text — hard-skip generated / cemetery paths.
+      if (isTextExcludedPath(rel, textExcludePrefixes)) continue;
       const { symbols, edges: fileEdges } = await parseSource(content, abs, {
         extMap: this.extMap,
         enrichers: this.enrichers,
