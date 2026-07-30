@@ -10,7 +10,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
-| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025 Implemented.** Pending: [ADR-0026](./adr/0026-alora-plus-lexical-graph-relations.md). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025** and **ADR-0026 Implemented.** messIA / answer / embeddings **DEFER**. |
 
 
 ## Forbidden
@@ -50,7 +50,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 | [0022](./Archive/adr/0022-per-repo-text-exclude-paths.md) | Per-repo `text-exclude.json` under `.StarGate-SDD/` — text collect skip, re-index purge, ranking penalty via `isTextExcludedPath()` |
 | [0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) | VS Code host + Claude Code extension primary operator path; live docs hygiene / skills-graph bleed scrub |
 
-Closed through [0025](./Archive/adr/0025-lexical-only-product-cut.md) (lexical-only MCP; unlist `stargate_answer`). **Pending product cut:** [0026](./adr/0026-alora-plus-lexical-graph-relations.md).
+Closed through [0026](./Archive/adr/0026-alora-plus-lexical-graph-relations.md) (alora-plus edges + inbound `stargate_neighbors`). Product-cut ADRs **0025–0026** Implemented.
 
 ## Live docs index
 
@@ -95,7 +95,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 | `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment) |
 | `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `detail: "lean"\|"full"` |
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
-| `stargate_neighbors` | Code symbol graph neighbors (inbound work in ADR-0026); same `detail` flag |
+| `stargate_neighbors` | Code symbol graph neighbors (`direction: out\|in\|both`; ADR-0026); same `detail` flag |
 | `stargate_status` | Coverage, queue, provider health |
 | `stargate_answer` | **Unlisted** after ADR-0025 — messIA synthesis **DEFER** |
 
@@ -103,12 +103,12 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ## Backlog (next)
 
-**NOW:** Execute [ADR-0026](./adr/0026-alora-plus-lexical-graph-relations.md). Graph KPI on **alora-plus**; self-dogfood = MCP smoke only.
+**Product cut 0025–0026 closed.** Graph KPI notes: [`tools/search-quality/runs/adr-0026-phase0-baseline.md`](../tools/search-quality/runs/adr-0026-phase0-baseline.md), [`adr-0026-phase2-remeasure.md`](../tools/search-quality/runs/adr-0026-phase2-remeasure.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 
-**Closed recently:** 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 - `search_global` (explicit multi-repo only) — backlog
-- explore-lite / multi-hop impact — after 0026
+- explore-lite / multi-hop impact — deferred follow-on
 - ALORA template Codegraph → StarGate swap — later agent refactor
 - **DEFER LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid
 - DB / UI / Docs specialists; html/css opt-in; ADR-0013 parking items; enricher plugin loader
@@ -133,10 +133,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025 **Implemented** (archived). `npm test` 220/220 PASS. Agent MCP smoke PASS: six tools listed; answer unlisted; search mode lexical-only; answer `tools/call` → product-cut error. Pending: **0026**. Beta 1–5 done. Reload host MCP if the IDE still shows seven tools / hybrid mode.
-2. **Session objective** — **EXECUTE ADR-0026** with adr-orchestrator (alora-plus edges + inbound neighbors). Do not reopen messIA/answer/semantic.
-3. **Core pending** / **Open questions** / **Nice-to-have** — see ADR-0026.
-4. **Exit criteria** — measurable graph neighbor quality on alora-plus per ADR-0026; `npm test` green; CONTINUITY updated.
+1. **Starting state** — ADR-0026 **Implemented** (archived). `npm test` 225/225 PASS. Inbound neighbors + edge target resolution shipped. Live alora-plus index may still need exclusive `index --full` or `adr-0026-backfill-targets.cjs` (MCP held lock during closeout). Reload host MCP for `direction` on `stargate_neighbors`.
+2. **Session objective** — Operator smoke on alora-plus (search → neighbors in/out). Only open explore-lite / impact / template swap if explicitly prioritized — no pending product-cut ADR.
+3. **Core pending** / **Open questions** / **Nice-to-have** — apply live-index backfill when unlocked; explore-lite / impact / template swap deferred.
+4. **Exit criteria** — IDE MCP shows `direction`; alora-plus callers smoke PASS; optional resolved-edge count > 0 on live DB after backfill/full index.
 
 ### Beta checklist status (items 1–5)
 
@@ -160,7 +160,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; next = 0026).
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive.
-5. Run adr-orchestrator EXECUTE on the next pending ADR (**0026**).
+5. Run adr-orchestrator only when a pending ADR exists under `docs/adr/` (product cut 0025–0026 closed).
 
 ### Index alora-plus (graph / ADR-0026)
 
@@ -168,5 +168,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 cd C:\Repo\StarGate-SDD
 $env:STARGATE_CODE_PROFILE = "alora"
 $env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
-npm run cli -- index C:\Repo\alora-plus
+npm run cli -- index C:\Repo\alora-plus --full
+# Or repair dangling targets without full reparse:
+# node tools/search-quality/runs/adr-0026-backfill-targets.cjs C:\Repo\alora-plus\.StarGate-SDD\index.sqlite
 ```
+
+Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).

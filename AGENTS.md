@@ -2,7 +2,7 @@
 
 Standalone indexing / **lexical** retrieval + code graph package. **Code is SoT.**
 
-1. North star (always on): [`.cursor/rules/north-star.mdc`](.cursor/rules/north-star.mdc) enforces [`.agents/skills/north-star/SKILL.md`](.agents/skills/north-star/SKILL.md) (**stargate-north-star**) at session start and before non-trivial work — before other project skills. **Product cut NOW:** ADR-0025 then ADR-0026; messIA/answer/semantic DEFER.
+1. North star (always on): [`.cursor/rules/north-star.mdc`](.cursor/rules/north-star.mdc) enforces [`.agents/skills/north-star/SKILL.md`](.agents/skills/north-star/SKILL.md) (**stargate-north-star**) at session start and before non-trivial work — before other project skills. **Product cut NOW:** lexical + graph (ADR-0025 / ADR-0026 Implemented); messIA/answer/semantic DEFER.
 2. Session handoff: [`docs/CONTINUITY.md`](docs/CONTINUITY.md)
 3. Core governance (always on): [`.cursor/rules/stargate-core.mdc`](.cursor/rules/stargate-core.mdc)
 4. Milestone / ADR close: [`.cursor/rules/phase-closure.mdc`](.cursor/rules/phase-closure.mdc)

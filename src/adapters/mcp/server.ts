@@ -61,6 +61,8 @@ const NeighborsArgs = z.object({
   artifactId: z.string(),
   limit: z.number().int().optional(),
   relation: z.string().optional(),
+  /** Default out (callees). in = callers; both = out then in. */
+  direction: z.enum(['out', 'in', 'both']).optional(),
   detail: DetailArg,
 });
 
@@ -188,6 +190,12 @@ export async function startMcpServer(): Promise<void> {
           artifactId: { type: 'string' },
           limit: { type: 'number' },
           relation: { type: 'string' },
+          direction: {
+            type: 'string',
+            enum: ['out', 'in', 'both'],
+            description:
+              'Graph traversal relative to artifactId. "out" (default) = callees / outbound edges; "in" = callers / inbound; "both" = out then in.',
+          },
           detail: {
             type: 'string',
             enum: ['lean', 'full'],

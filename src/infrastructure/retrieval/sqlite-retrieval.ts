@@ -89,13 +89,45 @@ export class SqliteRetrievalEngine {
   async neighbors(
     repoPath: string,
     artifactId: string,
-    options: { limit?: number; relation?: string } = {},
+    options: {
+      limit?: number;
+      relation?: string;
+      direction?: 'out' | 'in' | 'both';
+    } = {},
   ) {
     const root = resolveRepoPath(repoPath);
     this.store.open(root);
     const db = new Database(indexDbPath(root), { readonly: true });
     const id = parseInt(artifactId, 10);
     const limit = options.limit ?? 20;
+    const direction = options.direction ?? 'out';
+
+    try {
+      if (direction === 'out') {
+        return this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation);
+      }
+      if (direction === 'in') {
+        return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+      }
+      // both: split budget roughly half/half, out first
+      const outLimit = Math.ceil(limit / 2);
+      const inLimit = Math.max(limit - outLimit, 0);
+      const out = this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation);
+      const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+      return [...out, ...inbound].slice(0, limit);
+    } finally {
+      db.close();
+    }
+  }
+
+  /** Callees / outbound: edges where the queried artifact is the source. */
+  private queryOutboundNeighbors(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
     let sql = `
       SELECT e.relation, e.target_name as targetName, t.id as targetId, t.path
       FROM edges e
@@ -103,9 +135,9 @@ export class SqliteRetrievalEngine {
       WHERE e.source_id = ?
     `;
     const params: unknown[] = [id];
-    if (options.relation) {
+    if (relation) {
       sql += ' AND e.relation = ?';
-      params.push(options.relation);
+      params.push(relation);
     }
     sql += ' LIMIT ?';
     params.push(limit);
@@ -115,13 +147,63 @@ export class SqliteRetrievalEngine {
       targetId: number | null;
       path: string | null;
     }>;
-    db.close();
     return rows.map((r) => ({
       sourceId: artifactId,
       targetId: r.targetId?.toString(),
       targetName: r.targetName,
       relation: r.relation,
       path: r.path ?? undefined,
+      direction: 'out' as const,
+    }));
+  }
+
+  /**
+   * Callers / inbound: edges pointing at the queried artifact.
+   * Prefer target_id; also match dangling edges by target_name (pre-resolution indexes).
+   * Neighbor fields describe the *caller* (edge source).
+   */
+  private queryInboundNeighbors(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
+    let sql = `
+      SELECT e.relation,
+             s.id as neighborId,
+             s.name as neighborName,
+             s.path as neighborPath
+      FROM edges e
+      JOIN artifacts s ON s.id = e.source_id
+      WHERE (
+        e.target_id = ?
+        OR (
+          e.target_id IS NULL
+          AND e.target_name = (SELECT name FROM artifacts WHERE id = ?)
+        )
+      )
+    `;
+    const params: unknown[] = [id, id];
+    if (relation) {
+      sql += ' AND e.relation = ?';
+      params.push(relation);
+    }
+    sql += ' LIMIT ?';
+    params.push(limit);
+    const rows = db.prepare(sql).all(...params) as Array<{
+      relation: string;
+      neighborId: number;
+      neighborName: string;
+      neighborPath: string | null;
+    }>;
+    return rows.map((r) => ({
+      sourceId: artifactId,
+      targetId: r.neighborId.toString(),
+      targetName: r.neighborName,
+      relation: r.relation,
+      path: r.neighborPath ?? undefined,
+      direction: 'in' as const,
     }));
   }
 

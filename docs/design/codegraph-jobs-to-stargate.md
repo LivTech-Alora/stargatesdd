@@ -1,0 +1,34 @@
+# Codegraph jobs → StarGate tools (lexical + graph)
+
+Short mapping for future ALORA / template agents. **StarGate names only** — no Codegraph aliases on the MCP surface.
+
+Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Product cut: lexical search/grep + graph neighbors (ADR-0025 / ADR-0026).
+
+## Job map
+
+| Job (conceptual / Codegraph context) | StarGate tool | Notes |
+|--------------------------------------|---------------|-------|
+| where-is / symbol locate | `stargate_search` (`specialist: code`) | Optional `stargate_grep` for raw FTS |
+| callees / outbound relations | `stargate_neighbors` `direction: "out"` (default) | Edges where the artifact is the source |
+| callers / inbound relations | `stargate_neighbors` `direction: "in"` | Prefer interfaces for DI/service callers; uses `target_id` plus dangling `target_name` fallback |
+| both directions | `stargate_neighbors` `direction: "both"` | Out then in; shared `limit` |
+| how-does-X / explore multi-hop | **Deferred** | Compose search + neighbors; explore-lite later ADR |
+| impact / blast radius | **Deferred** | Multi-hop follow-on |
+
+## Operator recipe (alora-plus)
+
+```powershell
+$env:STARGATE_CODE_PROFILE = "alora"
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+# After index: search for a known interface, then neighbors direction=in
+```
+
+1. `stargate_search` — `query` = e.g. `IDocumentTypeService`, `specialist` = `code`, `repo` = alora-plus path  
+2. Take hit `id` → `stargate_neighbors` with `artifactId`, `direction: "in"` (callers) and/or `"out"` (callees)  
+3. Filter with optional `relation` (`depends-on`, `implements`, `calls`, …)
+
+## Constraints
+
+- Six listed MCP tools; no Codegraph tool renames.  
+- `stargate_answer` / messIA / embeddings remain **DEFER** (unlisted).  
+- Graph quality KPI is **alora-plus**; StarGate-SDD self-dogfood is MCP regression only.

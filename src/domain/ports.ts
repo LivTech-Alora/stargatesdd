@@ -274,7 +274,16 @@ export interface RetrievalEngine {
 
   grep(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
 
-  neighbors(repoPath: string, artifactId: string, options?: { limit?: number; relation?: string }): Promise<NeighborHit[]>;
+  neighbors(
+    repoPath: string,
+    artifactId: string,
+    options?: {
+      limit?: number;
+      relation?: string;
+      /** Default `out` (callees). `in` = callers; `both` = out then in. */
+      direction?: 'out' | 'in' | 'both';
+    },
+  ): Promise<NeighborHit[]>;
 
   lexicalSearch(repo: string, query: string, limit: number, specialist?: SpecialistId): SearchHit[];
 

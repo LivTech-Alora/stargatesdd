@@ -12,7 +12,11 @@ export class NeighborsUseCase {
   async execute(
     repoPath: string,
     artifactId: string,
-    options: { limit?: number; relation?: string } = {},
+    options: {
+      limit?: number;
+      relation?: string;
+      direction?: 'out' | 'in' | 'both';
+    } = {},
   ): Promise<{ ok: true; neighbors: NeighborHit[] }> {
     const start = Date.now();
     this.store.open(repoPath);

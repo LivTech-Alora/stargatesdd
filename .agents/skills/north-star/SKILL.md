@@ -48,9 +48,9 @@ Cross-repo contract: [`docs/messia-api-contract.md`](../../../docs/messia-api-co
 | # | Work | ADR |
 |---|------|-----|
 | 1 | Lexical-only MCP schema; unlist `stargate_answer`; freeze messIA/semantic operator noise | [0025](../../../docs/Archive/adr/0025-lexical-only-product-cut.md) **Implemented** |
-| 2 | alora-plus graph edges + inbound `stargate_neighbors`; measure on alora-plus | [0026](../../../docs/adr/0026-alora-plus-lexical-graph-relations.md) |
+| 2 | alora-plus graph edges + inbound `stargate_neighbors` | [0026](../../../docs/Archive/adr/0026-alora-plus-lexical-graph-relations.md) **Implemented** |
 
-Execute **0026** next (0025 closed). Primary graph KPI: **alora-plus** (`STARGATE_CODE_PROFILE=alora`). StarGate-SDD self-dogfood = MCP regression smoke only. ALORA epic template swap = later agent refactor (Codegraph is usage context, not an API to clone).
+Product-cut ADRs **0025–0026** closed. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes. Follow-ons (explore-lite, impact, template swap) stay **DEFER**.
 
 Operator walkthrough: [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) (lexical smoke needs neither Ollama nor messIA). Client priority: VS Code + Claude Code first ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md)).
 
@@ -75,7 +75,7 @@ Before proposing or implementing work, ask internally:
 | Answer | Action |
 |--------|--------|
 | **Yes** | Proceed with the smallest diff that satisfies the exit item |
-| **No, but user explicitly asked** | Do it only if it does not delay ADR-0026; state trade-off |
+| **No, but user explicitly asked** | Proceed only if it does not reopen deferred LLM/answer work without approval; state trade-off |
 | **No** | **Defer** — name the backlog bucket; do not expand scope |
 
 When proposing a **new ADR**, include one line:
@@ -100,7 +100,7 @@ Do not create or modify ADRs without explicit user approval (`adr-orchestrator` 
 
 ## KISS gate (run before proposing work)
 
-1. **Product-cut test:** Does this move ADR-0026 forward (lexical/graph on alora-plus) or protect the ADR-0025 six-tool lexical MCP contract?
+1. **Product-cut test:** Does this protect the ADR-0025 six-tool lexical MCP contract or ADR-0026 graph neighbors quality on alora-plus?
 2. **Smallest change:** Is there a smaller diff that satisfies the same exit item?
 3. **Existing surface:** Extend `stargate_*` / CLI / contract — never Codegraph aliases or parallel stacks?
 4. **Complexity tax:** New subsystem / tool only with closed ADR + explicit user approval?
@@ -122,7 +122,7 @@ If any answer blocks the change, **stop** and propose the minimal aligned altern
 ## Drift patterns — push back
 
 - Re-advertising semantic/hybrid/answer on the operator MCP surface
-- Investing in Ollama/messIA while 0025/0026 are open
+- Investing in Ollama/messIA while product-cut lexical/graph quality is the priority
 - Treating Codegraph 1:1 tool parity as StarGate success criteria
 - Scope creep during ADR execution — absorb only what the phase exit criteria require
 - Expanding MCP tool count without an ADR
@@ -138,9 +138,9 @@ If any answer blocks the change, **stop** and propose the minimal aligned altern
 At the start of non-trivial work:
 
 1. Restate the mission in one sentence if the task could drift.
-2. Classify the request: product-cut MCP (0025) / alora graph (0026) / lexical quality / messIA-or-LLM (DEFER) / out-of-scope.
+2. Classify the request: product-cut MCP/graph (0025–0026) / lexical quality / messIA-or-LLM (DEFER) / out-of-scope.
 3. Run the decision filter; pick NOW vs DEFER vs REJECT before deep implementation or ADR drafting.
-4. Invoke `adr-orchestrator` only after north-star classification is clear. Execute **0026** next (0025 Implemented).
+4. Invoke `adr-orchestrator` only when a pending ADR exists (product cut 0025–0026 closed).
 
 ## Reference links (live docs only)
 

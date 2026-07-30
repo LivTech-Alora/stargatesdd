@@ -65,9 +65,22 @@ describe('MCP tool surface', () => {
   it('stargate_grep and stargate_neighbors also accept detail', () => {
     const DetailArg = z.enum(['lean', 'full']).optional();
     const GrepArgs = z.object({ query: z.string(), detail: DetailArg });
-    const NeighborsArgs = z.object({ repoPath: z.string(), artifactId: z.string(), detail: DetailArg });
+    const NeighborsArgs = z.object({
+      repoPath: z.string(),
+      artifactId: z.string(),
+      detail: DetailArg,
+      direction: z.enum(['out', 'in', 'both']).optional(),
+    });
     expect(GrepArgs.parse({ query: 'q', detail: 'full' }).detail).toBe('full');
-    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', detail: 'lean' }).detail).toBe('lean');
+    expect(NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', detail: 'lean' }).detail).toBe(
+      'lean',
+    );
+    expect(
+      NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'in' }).direction,
+    ).toBe('in');
+    expect(() =>
+      NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', direction: 'sideways' }),
+    ).toThrow();
   });
 
   it('stargate_answer args schema remains for future re-enable but tool is unlisted', () => {

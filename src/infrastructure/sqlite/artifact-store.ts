@@ -22,6 +22,30 @@ interface Manifest {
 
 const INDEX_VERSION = '1.0.0';
 
+/** Prefer unique structural types when resolving edge targets by name (ADR-0026). */
+const PREFERRED_TARGET_TYPES = new Set([
+  'class',
+  'interface',
+  'struct',
+  'enum',
+  'record',
+  'binding',
+]);
+
+/**
+ * Resolve an artifact id by name when unambiguous.
+ * Exactly one code artifact → use it; else exactly one preferred-type hit → use that; else null.
+ */
+export function resolveUnambiguousArtifactId(
+  candidates: Array<{ id: number; type: string }>,
+): number | null {
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0]!.id;
+  const preferred = candidates.filter((c) => PREFERRED_TARGET_TYPES.has(c.type));
+  if (preferred.length === 1) return preferred[0]!.id;
+  return null;
+}
+
 export class SqliteArtifactStore implements ArtifactStore {
   private dbs = new Map<string, Database.Database>();
 
@@ -151,6 +175,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         if (existing && existing.content_hash === a.contentHash) {
           artifactIds.push(existing.id);
           pathToId.set(`${a.path}::${a.name}`, existing.id);
+          pathToId.set(`${relPath}::${a.name}`, existing.id);
           continue;
         }
 
@@ -169,6 +194,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         artifactIds.push(row.id);
         dirtyIds.push(row.id);
         pathToId.set(`${a.path}::${a.name}`, row.id);
+        pathToId.set(`${relPath}::${a.name}`, row.id);
         enqueueEmb.run(row.id);
       }
 
@@ -191,15 +217,47 @@ export class SqliteArtifactStore implements ArtifactStore {
         VALUES (?, ?, ?, ?, 'explicit')
       `);
 
+      const selectByPathName = db.prepare(
+        `SELECT id FROM artifacts WHERE path = ? AND name = ? AND source = 'code'`,
+      );
+      const selectByName = db.prepare(
+        `SELECT id, type FROM artifacts WHERE name = ? AND source = 'code'`,
+      );
+      const backfillDangling = db.prepare(`
+        UPDATE edges SET target_id = ?
+        WHERE target_id IS NULL AND target_name = ?
+      `);
+
+      const resolveTargetId = (e: EdgeRecord): number | null => {
+        if (e.targetPath) {
+          const rawKey = `${e.targetPath}::${e.targetName}`;
+          const posixKey = `${toPosix(e.targetPath)}::${e.targetName}`;
+          const fromBatch = pathToId.get(rawKey) ?? pathToId.get(posixKey);
+          if (fromBatch != null) return fromBatch;
+          const row = selectByPathName.get(toPosix(e.targetPath), e.targetName) as
+            | { id: number }
+            | undefined;
+          if (row) return row.id;
+        }
+        const candidates = selectByName.all(e.targetName) as Array<{ id: number; type: string }>;
+        return resolveUnambiguousArtifactId(candidates);
+      };
+
       for (const e of batch.edges) {
         const sourceKey = `${e.sourcePath}::${e.sourceName}`;
-        const sourceId = pathToId.get(sourceKey);
+        const sourceId =
+          pathToId.get(sourceKey) ?? pathToId.get(`${toPosix(e.sourcePath)}::${e.sourceName}`);
         if (!sourceId) continue;
-        let targetId: number | null = null;
-        if (e.targetPath) {
-          targetId = pathToId.get(`${e.targetPath}::${e.targetName}`) ?? null;
-        }
+        const targetId = resolveTargetId(e);
         insertEdge.run(sourceId, targetId, e.targetName, e.relation);
+      }
+
+      // Backfill previously dangling edges when this batch made a target name unambiguous.
+      const namesToBackfill = new Set(batch.artifacts.map((a) => a.name));
+      for (const name of namesToBackfill) {
+        const candidates = selectByName.all(name) as Array<{ id: number; type: string }>;
+        const id = resolveUnambiguousArtifactId(candidates);
+        if (id != null) backfillDangling.run(id, name);
       }
 
       if (batch.textSnippets?.length) {

@@ -71,12 +71,19 @@ export interface TextSnippetRecord {
 /** @deprecated Prefer RankedHit; kept as alias for grep/answer paths. */
 export type SearchHit = RankedHit;
 
+export type NeighborDirection = 'out' | 'in';
+
 export interface NeighborHit {
+  /** Queried artifact id (graph anchor). */
   sourceId: string;
+  /** Neighbor artifact id (callee for out, caller for in). */
   targetId?: string;
+  /** Neighbor symbol name. */
   targetName: string;
   relation: string;
   path?: string;
+  /** Edge traversal direction relative to the queried artifact. Default out when omitted (legacy). */
+  direction?: NeighborDirection;
 }
 
 export interface RepoDescriptor {

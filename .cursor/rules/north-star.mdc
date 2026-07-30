@@ -18,9 +18,9 @@ Internal productive release (org): **lexical search/grep + graph neighbors** —
 | Priority | Work | ADR |
 |----------|------|-----|
 | 1 | Lexical-only MCP; unlist `stargate_answer` | [0025](../../docs/Archive/adr/0025-lexical-only-product-cut.md) **done** |
-| 2 | alora-plus edges + inbound neighbors | [0026](../../docs/adr/0026-alora-plus-lexical-graph-relations.md) |
+| 2 | alora-plus edges + inbound neighbors | [0026](../../docs/Archive/adr/0026-alora-plus-lexical-graph-relations.md) **done** |
 
-Beta exit items 1–5 (MCP install, multi-repo, text/code lexical, ops) are **done**. ADR-0025 Implemented. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes.
+Beta exit items 1–5 (MCP install, multi-repo, text/code lexical, ops) are **done**. ADR-0025 and ADR-0026 Implemented. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes.
 
 **Defer:** Ollama embeddings, QueryNormalizer, `stargate_answer`, hybrid/semantic polish, npm publish, Codegraph tool aliases, ALORA template swap, explore-lite/impact (follow-on), skills-graph, Archive as SoT.
 
@@ -33,14 +33,14 @@ Before proposing or implementing work:
 | Answer | Action |
 |--------|--------|
 | **Yes** | Smallest diff that satisfies the exit item |
-| **No, but user explicitly asked** | Proceed only if it does not delay 0026; state trade-off |
+| **No, but user explicitly asked** | Proceed only if it does not reopen deferred LLM/answer work without approval; state trade-off |
 | **No** | **Defer** — name backlog bucket; do not expand scope |
 
 New ADRs: include `Architect: NOW | DEFER | REJECT — <reason tied to product cut>`.
 
 ## KISS gate
 
-1. Does this move ADR-0026 forward (or protect lexical/graph quality / ADR-0025 contract)?
+1. Does this protect lexical/graph quality / ADR-0025–0026 contract?
 2. Smallest change that satisfies the same exit item?
 3. Extend existing MCP tools / CLI / contract instead of parallel paths or Codegraph aliases?
 4. No new subsystem without closed ADR + explicit user approval.
