@@ -2,18 +2,19 @@
 
 Guides for running and configuring StarGate-SDD.
 
-**VS Code host + Claude Code extension first:** operator docs and smoke validation lead with VS Code + Claude Code (project `.mcp.json` / `mcpServers`). Cursor and Copilot are secondary ([ADR-0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)).
+**VS Code host + Claude Code extension first:** project `.mcp.json` (`mcpServers`). Cursor and Copilot are secondary ([ADR-0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md)).
 
-| Guide | Status |
-|-------|--------|
-| Zero-to-operator install + smoke (VS Code + Claude Code first) | [`zero-to-operator-test.md`](./zero-to-operator-test.md) |
-| Post-install workspace plan/sync/enable (ADR-0019) | [`zero-to-operator-test.md#post-install-workspace-cli-adr-0019`](./zero-to-operator-test.md#post-install-workspace-cli-adr-0019) |
-| Per-repo text path exclusions (`text-exclude.json`, ADR-0022) | [`zero-to-operator-test.md#per-repo-text-exclusions-adr-0022`](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
-| Search quality manual lexical A/B (ADR-0021 Phase 0) | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) |
-| Alora-plus lexical golden starters (supplementary, not SoT) | [`alora-plus-lexical-query-reference.md`](./alora-plus-lexical-query-reference.md) |
-| npm publish checklist (ADR-0017 Phase 2) | [`publish-npm.md`](./publish-npm.md) |
-| Package README | See [`../../README.md`](../../README.md) |
-| Code enrichers | [`code-enrichers.md`](./code-enrichers.md) |
-| messIA HTTP contract | [`../messia-api-contract.md`](../messia-api-contract.md) |
+| Guide | Role |
+|-------|------|
+| **[`install-from-scratch.md`](./install-from-scratch.md)** | **Canonical** from-scratch install, MCP wiring, indexing, verification |
+| [`zero-to-operator-test.md`](./zero-to-operator-test.md) | Smoke / human sign-off after install |
+| [`satellite-mounts.md`](./satellite-mounts.md) | Parent `mounts.json` / `extraWalkRoots` (ADR-0032) |
+| [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) | Mounts + neighbors smoke (ADR-0032–0034) |
+| [`code-enrichers.md`](./code-enrichers.md) | Code enricher activation (`STARGATE_CODE_PROFILE`, etc.) |
+| [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) | Lexical A/B harness (ADR-0021) |
+| [`publish-npm.md`](./publish-npm.md) | npm publish checklist (Phase 2 **DEFER** until auth) |
+| [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1) | Windows clean-slate uninstall helper |
 
-Add new operator how-tos here as they appear; keep them English-only.
+Package overview: [`../../README.md`](../../README.md). Deferred messIA boundary stub: [`../messia-api-contract.md`](../messia-api-contract.md).
+
+Add new operator how-tos here as they appear; keep them English-only. Prefer extending the install guide over duplicating setup steps.

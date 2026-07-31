@@ -3,6 +3,11 @@ import path from 'node:path';
 import type { RepoDescriptor, SpecialistId } from '../../domain/types.js';
 import type { RepoDiscovery, Specialist, SpecialistDetectContext } from '../../domain/ports.js';
 import { indexDbPath, manifestPath } from '../../domain/config.js';
+import {
+  collectClaimedMountPaths,
+  loadMountsConfig,
+  mountsToDescriptors,
+} from '../../domain/mounts-config.js';
 import { isIgnoredDir, resolveRepoPath, repoName, toPosix } from '../utils.js';
 
 const MARKER_FILES = [
@@ -25,6 +30,8 @@ const TEXT_EXTENSIONS = new Set([
   '.md', '.txt', '.json', '.yaml', '.yml', '.xml', '.csv', '.toml',
   '.mdc', '.feature',
 ]);
+
+const DB_EXTENSIONS = new Set(['.sql']);
 
 export class FilesystemRepoDiscovery implements RepoDiscovery {
   constructor(
@@ -63,7 +70,12 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
     for (const root of roots.values()) {
       repos.push(this.describeRepo(root));
     }
-    return repos.sort((a, b) => a.path.localeCompare(b.path));
+
+    // ADR-0032: mounts are walk roots of a parent unit — never sibling index units.
+    // Prefer mount config over listing the same path as an independent repo.
+    const claimedMounts = collectClaimedMountPaths(repos.map((r) => r.path));
+    const filtered = repos.filter((r) => !claimedMounts.has(resolveRepoPath(r.path).toLowerCase()));
+    return filtered.sort((a, b) => a.path.localeCompare(b.path));
   }
 
   private findGitRepos(
@@ -97,7 +109,11 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
 
   private describeRepo(repoPath: string): RepoDescriptor {
     const root = resolveRepoPath(repoPath);
-    const scan = this.scanRepo(root);
+    const mountsConfig = loadMountsConfig(root);
+    const scan = this.scanRepo(
+      root,
+      mountsConfig.walkRoots.map((m) => m.path),
+    );
     const ctx: SpecialistDetectContext = {
       repoPath: root,
       files: scan.files,
@@ -112,6 +128,7 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
 
     const dbPath = indexDbPath(root);
     const hasIndex = fs.existsSync(dbPath);
+    const mounts = mountsToDescriptors(mountsConfig);
 
     return {
       path: toPosix(root),
@@ -120,10 +137,14 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
       manifestPath: fs.existsSync(manifestPath(root)) ? toPosix(manifestPath(root)) : undefined,
       hasIndex,
       specialists: scores.sort((a, b) => b.score - a.score),
+      ...(mounts.length ? { mounts } : {}),
     };
   }
 
-  private scanRepo(root: string): {
+  private scanRepo(
+    root: string,
+    extraRoots: string[] = [],
+  ): {
     files: string[];
     extensions: Map<string, number>;
     markers: string[];
@@ -151,13 +172,21 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
         files.push(toPosix(abs));
         const ext = path.extname(e.name).toLowerCase();
         if (ext) extensions.set(ext, (extensions.get(ext) ?? 0) + 1);
-        if (MARKER_FILES.includes(e.name) || e.name.endsWith('.sln') || e.name.endsWith('.csproj')) {
+        if (
+          MARKER_FILES.includes(e.name) ||
+          e.name.endsWith('.sln') ||
+          e.name.endsWith('.csproj') ||
+          e.name.endsWith('.sqlproj')
+        ) {
           markers.push(e.name);
         }
       }
     };
 
     walk(root, 0);
+    for (const extra of extraRoots) {
+      walk(extra, 0);
+    }
     return { files, extensions, markers };
   }
 }
@@ -203,6 +232,33 @@ export function scoreTextSpecialist(ctx: SpecialistDetectContext): { score: numb
   return { score, reasons };
 }
 
+/** Discovery score for optional `db` specialist (ADR-0035). Not in default index. */
+export function scoreDbSpecialist(ctx: SpecialistDetectContext): { score: number; reasons: string[] } {
+  let score = 0;
+  const reasons: string[] = [];
+  let sqlCount = 0;
+  for (const [ext, n] of ctx.extensions) {
+    if (DB_EXTENSIONS.has(ext)) {
+      sqlCount += n;
+      score += Math.min(n, 80);
+    }
+  }
+  if (sqlCount > 0) reasons.push(`${sqlCount} sql scripts`);
+  if (ctx.markers.some((m) => m.endsWith('.sqlproj'))) {
+    score += 25;
+    reasons.push('sqlproj');
+  }
+  const dboHint = ctx.files.some((f) => {
+    const p = f.replace(/\\/g, '/').toLowerCase();
+    return p.includes('/dbo/tables/') || p.includes('/dbo/stored procedures/');
+  });
+  if (dboHint) {
+    score += 15;
+    reasons.push('dbo schema layout');
+  }
+  return { score, reasons };
+}
+
 export function activeSpecialists(
   repo: RepoDescriptor,
   threshold = 10,
@@ -213,6 +269,7 @@ export function activeSpecialists(
 /**
  * Default specialists for `stargate_index` when `specialistIds` is omitted (ADR-0016 Phase 4).
  * Always includes `text` (grep corpus); adds `code` when discovery score meets the threshold.
+ * `db` stays opt-in (ADR-0035) — pass specialistIds including `db` explicitly.
  */
 export function defaultIndexSpecialistIds(
   repo: RepoDescriptor,
@@ -220,5 +277,6 @@ export function defaultIndexSpecialistIds(
 ): SpecialistId[] {
   const ids = new Set<SpecialistId>(activeSpecialists(repo, threshold));
   ids.add('text');
+  ids.delete('db');
   return (['code', 'text'] as SpecialistId[]).filter((id) => ids.has(id));
 }

@@ -220,4 +220,28 @@ describe('writeBatch edge replace and artifact reconcile (ADR-0013 Phase 1)', ()
       db.close();
     }
   });
+
+  it('skips embedding_queue when enqueueEmbeddings is false', () => {
+    const store = new SqliteArtifactStore();
+    const isolated = tempDir('stargate-no-embq-');
+    store.open(isolated);
+
+    store.writeBatch(
+      isolated,
+      {
+        artifacts: [art('Foo', 'src/a.ts', 'h-foo')],
+        edges: [],
+      },
+      { enqueueEmbeddings: false },
+    );
+    store.close(isolated);
+
+    const db = new Database(indexDbPath(isolated), { readonly: true });
+    try {
+      const embQ = (db.prepare('SELECT COUNT(*) as n FROM embedding_queue').get() as { n: number }).n;
+      expect(embQ).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
 });

@@ -73,3 +73,30 @@ describe('loadConfig STARGATE_EXTRA_ROOTS', () => {
     expect(config.extraRoots).toEqual(['c:/Repo/alora-plus']);
   });
 });
+
+describe('loadConfig embeddings (product cut)', () => {
+  const prev = process.env.STARGATE_EMBEDDINGS_ENABLED;
+
+  afterEach(() => {
+    if (prev === undefined) {
+      delete process.env.STARGATE_EMBEDDINGS_ENABLED;
+    } else {
+      process.env.STARGATE_EMBEDDINGS_ENABLED = prev;
+    }
+  });
+
+  it('defaults embeddings.enabled to false', () => {
+    delete process.env.STARGATE_EMBEDDINGS_ENABLED;
+    expect(loadConfig().embeddings.enabled).toBe(false);
+  });
+
+  it('opts in via STARGATE_EMBEDDINGS_ENABLED=1', () => {
+    process.env.STARGATE_EMBEDDINGS_ENABLED = '1';
+    expect(loadConfig().embeddings.enabled).toBe(true);
+  });
+
+  it('opts out via STARGATE_EMBEDDINGS_ENABLED=false', () => {
+    process.env.STARGATE_EMBEDDINGS_ENABLED = 'false';
+    expect(loadConfig().embeddings.enabled).toBe(false);
+  });
+});

@@ -4,13 +4,19 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0028 Implemented.** Pending ADRs: none.
+**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence (**ADR-0025–0037 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| — | — | No pending product-cut ADRs |
+| *(none)* | — | Pending queue empty after ADR-0037 closeout |
 
-**Closed (recent):** [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md) (neighbors `hops` 1–3 multi-hop), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0037](../Archive/adr/0037-alora-sql-call-site-confidence.md), [0036](../Archive/adr/0036-ef6-entity-graph-enricher.md), [0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+
+## Next-cut order (recommended)
+
+1. Operator dogfood / commit of 0035–0037 closeout (when user asks).
+2. Optional alora-plus reindex to refresh `calls-sql-strong` for `RPT_*` / API-first sites.
+3. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_` — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -22,21 +28,16 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | ALORA template Codegraph → StarGate swap | **DEFER** | Graph jobs measured; agent/template refactor later |
-| Dogfood G2/G3 (type-as-method; interface ranking bury) | **DEFER** until user approves fix/ADR | Logged in dogfood gaps |
+| Dogfood G3 (interface ranking bury) | **Done** | Exact-name base + type boost |
+| Method overloads / signatures (UNIQUE collapse) | **DEFER** | Dogfood **G6** |
+| Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog |
+| Indexer latency follow-ons | **DEFER** unless metrics regress | ADR-0031 skipped |
+| DLL / IL reflection for classic interop | **REJECT** | Mounts index source only (ADR-0032/0033) |
+| Live `Invoke-Sqlcmd` inside StarGate indexer | **REJECT v1** | Use SSDT files; optional offline JSON ingest (0035 Phase 6) |
+| Weak-body `SP_` SQL names | **DEFER** | ADR-0037 — avoid `sp_*` noise; API-first covers execute sites |
 
 ## Living ADR shape (pending)
 
 Keep **one file** per workstream. Prefer short phases over companion docs.
-
-| Section | Content |
-|---------|---------|
-| Status / Date | Pending until moved to Archive |
-| Context | Why now |
-| Decision | What we chose |
-| Non-goals | Explicit outs |
-| Phases | `[ ]` / `[~]` / `[x]` checklist |
-| Exit criteria | Tests (`npm test`) + observable outcomes |
-| Pending | Core / open questions / nice-to-have |
-| Next-session prompt | Starting state · objective · pending buckets · exit criteria |
 
 On close: follow the phase-closure rule; run **doc-keeper** before commit if live docs or ADRs changed.

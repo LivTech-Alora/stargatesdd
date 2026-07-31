@@ -18,6 +18,8 @@ export class NeighborsUseCase {
       relation?: string;
       direction?: 'out' | 'in' | 'both';
       hops?: number;
+      /** Companion index units for ADR-0035 cross-repo SQL name join. */
+      companionRepos?: string[];
     } = {},
   ): Promise<{ ok: true; neighbors: NeighborHit[] }> {
     const start = Date.now();
@@ -33,7 +35,13 @@ export class NeighborsUseCase {
       ts: new Date().toISOString(),
       repo: repoPath,
       durationMs: Date.now() - start,
-      payload: { stage: 'neighbors', artifactId, count: neighbors.length, hops },
+      payload: {
+        stage: 'neighbors',
+        artifactId,
+        count: neighbors.length,
+        hops,
+        companionRepos: options.companionRepos?.length ?? 0,
+      },
     });
 
     return { ok: true, neighbors };

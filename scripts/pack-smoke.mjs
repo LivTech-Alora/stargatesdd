@@ -87,6 +87,19 @@ async function mcpListTools(command, args) {
     if (Array.isArray(modeEnum) && (modeEnum.includes('semantic') || modeEnum.includes('hybrid'))) {
       throw new Error(`stargate_search mode must be lexical-only; got ${JSON.stringify(modeEnum)}`);
     }
+    const specialistEnum = search?.inputSchema?.properties?.specialist?.enum;
+    if (!Array.isArray(specialistEnum) || !specialistEnum.includes('db')) {
+      throw new Error(
+        `stargate_search specialist must include db (ADR-0035 Phase 5); got ${JSON.stringify(specialistEnum)}`,
+      );
+    }
+    const index = (listed.tools ?? []).find((t) => t.name === 'stargate_index');
+    const indexSpecEnum = index?.inputSchema?.properties?.specialistIds?.items?.enum;
+    if (!Array.isArray(indexSpecEnum) || !indexSpecEnum.includes('db')) {
+      throw new Error(
+        `stargate_index specialistIds must include db; got ${JSON.stringify(indexSpecEnum)}`,
+      );
+    }
   } finally {
     await client.close().catch(() => undefined);
   }

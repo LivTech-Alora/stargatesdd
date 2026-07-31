@@ -82,8 +82,145 @@ export function loadOrder() {
   });
 });
 
+describe('ADR-0036 EF entity graph', () => {
+  it('emits Table, ForeignKey, convention nav, and DbSet edges', async () => {
+    const content = `
+using System.ComponentModel.DataAnnotations.Schema;
+
+[Table("AideConnect")]
+public class AideConnect : BaseEntityNewSchema
+{
+    [Key]
+    public int AideConnectNum { get; set; }
+    public virtual Visit Visit { get; set; }
+    public int? VisitNum { get; set; }
+    public virtual PatAdm PatAdm { get; set; }
+    public int? AdmNum { get; set; }
+    public virtual Caregiver Caregiver { get; set; }
+    public int? CGNum { get; set; }
+    [ForeignKey("HHANoteByVisitNum")]
+    public virtual HHANoteByVisit HhaNoteByVisit { get; set; }
+    public int? HHANoteByVisitNum { get; set; }
+    [NotMapped]
+    public virtual Visit SkippedVisit { get; set; }
+}
+
+public class AloraModelContext : DbContext
+{
+    public DbSet<AideConnect> AideConnects { get; set; }
+    public DbSet<Visit> Visits { get; set; }
+}
+`;
+    const result = await parseSource(content, 'Domain/Entities/AideConnect.cs', {
+      enrichers: [createAloraEnricher()],
+    });
+    const edges = result.edges
+      .filter((edge) =>
+        [
+          ALORA_RELATIONS.mapsToTable,
+          ALORA_RELATIONS.referencesEntity,
+          ALORA_RELATIONS.exposedByContext,
+        ].includes(edge.relation as (typeof ALORA_RELATIONS)[keyof typeof ALORA_RELATIONS]),
+      )
+      .map((edge) => `${edge.relation}:${edge.sourceName}->${edge.targetName}`)
+      .sort();
+
+    expect(edges).toEqual(
+      expect.arrayContaining([
+        'maps-to-table:AideConnect->AideConnect',
+        'references-entity:AideConnect->Visit',
+        'references-entity:AideConnect->PatAdm',
+        'references-entity:AideConnect->Caregiver',
+        'references-entity:AideConnect->HHANoteByVisit',
+        'exposed-by-context:AloraModelContext->AideConnect',
+        'exposed-by-context:AloraModelContext->Visit',
+      ]),
+    );
+    expect(edges).not.toContain('references-entity:AideConnect->SkippedVisit');
+  });
+
+  it('resolves maps-to-table to companion db table via neighbors', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const Database = (await import('better-sqlite3')).default;
+    const { SqliteArtifactStore } = await import('../../src/infrastructure/sqlite/artifact-store.js');
+    const { SqliteRetrievalEngine } = await import(
+      '../../src/infrastructure/retrieval/sqlite-retrieval.js'
+    );
+    const { loadConfig } = await import('../../src/domain/config.js');
+    const { indexDbPath } = await import('../../src/domain/config.js');
+    const { MockEmbeddingProvider } = await import('../helpers.js');
+
+    const store = new SqliteArtifactStore();
+    const codeRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-ef-code-'));
+    const dbRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-ef-db-'));
+    store.open(codeRepo);
+    store.open(dbRepo);
+
+    store.writeBatch(codeRepo, {
+      artifacts: [
+        {
+          name: 'AideConnect',
+          type: 'class',
+          source: 'code',
+          path: 'Domain/Entities/AideConnect.cs',
+          body: 'class AideConnect',
+          contentHash: 'h-ent',
+        },
+      ],
+      edges: [
+        {
+          sourcePath: 'Domain/Entities/AideConnect.cs',
+          sourceName: 'AideConnect',
+          targetName: 'AideConnect',
+          relation: ALORA_RELATIONS.mapsToTable,
+        },
+      ],
+    });
+    store.writeBatch(dbRepo, {
+      artifacts: [
+        {
+          name: 'AideConnect',
+          type: 'table',
+          source: 'db',
+          path: 'dbo/Tables/AideConnect.sql',
+          body: 'CREATE TABLE',
+          contentHash: 'h-tbl',
+        },
+      ],
+      edges: [],
+    });
+
+    const retrieval = new SqliteRetrievalEngine(
+      store,
+      new MockEmbeddingProvider(),
+      loadConfig().retrieval,
+    );
+    const codeDb = new Database(indexDbPath(codeRepo), { readonly: true });
+    const entity = codeDb
+      .prepare(`SELECT id FROM artifacts WHERE name = 'AideConnect'`)
+      .get() as { id: number };
+    codeDb.close();
+
+    const neighbors = await retrieval.neighbors(codeRepo, String(entity.id), {
+      companionRepos: [dbRepo],
+      relation: ALORA_RELATIONS.mapsToTable,
+    });
+
+    store.close(codeRepo);
+    store.close(dbRepo);
+    fs.rmSync(codeRepo, { recursive: true, force: true });
+    fs.rmSync(dbRepo, { recursive: true, force: true });
+
+    expect(neighbors).toHaveLength(1);
+    expect(neighbors[0]!.path).toContain('AideConnect.sql');
+    expect(neighbors[0]!.targetId).toMatch(/^xref:/);
+  });
+});
+
 describe('Alora SQL precision helpers', () => {
-  it('marks PRC_/FN_ strong and rejects FK_/noise on the weak body path', () => {
+  it('marks PRC_/FN_/RPT_ strong; API-first and weak-body SP_ policy', () => {
     expect(sqlCandidateConfidence('PRC_ORD_Save')).toEqual({
       confidence: 'strong',
       section: 'ORD',
@@ -92,6 +229,11 @@ describe('Alora SQL precision helpers', () => {
       confidence: 'strong',
       section: null,
     });
+    expect(sqlCandidateConfidence('RPT_PRIOR_AUTHORIZATION_UTILIZATION')).toEqual({
+      confidence: 'strong',
+      section: null,
+    });
+    expect(sqlCandidateConfidence('SP_Custom_ReportHelper').confidence).toBe('weak');
     expect(sqlCandidateConfidence('FK_Payer_Address').confidence).toBe('weak');
     expect(sqlCandidateConfidence('Payer_Delete').confidence).toBe('weak');
 
@@ -101,16 +243,21 @@ describe('Alora SQL precision helpers', () => {
       var fn = "FN_PAY_ComputeBalance";
       var fk = "FK_Payer_Address";
       var rpt = "RPT_Payer_Summary";
+      var sp = "SP_DoNotWeakIndex";
       var id = "IDENTITY_INSERT";
     `).map((c) => c.name);
 
     expect(names).toEqual(
-      expect.arrayContaining(['PRC_BILL_GenerateReport', 'FN_PAY_ComputeBalance']),
+      expect.arrayContaining([
+        'PRC_BILL_GenerateReport',
+        'FN_PAY_ComputeBalance',
+        'RPT_Payer_Summary',
+      ]),
     );
     expect(names).not.toContain('PRC_LEGACY_DoNotIndex');
     expect(names).not.toContain('FN_LEGACY_SkipMe');
     expect(names).not.toContain('FK_Payer_Address');
-    expect(names).not.toContain('RPT_Payer_Summary');
+    expect(names).not.toContain('SP_DoNotWeakIndex');
     expect(names).not.toContain('IDENTITY_INSERT');
   });
 });

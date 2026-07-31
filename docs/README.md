@@ -10,11 +10,11 @@ Live documentation for the **StarGate-SDD** standalone package: per-repository i
 
 | Path | Role |
 |------|------|
-| [`messia-api-contract.md`](./messia-api-contract.md) | Active HTTP contract StarGate expects from messIA (generation / future embeddings) |
-| [`guides/`](./guides/) | Operator and configuration guides |
-| [`design/`](./design/) | Living design notes (not yet archived) |
+| [`guides/`](./guides/) | Operator guides — start with [`guides/install-from-scratch.md`](./guides/install-from-scratch.md) |
+| [`design/`](./design/) | Living design notes (roots, durable jobs, job map) |
+| [`messia-api-contract.md`](./messia-api-contract.md) | **Deferred** messIA boundary stub (not an install requirement) |
 | [`adr/`](./adr/) | **Pending** Architecture Decision Records only |
-| [`Archive/`](./Archive/) | **Historical** — implemented decisions, superseded plans, research baselines |
+| [`Archive/`](./Archive/) | **Historical** — implemented ADRs, superseded plans |
 
 ### Archive policy
 
@@ -30,10 +30,11 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 
 - Session handoff: [`CONTINUITY.md`](./CONTINUITY.md)
 - Package overview: [`../README.md`](../README.md)
-- Zero-to-operator test guide: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md)
-- npm publish checklist: [`guides/publish-npm.md`](./guides/publish-npm.md)
-- Code enricher contract and activation: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
-- Search quality decisions (implemented): [`Archive/search-quality-v1.md`](./Archive/search-quality-v1.md)
-- Research baseline (copied for independence): [`Archive/architecture-start-point-research.md`](./Archive/architecture-start-point-research.md)
-- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (closed through **0023**)
+- **Install from scratch:** [`guides/install-from-scratch.md`](./guides/install-from-scratch.md)
+- Smoke / sign-off: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md)
+- Satellite mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md)
+- Code enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
+- npm publish checklist (DEFER): [`guides/publish-npm.md`](./guides/publish-npm.md)
+- Deferred messIA stub: [`messia-api-contract.md`](./messia-api-contract.md)
+- Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (closed through **0036**)
 - Pending ADRs: [`adr/`](./adr/) (queue empty; see [`adr/README.md`](./adr/README.md))

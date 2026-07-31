@@ -1,4 +1,4 @@
-export type SpecialistId = 'code' | 'text';
+export type SpecialistId = 'code' | 'text' | 'db';
 
 export type SearchMode = 'lexical' | 'semantic' | 'hybrid';
 
@@ -84,6 +84,11 @@ export interface NeighborHit {
   targetName: string;
   relation: string;
   path?: string;
+  /**
+   * Index unit that owns the neighbor artifact (ADR-0035 cross-repo SQL join).
+   * Omitted when the neighbor lives in the same repo as the seed.
+   */
+  repoPath?: string;
   /** Edge traversal direction relative to the queried artifact. Default out when omitted (legacy). */
   direction?: NeighborDirection;
   /**
@@ -93,6 +98,12 @@ export interface NeighborHit {
   hop?: number;
 }
 
+/** Satellite walk root included in the parent index (ADR-0032). Not a sibling DB. */
+export interface MountDescriptor {
+  id: string;
+  path: string;
+}
+
 export interface RepoDescriptor {
   path: string;
   name: string;
@@ -100,6 +111,8 @@ export interface RepoDescriptor {
   manifestPath?: string;
   hasIndex: boolean;
   specialists: SpecialistScore[];
+  /** Parent-owned mounts from `mounts.json` (extraWalkRoots → this unit's sqlite). */
+  mounts?: MountDescriptor[];
 }
 
 export interface SpecialistScore {
@@ -178,6 +191,8 @@ export interface RepoStatus {
   lexicalReady: boolean;
   /** DEFER — omitted from product-cut status. */
   semanticReady?: boolean;
+  /** Parent-owned satellite mounts (ADR-0032); same sqlite as this unit. */
+  mounts?: MountDescriptor[];
   /** Durable index job (ADR-0020). */
   indexJob?: {
     jobId: string;

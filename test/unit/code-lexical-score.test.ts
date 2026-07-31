@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CODE_LEXICAL_RANKING,
+  CODE_TYPE_ARTIFACT_TYPES,
   applyCodeLexicalRanking,
 } from '../../src/domain/code-lexical-ranking.js';
 
@@ -23,6 +24,13 @@ describe('CODE_LEXICAL_RANKING', () => {
       bm25,
     );
     expect(boosted).toBe(bm25 * CODE_LEXICAL_RANKING.pathTokenBoostMultiplier);
+  });
+
+  it('documents exact-name base and type boost for G3', () => {
+    expect(CODE_LEXICAL_RANKING.exactNameBaseScore).toBe(24);
+    expect(CODE_LEXICAL_RANKING.exactTypeNameBoostMultiplier).toBe(1.75);
+    expect(CODE_LEXICAL_RANKING.exactNameTokenMinLength).toBe(10);
+    expect(CODE_TYPE_ARTIFACT_TYPES.has('interface')).toBe(true);
   });
 });
 
@@ -64,5 +72,39 @@ describe('applyCodeLexicalRanking', () => {
       ['docs/Archive'],
     );
     expect(live).toBeGreaterThan(excluded);
+  });
+
+  it('boosts exact-name type artifacts over same-file methods (G3 IOasisEService)', () => {
+    const path = 'AloraWebApp.Services/Abstract/IOasisEService.cs';
+    const query = 'IOasisEService';
+    const methodBm25 = 11.61;
+    const method = applyCodeLexicalRanking(path, query, methodBm25, [], {
+      name: 'GetOasisEByOANum',
+      type: 'method',
+    });
+    const iface = applyCodeLexicalRanking(
+      path,
+      query,
+      CODE_LEXICAL_RANKING.exactNameBaseScore,
+      [],
+      { name: 'IOasisEService', type: 'interface' },
+    );
+    expect(iface).toBeGreaterThan(method);
+    expect(iface).toBe(
+      CODE_LEXICAL_RANKING.exactNameBaseScore *
+        CODE_LEXICAL_RANKING.pathTokenBoostMultiplier *
+        CODE_LEXICAL_RANKING.exactTypeNameBoostMultiplier,
+    );
+  });
+
+  it('does not apply type boost to exact-name methods', () => {
+    const scored = applyCodeLexicalRanking(
+      'src/Foo.cs',
+      'Save',
+      CODE_LEXICAL_RANKING.exactNameBaseScore,
+      [],
+      { name: 'Save', type: 'method' },
+    );
+    expect(scored).toBe(CODE_LEXICAL_RANKING.exactNameBaseScore);
   });
 });

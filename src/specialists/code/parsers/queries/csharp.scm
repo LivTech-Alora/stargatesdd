@@ -4,8 +4,9 @@
 (method_declaration
   name: (identifier) @name) @definition.method
 
-(constructor_declaration
-  name: (identifier) @name) @definition.method
+; Constructors share the class name. Indexing them as @definition.method
+; collides with UNIQUE(path, name, source) and overwrites the class artifact
+; (dogfood G2). Skip — ctor body refs still attach to the enclosing class.
 
 (local_function_statement
   name: (identifier) @name) @definition.function
@@ -41,3 +42,12 @@
 
 (object_creation_expression
   type: (identifier) @reference.call)
+
+; Qualified types: new AloraBP.GenerateClaim_AloraPlus(...) — rightmost identifier
+(object_creation_expression
+  type: (qualified_name
+    (identifier) @reference.call .))
+
+(object_creation_expression
+  type: (generic_name
+    (identifier) @reference.call))

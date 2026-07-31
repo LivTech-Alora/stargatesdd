@@ -8,12 +8,51 @@ import {
   updateIndexJobProgress,
   withIndexJobExclusive,
 } from '../../domain/index-job.js';
-import type { IndexProgress } from '../../domain/types.js';
+import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import {
+  loadMountsConfig,
+  mountSkipPredicate,
+  toIndexedPath,
+  type ResolvedMount,
+} from '../../domain/mounts-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
-import { hashContent, isIgnoredDir, resolveRepoPath, toPosix } from '../utils.js';
+import {
+  hashContent,
+  isIgnoredDir,
+  isProbablyText,
+  resolveRepoPath,
+  toPosix,
+} from '../utils.js';
+
+/** Stored in file_state for NUL-byte skips so warm walks can short-circuit without re-reading. */
+export const BINARY_FILE_SENTINEL = '__stargate_binary__';
+
+export type WalkedFile = {
+  abs: string;
+  rel: string;
+  hash: string;
+  mtime: number;
+  size: number;
+};
+
+export type WalkFilesResult = {
+  files: WalkedFile[];
+  walkMs: number;
+  hashMs: number;
+  hashedCount: number;
+  skippedOversize: number;
+  skippedBinary: number;
+};
+
+type FileStateRow = {
+  contentHash: string;
+  specialist: string;
+  mtime: number;
+  size: number | null;
+};
 
 export class IndexOrchestrator {
   private progress = new Map<string, IndexProgress>();
@@ -32,7 +71,13 @@ export class IndexOrchestrator {
 
   async indexRepo(
     repoPath: string,
-    options: { full?: boolean; specialistIds?: string[]; resumeEmbeddings?: boolean } = {},
+    options: {
+      full?: boolean;
+      specialistIds?: string[];
+      resumeEmbeddings?: boolean;
+      /** ADR-0030: run target_id backfill even when no code batch was written. */
+      repairTargets?: boolean;
+    } = {},
   ): Promise<IndexProgress> {
     const root = resolveRepoPath(repoPath);
     return withIndexJobExclusive(root, () => this.indexRepoLocked(repoPath, root, options));
@@ -41,7 +86,12 @@ export class IndexOrchestrator {
   private async indexRepoLocked(
     repoPath: string,
     root: string,
-    options: { full?: boolean; specialistIds?: string[]; resumeEmbeddings?: boolean },
+    options: {
+      full?: boolean;
+      specialistIds?: string[];
+      resumeEmbeddings?: boolean;
+      repairTargets?: boolean;
+    },
   ): Promise<IndexProgress> {
     const specialistMap = new Map(this.specialists.map((s) => [s.id, s]));
     const ids = options.specialistIds?.length
@@ -70,29 +120,75 @@ export class IndexOrchestrator {
     this.progress.set(repoPath, progress);
 
     const start = Date.now();
+    let walkMs = 0;
+    let hashMs = 0;
+    let parseMs = 0;
+    let writeMs = 0;
+    let backfillMs = 0;
+    let hashedCount = 0;
+    let skippedOversize = 0;
+    let skippedBinary = 0;
+    let backfillRan = false;
+
     try {
       this.store.open(repoPath);
 
-      // Real incremental: walk → content hash → only re-parse dirty files → batch commit
-      const walked = this.walkFilesWithHash(root);
+      // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
+      // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
+      // into file_state made the next warm treat them as dirty again (~85 WebUI).
+      // ADR-0032: merge satellite mounts into the same walk / parent sqlite.
+      const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
+      const mounts = loadMountsConfig(repoPath).walkRoots;
+      const existing = this.store.getFileStates(root);
+      const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
+      const walkedResult = this.walkFilesWithHash(root, existing, {
+        forceHash: !!options.full,
+        skipPath,
+        mounts,
+      });
+      const walked = walkedResult.files;
+      walkMs = walkedResult.walkMs;
+      hashMs = walkedResult.hashMs;
+      hashedCount = walkedResult.hashedCount;
+      skippedOversize = walkedResult.skippedOversize;
+      skippedBinary = walkedResult.skippedBinary;
+
       progress.filesTotal = walked.length;
       updateIndexJobProgress(root, job.jobId, { filesTotal: walked.length });
-      const existing = this.store.getFileStates(root);
 
-      const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
       const dirty = options.full
-        ? walked
-        : walked.filter((f) => existing.get(f.rel)?.contentHash !== f.hash);
+        ? walked.filter((f) => f.hash !== BINARY_FILE_SENTINEL)
+        : walked.filter(
+            (f) =>
+              f.hash !== BINARY_FILE_SENTINEL &&
+              existing.get(f.rel)?.contentHash !== f.hash,
+          );
       const dirtyAbs = dirty.map((f) => f.abs);
+      // Stamp content-dirty paths and any path whose FS meta must be refreshed
+      // (upgrade: size null / old wall-clock mtime). Otherwise warm noops never
+      // persist mtime/size and keep content-hashing the whole tree.
+      const toStamp = options.full
+        ? walked
+        : walked.filter((f) => {
+            const prev = existing.get(f.rel);
+            if (!prev || prev.contentHash !== f.hash) return true;
+            if (prev.size == null || prev.mtime !== f.mtime || prev.size !== f.size) {
+              return true;
+            }
+            return false;
+          });
 
-      // ADR-0008: drop index rows for files removed from disk
+      // ADR-0008: drop index rows for files removed from disk.
+      // Excluded paths are omitted from the walk, so they look "deleted" here
+      // and are purged from artifacts/file_state (same as explicit exclude purge).
       const walkedSet = new Set(walked.map((f) => f.rel));
       const deletedPaths = [...existing.keys()].filter((p) => !walkedSet.has(p));
       let pathsRemoved = deletedPaths.length
         ? this.store.removeByPaths(root, deletedPaths)
         : 0;
-      const excludedPaths = [...existing.keys()].filter((p) =>
-        isTextExcludedPath(p, textExcludePrefixes),
+      // Belt-and-suspenders if any excluded rows remain (e.g. prior stamp race).
+      const excludedPaths = [...existing.keys()].filter(
+        (p) => walkedSet.has(p) && skipPath(p),
       );
       if (excludedPaths.length) {
         pathsRemoved += this.store.removeByPaths(root, excludedPaths);
@@ -101,18 +197,22 @@ export class IndexOrchestrator {
       progress.pathsRemoved = pathsRemoved;
 
       let artifactsWritten = 0;
+      let codeWroteBatch = false;
+      let dbWroteBatch = false;
       for (const id of ids) {
-        const specialist = specialistMap.get(id as 'code' | 'text');
+        const specialist = specialistMap.get(id as SpecialistId);
         if (!specialist) continue;
 
         if (!options.full && dirtyAbs.length === 0) {
           continue;
         }
 
+        const parseStart = Date.now();
         const collected = await specialist.collect(
           repoPath,
           options.full ? { full: true } : { changedPaths: dirtyAbs },
         );
+        parseMs += Date.now() - parseStart;
         progress.filesParsed +=
           collected.textSnippets?.length ??
           new Set(collected.artifacts.map((a) => a.path)).size;
@@ -120,20 +220,42 @@ export class IndexOrchestrator {
           filesTotal: progress.filesTotal,
           filesParsed: progress.filesParsed,
         });
-        const { dirtyIds } = this.store.writeBatch(repoPath, collected);
+        const writeStart = Date.now();
+        const { dirtyIds } = this.store.writeBatch(repoPath, collected, {
+          enqueueEmbeddings: this.config.embeddings.enabled,
+        });
+        writeMs += Date.now() - writeStart;
         artifactsWritten += dirtyIds.length;
+        if (id === 'code' && dirtyIds.length > 0) codeWroteBatch = true;
+        if (id === 'db' && dirtyIds.length > 0) dbWroteBatch = true;
       }
 
-      // Stamp file_state for dirty (or all on full) so the next run can skip unchanged files.
-      for (const f of dirty) {
-        this.store.setFileState(root, f.rel, f.hash, 'index');
-      }
+      // Stamp file_state (content-dirty + meta refresh) so the next run can short-circuit.
+      const stampStart = Date.now();
+      this.store.setFileStatesBatch(
+        root,
+        toStamp.map((f) => ({
+          path: f.rel,
+          contentHash: f.hash,
+          specialist: 'index',
+          mtime: f.mtime,
+          size: f.size,
+        })),
+      );
+      writeMs += Date.now() - stampStart;
 
       this.store.ensureManifest(repoPath, ids);
       progress.artifactsWritten = artifactsWritten;
 
-      // ADR-0027: repair dangling edges even when incremental skipped writeBatch.
-      this.store.backfillUnambiguousTargets(repoPath);
+      // ADR-0027 / ADR-0030 / ADR-0035: backfill when code or db wrote, full, or explicit repair.
+      const shouldBackfill =
+        !!options.full || !!options.repairTargets || codeWroteBatch || dbWroteBatch;
+      if (shouldBackfill) {
+        const backfillStart = Date.now();
+        this.store.backfillUnambiguousTargets(repoPath);
+        backfillMs = Date.now() - backfillStart;
+        backfillRan = true;
+      }
 
       if (options.resumeEmbeddings !== false && this.config.embeddings.enabled) {
         const emb = await this.embeddingQueue.drain(repoPath);
@@ -166,6 +288,15 @@ export class IndexOrchestrator {
           embeddingsPending: progress.embeddingsPending,
           embeddingsDone: progress.embeddingsDone,
           embeddingsFailed: progress.embeddingsFailed,
+          walkMs,
+          hashMs,
+          parseMs,
+          writeMs,
+          backfillMs,
+          backfillRan,
+          hashedCount,
+          skippedOversize,
+          skippedBinary,
         },
       });
 
@@ -178,10 +309,76 @@ export class IndexOrchestrator {
     }
   }
 
-  /** Walk repo and compute content hashes for incremental dirty detection. */
-  walkFilesWithHash(root: string): Array<{ abs: string; rel: string; hash: string }> {
-    const out: Array<{ abs: string; rel: string; hash: string }> = [];
-    const walk = (dir: string) => {
+  /**
+   * Walk repo for incremental dirty detection (ADR-0030).
+   * Stat first; content-hash only when mtime/size missing/mismatch or forceHash (full).
+   * Skips oversize and NUL-byte binaries (aligned with text specialist caps).
+   * Optional skipPath: omit text-exclude paths from walked/hash/stamp (ADR-0022/0029).
+   * Optional mounts: extra walk roots encoded as `mount/<id>/…` (ADR-0032).
+   */
+  walkFilesWithHash(
+    root: string,
+    existing: Map<string, FileStateRow> = new Map(),
+    options: {
+      forceHash?: boolean;
+      skipPath?: (relPosix: string) => boolean;
+      mounts?: readonly ResolvedMount[];
+    } = {},
+  ): WalkFilesResult {
+    const out: WalkedFile[] = [];
+    let walkMs = 0;
+    let hashMs = 0;
+    let hashedCount = 0;
+    let skippedOversize = 0;
+    let skippedBinary = 0;
+    const maxFileSize = this.config.indexing.maxFileSize;
+    const forceHash = !!options.forceHash;
+    const skipPath = options.skipPath;
+    const mounts = options.mounts ?? [];
+
+    const walkStart = Date.now();
+
+    const pushFile = (abs: string, storedRel: string, stat: fs.Stats) => {
+      if (stat.size > maxFileSize) {
+        skippedOversize++;
+        return;
+      }
+      if (skipPath?.(storedRel)) return;
+      const mtime = Math.floor(stat.mtimeMs);
+      const size = stat.size;
+      const prev = existing.get(storedRel);
+      const metaMatch =
+        !forceHash &&
+        prev != null &&
+        prev.size != null &&
+        prev.mtime === mtime &&
+        prev.size === size;
+
+      if (metaMatch) {
+        out.push({ abs, rel: storedRel, hash: prev.contentHash, mtime, size });
+        return;
+      }
+
+      const hashStart = Date.now();
+      let content: Buffer;
+      try {
+        content = fs.readFileSync(abs);
+      } catch {
+        return;
+      }
+      if (!isProbablyText(content)) {
+        hashMs += Date.now() - hashStart;
+        skippedBinary++;
+        out.push({ abs, rel: storedRel, hash: BINARY_FILE_SENTINEL, mtime, size });
+        return;
+      }
+      const hash = hashContent(content.toString('utf8'));
+      hashMs += Date.now() - hashStart;
+      hashedCount++;
+      out.push({ abs, rel: storedRel, hash, mtime, size });
+    };
+
+    const walkTree = (dir: string, pathFor: (abs: string) => string) => {
       let entries: fs.Dirent[];
       try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -192,20 +389,31 @@ export class IndexOrchestrator {
         const abs = path.join(dir, e.name);
         if (e.isDirectory()) {
           if (isIgnoredDir(e.name, this.config.indexing.ignoreDirs)) continue;
-          walk(abs);
-        } else if (e.isFile()) {
-          try {
-            const content = fs.readFileSync(abs);
-            const rel = toPosix(path.relative(root, abs));
-            out.push({ abs, rel, hash: hashContent(content.toString('utf8')) });
-          } catch {
-            // skip unreadable
+          if (skipPath) {
+            const dirRel = pathFor(abs);
+            if (dirRel && skipPath(dirRel)) continue;
           }
+          walkTree(abs, pathFor);
+        } else if (e.isFile()) {
+          let stat: fs.Stats;
+          try {
+            stat = fs.statSync(abs);
+          } catch {
+            continue;
+          }
+          pushFile(abs, pathFor(abs), stat);
         }
       }
     };
-    walk(root);
-    return out;
+
+    walkTree(root, (abs) => toPosix(path.relative(root, abs)));
+    for (const m of mounts) {
+      walkTree(m.path, (abs) => toIndexedPath(root, abs, [m]));
+    }
+
+    walkMs = Date.now() - walkStart - hashMs;
+    if (walkMs < 0) walkMs = 0;
+
+    return { files: out, walkMs, hashMs, hashedCount, skippedOversize, skippedBinary };
   }
 }
-

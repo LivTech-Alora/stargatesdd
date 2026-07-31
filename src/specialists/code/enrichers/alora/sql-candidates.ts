@@ -2,7 +2,9 @@
  * Alora SQL object name extraction.
  *
  * Prefer AST call-sites (CommandSolver / execute helpers + string literals).
- * Weak path: high-signal PRC_/FN_* literals still in method bodies.
+ * Known execute APIs promote SQL-looking literals to strong (API-first).
+ * Weak path: high-signal PRC_/FN_/RPT_* literals still in method bodies.
+ * SP_* is never strong-by-prefix; weak body skips SP_ (API-first covers execute sites).
  * Never opens a second DB; edges stay dangling (target_id null when absent).
  */
 
@@ -16,9 +18,10 @@ export function sqlCandidates(body: string): string[] {
   return sqlCandidatesWithConfidence(body).map((c) => c.name);
 }
 
-/** Alora procedures are PRC_[SECTION]_*, functions are FN_*. */
+/** Alora procedures are PRC_[SECTION]_*; functions FN_*; reports RPT_*. */
 const PRC_RE = /^PRC_([A-Z0-9]+)_/;
 const FN_RE = /^FN_/;
+const RPT_RE = /^RPT_/;
 /** Obvious non-SQL identifiers that share underscore style. */
 const REJECT_PREFIX = /^(FK_|PK_|IX_|UX_|DF_|CK_|AK_)/i;
 
@@ -39,6 +42,8 @@ export function sqlCandidateConfidence(name: string): SqlCandidateConfidence {
   const prcMatch = n.match(PRC_RE);
   if (prcMatch) return { confidence: 'strong', section: prcMatch[1]! };
   if (FN_RE.test(n)) return { confidence: 'strong', section: null };
+  if (RPT_RE.test(n)) return { confidence: 'strong', section: null };
+  // SP_* is not strong-by-prefix (ambiguous vs SQL Server sp_*); API-first may still promote.
   return { confidence: 'weak', section: null };
 }
 
@@ -102,7 +107,7 @@ export function extractSqlNamesFromLiteral(literal: string): string[] {
 
   const push = (name: string | null) => {
     if (!name || seen.has(name) || REJECT_PREFIX.test(name)) return;
-    if (!/_/.test(name) && !/^(PRC_|FN_)/i.test(name)) return;
+    if (!/_/.test(name) && !/^(PRC_|FN_|RPT_)/i.test(name)) return;
     if (name.length < 5) return;
     seen.add(name);
     out.push(name);
@@ -156,9 +161,10 @@ function isKnownSqlCallee(name: string): boolean {
  * Walk a C# tree-sitter root for SQL call-sites and high-signal string literals.
  *
  * Confidence:
- * - `calls-sql-strong` / strong: PRC_* / FN_* (and call-site evidence preferred)
- * - `calls-sql` / weak: other underscore SQL-looking names from known APIs only
- * Weak body path (no known callee): PRC_/FN_* only — reduces FK_* false positives.
+ * - `calls-sql-strong` / strong: known execute API + SQL-looking literal (API-first),
+ *   or strong-by-prefix PRC_* / FN_* / RPT_*
+ * - `calls-sql` / weak: reserved for non-API paths that are not strong-by-prefix
+ * Weak body path (no known callee): PRC_/FN_/RPT_* only — skip SP_*; reject FK_* noise.
  */
 export function extractSqlCallSites(root: TsNode): SqlCallSite[] {
   const out: SqlCallSite[] = [];
@@ -181,9 +187,10 @@ export function extractSqlCallSites(root: TsNode): SqlCallSite[] {
         for (const lit of literals) {
           for (const name of extractSqlNamesFromLiteral(lit.text)) {
             const conf = sqlCandidateConfidence(name);
+            // API-first: execute call-site + SQL-looking name → strong.
             pushSite({
               name,
-              confidence: conf.confidence,
+              confidence: 'strong',
               section: conf.section,
               callee,
               literal: lit.text,
@@ -194,7 +201,7 @@ export function extractSqlCallSites(root: TsNode): SqlCallSite[] {
       }
     }
 
-    // High-signal bracketed / EXEC literals anywhere (strong names only).
+    // High-signal bracketed / EXEC literals anywhere (strong-by-prefix only).
     if (node.type === 'string_literal' || node.type === 'verbatim_string_literal') {
       for (const name of extractSqlNamesFromLiteral(node.text)) {
         const conf = sqlCandidateConfidence(name);
@@ -289,8 +296,8 @@ export function stripCsharpCommentsForSqlScan(body: string): string {
 }
 
 /**
- * Weak path: method-body scan for remaining PRC_/FN_* tokens only.
- * Skips FK_/PK_ and similar constraint noise, comment-only mentions, and other underscore names.
+ * Weak path: method-body scan for remaining PRC_/FN_/RPT_* tokens only.
+ * Skips SP_* (v1), FK_/PK_ constraint noise, comment-only mentions, and other underscore names.
  */
 export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfidence[] {
   const out: SqlCandidateWithConfidence[] = [];
@@ -305,8 +312,8 @@ export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfi
     out.push({ name, ...conf });
   }
 
-  // Bare PRC_/FN_* identifiers not wrapped in brackets.
-  const re = /\b((?:PRC|FN)_[A-Za-z0-9_]+)\b/g;
+  // Bare PRC_/FN_/RPT_* identifiers not wrapped in brackets (not SP_*).
+  const re = /\b((?:PRC|FN|RPT)_[A-Za-z0-9_]+)\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(scanBody))) {
     const name = m[1]!;

@@ -46,7 +46,7 @@ Or paste this into the target repo `.mcp.json`:
 
 Reload MCP in VS Code (**Developer: Reload Window** or restart Claude Code / MCP). Trust project MCP when prompted. Open **only** the target repo. Then: discover → index (`resumeEmbeddings: false`) → search.
 
-Full walkthrough: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md) ([§4.0b](./docs/guides/zero-to-operator-test.md#40b-human-sign-off--claude-code-vs-code-plugin)).
+Full walkthrough: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md). Smoke / sign-off: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md) ([§4.0b](./docs/guides/zero-to-operator-test.md#40b-human-sign-off--claude-code-vs-code-plugin)).
 
 `stargate-sdd setup` is the preferred onboarding wizard ([ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level writer for Cursor/Copilot. Client priority: [ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
@@ -196,7 +196,7 @@ npm run cli -- init --yes --client cursor --force --extra-roots C:/Repo/alora-pl
 | `stargate_search` | Vertical specialist **lexical** search (`query` + `specialist` required; pass `repo` when multiple repos; optional `detail: "lean"\|"full"`, default **lean**; mode = lexical only after ADR-0025) |
 | `stargate_grep` | Raw FTS file/line search (no query translation); optional `detail: "lean"\|"full"`, default **lean** |
 | `stargate_neighbors` | Code symbol graph neighbors; optional `detail: "lean"\|"full"`, default **lean** |
-| `stargate_status` | Index coverage, embedding queue, provider health |
+| `stargate_status` | Lexical readiness, durable index job (product cut — no provider/embedding health probes) |
 
 `stargate_answer` is **unlisted** from MCP `tools/list` (ADR-0025) — messIA synthesis **DEFER**. Application code may remain for a later re-enable.
 
@@ -216,7 +216,7 @@ stargate-sdd workspace sync [--yes] <file|dir>      # index missing lexical text
 stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]
 ```
 
-From a checkout: `npm start`, `npm run cli -- …`. Post-install workspace ops: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019).
+From a checkout: `npm start`, `npm run cli -- …`. Install: [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Post-install workspace ops: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019).
 
 ### Uninstall / clean slate (Windows)
 
@@ -236,7 +236,7 @@ Shipped as [`tools/uninstall.ps1`](./tools/uninstall.ps1). Removes `.StarGate-SD
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval (product cut):** BM25/FTS **lexical** only on the MCP path; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 
-Documentation index: [`docs/README.md`](docs/README.md). Start-to-finish operator validation: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Active messIA contract: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
+Documentation index: [`docs/README.md`](docs/README.md). **Install from scratch:** [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Deferred messIA stub: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
 
 ## Historical note
 

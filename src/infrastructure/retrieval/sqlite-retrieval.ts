@@ -1,12 +1,19 @@
-import { applyCodeLexicalRanking } from '../../domain/code-lexical-ranking.js';
+import {
+  applyCodeLexicalRanking,
+  CODE_LEXICAL_RANKING,
+} from '../../domain/code-lexical-ranking.js';
+import {
+  applyDbLexicalRanking,
+  DB_LEXICAL_RANKING,
+} from '../../domain/db-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import type { NeighborHit, SearchHit } from '../../domain/types.js';
+import type { NeighborHit, SearchHit, SpecialistId } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
 import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
-import { blobToVector, cosineSimilarity, resolveRepoPath } from '../utils.js';
+import { blobToVector, cosineSimilarity, resolveRepoPath, toPosix } from '../utils.js';
 import { fuseRankings } from './fusion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
@@ -95,6 +102,7 @@ export class SqliteRetrievalEngine {
       relation?: string;
       direction?: 'out' | 'in' | 'both';
       hops?: number;
+      companionRepos?: string[];
     } = {},
   ) {
     const root = resolveRepoPath(repoPath);
@@ -104,37 +112,79 @@ export class SqliteRetrievalEngine {
     const limit = options.limit ?? 20;
     const direction = options.direction ?? 'out';
     const hops = clampNeighborsHops(options.hops);
+    const companions = (options.companionRepos ?? [])
+      .map((p) => resolveRepoPath(p))
+      .filter((p) => p.toLowerCase() !== root.toLowerCase());
 
     try {
       if (hops === 1) {
         if (direction === 'out') {
-          return this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation);
+          return this.enrichCrossRepoSqlNeighbors(
+            this.queryOutboundNeighbors(db, artifactId, id, limit, options.relation),
+            companions,
+          );
         }
         if (direction === 'in') {
           return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
         }
         const outLimit = Math.ceil(limit / 2);
         const inLimit = Math.max(limit - outLimit, 0);
-        const out = this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation);
+        const out = this.enrichCrossRepoSqlNeighbors(
+          this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation),
+          companions,
+        );
         const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
         return [...out, ...inbound].slice(0, limit);
       }
 
-      // Multi-hop (ADR-0028): BFS over resolved neighbor ids only.
+      // Multi-hop (ADR-0028): BFS over resolved neighbor ids only (same-repo).
+      // Cross-repo SQL fill is hop-1 only (remote ids are not BFS seeds).
       if (direction === 'out') {
-        return this.bfsNeighbors(db, artifactId, id, limit, hops, 'out', options.relation);
+        const hopsOut = this.bfsNeighbors(db, artifactId, id, limit, hops, 'out', options.relation);
+        return this.enrichCrossRepoSqlNeighbors(hopsOut, companions);
       }
       if (direction === 'in') {
         return this.bfsNeighbors(db, artifactId, id, limit, hops, 'in', options.relation);
       }
       const outLimit = Math.ceil(limit / 2);
       const inLimit = Math.max(limit - outLimit, 0);
-      const out = this.bfsNeighbors(db, artifactId, id, outLimit, hops, 'out', options.relation);
+      const out = this.enrichCrossRepoSqlNeighbors(
+        this.bfsNeighbors(db, artifactId, id, outLimit, hops, 'out', options.relation),
+        companions,
+      );
       const inbound = this.bfsNeighbors(db, artifactId, id, inLimit, hops, 'in', options.relation);
       return [...out, ...inbound].slice(0, limit);
     } finally {
       db.close();
     }
+  }
+
+  /**
+   * ADR-0035 / ADR-0036: fill dangling SQL / table neighbors from companion db indexes by name.
+   * Does not write target_id into the seed repo (one sqlite per repo / ADR-0001).
+   */
+  private enrichCrossRepoSqlNeighbors(
+    hits: NeighborHit[],
+    companionRepos: string[],
+  ): NeighborHit[] {
+    if (!companionRepos.length) return hits;
+    const crossRelations = new Set(['calls-sql', 'calls-sql-strong', 'maps-to-table']);
+    return hits.map((hit) => {
+      if (hit.targetId || hit.path) return hit;
+      if (!crossRelations.has(hit.relation)) return hit;
+      for (const companion of companionRepos) {
+        const found = this.store.findUnambiguousDbArtifactByName(companion, hit.targetName);
+        if (!found) continue;
+        return {
+          ...hit,
+          // Prefix keeps BFS from treating remote ids as local expansion seeds.
+          targetId: `xref:${toPosix(companion)}:${found.id}`,
+          path: found.path,
+          repoPath: toPosix(companion),
+        };
+      }
+      return hit;
+    });
   }
 
   /**
@@ -276,9 +326,11 @@ export class SqliteRetrievalEngine {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
     const isCode = specialist === 'code';
-    const fetchLimit = isCode
-      ? Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit)
-      : limit;
+    const isDb = specialist === 'db';
+    const fetchLimit =
+      isCode || isDb
+        ? Math.max(limit * TEXT_LEXICAL_RANKING.ftsFetchWindowMultiplier, limit)
+        : limit;
     const textExcludePrefixes = isCode ? loadTextExcludePrefixes(repo) : [];
     try {
       const ftsQuery = this.ftsQuery(query);
@@ -305,30 +357,72 @@ export class SqliteRetrievalEngine {
         rank: number;
       }>;
 
-      // Exact name boost
-      const exact = db
-        .prepare(`SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`)
-        .all(query, 5) as typeof rows;
+      // Exact name boost (full query + long identifier tokens — ADR-0034 / ADR-0035).
+      const nameCandidates = new Set<string>();
+      const trimmed = query.trim();
+      if (trimmed) nameCandidates.add(trimmed);
+      if (isCode) {
+        for (const token of trimmed.split(/[^a-zA-Z0-9_-]+/)) {
+          if (token.length >= CODE_LEXICAL_RANKING.exactNameTokenMinLength) {
+            nameCandidates.add(token);
+          }
+        }
+      } else if (isDb) {
+        for (const token of trimmed.split(/[^a-zA-Z0-9_-]+/)) {
+          if (token.length >= DB_LEXICAL_RANKING.exactNameTokenMinLength) {
+            nameCandidates.add(token);
+          }
+        }
+      }
+      const exactStmt = db.prepare(
+        `SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`,
+      );
+      const exactRows: typeof rows = [];
+      for (const candidate of nameCandidates) {
+        exactRows.push(...(exactStmt.all(candidate, 5) as typeof rows));
+      }
 
       const byId = new Map<number, SearchHit>();
       for (const r of rows) {
         let score = Math.abs(r.rank);
         if (isCode) {
-          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes, {
+            name: r.name,
+            type: r.type,
+          });
+        } else if (isDb) {
+          score = applyDbLexicalRanking(query, score, { name: r.name, type: r.type });
         }
         byId.set(r.id, this.toHit(root, r, score, 'lexical'));
       }
-      for (const r of exact) {
-        let score = 10;
+      // Exact-name injection: large type files can rank poorly on BM25 (dogfood G3 / ADR-0035).
+      for (const r of exactRows) {
+        if (specialist && r.source !== specialist) continue;
+        let score = isCode
+          ? CODE_LEXICAL_RANKING.exactNameBaseScore
+          : isDb
+            ? DB_LEXICAL_RANKING.exactNameBaseScore
+            : 10;
         if (isCode) {
-          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes, {
+            name: r.name,
+            type: r.type,
+          });
+        } else if (isDb) {
+          score = applyDbLexicalRanking(query, score, { name: r.name, type: r.type });
         }
         const existing = byId.get(r.id);
-        if (existing) existing.score = Math.max(existing.score, score);
-        else byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
+        if (existing) {
+          if (score > existing.score) {
+            existing.score = score;
+            existing.matchedBy = 'exact-name';
+          }
+        } else {
+          byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
+        }
       }
       const hits = [...byId.values()];
-      if (isCode) {
+      if (isCode || isDb) {
         hits.sort((a, b) => b.score - a.score);
         return hits.slice(0, limit);
       }
@@ -445,7 +539,7 @@ export class SqliteRetrievalEngine {
     return {
       id: String(r.id),
       repoPath,
-      specialist: r.source as 'code' | 'text',
+      specialist: r.source as SpecialistId,
       name: r.name,
       type: r.type,
       path: r.path,

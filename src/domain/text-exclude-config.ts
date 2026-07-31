@@ -43,8 +43,9 @@ export function isTextExcludedPath(
 }
 
 /**
- * Load per-repo text exclusion prefixes from `<repo>/.StarGate-SDD/text-exclude.json`.
- * Missing or invalid file → empty list (index all text paths).
+ * Load per-repo exclusion prefixes from `<repo>/.StarGate-SDD/text-exclude.json`.
+ * Used by text collect, code collect (ADR-0029), re-index purge, and ranking.
+ * Missing or invalid file → empty list (index all paths).
  */
 export function loadTextExcludePrefixes(repoPath: string): string[] {
   const filePath = textExcludeConfigPath(repoPath);

@@ -29,6 +29,15 @@ export function hashContent(content: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+/** True when the buffer looks like text (no NUL in the first 8 KiB). Shared with walk + text collect. */
+export function isProbablyText(buf: Buffer): boolean {
+  const len = Math.min(buf.length, 8000);
+  for (let i = 0; i < len; i++) {
+    if (buf[i] === 0) return false;
+  }
+  return true;
+}
+
 export function vectorToBlob(vec: number[]): Buffer {
   const buf = Buffer.alloc(vec.length * 4);
   for (let i = 0; i < vec.length; i++) {

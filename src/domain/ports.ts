@@ -287,6 +287,11 @@ export interface RetrievalEngine {
        * Multi-hop only follows edges with a resolved neighbor id.
        */
       hops?: number;
+      /**
+       * Companion index units for ADR-0035 cross-repo SQL name join (explicit only;
+       * no silent fan-out). Used to resolve dangling calls-sql* against source=db.
+       */
+      companionRepos?: string[];
     },
   ): Promise<NeighborHit[]>;
 
@@ -316,6 +321,8 @@ export interface ArtifactStore {
 
     batch: { artifacts: ArtifactRecord[]; edges: EdgeRecord[]; textSnippets?: CollectResult['textSnippets'] },
 
+    options?: { enqueueEmbeddings?: boolean },
+
   ): { artifactIds: number[]; dirtyIds: number[] };
 
   getMeta(repoPath: string, key: string): string | undefined;
@@ -324,9 +331,29 @@ export interface ArtifactStore {
 
   getIndexVersion(repoPath: string): string;
 
-  getFileStates?(repoPath: string): Map<string, { contentHash: string; specialist: string }>;
+  getFileStates?(
+    repoPath: string,
+  ): Map<string, { contentHash: string; specialist: string; mtime: number; size: number | null }>;
 
-  setFileState?(repoPath: string, path: string, contentHash: string, specialist: string): void;
+  setFileState?(
+    repoPath: string,
+    path: string,
+    contentHash: string,
+    specialist: string,
+    mtime?: number,
+    size?: number,
+  ): void;
+
+  setFileStatesBatch?(
+    repoPath: string,
+    states: Array<{
+      path: string;
+      contentHash: string;
+      specialist: string;
+      mtime: number;
+      size: number | null;
+    }>,
+  ): void;
 
   /** Remove artifacts / text / file_state for deleted disk paths. */
   removeByPaths?(repoPath: string, paths: string[]): number;

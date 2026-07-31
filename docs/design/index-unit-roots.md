@@ -43,7 +43,7 @@ Explicit `specialistIds` remains an operator override (e.g. `["code"]` only skip
 - Client advertises `capabilities.roots` (optional `listChanged`).
 - Server calls `roots/list` after initialize and on list-changed notifications.
 - Only `file://` URIs are cached; other schemes are dropped.
-- Cached URIs feed `resolveIndexUnitRoots` → `workspaceRoot` + `extraRoots` for discover/search/index/grep/status/answer.
+- Cached URIs feed `resolveIndexUnitRoots` → `workspaceRoot` + `extraRoots` for discover/search/index/grep/neighbors/status (answer path unlisted / DEFER).
 - When the MCP tier yields multiple units and `stargate_index` omits `repos`, those unit paths are indexed directly.
 
 ## Fallback when `roots/list` is unsupported

@@ -52,7 +52,7 @@ Cross-repo contract: [`docs/messia-api-contract.md`](../../../docs/messia-api-co
 
 Product-cut ADRs **0025–0026** closed. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes. Follow-ons (explore-lite, impact, template swap) stay **DEFER**.
 
-Operator walkthrough: [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) (lexical smoke needs neither Ollama nor messIA). Client priority: VS Code + Claude Code first ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md)).
+Operator install: [`docs/guides/install-from-scratch.md`](../../../docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) (lexical smoke needs neither Ollama nor messIA). Client priority: VS Code + Claude Code first ([ADR-0023](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md)).
 
 ## Explicitly OUT OF SCOPE (product cut)
 
@@ -147,8 +147,9 @@ At the start of non-trivial work:
 - [`AGENTS.md`](../../../AGENTS.md) — agent entrypoint
 - [`docs/CONTINUITY.md`](../../../docs/CONTINUITY.md) — session handoff, backlog, constraints
 - [`README.md`](../../../README.md) — operator quick start
-- [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) — beta validation walkthrough
-- [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md) — messIA HTTP contract (embeddings future)
+- [`docs/guides/install-from-scratch.md`](../../../docs/guides/install-from-scratch.md) — canonical operator install
+- [`docs/guides/zero-to-operator-test.md`](../../../docs/guides/zero-to-operator-test.md) — beta validation / smoke
+- [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md) — deferred messIA boundary stub (full shapes in Archive)
 - [`docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md`](../../../docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md) — operator client priority (VS Code + Claude Code first)
 - [`docs/Archive/adr/0017-operator-distribution-npx-init.md`](../../../docs/Archive/adr/0017-operator-distribution-npx-init.md) — npm / npx / init (distribution)
 - [`docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md`](../../../docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md) — setup wizard (**Implemented**)

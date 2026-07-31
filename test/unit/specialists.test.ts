@@ -79,6 +79,29 @@ describe('tree-sitter code parser', () => {
     expect(edges.some((e) => e.relation === 'calls' && e.targetName === 'Load')).toBe(true);
   });
 
+  it('keeps C# class artifact when a constructor shares the type name (dogfood G2)', async () => {
+    const filePath = path.join(fixtureDir, 'ctor-class.cs');
+    const { symbols, edges } = await parseSource(readFixture('ctor-class.cs'), filePath);
+
+    const named = symbols.filter((s) => s.name === 'OAExportE');
+    expect(named).toHaveLength(1);
+    expect(named[0]?.type).toBe('class');
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'OAExportE' &&
+          e.targetName === 'IOasisExporter' &&
+          e.relation === 'implements',
+      ),
+    ).toBe(true);
+    // Refs inside the ctor body still attach to the class (enclosing def).
+    expect(
+      edges.some(
+        (e) => e.sourceName === 'OAExportE' && e.targetName === 'SetDefaults' && e.relation === 'calls',
+      ),
+    ).toBe(true);
+  });
+
   it('parses Razor views with render-graph edges', async () => {
     const filePath = path.join(fixtureDir, 'sample.cshtml');
     const { symbols, edges } = await parseSource(readFixture('sample.cshtml'), filePath);
@@ -129,7 +152,7 @@ describe('Alora SQL call-site extraction', () => {
         (e) =>
           e.sourceName === 'Delete' &&
           e.targetName === 'Payer_Delete' &&
-          (e.relation === 'calls-sql' || e.relation === 'calls-sql-strong'),
+          e.relation === 'calls-sql-strong',
       ),
     ).toBe(true);
     expect(
@@ -159,14 +182,38 @@ describe('Alora SQL call-site extraction', () => {
     expect(
       edges.some(
         (e) =>
+          e.sourceName === 'RptUtilization' &&
+          e.targetName === 'RPT_PRIOR_AUTHORIZATION_UTILIZATION' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'SpAtApi' &&
+          e.targetName === 'SP_Custom_ReportHelper' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
           e.sourceName === 'BodyOnlyStrong' &&
           e.targetName === 'PRC_ORD_CleanupDraft' &&
           e.relation === 'calls-sql-strong',
       ),
     ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'BodyOnlyRpt' &&
+          e.targetName === 'RPT_Payer_Summary' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
     expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
     expect(edges.some((e) => e.targetName === 'PK_Payer')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'RPT_Payer_Summary')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'SP_DoNotWeakIndex')).toBe(false);
     expect(edges.some((e) => e.targetName === 'IDENTITY_INSERT')).toBe(false);
     expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
     expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
