@@ -119,7 +119,7 @@ describe('resolveSetupClients', () => {
     expect(
       resolveSetupClients(
         { clients: 'detected', target },
-        { existsSync: (p) => p === path.join(target, '.cursor') },
+        { existsSync: (p) => p === path.join(target, '.cursor'), hasCodeCli: () => false },
       ),
     ).toEqual(['cursor']);
   });

@@ -102,7 +102,9 @@ export function detectClients(target: string, deps: DetectClientsDeps = {}): Mcp
   const homedir = deps.homedir ?? os.homedir;
   const found = new Set<McpClientId>();
 
-  if (deps.hasCodeCli?.() || hasCodeCliSync(deps) || existsSync(path.join(target, '.vscode'))) {
+  // Prefer explicit hasCodeCli stub (??) so unit tests can disable host PATH probes.
+  const codeCli = deps.hasCodeCli?.() ?? hasCodeCliSync(deps);
+  if (codeCli || existsSync(path.join(target, '.vscode'))) {
     found.add('vscode');
   }
   if (existsSync(path.join(target, '.cursor')) || existsSync(userCursorMcpPath(homedir()))) {

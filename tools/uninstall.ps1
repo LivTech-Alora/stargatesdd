@@ -4,23 +4,28 @@
   Remove StarGate-SDD operator artifacts for a clean re-test on Windows.
 
 .DESCRIPTION
-  Reverses what `stargate-sdd init` and indexing create:
+  Reverses what `stargate-sdd setup` / `init` and indexing create:
   - Target repo `.StarGate-SDD/` (index, manifest, telemetry, translate cache)
+  - Target workspace policy `.stargate-sdd.json` (auto-index)
   - Project MCP configs (`.vscode/mcp.json`, `.cursor/mcp.json`, Claude Code `.mcp.json`)
-  - Optional global Cursor profile `%USERPROFILE%\.cursor\mcp.json` and its `.bak.*` backups
+  - Optional global Cursor `%USERPROFILE%\.cursor\mcp.json` and VS Code `%APPDATA%\Code\User\mcp.json`
+    (plus timestamped `.bak.*` backups from `init --global`)
+  - Optional user config dir `%USERPROFILE%\.stargate-sdd\`
   - Optional `STARGATE_*` user/machine environment variables (including STARGATE_WORKSPACE_ROOT)
-  - Optional npm/npx cache entries for `stargate-sdd`
+  - Optional npm/npx cache + `npm uninstall -g stargate-sdd` / unlink hints
 
   Only the `stargate-sdd` MCP server entry is removed from JSON configs; other MCP servers are kept.
+  Does NOT delete the StarGate-SDD source checkout itself.
 
 .PARAMETER TargetRepo
-  Repository root to clean. Defaults to the current directory.
+  Indexed / MCP-wired repository root to clean (NOT the StarGate tool checkout unless you intend that).
+  Defaults to the current directory.
 
 .PARAMETER RemoveGlobal
-  Also clean the Cursor user-profile MCP config and timestamped `.bak.*` backups created by `init --global`.
+  Also clean Cursor and VS Code user-profile MCP configs, their `.bak.*` backups, and `~/.stargate-sdd`.
 
 .PARAMETER RemoveNpxCache
-  Also attempt to purge npm/npx cache folders related to `stargate-sdd`.
+  Also attempt to purge npm/npx cache folders related to `stargate-sdd` and uninstall/unlink the global package if present.
 
 .PARAMETER WhatIf
   Preview actions without making changes.
@@ -29,10 +34,12 @@
   Skip the confirmation prompt (still respects -WhatIf).
 
 .EXAMPLE
-  .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo
+  # VS Code / Claude Code project target — dry run
+  .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf
 
 .EXAMPLE
-  .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -RemoveNpxCache -WhatIf
+  # Full clean slate including global MCP entries (VS Code + Cursor)
+  .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -RemoveNpxCache -Force
 
 .EXAMPLE
   .\node_modules\stargate-sdd\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -Force
@@ -433,6 +440,24 @@ function Remove-StargateNpxCache {
   else {
     Add-Summary -Bucket 'Skipped' -Message 'Global npm package stargate-sdd not installed'
   }
+
+  # Linked global installs (npm link) may still leave a bin; hint only — do not delete source checkout.
+  try {
+    $linked = npm ls -g --depth=0 --link=true stargate-sdd 2>$null
+    if ($linked -and $linked -match 'stargate-sdd') {
+      Add-Summary -Bucket 'Skipped' -Message 'Global npm link detected for stargate-sdd. To unlink without deleting source: npm unlink -g stargate-sdd'
+    }
+  }
+  catch {
+    # ignore
+  }
+}
+
+function Get-VscodeUserMcpPath {
+  if ($env:APPDATA) {
+    return (Join-Path $env:APPDATA 'Code\User\mcp.json')
+  }
+  return (Join-Path $env:USERPROFILE 'AppData\Roaming\Code\User\mcp.json')
 }
 
 function Confirm-DestructiveRun {
@@ -475,24 +500,31 @@ $mcpTargets = @(
   @{ Path = (Join-Path $TargetRepo '.mcp.json'); Label = 'Claude Code project' }
 )
 
+$vscodeGlobalMcp = Get-VscodeUserMcpPath
+$cursorGlobalMcp = Join-Path $env:USERPROFILE '.cursor\mcp.json'
+
 if ($RemoveGlobal) {
-  $globalMcp = Join-Path $env:USERPROFILE '.cursor\mcp.json'
-  $mcpTargets += @{ Path = $globalMcp; Label = 'Cursor user profile (--global)' }
+  $mcpTargets += @{ Path = $cursorGlobalMcp; Label = 'Cursor user profile (--global)' }
+  $mcpTargets += @{ Path = $vscodeGlobalMcp; Label = 'VS Code user profile (--global)' }
 }
 
 Write-Info 'Planned actions:'
 Write-Info "  - Remove index dir: $(Join-Path $TargetRepo '.StarGate-SDD')"
+Write-Info "  - Remove workspace policy: $(Join-Path $TargetRepo '.stargate-sdd.json')"
 foreach ($target in $mcpTargets) {
   Write-Info "  - Clean MCP config: $($target.Label) -> $($target.Path)"
 }
 if ($RemoveGlobal) {
   Write-Info "  - Remove Cursor MCP backups: $(Join-Path $env:USERPROFILE '.cursor\mcp.json.bak.*')"
+  Write-Info "  - Remove VS Code MCP backups: $($vscodeGlobalMcp).bak.*"
+  Write-Info "  - Remove user config dir: $(Join-Path $env:USERPROFILE '.stargate-sdd')"
 }
 Write-Info '  - Clear STARGATE_* user environment variables (if set)'
 Write-Info '  - Clear STARGATE_* machine environment variables (if set; may require elevation)'
 if ($RemoveNpxCache) {
-  Write-Info '  - Purge npm/npx cache entries for stargate-sdd'
+  Write-Info '  - Purge npm/npx cache entries for stargate-sdd (and global uninstall/unlink if present)'
 }
+Write-Info '  - Does NOT delete the StarGate-SDD source checkout'
 Write-Info ''
 
 if (-not (Confirm-DestructiveRun)) {
@@ -503,21 +535,32 @@ if (-not (Confirm-DestructiveRun)) {
 $indexDir = Join-Path $TargetRepo '.StarGate-SDD'
 Remove-PathSafe -Path $indexDir -Description 'StarGate index directory (.StarGate-SDD)'
 
+$policyFile = Join-Path $TargetRepo '.stargate-sdd.json'
+Remove-PathSafe -Path $policyFile -Description 'Workspace auto-index policy (.stargate-sdd.json)'
+
 foreach ($target in $mcpTargets) {
   Remove-StargateFromMcpJson -Path $target.Path -Label $target.Label
 }
 
 if ($RemoveGlobal) {
-  $backupPattern = Join-Path $env:USERPROFILE '.cursor\mcp.json.bak.*'
-  $backups = @(Get-ChildItem -Path $backupPattern -File -ErrorAction SilentlyContinue)
-  if ($backups.Count -eq 0) {
-    Add-Summary -Bucket 'Skipped' -Message "No Cursor MCP backups: $backupPattern"
-  }
-  else {
-    foreach ($backup in $backups) {
-      Remove-PathSafe -Path $backup.FullName -Description 'Cursor MCP backup'
+  $backupPatterns = @(
+    @{ Pattern = (Join-Path $env:USERPROFILE '.cursor\mcp.json.bak.*'); Label = 'Cursor MCP backup' },
+    @{ Pattern = ($vscodeGlobalMcp + '.bak.*'); Label = 'VS Code MCP backup' }
+  )
+  foreach ($entry in $backupPatterns) {
+    $backups = @(Get-ChildItem -Path $entry.Pattern -File -ErrorAction SilentlyContinue)
+    if ($backups.Count -eq 0) {
+      Add-Summary -Bucket 'Skipped' -Message "No $($entry.Label)s: $($entry.Pattern)"
+    }
+    else {
+      foreach ($backup in $backups) {
+        Remove-PathSafe -Path $backup.FullName -Description $entry.Label
+      }
     }
   }
+
+  $userConfigDir = Join-Path $env:USERPROFILE '.stargate-sdd'
+  Remove-PathSafe -Path $userConfigDir -Description 'StarGate user config directory (~/.stargate-sdd)'
 }
 
 foreach ($varName in $StargateEnvVars) {

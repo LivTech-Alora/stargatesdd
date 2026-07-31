@@ -78,13 +78,16 @@ describe('detectClients', () => {
   const target = path.resolve('/repos/workspace');
 
   it('defaults to vscode when no signals match', () => {
-    expect(detectClients(target, { existsSync: () => false })).toEqual(['vscode']);
+    expect(
+      detectClients(target, { existsSync: () => false, hasCodeCli: () => false }),
+    ).toEqual(['vscode']);
   });
 
   it('detects vscode from .vscode folder or code CLI', () => {
     expect(
       detectClients(target, {
         existsSync: (p) => p === path.join(target, '.vscode'),
+        hasCodeCli: () => false,
       }),
     ).toEqual(['vscode']);
     expect(
@@ -99,6 +102,7 @@ describe('detectClients', () => {
     const home = path.resolve('/home/op');
     const detected = detectClients(target, {
       homedir: () => home,
+      hasCodeCli: () => false,
       existsSync: (p) =>
         p === path.join(target, '.cursor') ||
         p === path.join(target, '.mcp.json') ||

@@ -355,7 +355,7 @@ Full human sign-off phases: [`zero-to-operator-test.md`](./zero-to-operator-test
 | Indexing tries Ollama | Pass `resumeEmbeddings: false` on MCP index |
 | Empty lexical search | Confirm index finished, correct `specialist`/`repo`, and `STARGATE_CODE_PROFILE=alora` for Alora code when needed |
 | VS Code wrong key | Project Copilot config needs `servers`, not `mcpServers` |
-| Clean slate | Stop MCP; [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1) or delete `<repo>/.StarGate-SDD` |
+| Clean slate / retry install | Stop MCP; from the StarGate checkout run `.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf` then without `-WhatIf` (add `-RemoveGlobal -RemoveNpxCache` for full wipe). Wrapper: [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1). Then re-run §3–§4. |
 
 ---
 

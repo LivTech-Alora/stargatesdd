@@ -70,19 +70,25 @@ type McpRegistrationHit = {
 function findStargateMcpRegistrations(
   workspaceRoot: string,
   deps: DoctorDeps,
-): McpRegistrationHit[] {
+): { hits: McpRegistrationHit[]; unreadable: string[] } {
   const existsSync = deps.existsSync ?? fs.existsSync;
   const readMcpJsonFn = deps.readMcpJsonFn ?? readMcpJson;
   const homedir = deps.homedir ?? os.homedir;
   const hits: McpRegistrationHit[] = [];
+  const unreadable: string[] = [];
 
-  const projectClients: McpClientId[] = ['vscode', 'cursor', 'claude-code'];
-  for (const client of projectClients) {
-    const filePath = projectMcpConfigPath(workspaceRoot, client);
+  const tryHit = (scope: 'project' | 'global', client: McpClientId, filePath: string): void => {
     if (!existsSync(filePath)) {
-      continue;
+      return;
     }
-    const doc = readMcpJsonFn(filePath, deps);
+    let doc: ReturnType<typeof readMcpJsonFn>;
+    try {
+      doc = readMcpJsonFn(filePath, deps);
+    } catch {
+      // Host mcp.json may be comments/trailing-commas/corrupt — skip, do not abort doctor.
+      unreadable.push(filePath);
+      return;
+    }
     const key = serversBagKey(client);
     const bag = doc?.[key];
     if (
@@ -91,32 +97,19 @@ function findStargateMcpRegistrations(
       !Array.isArray(bag) &&
       (bag as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined
     ) {
-      hits.push({ scope: 'project', client, path: filePath });
+      hits.push({ scope, client, path: filePath });
     }
+  };
+
+  const projectClients: McpClientId[] = ['vscode', 'cursor', 'claude-code'];
+  for (const client of projectClients) {
+    tryHit('project', client, projectMcpConfigPath(workspaceRoot, client));
   }
 
-  const globalChecks: Array<{ client: McpClientId; path: string }> = [
-    { client: 'vscode', path: userVscodeMcpPath({ homedir }) },
-    { client: 'cursor', path: path.join(homedir(), '.cursor', 'mcp.json') },
-  ];
-  for (const check of globalChecks) {
-    if (!existsSync(check.path)) {
-      continue;
-    }
-    const doc = readMcpJsonFn(check.path, deps);
-    const key = serversBagKey(check.client);
-    const bag = doc?.[key];
-    if (
-      bag &&
-      typeof bag === 'object' &&
-      !Array.isArray(bag) &&
-      (bag as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined
-    ) {
-      hits.push({ scope: 'global', client: check.client, path: check.path });
-    }
-  }
+  tryHit('global', 'vscode', userVscodeMcpPath({ homedir }));
+  tryHit('global', 'cursor', path.join(homedir(), '.cursor', 'mcp.json'));
 
-  return hits;
+  return { hits, unreadable };
 }
 
 /**
@@ -149,8 +142,15 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
   const distOk = existsSync(serverJs);
 
   const sqlite = (deps.tryLoadBetterSqlite3 ?? (() => defaultTryLoadBetterSqlite3(packageRoot)))();
-  const mcpHits = findStargateMcpRegistrations(workspaceRoot, deps);
+  const { hits: mcpHits, unreadable: mcpUnreadable } = findStargateMcpRegistrations(
+    workspaceRoot,
+    deps,
+  );
   const mcpOk = mcpHits.length > 0;
+  const unreadableNote =
+    mcpUnreadable.length > 0
+      ? ` (unreadable mcp.json skipped: ${mcpUnreadable.join(', ')})`
+      : '';
 
   const checks: DoctorCheck[] = [
     {
@@ -181,8 +181,8 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
       id: 'mcp-config',
       ok: mcpOk,
       detail: mcpOk
-        ? `stargate-sdd registered: ${mcpHits.map((h) => `${h.scope}/${h.client}`).join(', ')}`
-        : `No stargate-sdd MCP registration found for ${workspaceRoot}. Run: stargate-sdd setup --yes --quick (or init --yes --client vscode)`,
+        ? `stargate-sdd registered: ${mcpHits.map((h) => `${h.scope}/${h.client}`).join(', ')}${unreadableNote}`
+        : `No stargate-sdd MCP registration found for ${workspaceRoot}. Run: stargate-sdd setup --yes --quick (or init --yes --client vscode)${unreadableNote}`,
     },
   ];
 
