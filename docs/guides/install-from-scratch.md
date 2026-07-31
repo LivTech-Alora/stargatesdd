@@ -191,17 +191,19 @@ Typical absolute mapping (adjust drive/layout to your machine):
 
 | Workspace folder | Example absolute path | Role for StarGate |
 |------------------|----------------------|-------------------|
-| `.` | ticket/work folder (e.g. `C:\Repo\work\ALORAMVC-37165`) | IDE folder only — **not** the StarGate `--target` |
+| `.` | ticket folder (e.g. `C:\Repo\workspaces\ALORAMVC-37165`) | IDE folder only — **not** the StarGate `--target` / **not** in `EXTRA_ROOTS` |
 | `../../alora-plus` | `C:\Repo\alora-plus` | Primary **`--target`** (MCP JSON lives here) |
 | `../../aloradatabase` | `C:\Repo\aloradatabase` | Companion index unit (`EXTRA_ROOTS`) |
 | `../../alora-central-documentation` | `C:\Repo\alora-central-documentation` | Companion index unit |
 | `../../alora-plus-ui` | `C:\Repo\alora-plus-ui` | Companion index unit |
 | `../../../Alora/Repository/aloraclassic` | `C:\Alora\Repository\aloraclassic` (or e.g. `D:\Compartida\MisRepos\aloraclassic`) | Companion index unit — adjust to your machine |
 
+**Drive letter vs UNC:** Prefer `C:\Repo\…` / `C:\Alora\…` on the machine that owns the disks. Opening the same tree as `\\HOST\Repo\…` can break Node path equality and native modules; `path.resolve` also cannot climb above a UNC share root, so `../../../Alora/...` may resolve wrong under UNC. Use local drive letters for MCP env and `--extra-roots`.
+
 Resolve with `workspace plan`, or in PowerShell:
 
 ```powershell
-$ws = "C:\Repo\work\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust
+$ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
 $base = Split-Path -Parent $ws
 Join-Path $base "."
 Join-Path $base "..\..\alora-plus"   # → typically C:\Repo\alora-plus
@@ -221,15 +223,16 @@ Wiring companions from a `.code-workspace` is **not** the same as `mounts.json`.
 Wire MCP on the **app** unit (`alora-plus`), **not** the StarGate checkout and not the ticket `"."` folder:
 
 ```powershell
-cd C:\Repo\StarGate-SDD
-$ws = "C:\Repo\work\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust
+cd C:\Repo\StarGate-SDD   # or C:\Repo\stargatesdd on some machines
+$ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
 
 # Prefer: derive companions from the workspace file (skips --target itself):
 npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --workspace $ws
 
-# Or explicit CSV of absolute companions that exist on THIS PC:
+# Or explicit CSV of absolute companions that exist on THIS PC
+# (never include the ticket folder C:\Repo\workspaces\<ticket>):
 npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --extra-roots "C:/Repo/aloradatabase,C:/Repo/alora-central-documentation,C:/Repo/alora-plus-ui,C:/Alora/Repository/aloraclassic"
