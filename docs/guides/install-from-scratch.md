@@ -4,7 +4,7 @@ Canonical **step-by-step** operator install for StarGate-SDD: clone/build (or pa
 
 **Product cut:** lexical search/grep + code-graph neighbors. **No** Ollama, messIA, or `stargate_answer` required.
 
-**Primary client:** VS Code host + **Claude Code** extension (project `.mcp.json` / `mcpServers`). Cursor and Copilot are secondary.
+**Primary client:** VS Code host (`.vscode/mcp.json`). **Claude Code** extension needs project `.mcp.json` / `mcpServers` as well. Cursor is secondary.
 
 After install, use [`zero-to-operator-test.md`](./zero-to-operator-test.md) for human sign-off / smoke phases. Mounts dogfood: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md). Schema: [`satellite-mounts.md`](./satellite-mounts.md).
 
@@ -20,7 +20,7 @@ Examples use PowerShell on Windows. Paths like `C:\Repo\…` are **examples only
 | **npm** | Ships with Node. |
 | **Git** | Needed to clone StarGate (and target repos). |
 | **VS Code** | Primary host. |
-| **Claude Code extension** | Primary MCP consumer (project `.mcp.json`). |
+| **Claude Code extension** | Optional; needs its own `.mcp.json` (not covered by VS Code-only setup). |
 | **Cursor** (optional) | Secondary; project `.cursor/mcp.json` or user profile. |
 | **Network** | Only if cloning remotes / using `npx` against the registry. Local source dogfood works offline after clone. |
 
@@ -51,6 +51,8 @@ Do not mix an unclear “tool + target” multi-root without sticky `STARGATE_EX
 
 Until the package is published to npm (publish is **DEFER** — see [`publish-npm.md`](./publish-npm.md)), use a **source checkout**.
 
+If a previous install left bad MCP/index state, clean first — see [§8 Clean retry](#clean-retry).
+
 ```powershell
 # Example — adjust remote/path as needed
 git clone <your-stargate-remote-url> C:\Repo\StarGate-SDD
@@ -59,9 +61,24 @@ git checkout develop   # or the branch you were given
 
 npm ci
 npm run build
-npm test               # optional but recommended
-npm run cli -- doctor  # Node, dist layout, better-sqlite3
-npm run cli -- tools   # list MCP tools (operator-facing names + descriptions)
+npm test               # optional — can fail from host pollution; not required to install
+npm run cli -- doctor  # gate that matters: Node, dist layout, better-sqlite3
+```
+
+**Doctor notes (clean PC):**
+
+- After uninstall, `mcp-config` **FAIL** is **expected** until you run setup (§4).
+- Doctor may report `unreadable mcp.json skipped: …\.cursor\mcp.json` — that does **not** block the VS Code path; fix or rename the Cursor file separately if you use Cursor.
+- `npm test` is optional. Host noise (corrupt `%USERPROFILE%\.cursor\mcp.json`, unexpected `code` on PATH) can fail tests even when the install is fine — trust **doctor**, then proceed.
+
+### Verify tools (CLI, not IDE UI)
+
+Reliable operator check of the MCP surface — do **not** rely on IDE “Sessions / Send to agent”:
+
+```powershell
+npm run cli -- tools           # six operator tools + descriptions
+npm run cli -- tools --json    # optional machine-readable
+npm run cli -- tools --all     # include unlisted (e.g. stargate_answer)
 ```
 
 ### CLI from the checkout
@@ -91,22 +108,27 @@ Always run `npm run build` after pulling (not bare `tsc`) so SQL/query assets ar
 
 Clients do **not** auto-discover local stdio servers. Register once, then reload MCP.
 
-### 4.1 Preferred: Claude Code + project `.mcp.json`
+### 4.1 Preferred: VS Code project MCP
 
-From the **built** StarGate checkout, point at your **target** repo:
+From the **built** StarGate checkout, wire the **target** repo (writes `<target>\.vscode\mcp.json` with `servers`):
 
 ```powershell
 cd C:\Repo\StarGate-SDD
-npm run cli -- setup --yes --quick --clients claude-code --target C:\Repos\MyRepo --force
-# or:
-npm run cli -- init --yes --client claude-code --source C:\Repo\StarGate-SDD --target C:\Repos\MyRepo --force
+npm run cli -- setup --yes --quick --clients vscode --target C:\Repos\MyRepo --force
 ```
+
+Then in VS Code: **Developer: Reload Window**, trust project MCP when prompted.
 
 `setup` / `init` from a built checkout auto-writes a **local** `node …/dist/adapters/mcp/server.js` entry (avoids npm 404 while unpublished). Use `--npx` only when testing the published package.
 
-#### Hand-edit (Claude Code)
+**Claude Code extension:** `.vscode/mcp.json` alone is **not** enough. Also wire Claude Code (writes `<target>\.mcp.json` with `mcpServers`):
 
-Create `<target>\.mcp.json` (`mcpServers` key):
+```powershell
+npm run cli -- setup --yes --quick --clients claude-code --target C:\Repos\MyRepo --force
+# or both: --clients vscode,claude-code
+```
+
+#### Hand-edit (Claude Code `.mcp.json`)
 
 ```json
 {
@@ -126,11 +148,13 @@ Optional companions (CSV of absolute paths — **not** nested under another unit
 
 ```json
 "env": {
-  "STARGATE_WORKSPACE_ROOT": "C:/Repo/alora-plus",
-  "STARGATE_EXTRA_ROOTS": "C:/Repo/aloradatabase",
+  "STARGATE_WORKSPACE_ROOT": "C:/Repos/alora-plus",
+  "STARGATE_EXTRA_ROOTS": "C:/Repos/aloradatabase",
   "STARGATE_CODE_PROFILE": "alora"
 }
 ```
+
+**`STARGATE_EXTRA_ROOTS` caution:** setup may auto-fill extras from local detection. On a new PC those paths often **do not exist** — edit `.vscode/mcp.json` (or `.mcp.json`) and remove bad entries, or re-run setup with explicit `--extra-roots` (only paths that exist on this machine).
 
 ### 4.2 How StarGate finds the target
 
@@ -143,36 +167,49 @@ Resolution order (see [`../design/index-unit-roots.md`](../design/index-unit-roo
 
 **Operator rule:** set `STARGATE_WORKSPACE_ROOT` to the target you intend to index. Pass `repo` on search/index when multiple units are visible. Copy exact paths from `stargate_discover` — never invent nested paths like `…/StarGate-SDD/alora-plus`.
 
+CLI `discover` / `status` only see `STARGATE_EXTRA_ROOTS` if that env is set **in the same shell** (or via config). MCP-wired extras in `.vscode/mcp.json` apply to the MCP server process, not automatically to a bare CLI session.
+
 ### 4.3 Reload MCP
 
-After any `.mcp.json` edit or `dist/` rebuild:
+After any MCP JSON edit or `dist/` rebuild:
 
-- VS Code: **Developer: Reload Window**, or restart Claude Code / MCP
+- VS Code: **Developer: Reload Window**
 - Trust project MCP when prompted
-- Open a **new** Claude Code chat so tools reload
+- If using Claude Code: open a **new** chat so tools reload
 
 ### 4.4 Secondary clients (brief)
 
 | Client | Config file | Key |
 |--------|-------------|-----|
-| VS Code Copilot / Agent | `<target>/.vscode/mcp.json` | `servers` (not `mcpServers`) |
+| Claude Code | `<target>/.mcp.json` | `mcpServers` |
 | Cursor | `<target>/.cursor/mcp.json` or `%USERPROFILE%\.cursor\mcp.json` | `mcpServers` |
 
 ```powershell
-npm run cli -- setup --yes --quick --clients vscode --target C:\Repos\MyRepo
+npm run cli -- setup --yes --quick --clients claude-code --target C:\Repos\MyRepo --force
 npm run cli -- init --yes --client cursor --source C:\Repo\StarGate-SDD --target C:\Repos\MyRepo
 ```
 
-### 4.5 Smoke: discover / status (CLI)
+### 4.5 Smoke: discover → index → search
 
 ```powershell
 cd C:\Repo\StarGate-SDD
 $env:STARGATE_WORKSPACE_ROOT = "C:\Repos\MyRepo"
+
 npm run cli -- discover
+# expect hasIndex: false (no sqlite yet)
+
 npm run cli -- status
+# empty / not-ready counts are fine before first index
+
+npm run cli -- index C:\Repos\MyRepo --full
+
+npm run cli -- discover
+# expect hasIndex: true and indexPath under <repo>/.StarGate-SDD/
 ```
 
-Expect the target path listed. Indexes appear only after an index run (discover does **not** create sqlite).
+Then smoke lexical search via MCP `stargate_search` (e.g. a known symbol, `specialist: "code"`). There is no separate CLI `search` subcommand — use MCP after Reload Window, or the goldens kit in [`search-quality-manual-tests.md`](./search-quality-manual-tests.md).
+
+Discover does **not** create sqlite. Indexes appear only after an index run.
 
 ---
 
@@ -254,7 +291,7 @@ Details: [`satellite-mounts.md`](./satellite-mounts.md). Operator smoke: [`smoke
 npm run cli -- index C:\Repo\aloradatabase --full --specialistIds code,text,db
 ```
 
-Sticky companion in Claude Code `.mcp.json` on the app repo (or a multi-root workspace):
+Sticky companion in MCP env on the app repo (or a multi-root workspace):
 
 ```json
 "STARGATE_EXTRA_ROOTS": "C:/Repo/aloradatabase"
@@ -310,6 +347,8 @@ With plus + db companion indexed:
 | `stargate_neighbors` | Graph neighbors (`direction` out\|in\|both; `hops` 1–3) |
 | `stargate_status` | Lexical readiness + durable index job |
 
+Confirm the listed surface with `npm run cli -- tools` (§3) before fighting IDE UI.
+
 **Not part of install:** `stargate_answer`, messIA, semantic/hybrid modes, Ollama. See [`../messia-api-contract.md`](../messia-api-contract.md) (deferred stub).
 
 Playbook: discover → index (if needed) → search → neighbors (optional) → status.
@@ -320,7 +359,8 @@ Playbook: discover → index (if needed) → search → neighbors (optional) →
 
 | Step | Pass criteria |
 |------|----------------|
-| **Discover** | Target (and companions) appear; paths match disk |
+| **Tools** | `npm run cli -- tools` lists the six operator tools |
+| **Discover** | Target (and companions) appear; paths match disk; `hasIndex` flips after index |
 | **Index** | Completes (`completed` job); `<repo>/.StarGate-SDD/index.sqlite` exists |
 | **Search** | Lexical hit for a known symbol/file (`specialist` code or text; `db` after db index) |
 | **Neighbors** | Known artifact `id` returns edges (`direction: in` or `out`) |
@@ -329,8 +369,9 @@ Playbook: discover → index (if needed) → search → neighbors (optional) →
 CLI sketch:
 
 ```powershell
+npm run cli -- tools
 npm run cli -- discover
-npm run cli -- index C:\Repos\MyRepo
+npm run cli -- index C:\Repos\MyRepo --full
 npm run cli -- status
 ```
 
@@ -345,18 +386,43 @@ Full human sign-off phases: [`zero-to-operator-test.md`](./zero-to-operator-test
 | Symptom | Fix |
 |---------|-----|
 | Wrong / empty discover | Set `STARGATE_WORKSPACE_ROOT` to the target; reload MCP; do not rely on tool cwd alone |
-| MCP tools missing / stale enums (no `db`) | Rebuild `dist/`, reload VS Code window / new Claude Code chat |
+| MCP tools missing / stale enums (no `db`) | Rebuild `dist/`, reload VS Code window / new Claude Code chat; confirm with `npm run cli -- tools` |
+| IDE “Sessions” empty | Wrong place — use `npm run cli -- tools` or MCP tools/list after Reload Window |
 | `repo_required` | Multiple units — pass exact `repo` from discover |
 | `repo_unknown` | Invented or nested path — copy a listed unit path |
+| Bad `STARGATE_EXTRA_ROOTS` on new PC | Edit MCP JSON or re-setup with `--extra-roots` for paths that exist here |
 | Mounts missing | Confirm `mounts.json` on **parent**; index parent, not the satellite alone |
 | dbo under plus | Remove dbo from plus `mounts.json`; index `aloradatabase` as its own unit |
 | Windows path JSON | Use forward slashes in MCP JSON (`C:/Repo/...`) |
 | `better-sqlite3` ABI mismatch | Same Node for terminal and IDE; `npm ci` + rebuild; `npm run cli -- doctor` |
+| Doctor `mcp-config` FAIL after uninstall | Expected until §4 setup |
+| Unreadable `~\.cursor\mcp.json` | Soft-skipped; does not block VS Code — fix/rename Cursor file if needed |
 | Index interrupted | Expected if IDE closed mid-run; next MCP boot or `index --resume` continues lexical work |
 | Indexing tries Ollama | Pass `resumeEmbeddings: false` on MCP index |
 | Empty lexical search | Confirm index finished, correct `specialist`/`repo`, and `STARGATE_CODE_PROFILE=alora` for Alora code when needed |
-| VS Code wrong key | Project Copilot config needs `servers`, not `mcpServers` |
-| Clean slate / retry install | Stop MCP; from the StarGate checkout run `.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf` then without `-WhatIf` (add `-RemoveGlobal -RemoveNpxCache` for full wipe). Wrapper: [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1). Then re-run §3–§4. |
+| VS Code wrong key | Project Copilot / Agent config needs `servers`, not `mcpServers` |
+
+### Clean retry
+
+Stop MCP clients first. From the **StarGate checkout** (not the target):
+
+```powershell
+cd C:\Repo\StarGate-SDD
+
+# Dry run
+.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf
+
+# Target MCP/index wipe
+.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -Force
+
+# Fuller wipe (user-profile MCP + npx/global package hints)
+.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -RemoveNpxCache -Force
+```
+
+- Does **not** delete the StarGate source checkout.
+- PowerShell: pass only named parameters — no stray positional args (e.g. a typo like `… stargatesdd 4 …` will fail oddly).
+- Wrapper: [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1).
+- Then re-run §3–§4 (`npm ci` → `build` → `doctor` → `setup` → Reload Window).
 
 ---
 
