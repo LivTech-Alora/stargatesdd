@@ -34,7 +34,7 @@
   Skip the confirmation prompt (still respects -WhatIf).
 
 .EXAMPLE
-  # VS Code / Claude Code project target — dry run
+  # VS Code / Claude Code project target - dry run
   .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf
 
 .EXAMPLE
@@ -247,8 +247,9 @@ finish({ status: 'updated', content: `${JSON.stringify(doc, null, 2)}\n` }, 0);
   try {
     Set-Content -LiteralPath $tempScript -Value $nodeScript -Encoding UTF8
     $output = & node $tempScript $Path $ServerKey 2>&1
-    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $null) {
-      throw "node exited with code $LASTEXITCODE`: $output"
+    $nodeExit = if (Test-Path -Path Variable:LASTEXITCODE) { $LASTEXITCODE } else { 0 }
+    if ($nodeExit -ne 0) {
+      throw "node exited with code $nodeExit`: $output"
     }
     if (-not $output) {
       throw 'node returned no output'
@@ -385,10 +386,55 @@ function Remove-StargateEnvVar {
   }
 }
 
+function Get-NpmCommandPath {
+  # Prefer npm.cmd on Windows. Invoking npm.ps1 from a StrictMode script can throw
+  # PropertyNotFoundStrict on $MyInvocation.Statement (PowerShell 7+ only).
+  $npmCmd = Get-Command -Name 'npm.cmd' -ErrorAction SilentlyContinue
+  if ($npmCmd) {
+    return $npmCmd.Source
+  }
+
+  $npm = Get-Command -Name 'npm' -ErrorAction SilentlyContinue
+  if (-not $npm) {
+    return $null
+  }
+
+  if ($npm.Source -match '\.ps1$') {
+    $siblingCmd = [System.IO.Path]::ChangeExtension($npm.Source, '.cmd')
+    if (Test-Path -LiteralPath $siblingCmd) {
+      return $siblingCmd
+    }
+  }
+
+  return $npm.Source
+}
+
+function Invoke-Npm {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string[]]$NpmArgs
+  )
+
+  $npmPath = Get-NpmCommandPath
+  if (-not $npmPath) {
+    throw 'npm was not found on PATH'
+  }
+
+  & $npmPath @NpmArgs
+}
+
 function Remove-StargateNpxCache {
+  $npmCacheRoot = $null
+  try {
+    $npmCacheRoot = ((Invoke-Npm -NpmArgs @('config', 'get', 'cache') 2>$null) | Out-String).Trim()
+  }
+  catch {
+    # npm may be missing or unusable; npx cache path below may still work.
+  }
+
   $patterns = @(
     @{ Root = (Join-Path $env:LOCALAPPDATA 'npm-cache\_npx'); Label = 'npx cache' },
-    @{ Root = (npm config get cache 2>$null).Trim(); Label = 'npm cache' }
+    @{ Root = $npmCacheRoot; Label = 'npm cache' }
   )
 
   foreach ($entry in $patterns) {
@@ -415,17 +461,18 @@ function Remove-StargateNpxCache {
 
   $globalPackage = $null
   try {
-    $globalPackage = npm list -g --depth=0 stargate-sdd 2>$null
+    $globalPackage = Invoke-Npm -NpmArgs @('list', '-g', '--depth=0', 'stargate-sdd') 2>$null
   }
   catch {
     # npm may be missing; already reported via cache paths.
   }
 
-  if ($globalPackage -and $globalPackage -notmatch 'empty') {
+  if ($globalPackage -and ($globalPackage | Out-String) -notmatch 'empty') {
     if (Test-ShouldRun -Target 'stargate-sdd (global npm)' -Action 'npm uninstall -g stargate-sdd') {
       try {
-        & npm uninstall -g stargate-sdd 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) {
+        Invoke-Npm -NpmArgs @('uninstall', '-g', 'stargate-sdd') 2>&1 | Out-Null
+        $npmExit = if (Test-Path -Path Variable:LASTEXITCODE) { $LASTEXITCODE } else { 1 }
+        if ($npmExit -eq 0) {
           Add-Summary -Bucket 'Removed' -Message 'Global npm package: stargate-sdd'
         }
         else {
@@ -441,9 +488,9 @@ function Remove-StargateNpxCache {
     Add-Summary -Bucket 'Skipped' -Message 'Global npm package stargate-sdd not installed'
   }
 
-  # Linked global installs (npm link) may still leave a bin; hint only — do not delete source checkout.
+  # Linked global installs (npm link) may still leave a bin; hint only - do not delete source checkout.
   try {
-    $linked = npm ls -g --depth=0 --link=true stargate-sdd 2>$null
+    $linked = Invoke-Npm -NpmArgs @('ls', '-g', '--depth=0', '--link=true', 'stargate-sdd') 2>$null
     if ($linked -and $linked -match 'stargate-sdd') {
       Add-Summary -Bucket 'Skipped' -Message 'Global npm link detected for stargate-sdd. To unlink without deleting source: npm unlink -g stargate-sdd'
     }
