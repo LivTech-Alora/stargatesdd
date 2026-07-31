@@ -8,7 +8,7 @@ Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Pr
 
 | Job (conceptual / Codegraph context) | StarGate tool | Notes |
 |--------------------------------------|---------------|-------|
-| where-is / symbol locate | `stargate_search` (`specialist: code`) | Optional `stargate_grep` for raw FTS |
+| where-is / symbol locate | `stargate_search` (`specialist: code` \| `text` \| `db`) | `db` opt-in at index (ADR-0035); optional `stargate_grep` for raw FTS |
 | callees / outbound relations | `stargate_neighbors` `direction: "out"` (default) | Edges where the artifact is the source |
 | callers / inbound relations | `stargate_neighbors` `direction: "in"` | Prefer interfaces for DI/service callers; uses `target_id` plus dangling `target_name` fallback |
 | both directions | `stargate_neighbors` `direction: "both"` | Out then in; shared `limit` |

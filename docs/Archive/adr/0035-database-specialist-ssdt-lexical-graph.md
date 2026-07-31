@@ -15,7 +15,7 @@ Ship an optional **`db` specialist** that:
 
 ## Context
 
-- Research scaffold: [`docs/design/database-specialist-research.md`](../../design/database-specialist-research.md).
+- Research scaffold: [`docs/Archive/20260731-database-specialist-research.md`](../20260731-database-specialist-research.md).
 - Today: only **code** enricher extracts SQL **names** from C# (`sql-candidates.ts`); no SQL artifacts → dangling targets. `PRC_`/`FN_` filter misses many real objects under `aloradatabase`.
 - **Index unit (dogfood):** treat `C:/Repo/aloradatabase` as its **own** StarGate root (workspace folder or companion/`extraRoots`) — **not** a walk root under `alora-plus/.StarGate-SDD/mounts.json` (that mistaken dbo mount was removed; plus mounts stay AloraBP/AloraDL only). SSDT path: `Alora Databases/dbo` (Tables, Views, Functions, Types, Stored Procedures). Optional per-repo `text-exclude.json` on aloradatabase for sibling noise (`Scripts`, `Snapshots`, …) when that repo is indexed.
 - Evidence: SSDT table scripts already contain `CREATE TABLE` + `FOREIGN KEY … REFERENCES` (inline and `ALTER TABLE … ADD CONSTRAINT`). That is enough for a **file-based** schema graph without opening SQL Server.

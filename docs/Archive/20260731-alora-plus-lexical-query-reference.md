@@ -1,8 +1,10 @@
 # Alora-plus lexical query reference (supplementary)
 
-> **NOT SoT.** This guide is supplementary context for designing lexical goldens and manual A/B queries against `alora-plus`. Authoritative behavior lives in the `alora-plus` repo (code, `docs/`, and indexed artifacts). Workspace governance rules under `ALORAPLUS-MVC5-Template-Claude-SG-1/.claude/rules/` are **deprecated for architecture truth** — use them only to seed realistic query vocabulary and cross-layer themes.
+**Status:** Archived (2026-07-31). Supplementary golden-design notes; not operator install SoT. Live search-quality harness: [`../guides/search-quality-manual-tests.md`](../guides/search-quality-manual-tests.md). Stale claim “no `db` specialist” below — ignore; `db` is Implemented (ADR-0035).
 
-**Related:** [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md) (code index validation) · [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md) (lexical A/B telemetry) · [search-quality-manual-tests.md](./search-quality-manual-tests.md) · [`tools/search-quality/`](../../tools/search-quality/)
+> **NOT SoT.** Historical context for designing lexical goldens against `alora-plus`.
+
+**Related:** [ADR-0015](./adr/0015-alora-plus-code-manual-validation.md) · [ADR-0021](./adr/0021-search-telemetry-reports.md) · [`tools/search-quality/`](../../tools/search-quality/)
 
 ---
 

@@ -1,10 +1,6 @@
 # Database specialist — research scaffold
 
-**Status:** Superseded as execution plan by **[ADR-0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)** (Implemented). Keep this file for motivation / boundary notes; **do not implement from here**.  
-**Date:** 2026-07-30 (plan promotion 2026-07-31; closeout 2026-07-31)  
-**Architect: DONE via ADR-0035** — lexical `db` + SSDT `dbo` schema graph. Companion: [ADR-0036](../Archive/adr/0036-ef6-entity-graph-enricher.md) (EF entity enricher). Live SQL inside indexer remains **REJECT v1**; offline catalog JSON = Phase 6.
-
-**Non-goals for this document:** live MCP tool (until 0035 Phase 5), embeddings, `stargate_answer`, live SQL Server from the indexer, Archive as SoT.
+**Status:** Archived (2026-07-31). Superseded by **[ADR-0035](./adr/0035-database-specialist-ssdt-lexical-graph.md)** + **[ADR-0036](./adr/0036-ef6-entity-graph-enricher.md)** (Implemented). Historical motivation only — **do not implement from here**.
 
 ---
 
@@ -20,7 +16,7 @@ Operators and agents often need **SQL object retrieval** (stored procedures, vie
 **alora-plus motivating examples (read-only peek):**
 
 - **In-repo scripts:** `AloraWebApp.DataLayer/ScriptSQL/` — ~31 `.sql` files (procedures such as `PatIns_Delete`, many `View_*` scripts). Not a full production schema dump; still a real lexical target for “what does this object do?”
-- **Call-site density:** DataLayer repositories invoke hundreds of `[dbo].[PRC_*]` / `FN_*` names via `CommandSolver` / `SqlCommand` (e.g. `SummaryRepository` → `PRC_GET_OASIS`, claim-generation `PRC_GET_*_CLAIM_GENERATION`, undelete `PRC_GET_DELETED_*`). Live query reference already spot-checks this under **code** only ([`guides/alora-plus-lexical-query-reference.md`](../guides/alora-plus-lexical-query-reference.md) § DB boundary — “no `db` specialist”).
+- **Call-site density:** DataLayer repositories invoke hundreds of `[dbo].[PRC_*]` / `FN_*` names via `CommandSolver` / `SqlCommand` (e.g. `SummaryRepository` → `PRC_GET_OASIS`, claim-generation `PRC_GET_*_CLAIM_GENERATION`, undelete `PRC_GET_DELETED_*`). Historical query notes: [`20260731-alora-plus-lexical-query-reference.md`](./20260731-alora-plus-lexical-query-reference.md) (stale “no `db`” claim — ignore; ADR-0035 Implemented).
 - **Gap:** Enrichers answer “which C# method calls `PRC_X`?” They do **not** answer “show definition / params / body of `PRC_X`” unless the text specialist happens to hit a script file and the operator knows to search `text`.
 
 Product cut remains lexical search + graph neighbors for **code/text**. A database specialist is a **parked vertical**, same bucket as UI/Docs specialists in [`CONTINUITY.md`](../CONTINUITY.md).
@@ -196,7 +192,7 @@ Ordered for smallest reversible diffs. **Do not start until user greenlights an 
 
 - [`CONTINUITY.md`](../CONTINUITY.md) — Known gaps / DEFER: “Parking: DB / UI / Docs specialists…”
 - [`docs/adr/README.md`](../adr/README.md) — no pending DB specialist ADR; LLM/embeddings DEFER table only
-- [`guides/alora-plus-lexical-query-reference.md`](../guides/alora-plus-lexical-query-reference.md) — DB probes are **code specialist only**
+- [`20260731-alora-plus-lexical-query-reference.md`](./20260731-alora-plus-lexical-query-reference.md) — historical golden-design notes (stale “no `db`” sections)
 - [`guides/code-enrichers.md`](../guides/code-enrichers.md) — SQL pass boundary; no second DB
 
 Historical grill notes exist under Archive; **not** used as SoT here. Prefer this design note + `src/` when implementing.

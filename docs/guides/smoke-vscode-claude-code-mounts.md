@@ -6,7 +6,7 @@ Manual operator smoke for **ADR-0032–0034**: parent `mounts.json` → one sqli
 
 Related guides (do not duplicate full install):
 
-- Install / MCP registration: [`zero-to-operator-test.md`](./zero-to-operator-test.md) (§2 Claude Code, §4.0b)
+- Install / MCP registration: [`install-from-scratch.md`](./install-from-scratch.md) · smoke sign-off [`zero-to-operator-test.md`](./zero-to-operator-test.md)
 - Mounts schema / ownership: [`satellite-mounts.md`](./satellite-mounts.md)
 - Regression recipe / evidence notes: [`CONTINUITY.md`](../CONTINUITY.md) (Next-session → Regression recipe)
 

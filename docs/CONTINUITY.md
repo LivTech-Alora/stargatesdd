@@ -112,11 +112,13 @@ Closed through [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](
 
 - [`README.md`](./README.md) — docs layout and archive policy
 
-- [`guides/`](./guides/) — operator / config guides (incl. [`smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md), [`satellite-mounts.md`](./guides/satellite-mounts.md), [`publish-npm.md`](./guides/publish-npm.md), [`search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md), [`alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) — supplementary, not SoT)
+- [`guides/install-from-scratch.md`](./guides/install-from-scratch.md) — **canonical** operator install
 
-- [`design/`](./design/) — living design notes
+- [`guides/`](./guides/) — smoke, mounts, enrichers, search-quality, publish (DEFER)
 
-- [`messia-api-contract.md`](./messia-api-contract.md) — messIA HTTP contract
+- [`design/`](./design/) — living design notes (roots, durable jobs, job map)
+
+- [`messia-api-contract.md`](./messia-api-contract.md) — deferred messIA stub (not an install requirement)
 
 - Package overview: [`../README.md`](../README.md)
 
@@ -150,7 +152,7 @@ npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
 
 
 
-Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code: `setup --clients claude-code` / project `.mcp.json`; Cursor / Copilot secondary). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
+Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). Smoke: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 
 
@@ -274,7 +276,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 - GenerateClaimForDS neighbors demo — plus #50703 → VB `GenerateClaim_AloraPlus` #151151 (`mount/AloraBP/…`); reverse in OK
 - ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3**
 - Mounts — generic `mounts.json`; path identity `mount/<id>/…`; text specialist shares parent DB; discover shows mounts on parent
-- DB specialist research scaffold — [`design/database-specialist-research.md`](./design/database-specialist-research.md) (DEFER product; not implemented)
+- DB specialist research scaffold — archived [`Archive/20260731-database-specialist-research.md`](./Archive/20260731-database-specialist-research.md) (superseded by ADR-0035/0036)
 
 - G3 ranking — exact-name base (24) + type boost (1.75×) for interface/class/… when name equals query; `IOasisEService` **#1** (id 49274); `npm test` **291**
 
@@ -334,9 +336,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0035 + ADR-0036 **Implemented/Archived** (uncommitted on `develop`). MCP `specialist=db` live; catalog ingest + Types policy; EF entity edges. Focused tests 28/28; tsc clean. Dogfood: `PRC_GET_OASIS` search; `GetOasisList#8089`→`PRC_GET_OASIS` xref; `AideConnect`→table xref.
+1. **Starting state** — ADR-0035 + ADR-0036 **Implemented/Archived** (uncommitted on `develop`). Live docs hygiene (2026-07-31): canonical [`guides/install-from-scratch.md`](./guides/install-from-scratch.md); messIA contract slimmed to deferred stub. MCP `specialist=db` live; catalog ingest + Types policy; EF entity edges. Focused tests 28/28; tsc clean. Dogfood: `PRC_GET_OASIS` search; `GetOasisList#8089`→`PRC_GET_OASIS` xref; `AideConnect`→table xref.
 
-2. **Session objective** — User-authorized **commit** of closeout; reload MCP clients for `db` enum; optional full plus reindex for EF coverage on all entities. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
+2. **Session objective** — User-authorized **commit** of closeout + docs hygiene; reload MCP clients for `db` enum; optional full plus reindex for EF coverage on all entities. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
 
 3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift report; sql-candidates relax; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
 

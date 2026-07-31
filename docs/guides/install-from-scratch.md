@@ -1,0 +1,370 @@
+# Install StarGate-SDD from scratch
+
+Canonical **step-by-step** operator install for StarGate-SDD: clone/build (or pack), wire MCP, index a target repo, smoke lexical search and neighbors.
+
+**Product cut:** lexical search/grep + code-graph neighbors. **No** Ollama, messIA, or `stargate_answer` required.
+
+**Primary client:** VS Code host + **Claude Code** extension (project `.mcp.json` / `mcpServers`). Cursor and Copilot are secondary.
+
+After install, use [`zero-to-operator-test.md`](./zero-to-operator-test.md) for human sign-off / smoke phases. Mounts dogfood: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md). Schema: [`satellite-mounts.md`](./satellite-mounts.md).
+
+Examples use PowerShell on Windows. Paths like `C:\Repo\…` are **examples only** — substitute your machine paths. Prefer forward slashes inside JSON.
+
+---
+
+## 1. Prerequisites
+
+| Requirement | Notes |
+|-------------|--------|
+| **Node.js 20+** | Same `node` binary for install, CLI, and the MCP client (`better-sqlite3` is native). See `package.json` `engines.node`. |
+| **npm** | Ships with Node. |
+| **Git** | Needed to clone StarGate (and target repos). |
+| **VS Code** | Primary host. |
+| **Claude Code extension** | Primary MCP consumer (project `.mcp.json`). |
+| **Cursor** (optional) | Secondary; project `.cursor/mcp.json` or user profile. |
+| **Network** | Only if cloning remotes / using `npx` against the registry. Local source dogfood works offline after clone. |
+
+```powershell
+node --version    # expect v20.x or newer
+npm --version
+(Get-Command node).Source
+(Get-Command npm).Source
+```
+
+**Not required for install or lexical smoke:** Ollama, messIA, SQL Server credentials, embeddings models.
+
+---
+
+## 2. Layout (keep tool and target separate)
+
+| Role | Example path | Open in MCP client? |
+|------|----------------|---------------------|
+| StarGate **tool** checkout | `C:\Repo\StarGate-SDD` or `C:\Tools\StarGate-SDD` | Usually **no** while dogfooding a target (or open alone for package work) |
+| **Target** repo under test | `C:\Repo\alora-plus` | **Yes** — this is what you index |
+| Companion units (optional) | `C:\Repo\aloradatabase`, … | Via `STARGATE_EXTRA_ROOTS` / MCP roots — each owns its own sqlite |
+
+Do not mix an unclear “tool + target” multi-root without sticky `STARGATE_EXTRA_ROOTS` / explicit `repo` on every call.
+
+---
+
+## 3. Clone and build StarGate-SDD
+
+Until the package is published to npm (publish is **DEFER** — see [`publish-npm.md`](./publish-npm.md)), use a **source checkout**.
+
+```powershell
+# Example — adjust remote/path as needed
+git clone <your-stargate-remote-url> C:\Repo\StarGate-SDD
+cd C:\Repo\StarGate-SDD
+git checkout develop   # or the branch you were given
+
+npm ci
+npm run build
+npm test               # optional but recommended
+npm run cli -- doctor  # Node, dist layout, better-sqlite3
+```
+
+### CLI from the checkout
+
+```powershell
+cd C:\Repo\StarGate-SDD
+npm run cli -- discover
+npm run cli -- status
+npm run cli -- index C:\Repos\MyRepo
+# help:
+npm run cli --
+```
+
+Equivalent after global/link install: `stargate-sdd discover` (bin points at `dist/adapters/cli/main.js`).
+
+MCP stdio entry (same as `npm start`):
+
+```powershell
+node C:\Repo\StarGate-SDD\dist\adapters\mcp\server.js
+```
+
+Always run `npm run build` after pulling (not bare `tsc`) so SQL/query assets are copied into `dist/`.
+
+---
+
+## 4. Init / MCP wiring (primary path)
+
+Clients do **not** auto-discover local stdio servers. Register once, then reload MCP.
+
+### 4.1 Preferred: Claude Code + project `.mcp.json`
+
+From the **built** StarGate checkout, point at your **target** repo:
+
+```powershell
+cd C:\Repo\StarGate-SDD
+npm run cli -- setup --yes --quick --clients claude-code --target C:\Repos\MyRepo --force
+# or:
+npm run cli -- init --yes --client claude-code --source C:\Repo\StarGate-SDD --target C:\Repos\MyRepo --force
+```
+
+`setup` / `init` from a built checkout auto-writes a **local** `node …/dist/adapters/mcp/server.js` entry (avoids npm 404 while unpublished). Use `--npx` only when testing the published package.
+
+#### Hand-edit (Claude Code)
+
+Create `<target>\.mcp.json` (`mcpServers` key):
+
+```json
+{
+  "mcpServers": {
+    "stargate-sdd": {
+      "command": "node",
+      "args": ["C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+      }
+    }
+  }
+}
+```
+
+Optional companions (CSV of absolute paths — **not** nested under another unit):
+
+```json
+"env": {
+  "STARGATE_WORKSPACE_ROOT": "C:/Repo/alora-plus",
+  "STARGATE_EXTRA_ROOTS": "C:/Repo/aloradatabase",
+  "STARGATE_CODE_PROFILE": "alora"
+}
+```
+
+### 4.2 How StarGate finds the target
+
+Resolution order (see [`../design/index-unit-roots.md`](../design/index-unit-roots.md)):
+
+1. MCP `roots/list` (if the client advertises roots)
+2. Tool args (`workspaceRoot`, `extraRoots`, `repos`)
+3. Env: `STARGATE_WORKSPACE_ROOT`, sticky `STARGATE_EXTRA_ROOTS`
+4. `process.cwd()` of the MCP server
+
+**Operator rule:** set `STARGATE_WORKSPACE_ROOT` to the target you intend to index. Pass `repo` on search/index when multiple units are visible. Copy exact paths from `stargate_discover` — never invent nested paths like `…/StarGate-SDD/alora-plus`.
+
+### 4.3 Reload MCP
+
+After any `.mcp.json` edit or `dist/` rebuild:
+
+- VS Code: **Developer: Reload Window**, or restart Claude Code / MCP
+- Trust project MCP when prompted
+- Open a **new** Claude Code chat so tools reload
+
+### 4.4 Secondary clients (brief)
+
+| Client | Config file | Key |
+|--------|-------------|-----|
+| VS Code Copilot / Agent | `<target>/.vscode/mcp.json` | `servers` (not `mcpServers`) |
+| Cursor | `<target>/.cursor/mcp.json` or `%USERPROFILE%\.cursor\mcp.json` | `mcpServers` |
+
+```powershell
+npm run cli -- setup --yes --quick --clients vscode --target C:\Repos\MyRepo
+npm run cli -- init --yes --client cursor --source C:\Repo\StarGate-SDD --target C:\Repos\MyRepo
+```
+
+### 4.5 Smoke: discover / status (CLI)
+
+```powershell
+cd C:\Repo\StarGate-SDD
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repos\MyRepo"
+npm run cli -- discover
+npm run cli -- status
+```
+
+Expect the target path listed. Indexes appear only after an index run (discover does **not** create sqlite).
+
+---
+
+## 5. Index a target repo from scratch
+
+One SQLite per unit:
+
+```text
+<repo>/.StarGate-SDD/index.sqlite
+```
+
+### 5.1 Default specialists (`code` + `text`)
+
+Omit `specialistIds` for normal operator use (always indexes `text` + applicable `code`):
+
+```powershell
+cd C:\Repo\StarGate-SDD
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repos\MyRepo"
+# Alora MVC5 / C# enrichers when targeting alora-plus:
+$env:STARGATE_CODE_PROFILE = "alora"
+
+npm run cli -- index C:\Repos\MyRepo --full
+# later: incremental (omit --full)
+npm run cli -- index C:\Repos\MyRepo
+```
+
+Via MCP: `stargate_index` with `resumeEmbeddings: false` (product cut — do not drain embeddings). Prefer incremental after the first full index.
+
+### 5.2 Opt-in `db` specialist (ADR-0035)
+
+`db` is **not** in the default list. Pass it explicitly when indexing an SSDT / schema unit (e.g. `aloradatabase`):
+
+```powershell
+npm run cli -- index C:\Repo\aloradatabase --full --specialistIds code,text,db
+```
+
+MCP: `specialistIds: ["code","text","db"]`. After a server rebuild that added the `db` enum, **reload MCP** or search/`tools/list` may show a stale schema.
+
+Optional offline FK catalog (never live SQL from the indexer):
+
+```text
+<repo>/.StarGate-SDD/db-catalog.json
+```
+
+See [`../../tools/db-catalog/README.md`](../../tools/db-catalog/README.md).
+
+### 5.3 Satellite mounts (AloraBP / AloraDL) — parent DB only
+
+Mounts put classic satellites into the **parent** sqlite via `<parent>/.StarGate-SDD/mounts.json`. They are **not** companion units.
+
+**Never** mount `aloradatabase` / dbo under `alora-plus`. Plus mounts = satellites such as AloraBP + AloraDL only. Index `aloradatabase` as its **own** unit with `--specialistIds` including `db`.
+
+Example (operator paths — adjust):
+
+```json
+{
+  "walkRoots": [
+    { "id": "AloraBP", "path": "D:/Compartida/MisRepos/aloraclassic/AloraBP" },
+    { "id": "AloraDL", "path": "D:/Compartida/MisRepos/aloraclassic/AloraDL" }
+  ],
+  "excludePathPrefixes": ["Deploy", "Alora"]
+}
+```
+
+Then index the **parent**:
+
+```powershell
+$env:STARGATE_CODE_PROFILE = "alora"
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+npm run cli -- index C:\Repo\alora-plus --full
+```
+
+Details: [`satellite-mounts.md`](./satellite-mounts.md). Operator smoke: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
+
+### 5.4 Companion `aloradatabase` + optional `text-exclude.json`
+
+```powershell
+# Separate unit — own sqlite
+npm run cli -- index C:\Repo\aloradatabase --full --specialistIds code,text,db
+```
+
+Sticky companion in Claude Code `.mcp.json` on the app repo (or a multi-root workspace):
+
+```json
+"STARGATE_EXTRA_ROOTS": "C:/Repo/aloradatabase"
+```
+
+Optional path exclusions (hard-skip text + code collect; ADR-0022 / ADR-0029):
+
+`<repo>/.StarGate-SDD/text-exclude.json`
+
+```json
+{
+  "pathPrefixes": [
+    "docs/Archive"
+  ]
+}
+```
+
+alora-plus Grunt noise example:
+
+```json
+{
+  "pathPrefixes": [
+    "AloraWebApp.WebUI/Scripts/site.js",
+    "AloraWebApp.WebUI/Scripts/site.min.js",
+    "AloraWebApp.WebUI/Scripts/site-basic.js",
+    "AloraWebApp.WebUI/Scripts/site-basic.min.js",
+    "AloraWebApp.WebUI/Content/site.css",
+    "AloraWebApp.WebUI/Content/site.min.css",
+    "AloraWebApp.WebUI/Scripts/templates/js"
+  ]
+}
+```
+
+Re-index after editing excludes.
+
+### 5.5 Cross-repo neighbors (brief)
+
+With plus + db companion indexed:
+
+- App call sites (`calls-sql*`) and EF `maps-to-table` edges can resolve to companion `xref:…` artifacts via `stargate_neighbors`.
+- Always pass the correct `repo` for the artifact’s unit. Mounts share the parent repo path; companions are separate `repo` values from discover.
+
+---
+
+## 6. MCP tools operators should use
+
+| Tool | Role |
+|------|------|
+| `stargate_discover` | Repos, indexes, inferred specialists, mount metadata on parent |
+| `stargate_index` | Lexical index; default code+text; opt-in `db`; `resumeEmbeddings: false` |
+| `stargate_search` | Vertical lexical search — `specialist`: `code` \| `text` \| `db`; pass `repo` when multi-unit |
+| `stargate_grep` | Raw FTS (no query translate) |
+| `stargate_neighbors` | Graph neighbors (`direction` out\|in\|both; `hops` 1–3) |
+| `stargate_status` | Lexical readiness + durable index job |
+
+**Not part of install:** `stargate_answer`, messIA, semantic/hybrid modes, Ollama. See [`../messia-api-contract.md`](../messia-api-contract.md) (deferred stub).
+
+Playbook: discover → index (if needed) → search → neighbors (optional) → status.
+
+---
+
+## 7. Verification checklist
+
+| Step | Pass criteria |
+|------|----------------|
+| **Discover** | Target (and companions) appear; paths match disk |
+| **Index** | Completes (`completed` job); `<repo>/.StarGate-SDD/index.sqlite` exists |
+| **Search** | Lexical hit for a known symbol/file (`specialist` code or text; `db` after db index) |
+| **Neighbors** | Known artifact `id` returns edges (`direction: in` or `out`) |
+| **Status** | `lexicalReady` / healthy job state; no need for provider/embedding health |
+
+CLI sketch:
+
+```powershell
+npm run cli -- discover
+npm run cli -- index C:\Repos\MyRepo
+npm run cli -- status
+```
+
+MCP: same sequence with tools; copy `repo` from discover into search/neighbors.
+
+Full human sign-off phases: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
+
+---
+
+## 8. Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| Wrong / empty discover | Set `STARGATE_WORKSPACE_ROOT` to the target; reload MCP; do not rely on tool cwd alone |
+| MCP tools missing / stale enums (no `db`) | Rebuild `dist/`, reload VS Code window / new Claude Code chat |
+| `repo_required` | Multiple units — pass exact `repo` from discover |
+| `repo_unknown` | Invented or nested path — copy a listed unit path |
+| Mounts missing | Confirm `mounts.json` on **parent**; index parent, not the satellite alone |
+| dbo under plus | Remove dbo from plus `mounts.json`; index `aloradatabase` as its own unit |
+| Windows path JSON | Use forward slashes in MCP JSON (`C:/Repo/...`) |
+| `better-sqlite3` ABI mismatch | Same Node for terminal and IDE; `npm ci` + rebuild; `npm run cli -- doctor` |
+| Index interrupted | Expected if IDE closed mid-run; next MCP boot or `index --resume` continues lexical work |
+| Indexing tries Ollama | Pass `resumeEmbeddings: false` on MCP index |
+| Empty lexical search | Confirm index finished, correct `specialist`/`repo`, and `STARGATE_CODE_PROFILE=alora` for Alora code when needed |
+| VS Code wrong key | Project Copilot config needs `servers`, not `mcpServers` |
+| Clean slate | Stop MCP; [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1) or delete `<repo>/.StarGate-SDD` |
+
+---
+
+## 9. Related
+
+- Package overview: [`../../README.md`](../../README.md)
+- Session handoff: [`../CONTINUITY.md`](../CONTINUITY.md)
+- Smoke / sign-off: [`zero-to-operator-test.md`](./zero-to-operator-test.md)
+- Mounts: [`satellite-mounts.md`](./satellite-mounts.md), [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md)
+- Code enrichers: [`code-enrichers.md`](./code-enrichers.md)
+- Index roots design: [`../design/index-unit-roots.md`](../design/index-unit-roots.md)
+- Deferred messIA boundary: [`../messia-api-contract.md`](../messia-api-contract.md)

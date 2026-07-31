@@ -4,8 +4,8 @@ Operator harness for **manual A/B** of lexical text and code search. Phase 0 (sq
 
 **ADR:** [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md)  
 **Disposable campaign kit:** [`../../tools/search-quality/`](../../tools/search-quality/) (safe to delete after A/B)  
-**Prerequisite install/smoke:** [`zero-to-operator-test.md`](./zero-to-operator-test.md)  
-**Beta rule:** search **without LLM** — no Ollama, messIA, or `stargate_answer` required.
+**Prerequisite install/smoke:** [`install-from-scratch.md`](./install-from-scratch.md) · [`zero-to-operator-test.md`](./zero-to-operator-test.md)  
+**Beta rule:** search **without LLM** — no Ollama, messIA, or `stargate_answer` required. MCP search is **lexical only** (ADR-0025).
 
 ## Goal
 
@@ -27,10 +27,11 @@ Confirm MCP / CLI `STARGATE_WORKSPACE_ROOT` (or discovery cwd) matches the works
 
 Always pass:
 
-- `"mode": "lexical"`
-- `"specialist": "text"` or `"code"`
+- `"specialist": "text"` or `"code"` (or `"db"` when that unit was indexed with `db`)
 - `"repo": "<absolute-or-discovered-repo-path>"` when more than one repo is present
 - A fixed `"limit"` (recommend `10`)
+
+MCP search mode is lexical-only after ADR-0025 (no hybrid/semantic operator modes).
 
 Optional Phase 1 training tags (stored on retrieval telemetry):
 
@@ -39,7 +40,7 @@ Optional Phase 1 training tags (stored on retrieval telemetry):
 - `expectedPath` — path substring for later hit-rate summary
 - `operatorNote` — free text ≤200 chars
 
-Do **not** use hybrid/semantic modes for Beta evidence.
+Do **not** use answer/embeddings paths for Beta evidence.
 
 Example MCP args:
 
@@ -134,7 +135,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 | C4 | `createStarGateContext` | `src/infrastructure/composition.ts` | Composition root |
 | C5 | `STARGATE_WORKSPACE_ROOT` | `src/domain/config.ts` env override | Config |
 
-**Alora-plus example starters** (optional; replace when testing that repo): see lexical examples in [`zero-to-operator-test.md`](./zero-to-operator-test.md) and ADR-0015 notes (e.g. controller / SQL call-site terms). Always keep `"mode": "lexical"`.
+**Alora-plus example starters** (optional; replace when testing that repo): use known symbols from ADR-0015 goldens / mounts smoke. Always use lexical search (no answer/embeddings).
 
 ## sqlite3 cheat sheet (still valid)
 
@@ -203,12 +204,13 @@ Text specialist lexical re-ranking knobs (archive penalty, path-token boost, REA
 
 - LLM-as-judge, dashboards, or auto scoring beyond expectedPath hit/miss (ADR-0021 Phase 3 — deferred)
 - Answer / provider metrics
-- Hybrid/semantic quality
+- Embeddings / deferred semantic quality
 - New MCP tools
 
 ## Related
 
 - [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md)
 - [ADR-0006](../Archive/adr/0006-telemetry-sqlite-sink.md) (telemetry sink — Archive citation)
+- [install-from-scratch.md](./install-from-scratch.md)
 - [zero-to-operator-test.md](./zero-to-operator-test.md)
 - [`tools/search-quality/README.md`](../../tools/search-quality/README.md)
