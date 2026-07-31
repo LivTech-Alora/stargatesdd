@@ -287,6 +287,11 @@ export interface RetrievalEngine {
        * Multi-hop only follows edges with a resolved neighbor id.
        */
       hops?: number;
+      /**
+       * Companion index units for ADR-0035 cross-repo SQL name join (explicit only;
+       * no silent fan-out). Used to resolve dangling calls-sql* against source=db.
+       */
+      companionRepos?: string[];
     },
   ): Promise<NeighborHit[]>;
 

@@ -229,7 +229,7 @@ async function main(): Promise<void> {
                    <off|ask|missing-text>  [--user]  [path]
   report search  Export retrieval telemetry (json|md)
                    --format json|md  --workspace <path>  --since <iso>
-                   --mode <mode>  --specialist code|text  --run-label <label>
+                   --mode <mode>  --specialist code|text|db  --run-label <label>
                    --limit <n>
   report compare Structured before/after dump from two report JSON files
                    --before <path>  --after <path>  --format json|md`);

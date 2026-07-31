@@ -1,5 +1,6 @@
 import type { CodeEnricher, EnrichContext } from '../types.js';
 import { asTsNode } from './ast-shape.js';
+import { runEfEntitiesPass } from './ef-entities.js';
 import { runJsActionsPass } from './js-actions.js';
 import { runMvc5Pass } from './mvc5.js';
 import { runNinjectPass } from './ninject.js';
@@ -11,6 +12,7 @@ const PASSES: readonly AloraPass[] = [
   runSqlPass,
   runNinjectPass,
   runJsActionsPass,
+  runEfEntitiesPass,
 ];
 
 /**

@@ -32,6 +32,14 @@ const PREFERRED_TARGET_TYPES = new Set([
   'binding',
 ]);
 
+/** Prefer unique SQL object kinds when resolving against source=db (ADR-0035 Phase 3). */
+const PREFERRED_DB_TARGET_TYPES = new Set([
+  'table',
+  'procedure',
+  'function',
+  'view',
+]);
+
 /**
  * Resolve an artifact id by name when unambiguous.
  * Exactly one code artifact → use it; else exactly one preferred-type hit → use that; else null.
@@ -42,6 +50,20 @@ export function resolveUnambiguousArtifactId(
   if (candidates.length === 0) return null;
   if (candidates.length === 1) return candidates[0]!.id;
   const preferred = candidates.filter((c) => PREFERRED_TARGET_TYPES.has(c.type));
+  if (preferred.length === 1) return preferred[0]!.id;
+  return null;
+}
+
+/**
+ * Resolve an unambiguous db artifact id (ADR-0035 name-join for calls-sql* / FK).
+ * Same shape as code resolve; preferred types are SQL object kinds.
+ */
+export function resolveUnambiguousDbArtifactId(
+  candidates: Array<{ id: number; type: string }>,
+): number | null {
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0]!.id;
+  const preferred = candidates.filter((c) => PREFERRED_DB_TARGET_TYPES.has(c.type));
   if (preferred.length === 1) return preferred[0]!.id;
   return null;
 }
@@ -107,14 +129,16 @@ export class SqliteArtifactStore implements ArtifactStore {
   }
 
   /**
-   * Resolve dangling edges whose target_name maps to an unambiguous code artifact.
-   * Same rules as resolve-at-write / ADR-0026 offline backfill (unique name, then unique preferred type).
+   * Resolve dangling edges whose target_name maps to an unambiguous artifact.
+   * Passes: (1–2) source=code unique / preferred type (ADR-0026);
+   * (3–4) source=db unique / preferred SQL type with COLLATE NOCASE (ADR-0035 Phase 3).
    * Safe to run on every index to repair stale DBs that skipped writeBatch.
    */
   backfillUnambiguousTargets(repoPath: string): { resolved: number } {
     const db = this.db(repoPath);
     db.pragma('busy_timeout = 10000');
     const preferredList = [...PREFERRED_TARGET_TYPES].map((t) => `'${t}'`).join(',');
+    const preferredDbList = [...PREFERRED_DB_TARGET_TYPES].map((t) => `'${t}'`).join(',');
     const tx = db.transaction(() => {
       db.exec(`DROP TABLE IF EXISTS uniq_name`);
       db.exec(`
@@ -132,6 +156,7 @@ export class SqliteArtifactStore implements ArtifactStore {
         UPDATE edges
         SET target_id = (SELECT id FROM uniq_name u WHERE u.name = edges.target_name)
         WHERE target_id IS NULL
+          AND relation != 'maps-to-table'
           AND EXISTS (SELECT 1 FROM uniq_name u WHERE u.name = edges.target_name)
       `,
         )
@@ -154,14 +179,76 @@ export class SqliteArtifactStore implements ArtifactStore {
         UPDATE edges
         SET target_id = (SELECT id FROM uniq_preferred u WHERE u.name = edges.target_name)
         WHERE target_id IS NULL
+          AND relation != 'maps-to-table'
           AND EXISTS (SELECT 1 FROM uniq_preferred u WHERE u.name = edges.target_name)
+      `,
+        )
+        .run();
+
+      // ADR-0035 Phase 3: join calls-sql* / references-table to db artifacts (case-insensitive).
+      db.exec(`DROP TABLE IF EXISTS uniq_db_name`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_db_name AS
+        SELECT MIN(name) AS name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'db'
+        GROUP BY name COLLATE NOCASE
+        HAVING COUNT(*) = 1
+      `);
+
+      const r3 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (
+          SELECT id FROM uniq_db_name u
+          WHERE u.name = edges.target_name COLLATE NOCASE
+        )
+        WHERE target_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM uniq_db_name u
+            WHERE u.name = edges.target_name COLLATE NOCASE
+          )
+      `,
+        )
+        .run();
+
+      db.exec(`DROP TABLE IF EXISTS uniq_db_preferred`);
+      db.exec(`
+        CREATE TEMP TABLE uniq_db_preferred AS
+        SELECT MIN(name) AS name, MIN(id) AS id
+        FROM artifacts
+        WHERE source = 'db'
+          AND type IN (${preferredDbList})
+        GROUP BY name COLLATE NOCASE
+        HAVING COUNT(*) = 1
+      `);
+
+      const r4 = db
+        .prepare(
+          `
+        UPDATE edges
+        SET target_id = (
+          SELECT id FROM uniq_db_preferred u
+          WHERE u.name = edges.target_name COLLATE NOCASE
+        )
+        WHERE target_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM uniq_db_preferred u
+            WHERE u.name = edges.target_name COLLATE NOCASE
+          )
       `,
         )
         .run();
 
       db.exec(`DROP TABLE IF EXISTS uniq_name`);
       db.exec(`DROP TABLE IF EXISTS uniq_preferred`);
-      return { resolved: Number(r1.changes) + Number(r2.changes) };
+      db.exec(`DROP TABLE IF EXISTS uniq_db_name`);
+      db.exec(`DROP TABLE IF EXISTS uniq_db_preferred`);
+      return {
+        resolved:
+          Number(r1.changes) + Number(r2.changes) + Number(r3.changes) + Number(r4.changes),
+      };
     });
     return tx();
   }
@@ -293,14 +380,21 @@ export class SqliteArtifactStore implements ArtifactStore {
       `);
 
       const selectByPathName = db.prepare(
-        `SELECT id FROM artifacts WHERE path = ? AND name = ? AND source = 'code'`,
+        `SELECT id FROM artifacts WHERE path = ? AND name = ? AND source IN ('code', 'db')`,
       );
       const selectByName = db.prepare(
         `SELECT id, type FROM artifacts WHERE name = ? AND source = 'code'`,
       );
+      const selectByNameDb = db.prepare(
+        `SELECT id, type FROM artifacts WHERE name = ? COLLATE NOCASE AND source = 'db'`,
+      );
       const backfillDangling = db.prepare(`
         UPDATE edges SET target_id = ?
         WHERE target_id IS NULL AND target_name = ?
+      `);
+      const backfillDanglingNocase = db.prepare(`
+        UPDATE edges SET target_id = ?
+        WHERE target_id IS NULL AND target_name = ? COLLATE NOCASE
       `);
 
       const resolveTargetId = (e: EdgeRecord): number | null => {
@@ -314,8 +408,27 @@ export class SqliteArtifactStore implements ArtifactStore {
             | undefined;
           if (row) return row.id;
         }
-        const candidates = selectByName.all(e.targetName) as Array<{ id: number; type: string }>;
-        return resolveUnambiguousArtifactId(candidates);
+        // ADR-0036: maps-to-table must join to source=db tables, never the entity class itself.
+        if (e.relation === 'maps-to-table') {
+          const dbCandidates = selectByNameDb.all(e.targetName) as Array<{
+            id: number;
+            type: string;
+          }>;
+          const tables = dbCandidates.filter((c) => c.type === 'table');
+          if (tables.length === 1) return tables[0]!.id;
+          return resolveUnambiguousDbArtifactId(dbCandidates);
+        }
+        const codeCandidates = selectByName.all(e.targetName) as Array<{
+          id: number;
+          type: string;
+        }>;
+        const codeId = resolveUnambiguousArtifactId(codeCandidates);
+        if (codeId != null) return codeId;
+        const dbCandidates = selectByNameDb.all(e.targetName) as Array<{
+          id: number;
+          type: string;
+        }>;
+        return resolveUnambiguousDbArtifactId(dbCandidates);
       };
 
       for (const e of batch.edges) {
@@ -330,9 +443,23 @@ export class SqliteArtifactStore implements ArtifactStore {
       // Backfill previously dangling edges when this batch made a target name unambiguous.
       const namesToBackfill = new Set(batch.artifacts.map((a) => a.name));
       for (const name of namesToBackfill) {
-        const candidates = selectByName.all(name) as Array<{ id: number; type: string }>;
-        const id = resolveUnambiguousArtifactId(candidates);
-        if (id != null) backfillDangling.run(id, name);
+        const dbCandidates = selectByNameDb.all(name) as Array<{ id: number; type: string }>;
+        const dbId = resolveUnambiguousDbArtifactId(dbCandidates);
+        if (dbId != null) {
+          // Prefer db for maps-to-table and any remaining dangling SQL targets.
+          backfillDanglingNocase.run(dbId, name);
+        }
+        const codeCandidates = selectByName.all(name) as Array<{ id: number; type: string }>;
+        const codeId = resolveUnambiguousArtifactId(codeCandidates);
+        if (codeId != null) {
+          // Never attach maps-to-table to a code symbol (ADR-0036).
+          db.prepare(
+            `
+            UPDATE edges SET target_id = ?
+            WHERE target_id IS NULL AND target_name = ? AND relation != 'maps-to-table'
+          `,
+          ).run(codeId, name);
+        }
       }
 
       if (batch.textSnippets?.length) {
@@ -356,6 +483,31 @@ export class SqliteArtifactStore implements ArtifactStore {
 
     tx();
     return { artifactIds, dirtyIds };
+  }
+
+  /**
+   * Look up an unambiguous source=db artifact by name (COLLATE NOCASE).
+   * Used for ADR-0035 cross-repo calls-sql* neighbor resolution — does not write edges.
+   */
+  findUnambiguousDbArtifactByName(
+    repoPath: string,
+    name: string,
+  ): { id: number; name: string; type: string; path: string } | null {
+    if (!name) return null;
+    const root = resolveRepoPath(repoPath);
+    const dbPath = indexDbPath(root);
+    if (!fs.existsSync(dbPath)) return null;
+    this.open(root);
+    const db = this.db(root);
+    const rows = db
+      .prepare(
+        `SELECT id, name, type, path FROM artifacts
+         WHERE source = 'db' AND name = ? COLLATE NOCASE`,
+      )
+      .all(name) as Array<{ id: number; name: string; type: string; path: string }>;
+    const id = resolveUnambiguousDbArtifactId(rows);
+    if (id == null) return null;
+    return rows.find((r) => r.id === id) ?? null;
   }
 
   ensureManifest(repoPath: string, specialists: string[]): void {

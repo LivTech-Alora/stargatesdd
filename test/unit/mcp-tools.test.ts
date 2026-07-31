@@ -19,7 +19,7 @@ describe('MCP tool surface', () => {
   it('stargate_search requires query and specialist; mode schema is lexical-only', () => {
     const SearchArgs = z.object({
       query: z.string().min(1),
-      specialist: z.enum(['code', 'text']),
+      specialist: z.enum(['code', 'text', 'db']),
       repo: z.string().optional(),
       mode: z.enum(['lexical']).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -30,6 +30,7 @@ describe('MCP tool surface', () => {
     });
     expect(() => SearchArgs.parse({ query: 'x' })).toThrow();
     expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
+    expect(SearchArgs.parse({ query: 'x', specialist: 'db' }).specialist).toBe('db');
     expect(SearchArgs.parse({ query: 'x', specialist: 'code', mode: 'lexical' }).mode).toBe(
       'lexical',
     );
@@ -53,7 +54,7 @@ describe('MCP tool surface', () => {
     const DetailArg = z.enum(['lean', 'full']).optional();
     const SearchArgs = z.object({
       query: z.string().min(1),
-      specialist: z.enum(['code', 'text']),
+      specialist: z.enum(['code', 'text', 'db']),
       detail: DetailArg,
     });
     expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).detail).toBeUndefined();
@@ -91,7 +92,7 @@ describe('MCP tool surface', () => {
   it('stargate_answer args schema remains for future re-enable but tool is unlisted', () => {
     const AnswerArgs = z.object({
       query: z.string().min(1),
-      specialist: z.enum(['code', 'text']),
+      specialist: z.enum(['code', 'text', 'db']),
       repo: z.string().optional(),
       mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -99,5 +100,16 @@ describe('MCP tool surface', () => {
     });
     expect(() => AnswerArgs.parse({ query: 'x' })).toThrow();
     expect(AnswerArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
+  });
+
+  it('stargate_index specialistIds accepts db (ADR-0035 Phase 5)', () => {
+    const IndexArgs = z.object({
+      specialistIds: z.array(z.enum(['code', 'text', 'db'])).optional(),
+    });
+    expect(IndexArgs.parse({ specialistIds: ['db'] }).specialistIds).toEqual(['db']);
+    expect(IndexArgs.parse({ specialistIds: ['code', 'text', 'db'] }).specialistIds).toContain(
+      'db',
+    );
+    expect(() => IndexArgs.parse({ specialistIds: ['ui'] })).toThrow();
   });
 });

@@ -1,6 +1,6 @@
 # ADR-0035 — Database specialist (SSDT lexical + schema graph)
 
-**Status:** Pending  
+**Status:** Implemented  
 **Date:** 2026-07-31  
 **Architect: NOW — next product cut** — lexical `db` vertical + schema-graph neighbors from file-based SSDT under `dbo/` (own index unit). Improves retrieval of SQL definitions and FK/table graphs; resolves dangling `calls-sql*` targets. No live SQL Server inside the indexer for v1; no embeddings/answer; MCP enum expansion only after internal CLI dogfood.
 
@@ -9,13 +9,13 @@
 Ship an optional **`db` specialist** that:
 
 1. Collects `.sql` scripts (primary root: in-tree **`dbo/`** under the aloradatabase index unit — Tables first) into `artifacts` with `source: 'db'`.
-2. Parses DDL enough to emit typed artifacts (`table`, `procedure`, `function`, `view`, …) and **FK edges** for `stargate_neighbors`.
+2. Parses DDL enough to emit typed artifacts (`table`, `procedure`, `function`, `view`, `type`, …) and **FK edges** for `stargate_neighbors`.
 3. Joins existing Alora `calls-sql` / `calls-sql-strong` edges to those artifacts by normalized name.
-4. Exposes search as `specialist=db` (CLI first; MCP enum after Phase gate).
+4. Exposes search as `specialist=db` (CLI + MCP after Phase 5).
 
 ## Context
 
-- Research scaffold: [`docs/design/database-specialist-research.md`](../design/database-specialist-research.md).
+- Research scaffold: [`docs/design/database-specialist-research.md`](../../design/database-specialist-research.md).
 - Today: only **code** enricher extracts SQL **names** from C# (`sql-candidates.ts`); no SQL artifacts → dangling targets. `PRC_`/`FN_` filter misses many real objects under `aloradatabase`.
 - **Index unit (dogfood):** treat `C:/Repo/aloradatabase` as its **own** StarGate root (workspace folder or companion/`extraRoots`) — **not** a walk root under `alora-plus/.StarGate-SDD/mounts.json` (that mistaken dbo mount was removed; plus mounts stay AloraBP/AloraDL only). SSDT path: `Alora Databases/dbo` (Tables, Views, Functions, Types, Stored Procedures). Optional per-repo `text-exclude.json` on aloradatabase for sibling noise (`Scripts`, `Snapshots`, …) when that repo is indexed.
 - Evidence: SSDT table scripts already contain `CREATE TABLE` + `FOREIGN KEY … REFERENCES` (inline and `ALTER TABLE … ADD CONSTRAINT`). That is enough for a **file-based** schema graph without opening SQL Server.
@@ -29,13 +29,14 @@ Ship an optional **`db` specialist** that:
 | Specialist id | `db` |
 | Index source of truth (v1) | **Files** under the aloradatabase index unit — prefer `Alora Databases/dbo/Tables` then other `dbo/*` |
 | Live SQL Server in indexer | **Out of v1** (credentials, non-repro CI, second connection) |
-| Optional catalog JSON ingest | **Allowed later** as secondary input (PowerShell/sqlcmd **offline** export → JSON → collect). Same edge shape as DDL parse |
+| Optional catalog JSON ingest | **Allowed** as secondary input (PowerShell/sqlcmd **offline** export → JSON → collect). Same edge shape as DDL parse |
 | Artifact `source` | `'db'` |
 | Graph relations (v1) | `references-table` (FK child→parent); reuse neighbors inbound/outbound |
 | Call-site ownership | Stays in **code** Alora SQL pass; `db` only supplies resolvable targets |
 | Default index | **Opt-in** (`specialistIds` includes `db` or profile flag) until measured cheap |
-| MCP `specialist: "db"` | **Phase-gated** after CLI/internal dogfood (contract change needs explicit check) |
+| MCP `specialist: "db"` | **Phase 5 done** — enum on search/index (six tools unchanged) |
 | Embeddings / answer / hybrid | **DEFER** (unchanged product stance) |
+| **`dbo/Types` policy (NOW)** | **Include** when `CREATE TYPE` parses to artifact `type: type`; **skip** script-only files under `Types/` (no CREATE TYPE). Folder hint `/types/` → `type` only after CREATE or typed promotion — never index opaque Types noise as `sql-script`. |
 
 ### PowerShell / live catalog (improvement opportunity)
 
@@ -44,7 +45,7 @@ A script that queries `sys.foreign_keys` and writes `db_grafo.json` is **valuabl
 | Approach | Architect | Role |
 |----------|-----------|------|
 | Parse SSDT `dbo/**/*.sql` | **NOW (v1)** | Default, git-reproducible, under aloradatabase own unit |
-| Offline JSON catalog (`nodes`/`edges` from `Invoke-Sqlcmd`) | **DEFER → Phase optional** | Fill gaps vs SSDT (server-only FKs, drift); ingest file only |
+| Offline JSON catalog (`nodes`/`edges` from `Invoke-Sqlcmd`) | **NOW Phase 6** | Ingest `<repo>/.StarGate-SDD/db-catalog.json` only; fill gaps vs SSDT |
 | `Invoke-Sqlcmd` from indexer / MCP | **REJECT v1** | Secrets, host coupling, breaks “one sqlite per repo” purity |
 
 Recommended JSON shape (align with StarGate edges, English keys):
@@ -63,7 +64,7 @@ Recommended JSON shape (align with StarGate edges, English keys):
 }
 ```
 
-StarGate would map `fromTable`/`toTable` → artifact names + `references-table` (column names in edge metadata or body snippet). Tooling may live under `tools/db-catalog/` later — **not** required to start Phase 1.
+StarGate maps `fromTable`/`toTable` → artifact names + `references-table`. Tooling notes: [`tools/db-catalog/README.md`](../../../tools/db-catalog/README.md).
 
 ### Improvement opportunities (capture, do not inflate Phase 1)
 
@@ -90,18 +91,18 @@ StarGate would map `fromTable`/`toTable` → artifact names + `references-table`
 
 - [x] **Phase 1 — Domain + stub** — Extend `SpecialistId` with `'db'`; add `src/specialists/db/` (`detect`, `collect` walk `.sql`, `searchRankedResult` → `lexicalSearch(..., 'db')`); wire composition **opt-in**; unit smoke. Verify: `npm test` focused + typecheck; no MCP enum yet unless CLI-only path works.
 - [x] **Phase 2 — Tables-first DDL graph** — Parse `CREATE TABLE` + `FOREIGN KEY` / `REFERENCES` (inline + `ALTER TABLE`); artifacts `type: table`; edges `references-table`; path under aloradatabase e.g. `Alora Databases/dbo/Tables/…`. Verify: neighbors on a known FK pair (e.g. `AbilityTransmissions` → `ClaimFile`); unit fixtures from real DDL snippets.
-- [ ] **Phase 3 — Routines + views** — Collect procedures/functions/views from `dbo/Stored Procedures|Functions|Views`; normalize names; backfill/join `calls-sql*`. Verify: at least one strong call site resolves `target_id` when alora-plus + aloradatabase are both indexed (cross-repo join as designed).
-- [ ] **Phase 4 — Ranking + opt-in defaults** — `db-lexical-ranking` (exact name boost); document profile/CLI `--specialistIds db`; measure index cost on aloradatabase `dbo`. Verify: search `specialist=db` returns table/proc by name; warm/full timing note in ADR/CONTINUITY.
-- [ ] **Phase 5 — MCP enum (gated)** — Add `db` to MCP/CLI search/index enums after dogfood; update operator guides. Verify: pack/smoke schemas; discover lists `db` when scripts present.
-- [ ] **Phase 6 — Optional catalog ingest (DEFER until asked)** — Read offline `db_grafo.json` (or equivalent) into same edge/artifact model; no live `Invoke-Sqlcmd` in process. Verify: fixture JSON produces same FK neighbors as DDL for overlapping pairs.
+- [x] **Phase 3 — Routines + views + name-join** — Collect procedures/functions/views from `dbo/Stored Procedures|Functions|Views`; normalize names (`stripSqlBrackets` / COLLATE NOCASE). **Same-unit:** `backfillUnambiguousTargets` / writeBatch resolve `target_id` against `source=db`. **Cross-repo (ADR-0001):** do **not** mount dbo under alora-plus; companions via `STARGATE_EXTRA_ROOTS` / MCP roots; `stargate_neighbors` fills dangling `calls-sql*` with `path` + `repoPath` + `targetId=xref:…` (edge `target_id` stays null across sqlite DBs). Verify: unit tests + two-repo dogfood probe (`tools/search-quality/runs/adr-0035-probe-calls-sql.mjs`).
+- [x] **Phase 4 — Ranking + opt-in defaults** — `src/domain/db-lexical-ranking.ts` exact object-name boost; CLI `--specialistIds db` (always explicit; `profile=alora` does **not** imply db). Dogfood aloradatabase own unit + `text-exclude.json`: full `--specialistIds db` ≈ **5.8s** (`filesTotal` 1111 / `artifactsWritten` 1084); warm ≈ **0.9s** (`dirtyFiles`/parsed 0). Cross-repo neighbors probe: `GetOasisList` → `PRC_GET_OASIS` (`xref:…:341`).
+- [x] **Phase 5 — MCP enum** — Add `db` to MCP/CLI search/index enums; update instructions + pack-smoke. Verify: Zod/schema enums include `db`; discover still lists `db` when `.sql` present; six tools unchanged. **Verified 2026-07-31:** unit `mcp-tools` + pack-smoke specialist enum check.
+- [x] **Phase 6 — Optional catalog ingest** — Read offline `<repo>/.StarGate-SDD/db-catalog.json` into same edge/artifact model; no live `Invoke-Sqlcmd` in process. Verify: fixture JSON produces `references-table` AbilityTransmissions→ClaimFile (`tools/db-catalog/fixtures/ability-claim-fk.json`).
 
 ## Exit criteria
 
 1. `db` specialist exists in composition (opt-in index) with `source: 'db'` artifacts for in-tree `.sql` under the aloradatabase index unit.
 2. Table FK graph queryable via `stargate_neighbors` for at least one golden pair from SSDT.
-3. ≥1 dangling `calls-sql*` target becomes resolvable after `db` index (name join).
+3. ≥1 dangling `calls-sql*` becomes resolvable after `db` index: same-unit → edge `target_id`; cross-repo (plus ↔ aloradatabase) → neighbors name-join with `repoPath` (never by mounting dbo into plus).
 4. No live DB credentials required for default path.
-5. MCP six-tool surface unchanged until Phase 5 explicitly checked off.
+5. MCP six-tool surface unchanged; Phase 5 adds `db` to existing specialist enums only.
 6. Docs: CONTINUITY + operator note; research doc points here as SoT plan.
 7. `npm test` green for new units + no regressed specialist contract tests.
 
@@ -109,16 +110,17 @@ StarGate would map `fromTable`/`toTable` → artifact names + `references-table`
 
 ### Core pending
 
-- [ ] Confirm MCP Phase 5 in same cut vs CLI-only release.
-- [ ] Confirm whether `table` PK columns are stored as child artifacts or metadata only (v1: metadata/body preferred — KISS).
-- [ ] Opt-in trigger: explicit `specialistIds` only vs `STARGATE_CODE_PROFILE=alora` implies `db` when `dbo` / SSDT tree detected on the index unit.
+- [x] Confirm MCP Phase 5 in same cut vs CLI-only release. — **Done: MCP enum shipped.**
+- [x] Confirm whether `table` PK columns are stored as child artifacts or metadata only (v1: metadata/body preferred — KISS).
+- [x] Opt-in trigger: explicit `specialistIds` only (do **not** auto-enable from `profile=alora`).
 
 ### Open questions
 
-1. Case normalization for join (`PRC_X` vs file `Prc_X`) — upper-case compare vs SQLite NOCASE?
-2. Should Types (`dbo/Types`) be v1 or skip?
-3. Multiple SSDT projects (`PhysicianPortal`, …) — separate index units / extraRoots or later?
-4. Catalog JSON path convention (`<repo>/.StarGate-SDD/db-catalog.json`)?
+1. Case normalization for join — **resolved for v1:** SQLite `COLLATE NOCASE` on db name-join (same-unit backfill + companion lookup).
+2. Should Types (`dbo/Types`) be v1 or skip? — **resolved:** include CREATE TYPE → `type`; skip script-only under Types/.
+3. Multiple SSDT projects (`PhysicianPortal`, …) — separate index units / extraRoots or later? (**later**)
+4. Catalog JSON path convention — **resolved:** `<repo>/.StarGate-SDD/db-catalog.json`.
+5. Opt-in: keep **explicit** `--specialistIds …,db` (recommend: do not auto-enable from `profile=alora`). — **confirmed**
 
 ### Nice-to-have
 
@@ -128,7 +130,8 @@ StarGate would map `fromTable`/`toTable` → artifact names + `references-table`
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0035 Phases **1–2 done** (`db` specialist + table/FK `references-table` edges). MCP enum still code|text only. Index `C:\Repo\aloradatabase` as its own unit; SSDT at `Alora Databases/dbo` — **not** mounted on alora-plus.
-2. **Session objective** — **Phase 3**: ensure routines/views collect (already walked); name-normalize join so `calls-sql*` gets `target_id`; dogfood: index aloradatabase with `--specialistIds db --full` (optional `text-exclude` for Scripts/Snapshots), then probe call-site resolution from alora-plus.
-3. **Core pending** / **Open questions** / **Nice-to-have** — MCP Phase 5 gated; catalog JSON Phase 6; ADR-0036 EF enricher parallel OK.
-4. **Exit criteria** — ≥1 `calls-sql*` target resolves; unit + focused index smoke.
+1. **Starting state** — ADR-0035 Phases **1–6 done** (uncommitted until user asks to commit). MCP `specialist=db` live. Catalog ingest + Types policy recorded.
+2. **Session objective** — Closeout/archive 0035+0036 when dogfood confirmed; or backlog (sql-candidates relax, multi-SSDT units).
+3. **Core pending** / **Open questions** / **Nice-to-have** — PhysicianPortal units; drift report; G6 overloads.
+4. **Exit criteria** — Archive when phase-closure + tests green; no commit unless asked.
+

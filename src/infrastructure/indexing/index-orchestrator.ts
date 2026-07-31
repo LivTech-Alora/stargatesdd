@@ -198,6 +198,7 @@ export class IndexOrchestrator {
 
       let artifactsWritten = 0;
       let codeWroteBatch = false;
+      let dbWroteBatch = false;
       for (const id of ids) {
         const specialist = specialistMap.get(id as SpecialistId);
         if (!specialist) continue;
@@ -226,6 +227,7 @@ export class IndexOrchestrator {
         writeMs += Date.now() - writeStart;
         artifactsWritten += dirtyIds.length;
         if (id === 'code' && dirtyIds.length > 0) codeWroteBatch = true;
+        if (id === 'db' && dirtyIds.length > 0) dbWroteBatch = true;
       }
 
       // Stamp file_state (content-dirty + meta refresh) so the next run can short-circuit.
@@ -245,8 +247,9 @@ export class IndexOrchestrator {
       this.store.ensureManifest(repoPath, ids);
       progress.artifactsWritten = artifactsWritten;
 
-      // ADR-0027 / ADR-0030: backfill only when code wrote, full rebuild, or explicit repair.
-      const shouldBackfill = !!options.full || !!options.repairTargets || codeWroteBatch;
+      // ADR-0027 / ADR-0030 / ADR-0035: backfill when code or db wrote, full, or explicit repair.
+      const shouldBackfill =
+        !!options.full || !!options.repairTargets || codeWroteBatch || dbWroteBatch;
       if (shouldBackfill) {
         const backfillStart = Date.now();
         this.store.backfillUnambiguousTargets(repoPath);

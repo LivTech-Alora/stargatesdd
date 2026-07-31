@@ -1,8 +1,8 @@
 # Database specialist — research scaffold
 
-**Status:** Superseded as execution plan by **[ADR-0035](../adr/0035-database-specialist-ssdt-lexical-graph.md)** (Pending — next product cut). Keep this file for motivation / boundary notes; **do not implement from here** — follow the ADR phases.  
-**Date:** 2026-07-30 (plan promotion 2026-07-31)  
-**Architect: NOW via ADR-0035** — lexical `db` + SSDT `dbo` schema graph. Companion: [ADR-0036](../adr/0036-ef6-entity-graph-enricher.md) (EF entity enricher). Live SQL inside indexer remains **REJECT v1**; offline catalog JSON optional (0035 Phase 6).
+**Status:** Superseded as execution plan by **[ADR-0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)** (Implemented). Keep this file for motivation / boundary notes; **do not implement from here**.  
+**Date:** 2026-07-30 (plan promotion 2026-07-31; closeout 2026-07-31)  
+**Architect: DONE via ADR-0035** — lexical `db` + SSDT `dbo` schema graph. Companion: [ADR-0036](../Archive/adr/0036-ef6-entity-graph-enricher.md) (EF entity enricher). Live SQL inside indexer remains **REJECT v1**; offline catalog JSON = Phase 6.
 
 **Non-goals for this document:** live MCP tool (until 0035 Phase 5), embeddings, `stargate_answer`, live SQL Server from the indexer, Archive as SoT.
 

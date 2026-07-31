@@ -24,7 +24,7 @@ const IndexArgs = z.object({
   repos: z.array(z.string()).optional(),
   full: z.boolean().optional(),
   resumeEmbeddings: z.boolean().optional(),
-  specialistIds: z.array(z.enum(['code', 'text'])).optional(),
+  specialistIds: z.array(z.enum(['code', 'text', 'db'])).optional(),
   /** ADR-0030: run unambiguous edge target_id backfill even on warm noop. */
   repairTargets: z.boolean().optional(),
 });
@@ -37,7 +37,7 @@ const DetailArg = z
 const SearchArgs = z.object({
   workspaceRoot: z.string().optional(),
   query: z.string().min(1),
-  specialist: z.enum(['code', 'text']),
+  specialist: z.enum(['code', 'text', 'db']),
   repo: z.string().optional(),
   /** Legacy callers may still send mode; MCP product cut always forces lexical (ADR-0025). */
   mode: z.string().optional(),
@@ -68,6 +68,9 @@ const NeighborsArgs = z.object({
   direction: z.enum(['out', 'in', 'both']).optional(),
   /** Max graph distance from seed (ADR-0028). Default 1; max 3. */
   hops: z.number().int().min(1).max(3).optional(),
+  workspaceRoot: z.string().optional(),
+  /** Explicit companion units for ADR-0035 cross-repo SQL name join. */
+  companionRepos: z.array(z.string()).optional(),
   detail: DetailArg,
 });
 
@@ -78,7 +81,7 @@ const StatusArgs = z.object({
 const AnswerArgs = z.object({
   workspaceRoot: z.string().optional(),
   query: z.string().min(1),
-  specialist: z.enum(['code', 'text']),
+  specialist: z.enum(['code', 'text', 'db']),
   repo: z.string().optional(),
   mode: z.enum(['lexical', 'semantic', 'hybrid']).optional(),
   limit: z.number().int().min(1).max(100).optional(),
@@ -126,9 +129,9 @@ export async function startMcpServer(): Promise<void> {
           },
           specialistIds: {
             type: 'array',
-            items: { type: 'string', enum: ['code', 'text'] },
+            items: { type: 'string', enum: ['code', 'text', 'db'] },
             description:
-              'Optional override. Omit to default to text plus applicable code (ADR-0016).',
+              'Optional override. Omit to default to text plus applicable code (ADR-0016). Pass db for SSDT/SQL objects (ADR-0035; opt-in).',
           },
         },
       },
@@ -144,7 +147,7 @@ export async function startMcpServer(): Promise<void> {
         properties: {
           workspaceRoot: { type: 'string' },
           query: { type: 'string' },
-          specialist: { type: 'string', enum: ['code', 'text'] },
+          specialist: { type: 'string', enum: ['code', 'text', 'db'] },
           repo: { type: 'string' },
           mode: {
             type: 'string',
@@ -211,6 +214,13 @@ export async function startMcpServer(): Promise<void> {
             type: 'number',
             description:
               'Max graph distance from the seed (ADR-0028). Default 1 (single edge). Max 3. Multi-hop only expands resolved neighbor ids.',
+          },
+          workspaceRoot: { type: 'string' },
+          companionRepos: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'Optional companion index units for cross-repo SQL name join (ADR-0035). When omitted, other indexed MCP roots / STARGATE_EXTRA_ROOTS companions are used.',
           },
           detail: {
             type: 'string',
@@ -348,7 +358,19 @@ export async function startMcpServer(): Promise<void> {
         case 'stargate_neighbors': {
           const a = NeighborsArgs.parse(args);
           detail = a.detail ?? 'lean';
-          structured = await ctx.neighbors.execute(a.repoPath, a.artifactId, a);
+          let companionRepos = a.companionRepos;
+          if (!companionRepos?.length) {
+            const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
+            companionRepos = ctx.discover
+              .execute(roots.workspaceRoot, roots.extraRoots)
+              .filter((r) => r.hasIndex)
+              .map((r) => r.path)
+              .filter((p) => p.toLowerCase() !== a.repoPath.toLowerCase());
+          }
+          structured = await ctx.neighbors.execute(a.repoPath, a.artifactId, {
+            ...a,
+            companionRepos,
+          });
           break;
         }
         case 'stargate_status': {

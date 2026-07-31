@@ -1,0 +1,11 @@
+{
+  "nodes": ["dbo.AbilityTransmissions", "dbo.ClaimFile"],
+  "edges": [
+    {
+      "fromTable": "dbo.AbilityTransmissions",
+      "fromColumn": "ECFNum",
+      "toTable": "dbo.ClaimFile",
+      "toColumn": "ECFNum"
+    }
+  ]
+}

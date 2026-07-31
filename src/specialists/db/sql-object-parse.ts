@@ -1,9 +1,16 @@
 /**
  * KISS SQL object extraction from SSDT / T-SQL scripts (ADR-0035 Phase 1–2).
  * Phase 2: FK edges via FOREIGN KEY … REFERENCES (inline + ALTER TABLE).
+ * Types policy: include when CREATE TYPE parses; skip script-only under Types/.
  */
 
-export type SqlObjectKind = 'table' | 'procedure' | 'function' | 'view' | 'sql-script';
+export type SqlObjectKind =
+  | 'table'
+  | 'procedure'
+  | 'function'
+  | 'view'
+  | 'type'
+  | 'sql-script';
 
 export interface ParsedSqlObject {
   name: string;
@@ -33,7 +40,7 @@ export function stripSqlBrackets(raw: string): string {
 }
 
 const CREATE_RE =
-  /\bCREATE\s+(?:OR\s+ALTER\s+)?(PROC(?:EDURE)?|FUNCTION|VIEW|TABLE)\s+([\w.\[\]]+)/gi;
+  /\bCREATE\s+(?:OR\s+ALTER\s+)?(PROC(?:EDURE)?|FUNCTION|VIEW|TABLE|TYPE)\s+([\w.\[\]]+)/gi;
 
 /** Inline or ALTER: FOREIGN KEY ([col]) REFERENCES [schema].[table] ([col]) */
 const FK_RE =
@@ -44,6 +51,7 @@ function kindFromKeyword(kw: string): SqlObjectKind {
   if (k === 'TABLE') return 'table';
   if (k === 'VIEW') return 'view';
   if (k === 'FUNCTION') return 'function';
+  if (k === 'TYPE') return 'type';
   return 'procedure';
 }
 
@@ -133,6 +141,7 @@ export function typeHintFromPath(repoRelativePath: string): SqlObjectKind | null
   }
   if (p.includes('/functions/')) return 'function';
   if (p.includes('/views/')) return 'view';
+  if (p.includes('/types/')) return 'type';
   return null;
 }
 
@@ -142,4 +151,18 @@ export function resolveSqlObjectType(
 ): SqlObjectKind {
   if (parsed.type !== 'sql-script') return parsed.type;
   return typeHintFromPath(repoRelativePath) ?? 'sql-script';
+}
+
+/**
+ * ADR-0035 Types policy: keep CREATE TYPE artifacts; drop noisy script-only
+ * files under dbo/Types (no CREATE TYPE / no typed folder promotion).
+ */
+export function shouldIndexSqlArtifact(
+  type: SqlObjectKind,
+  repoRelativePath: string,
+): boolean {
+  const p = repoRelativePath.replace(/\\/g, '/').toLowerCase();
+  const underTypes = p.includes('/types/');
+  if (!underTypes) return true;
+  return type === 'type';
 }

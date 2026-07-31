@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | **Next cut:** database specialist ([ADR-0035](./adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([ADR-0036](./adr/0036-ef6-entity-graph-enricher.md)). Prior cut lexical+graph **ADR-0025–0034 Implemented**. messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0036 Implemented** (incl. `db` specialist + EF entity graph). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + cross-mount graph + ranking/goldens). [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -202,7 +202,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 
 
-**Search contract:** require `query` + `specialist` (`code` \| `text`); MCP mode = **lexical only** (ADR-0025). Pass `repo` when multiple units present. ADR-0024: minified `content[].text`; default `detail: lean`. Six listed tools; `stargate_answer` unlisted.
+**Search contract:** require `query` + `specialist` (`code` \| `text` \| `db`); MCP mode = **lexical only** (ADR-0025). `db` is opt-in at index (`specialistIds` includes `db`). Pass `repo` when multiple units present. ADR-0024: minified `content[].text`; default `detail: lean`. Six listed tools; `stargate_answer` unlisted.
 
 
 
@@ -210,24 +210,23 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 
 
-**Product cut 0025–0034 Implemented (Archived).** Satellite mounts (`mounts.json` / `extraWalkRoots`) fold example trees into the parent sqlite; cross-mount neighbors demo GenerateClaimForDS ↔ VB `GenerateClaim_AloraPlus`; goldens 18/18 + mount probes. Schema: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). **Manual smoke (VS Code + Claude Code):** [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Local evidence dumps: `tools/search-quality/runs/adr-0034-*` (gitignored).
+**Product cut 0025–0036 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md).
 
-**Pending ADRs:** [0035](./adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` specialist — **next cut**), [0036](./adr/0036-ef6-entity-graph-enricher.md) (EF entity graph). Queue: [`adr/README.md`](./adr/README.md).
+**Pending ADRs:** none — queue empty ([`adr/README.md`](./adr/README.md)).
 
-**Closed recently:** 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### NOW — next session / operator
 
-- **Next product cut — ADR-0035** — Phases **1–2 done** (`SpecialistId` + `db` collect + FK `references-table`). Next: **Phase 3** (join `calls-sql*` targets). Opt-in index: `npm run cli -- index <parent> --full --specialistIds db` (or `code,text,db`). MCP enum still deferred (Phase 5). Plan: [`adr/0035-…`](./adr/0035-database-specialist-ssdt-lexical-graph.md).
-- **ADR-0036** — EF `[Table]`/`[ForeignKey]`/nav enricher; schedule after or overlapping 0035 Phase 2.
-- **Ops / dogfood** — Classic mounts smoke still valid (AloraBP/AloraDL only on plus): [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). **Do not** mount `aloradatabase` into alora-plus — index `C:\Repo\aloradatabase` as its own unit (workspace root or companion/`extraRoots`); SSDT lives under `Alora Databases/dbo`. Optional `text-exclude.json` there for `Scripts`/`Snapshots` when that repo is indexed.
-- **Live SQL / PowerShell FK dump** — offline JSON ingest only (0035 Phase 6); **no** `Invoke-Sqlcmd` inside indexer.
-- **G2** — residual `Html5TextBoxFor` only. No further G2 unless new ctor regressions.
-- **G3** — exact-name + type boost + **token exact-name** (ADR-0034) for multi-word queries.
+- **ADR-0035 / 0036 Archived** — `db` specialist (MCP enum + catalog + Types policy) + EF entity graph. Plans: [`Archive/adr/0035-…`](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [`Archive/adr/0036-…`](./Archive/adr/0036-ef6-entity-graph-enricher.md).
+- **Two-repo dogfood (correct)** — **Never** put dbo in `alora-plus/.StarGate-SDD/mounts.json` (plus mounts = AloraBP + AloraDL only). Index `C:\Repo\aloradatabase` as its **own** unit with `--specialistIds db`.
+- **Cross-repo join** — `calls-sql*` / `maps-to-table` → neighbors `xref:…` from companion db artifacts.
+- **Ops** — Catalog notes: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+- **Live SQL** — offline JSON only; **no** `Invoke-Sqlcmd` in indexer.
 
 ### Needs user OK
 
-- MCP enum `specialist=db` (0035 Phase 5), catalog JSON ingest (Phase 6), G6 / LLM / template swap.
+- **Commit** of 0035/0036 closeout working tree. G6 / LLM / template swap remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -335,13 +334,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0025–0034 Implemented and Archived (0032–0034 closed this session). Smoke guide: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). `npm test` green (**291**). alora-plus goldens **18/18**; mount goldens **3/3**; neighbors GenerateClaimForDS demo PASS. Primary host: VS Code + Claude Code + `.mcp.json`. Pending ADR queue empty. DB research parked (not implemented).
+1. **Starting state** — ADR-0035 + ADR-0036 **Implemented/Archived** (uncommitted on `develop`). MCP `specialist=db` live; catalog ingest + Types policy; EF entity edges. Focused tests 28/28; tsc clean. Dogfood: `PRC_GET_OASIS` search; `GetOasisList#8089`→`PRC_GET_OASIS` xref; `AideConnect`→table xref.
 
-2. **Session objective** — Ops/dogfood on mounts smoke, or next backlog item only with explicit user ask (G6 conceptual proof, template swap DEFER, ops polish). Do not reopen 0025–0026; no DLL; no embeddings/answer/messIA; do not start DB specialist implementation without explicit ask.
+2. **Session objective** — User-authorized **commit** of closeout; reload MCP clients for `db` enum; optional full plus reindex for EF coverage on all entities. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Residual risks: two parents claiming same mount unsupported (document only); `calls → GenerateClaimForDS` stays dangling (ambiguous names, ADR-0027); artifact ids drift after reindex (match path/name). DEFER: G6, FTS tokenizer, LLM, 0031 follow-ons, DLL, DB specialist product.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift report; sql-candidates relax; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
 
-4. **Exit criteria** — Product-cut queue empty; keep `npm test` green; any new work needs explicit ask + (if structural) new ADR under `docs/adr/`.
+4. **Exit criteria** — Commit when asked; MCP six tools + `db` enum on live client; `npm test` green.
 
 ### Regression recipe (mounts + plus)
 

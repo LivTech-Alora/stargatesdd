@@ -84,6 +84,11 @@ export interface NeighborHit {
   targetName: string;
   relation: string;
   path?: string;
+  /**
+   * Index unit that owns the neighbor artifact (ADR-0035 cross-repo SQL join).
+   * Omitted when the neighbor lives in the same repo as the seed.
+   */
+  repoPath?: string;
   /** Edge traversal direction relative to the queried artifact. Default out when omitted (legacy). */
   direction?: NeighborDirection;
   /**

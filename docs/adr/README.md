@@ -4,22 +4,18 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** prior cut = lexical search/grep + graph neighbors (ADR-0025–0034 Implemented). **Next cut:** **database specialist** ([ADR-0035](./0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph enricher ([ADR-0036](./0036-ef6-entity-graph-enricher.md)). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph (**ADR-0025–0036 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| [0035](./0035-database-specialist-ssdt-lexical-graph.md) | Pending | `db` specialist: SSDT `dbo` lexical artifacts + FK schema graph; opt-in index; MCP enum gated; offline catalog JSON optional; **no live SQL in indexer** |
-| [0036](./0036-ef6-entity-graph-enricher.md) | Pending | EF6 `[Table]`/`[ForeignKey]`/nav conventions → entity graph; join to 0035 table artifacts |
+| *(none)* | — | Pending queue empty after ADR-0035 / ADR-0036 closeout |
 
-**Closed (recent archive):** [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md), [0033](../Archive/adr/0033-cross-mount-graph-resolution.md), [0032](../Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](../Archive/adr/0031-indexer-latency-follow-ons.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0036](../Archive/adr/0036-ef6-entity-graph-enricher.md), [0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Next-cut order (recommended)
 
-1. **0035 Phase 1–2** — `db` stub + **Tables/FK graph** from aloradatabase own-unit `dbo` (nodal path).
-2. **0035 Phase 3–4** — procedures/views + name join to `calls-sql*` + ranking.
-3. **0036 Phase 1–2** — EF attributes + convention nav (can overlap after 0035 P2).
-4. **0035 Phase 5** — MCP `specialist=db` only after dogfood.
-5. **0035 Phase 6 / offline JSON** — only if SSDT gaps hurt; PowerShell export stays **offline**.
+1. Operator dogfood / commit of 0035–0036 closeout (when user asks).
+2. Optional backlog: multi-SSDT units, catalog drift report, sql-candidates relax — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

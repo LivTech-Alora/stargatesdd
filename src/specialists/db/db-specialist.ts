@@ -22,8 +22,14 @@ import {
   isProbablyText,
   resolveRepoPath,
 } from '../../infrastructure/utils.js';
+import { catalogToCollectResult, loadDbCatalog } from './db-catalog-ingest.js';
 import { DB_RELATIONS } from './relations.js';
-import { parseForeignKeys, parseSqlScript, resolveSqlObjectType } from './sql-object-parse.js';
+import {
+  parseForeignKeys,
+  parseSqlScript,
+  resolveSqlObjectType,
+  shouldIndexSqlArtifact,
+} from './sql-object-parse.js';
 
 const DEFAULT_MAX = 2 * 1024 * 1024;
 const SQL_EXT = '.sql';
@@ -105,6 +111,8 @@ export class DbSpecialist implements Specialist {
 
       const parsed = parseSqlScript(content, path.basename(abs));
       const type = resolveSqlObjectType(parsed, rel);
+      // ADR-0035 Types policy: CREATE TYPE only under dbo/Types; skip script-only noise.
+      if (!shouldIndexSqlArtifact(type, rel)) continue;
       const description = `${type} SQL object`;
       artifacts.push({
         name: parsed.name,
@@ -131,6 +139,14 @@ export class DbSpecialist implements Specialist {
           });
         }
       }
+    }
+
+    // ADR-0035 Phase 6: optional offline catalog JSON (same edge shape as DDL FKs).
+    const catalog = loadDbCatalog(repoPath);
+    if (catalog) {
+      const fromCatalog = catalogToCollectResult(catalog);
+      artifacts.push(...fromCatalog.artifacts);
+      edges.push(...fromCatalog.edges);
     }
 
     return { artifacts, edges };
