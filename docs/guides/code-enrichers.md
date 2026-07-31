@@ -55,9 +55,10 @@ Explicit `languages` or `enrichers` replace profile defaults. Enabling an enrich
 
 The Alora SQL pass prefers AST call-sites (`CommandSolver`, `Execute*`, `SqlCommand`, …) plus string literals. Confidence becomes:
 
-- `calls-sql-strong` for `PRC_*` / `FN_*`
-- `calls-sql` for other SQL-looking names at known execute APIs (for example `[dbo].[Payer_Delete]`)
+- **`calls-sql-strong` (API-first):** known execute API + SQL-looking string literal (`[dbo].[…]`, `dbo.…`, or underscore SQL object names) — including `RPT_*`, bare names like `Payer_Delete`, and `SP_*` at that site
+- **`calls-sql-strong` (prefix):** `PRC_*` / `FN_*` / `RPT_*` (also on the weak body path)
+- **`calls-sql`:** reserved for non-API paths that are not strong-by-prefix (rare after API-first)
 
-The weak body path only accepts `PRC_*` / `FN_*`, strips `//` and `/* */` comments first, and rejects constraint-style prefixes (`FK_`, `PK_`, …). Edges stay dangling by `target_name`; the enricher never opens `aloradatabase` (or any second DB).
+The weak body path only accepts `PRC_*` / `FN_*` / `RPT_*`, strips `//` and `/* */` comments first, rejects constraint-style prefixes (`FK_`, `PK_`, …), and **skips `SP_*`** (ambiguous vs SQL Server `sp_*`; execute-API sites still get strong via API-first). Edges stay dangling by `target_name`; the enricher never opens `aloradatabase` (or any second DB).
 
-Out of scope for this pass: edge evidence JSON, multi-repo reconcile, and `search_global`.
+Out of scope for this pass: edge evidence JSON, multi-repo reconcile, and `search_global`. Weak-body `SP_*` acceptance is deferred.

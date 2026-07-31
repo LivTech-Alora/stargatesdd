@@ -4,18 +4,19 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph (**ADR-0025–0036 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence (**ADR-0025–0037 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| *(none)* | — | Pending queue empty after ADR-0035 / ADR-0036 closeout |
+| *(none)* | — | Pending queue empty after ADR-0037 closeout |
 
-**Closed (recent archive):** [0036](../Archive/adr/0036-ef6-entity-graph-enricher.md), [0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0037](../Archive/adr/0037-alora-sql-call-site-confidence.md), [0036](../Archive/adr/0036-ef6-entity-graph-enricher.md), [0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Next-cut order (recommended)
 
-1. Operator dogfood / commit of 0035–0036 closeout (when user asks).
-2. Optional backlog: multi-SSDT units, catalog drift report, sql-candidates relax — only with explicit OK.
+1. Operator dogfood / commit of 0035–0037 closeout (when user asks).
+2. Optional alora-plus reindex to refresh `calls-sql-strong` for `RPT_*` / API-first sites.
+3. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_` — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -33,6 +34,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Indexer latency follow-ons | **DEFER** unless metrics regress | ADR-0031 skipped |
 | DLL / IL reflection for classic interop | **REJECT** | Mounts index source only (ADR-0032/0033) |
 | Live `Invoke-Sqlcmd` inside StarGate indexer | **REJECT v1** | Use SSDT files; optional offline JSON ingest (0035 Phase 6) |
+| Weak-body `SP_` SQL names | **DEFER** | ADR-0037 — avoid `sp_*` noise; API-first covers execute sites |
 
 ## Living ADR shape (pending)
 

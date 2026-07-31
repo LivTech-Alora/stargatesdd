@@ -220,7 +220,7 @@ public class AloraModelContext : DbContext
 });
 
 describe('Alora SQL precision helpers', () => {
-  it('marks PRC_/FN_ strong and rejects FK_/noise on the weak body path', () => {
+  it('marks PRC_/FN_/RPT_ strong; API-first and weak-body SP_ policy', () => {
     expect(sqlCandidateConfidence('PRC_ORD_Save')).toEqual({
       confidence: 'strong',
       section: 'ORD',
@@ -229,6 +229,11 @@ describe('Alora SQL precision helpers', () => {
       confidence: 'strong',
       section: null,
     });
+    expect(sqlCandidateConfidence('RPT_PRIOR_AUTHORIZATION_UTILIZATION')).toEqual({
+      confidence: 'strong',
+      section: null,
+    });
+    expect(sqlCandidateConfidence('SP_Custom_ReportHelper').confidence).toBe('weak');
     expect(sqlCandidateConfidence('FK_Payer_Address').confidence).toBe('weak');
     expect(sqlCandidateConfidence('Payer_Delete').confidence).toBe('weak');
 
@@ -238,16 +243,21 @@ describe('Alora SQL precision helpers', () => {
       var fn = "FN_PAY_ComputeBalance";
       var fk = "FK_Payer_Address";
       var rpt = "RPT_Payer_Summary";
+      var sp = "SP_DoNotWeakIndex";
       var id = "IDENTITY_INSERT";
     `).map((c) => c.name);
 
     expect(names).toEqual(
-      expect.arrayContaining(['PRC_BILL_GenerateReport', 'FN_PAY_ComputeBalance']),
+      expect.arrayContaining([
+        'PRC_BILL_GenerateReport',
+        'FN_PAY_ComputeBalance',
+        'RPT_Payer_Summary',
+      ]),
     );
     expect(names).not.toContain('PRC_LEGACY_DoNotIndex');
     expect(names).not.toContain('FN_LEGACY_SkipMe');
     expect(names).not.toContain('FK_Payer_Address');
-    expect(names).not.toContain('RPT_Payer_Summary');
+    expect(names).not.toContain('SP_DoNotWeakIndex');
     expect(names).not.toContain('IDENTITY_INSERT');
   });
 });

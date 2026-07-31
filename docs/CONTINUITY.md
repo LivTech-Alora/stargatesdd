@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0036 Implemented** (incl. `db` specialist + EF entity graph). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0037 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -212,23 +212,24 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Product cut 0025–0036 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md).
+**Product cut 0025–0037 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
 **Pending ADRs:** none — queue empty ([`adr/README.md`](./adr/README.md)).
 
-**Closed recently:** 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### NOW — next session / operator
 
-- **ADR-0035 / 0036 Archived** — `db` specialist (MCP enum + catalog + Types policy) + EF entity graph. Plans: [`Archive/adr/0035-…`](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [`Archive/adr/0036-…`](./Archive/adr/0036-ef6-entity-graph-enricher.md).
+- **ADR-0035 / 0036 / 0037 Archived** — `db` specialist + EF entity graph + Alora SQL API-first/`RPT_` confidence. Plans: [`Archive/adr/0035-…`](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [`Archive/adr/0036-…`](./Archive/adr/0036-ef6-entity-graph-enricher.md), [`Archive/adr/0037-…`](./Archive/adr/0037-alora-sql-call-site-confidence.md).
 - **Two-repo dogfood (correct)** — **Never** put dbo in `alora-plus/.StarGate-SDD/mounts.json` (plus mounts = AloraBP + AloraDL only). Index `C:\Repo\aloradatabase` as its **own** unit with `--specialistIds db`.
 - **Cross-repo join** — `calls-sql*` / `maps-to-table` → neighbors `xref:…` from companion db artifacts.
+- **Optional** — Incremental/full alora-plus reindex (profile `alora`) so live `CommandSolver`+`RPT_*` edges become `calls-sql-strong`; dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`.
 - **Ops** — Catalog notes: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 - **Live SQL** — offline JSON only; **no** `Invoke-Sqlcmd` in indexer.
 
 ### Needs user OK
 
-- **Commit** of 0035/0036 closeout working tree. G6 / LLM / template swap remain DEFER.
+- **Commit** of 0035–0037 closeout working tree. G6 / LLM / template swap / weak-body `SP_` remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -271,6 +272,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### Done (recent product / dogfood)
 
+- ADR-0037 Implemented and Archived — Alora SQL API-first strong + `RPT_` allowlist; weak-body skips `SP_`
 - ADR-0032–0034 Implemented and Archived — mounts + cross-mount neighbors + goldens/regression
 - Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code)
 - GenerateClaimForDS neighbors demo — plus #50703 → VB `GenerateClaim_AloraPlus` #151151 (`mount/AloraBP/…`); reverse in OK
@@ -336,13 +338,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0035 + ADR-0036 **Implemented/Archived** (uncommitted on `develop`). Live docs hygiene (2026-07-31): canonical [`guides/install-from-scratch.md`](./guides/install-from-scratch.md); messIA contract slimmed to deferred stub. MCP `specialist=db` live; catalog ingest + Types policy; EF entity edges. Focused tests 28/28; tsc clean. Dogfood: `PRC_GET_OASIS` search; `GetOasisList#8089`→`PRC_GET_OASIS` xref; `AideConnect`→table xref.
+1. **Starting state** — ADR-0035 + ADR-0036 + ADR-0037 **Implemented/Archived** (uncommitted on `develop`). Alora SQL pass: API-first strong + `RPT_` allowlist; weak-body skips `SP_`. `npm test` **310/310**. Guide: [`guides/code-enrichers.md`](./guides/code-enrichers.md). Fixture covers `CommandSolver`+`RPT_PRIOR_AUTHORIZATION_UTILIZATION` → `calls-sql-strong`.
 
-2. **Session objective** — User-authorized **commit** of closeout + docs hygiene; reload MCP clients for `db` enum; optional full plus reindex for EF coverage on all entities. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
+2. **Session objective** — User-authorized **commit** of 0035–0037 closeout; optional alora-plus reindex (profile `alora`) + neighbors dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift report; sql-candidates relax; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift; weak-body `SP_` DEFER; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
 
-4. **Exit criteria** — Commit when asked; MCP six tools + `db` enum on live client; `npm test` green.
+4. **Exit criteria** — Commit when asked; `npm test` green; optional plus reindex smoke for `RPT_*` strong edges.
 
 ### Regression recipe (mounts + plus)
 
