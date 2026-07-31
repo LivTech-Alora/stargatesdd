@@ -4,7 +4,10 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
-import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
+import {
+  resolveCodeProfileForTarget,
+  resolveCompanionExtraRoots,
+} from './detect-extra-roots.js';
 import {
   projectMcpConfigPath,
   serversBagKey,
@@ -36,6 +39,10 @@ export type InitArgs = {
   extraRoots?: string[];
   /** Optional path to a `.code-workspace` used to detect companion folders. */
   workspaceFile?: string;
+  /** Keep `.code-workspace` parent dir in EXTRA_ROOTS (default: exclude ticket `.`). */
+  includeWorkspaceDir?: boolean;
+  /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
+  codeProfile?: string;
 };
 
 export type McpServerEntry = {
@@ -91,6 +98,9 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let npx = false;
   let extraRoots: string[] | undefined;
   let workspaceFile: string | undefined;
+  let includeWorkspaceDir = false;
+  let codeProfile: string | undefined;
+  let codeProfileSet = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -149,6 +159,19 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       workspaceFile = value;
       continue;
     }
+    if (arg === '--include-workspace-dir') {
+      includeWorkspaceDir = true;
+      continue;
+    }
+    if (arg === '--code-profile') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) {
+        throw new InitError('Missing value after --code-profile (e.g. alora).');
+      }
+      codeProfile = value;
+      codeProfileSet = true;
+      continue;
+    }
     if (arg === '--local') {
       local = true;
       continue;
@@ -173,17 +196,23 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
     throw new InitError('Use either --source or --npx, not both.');
   }
 
+  const resolvedTarget = path.resolve(cwd, target ?? cwd);
   return {
     yes,
     force,
     global,
     client,
-    target: path.resolve(cwd, target ?? cwd),
+    target: resolvedTarget,
     source: source ? path.resolve(cwd, source) : undefined,
     local: local || undefined,
     npx: npx || undefined,
     extraRoots,
     workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
+    includeWorkspaceDir: includeWorkspaceDir || undefined,
+    codeProfile: resolveCodeProfileForTarget(
+      resolvedTarget,
+      codeProfileSet ? codeProfile : undefined,
+    ),
   };
 }
 
@@ -200,6 +229,8 @@ export type BuildServerEntryOptions = {
   npx?: boolean;
   /** Sticky companion roots written as `STARGATE_EXTRA_ROOTS` CSV. */
   extraRoots?: string[];
+  /** Written as `STARGATE_CODE_PROFILE` when set. */
+  codeProfile?: string;
 };
 
 /** Package root from this module (src/ or dist/ adapters/cli → ../../..). */
@@ -287,6 +318,9 @@ export function buildServerEntry(
   }
   if (opts.extraRoots && opts.extraRoots.length > 0) {
     env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
+  }
+  if (opts.codeProfile) {
+    env.STARGATE_CODE_PROFILE = opts.codeProfile;
   }
 
   const sourceRoot = resolveSourceRoot(source, opts, deps);
@@ -489,6 +523,8 @@ export function writeProjectMcpConfig(
     force: boolean;
     extraRoots?: string[];
     workspaceFile?: string;
+    includeWorkspaceDir?: boolean;
+    codeProfile?: string;
   },
   deps: InitDeps = {},
 ): string {
@@ -497,14 +533,18 @@ export function writeProjectMcpConfig(
       target: opts.target,
       explicitExtraRoots: opts.extraRoots,
       workspaceFile: opts.workspaceFile,
+      includeWorkspaceDir: opts.includeWorkspaceDir,
     },
     deps,
   );
+  const codeProfile =
+    opts.codeProfile ?? resolveCodeProfileForTarget(opts.target);
   const built = buildServerEntry(opts.target, opts.source, deps, {
     global: false,
     local: opts.local,
     npx: opts.npx,
     extraRoots: companions,
+    codeProfile,
   });
   const filePath = projectMcpConfigPath(opts.target, opts.client);
   const existing = readMcpJson(filePath, deps);
@@ -572,14 +612,18 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
       target: args.target,
       explicitExtraRoots: args.extraRoots,
       workspaceFile: args.workspaceFile,
+      includeWorkspaceDir: args.includeWorkspaceDir,
     },
     deps,
   );
+  const codeProfile =
+    args.codeProfile ?? resolveCodeProfileForTarget(args.target);
   const entryOpts = {
     global: args.global,
     local: args.local,
     npx: args.npx,
     extraRoots: companions,
+    codeProfile,
   };
   const built = buildServerEntry(args.target, args.source, deps, entryOpts);
   const filePath = mcpConfigPath(args.target, { global: args.global, client: args.client }, deps);
@@ -601,6 +645,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     }
     if (entry.env?.STARGATE_EXTRA_ROOTS) {
       log(`  STARGATE_EXTRA_ROOTS=${entry.env.STARGATE_EXTRA_ROOTS}`);
+    }
+    if (entry.env?.STARGATE_CODE_PROFILE) {
+      log(`  STARGATE_CODE_PROFILE=${entry.env.STARGATE_CODE_PROFILE}`);
     }
 
     if (!args.yes) {
@@ -631,6 +678,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   }
   if (entry.env?.STARGATE_EXTRA_ROOTS) {
     log(`  STARGATE_EXTRA_ROOTS=${entry.env.STARGATE_EXTRA_ROOTS}`);
+  }
+  if (entry.env?.STARGATE_CODE_PROFILE) {
+    log(`  STARGATE_CODE_PROFILE=${entry.env.STARGATE_CODE_PROFILE}`);
   }
 
   if (!args.yes) {

@@ -6,7 +6,10 @@ import {
   type AutoIndexPolicy,
 } from '../../domain/auto-index-policy.js';
 import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
-import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
+import {
+  resolveCodeProfileForTarget,
+  resolveCompanionExtraRoots,
+} from './detect-extra-roots.js';
 import {
   describeServerEntryMode,
   isInitMcpClient,
@@ -46,6 +49,10 @@ export type SetupArgs = {
   extraRoots?: string[];
   /** Optional path to a `.code-workspace` used to detect companion folders. */
   workspaceFile?: string;
+  /** Keep `.code-workspace` parent dir in EXTRA_ROOTS (default: exclude ticket `.`). */
+  includeWorkspaceDir?: boolean;
+  /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
+  codeProfile?: string;
 };
 
 export class SetupError extends Error {
@@ -117,6 +124,9 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let npx = false;
   let extraRoots: string[] | undefined;
   let workspaceFile: string | undefined;
+  let includeWorkspaceDir = false;
+  let codeProfile: string | undefined;
+  let codeProfileSet = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -187,6 +197,19 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
       workspaceFile = value;
       continue;
     }
+    if (arg === '--include-workspace-dir') {
+      includeWorkspaceDir = true;
+      continue;
+    }
+    if (arg === '--code-profile') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) {
+        throw new SetupError('Missing value after --code-profile (e.g. alora).');
+      }
+      codeProfile = value;
+      codeProfileSet = true;
+      continue;
+    }
     if (arg === '--local') {
       local = true;
       continue;
@@ -208,6 +231,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     throw new SetupError('Use either --source or --npx, not both.');
   }
 
+  const resolvedTarget = path.resolve(cwd, target ?? cwd);
   return {
     yes,
     force,
@@ -215,12 +239,17 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     global,
     clients,
     autoIndex,
-    target: path.resolve(cwd, target ?? cwd),
+    target: resolvedTarget,
     source: source ? path.resolve(cwd, source) : undefined,
     local: local || undefined,
     npx: npx || undefined,
     extraRoots,
     workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
+    includeWorkspaceDir: includeWorkspaceDir || undefined,
+    codeProfile: resolveCodeProfileForTarget(
+      resolvedTarget,
+      codeProfileSet ? codeProfile : undefined,
+    ),
   };
 }
 
@@ -398,7 +427,43 @@ function buildInitArgv(
   if (args.workspaceFile) {
     argv.push('--workspace', args.workspaceFile);
   }
+  if (args.includeWorkspaceDir) {
+    argv.push('--include-workspace-dir');
+  }
+  if (args.codeProfile) {
+    argv.push('--code-profile', args.codeProfile);
+  }
   return argv;
+}
+
+/** Print exact next commands after a successful setup (ops UX). */
+export function printSetupNextSteps(
+  args: SetupArgs,
+  companions: string[],
+  log: (message: string) => void = console.log,
+): void {
+  const target = args.target.replace(/\\/g, '/');
+  const extras = companions.length > 0 ? formatExtraRootsCsv(companions) : undefined;
+  const profile = args.codeProfile ?? resolveCodeProfileForTarget(args.target);
+
+  log('');
+  log('Next steps:');
+  log('  1. Reload the IDE MCP host (VS Code: Developer: Reload Window; trust project MCP).');
+  log('  2. In the same shell as the StarGate checkout, set env then discover:');
+  log(`       $env:STARGATE_WORKSPACE_ROOT = "${target}"`);
+  if (extras) {
+    log(`       $env:STARGATE_EXTRA_ROOTS = "${extras}"`);
+  }
+  if (profile) {
+    log(`       $env:STARGATE_CODE_PROFILE = "${profile}"`);
+  }
+  log('       npm run cli -- discover');
+  log(`  3. Index primary: npm run cli -- index "${target}"`);
+  if (extras) {
+    log('     Then index each companion (aloradatabase: --specialistIds code,text,db).');
+  }
+  log('  4. Smoke: npm run cli -- search --specialist code --query YourSymbol --repo <path-from-discover>');
+  log('  Operator tools: discover, index, search, grep, neighbors, status (npm run cli -- tools)');
 }
 
 /**
@@ -435,9 +500,12 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       target: args.target,
       explicitExtraRoots: args.extraRoots,
       workspaceFile: args.workspaceFile,
+      includeWorkspaceDir: args.includeWorkspaceDir,
     },
     deps,
   );
+  const codeProfile =
+    args.codeProfile ?? resolveCodeProfileForTarget(args.target);
   const scopeLabel = global ? 'user-profile (--global)' : 'project';
   log('StarGate-SDD setup');
   log(`  target: ${args.target}`);
@@ -446,6 +514,11 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   log(`  entry: ${mode}`);
   if (companions.length > 0) {
     log(`  STARGATE_EXTRA_ROOTS: ${formatExtraRootsCsv(companions)}`);
+  } else if (args.workspaceFile) {
+    log('  STARGATE_EXTRA_ROOTS: (none — ticket "." excluded; pass --include-workspace-dir to keep it)');
+  }
+  if (codeProfile) {
+    log(`  STARGATE_CODE_PROFILE: ${codeProfile}`);
   }
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   log('  planned writes:');
@@ -464,9 +537,12 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   const runInitFn = deps.runInitFn ?? runInit;
   const written: string[] = [];
 
+  // Ensure init/delegation sees the resolved profile (auto alora for alora-plus).
+  const argsWithProfile: SetupArgs = { ...args, codeProfile };
+
   for (const client of selected) {
     if (isInitMcpClient(client)) {
-      const initArgv = buildInitArgv(client, args, global);
+      const initArgv = buildInitArgv(client, argsWithProfile, global);
       const filePath = await runInitFn(initArgv, deps);
       written.push(filePath);
       continue;
@@ -486,6 +562,8 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         force: args.force,
         extraRoots: args.extraRoots,
         workspaceFile: args.workspaceFile,
+        includeWorkspaceDir: args.includeWorkspaceDir,
+        codeProfile,
       },
       deps,
     );
@@ -500,6 +578,8 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   );
   log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);
   written.push(policyPath);
+
+  printSetupNextSteps(argsWithProfile, companions, log);
 
   return written;
 }

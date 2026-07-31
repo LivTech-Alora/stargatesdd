@@ -4,6 +4,7 @@ import { needsIndexResume, readIndexJob } from '../domain/index-job.js';
 import { findMountOwner } from '../domain/mounts-config.js';
 import { defaultIndexSpecialistIds } from '../infrastructure/discovery/repo-discovery.js';
 import { IndexOrchestrator } from '../infrastructure/indexing/index-orchestrator.js';
+import type { IndexProgressReport } from '../infrastructure/indexing/progress-log.js';
 import { resolveRepoPath } from '../infrastructure/utils.js';
 
 export class IndexUseCase {
@@ -23,6 +24,7 @@ export class IndexUseCase {
       specialistIds?: string[];
       /** ADR-0030: force edge target_id backfill without dirty code writes. */
       repairTargets?: boolean;
+      onProgress?: (report: IndexProgressReport) => void;
     } = {},
   ): Promise<IndexProgress[]> {
     const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
@@ -63,6 +65,7 @@ export class IndexUseCase {
           resumeEmbeddings: options.resumeEmbeddings,
           specialistIds,
           repairTargets: options.repairTargets,
+          onProgress: options.onProgress,
         }),
       );
     }
@@ -75,7 +78,11 @@ export class IndexUseCase {
    */
   async resumeInterrupted(
     workspaceRoot: string,
-    options: { repos?: string[]; extraRoots?: string[] } = {},
+    options: {
+      repos?: string[];
+      extraRoots?: string[];
+      onProgress?: (report: IndexProgressReport) => void;
+    } = {},
   ): Promise<IndexProgress[]> {
     const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
     const filter = options.repos?.length
@@ -98,6 +105,7 @@ export class IndexUseCase {
           full: job?.full,
           specialistIds,
           resumeEmbeddings: false,
+          onProgress: options.onProgress,
         }),
       );
     }

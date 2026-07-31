@@ -10,7 +10,7 @@ import {
 } from '../../domain/index-job.js';
 import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
-import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import {
   loadMountsConfig,
   mountSkipPredicate,
@@ -19,6 +19,7 @@ import {
 } from '../../domain/mounts-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
+import type { IndexProgressReport } from './progress-log.js';
 import {
   hashContent,
   isIgnoredDir,
@@ -77,6 +78,7 @@ export class IndexOrchestrator {
       resumeEmbeddings?: boolean;
       /** ADR-0030: run target_id backfill even when no code batch was written. */
       repairTargets?: boolean;
+      onProgress?: (report: IndexProgressReport) => void;
     } = {},
   ): Promise<IndexProgress> {
     const root = resolveRepoPath(repoPath);
@@ -91,12 +93,14 @@ export class IndexOrchestrator {
       specialistIds?: string[];
       resumeEmbeddings?: boolean;
       repairTargets?: boolean;
+      onProgress?: (report: IndexProgressReport) => void;
     },
   ): Promise<IndexProgress> {
     const specialistMap = new Map(this.specialists.map((s) => [s.id, s]));
     const ids = options.specialistIds?.length
       ? options.specialistIds
       : this.specialists.map((s) => s.id);
+    const onProgress = options.onProgress;
 
     const job = beginIndexJob(root, {
       specialistIds: ids,
@@ -132,6 +136,11 @@ export class IndexOrchestrator {
 
     try {
       this.store.open(repoPath);
+      onProgress?.({
+        phase: 'start',
+        repoPath,
+        message: `starting ${root} (specialists: ${ids.join(',')})`,
+      });
 
       // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
       // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
@@ -145,6 +154,17 @@ export class IndexOrchestrator {
         forceHash: !!options.full,
         skipPath,
         mounts,
+        onProgress: onProgress
+          ? (filesDone, currentPath) => {
+              onProgress({
+                phase: 'walk',
+                repoPath,
+                filesDone,
+                currentPath,
+                message: `walking ${currentPath} (${filesDone} files)`,
+              });
+            }
+          : undefined,
       });
       const walked = walkedResult.files;
       walkMs = walkedResult.walkMs;
@@ -155,6 +175,13 @@ export class IndexOrchestrator {
 
       progress.filesTotal = walked.length;
       updateIndexJobProgress(root, job.jobId, { filesTotal: walked.length });
+      onProgress?.({
+        phase: 'walk',
+        repoPath,
+        filesDone: walked.length,
+        filesTotal: walked.length,
+        message: `walk done — ${walked.length} files (hash ${hashedCount}, skip binary ${skippedBinary})`,
+      });
 
       const dirty = options.full
         ? walked.filter((f) => f.hash !== BINARY_FILE_SENTINEL)
@@ -207,6 +234,14 @@ export class IndexOrchestrator {
           continue;
         }
 
+        onProgress?.({
+          phase: 'parse',
+          repoPath,
+          filesTotal: progress.filesTotal,
+          filesDone: progress.filesParsed,
+          specialistId: id,
+          message: `parsing specialist=${id} (${dirtyAbs.length || walked.length} paths)`,
+        });
         const parseStart = Date.now();
         const collected = await specialist.collect(
           repoPath,
@@ -219,6 +254,14 @@ export class IndexOrchestrator {
         updateIndexJobProgress(root, job.jobId, {
           filesTotal: progress.filesTotal,
           filesParsed: progress.filesParsed,
+        });
+        onProgress?.({
+          phase: 'write',
+          repoPath,
+          filesTotal: progress.filesTotal,
+          filesDone: progress.filesParsed,
+          specialistId: id,
+          message: `writing specialist=${id} (parsed ${progress.filesParsed})`,
         });
         const writeStart = Date.now();
         const { dirtyIds } = this.store.writeBatch(repoPath, collected, {
@@ -251,6 +294,13 @@ export class IndexOrchestrator {
       const shouldBackfill =
         !!options.full || !!options.repairTargets || codeWroteBatch || dbWroteBatch;
       if (shouldBackfill) {
+        onProgress?.({
+          phase: 'backfill',
+          repoPath,
+          filesTotal: progress.filesTotal,
+          filesDone: progress.filesTotal,
+          message: 'backfilling edge targets',
+        });
         const backfillStart = Date.now();
         this.store.backfillUnambiguousTargets(repoPath);
         backfillMs = Date.now() - backfillStart;
@@ -258,6 +308,13 @@ export class IndexOrchestrator {
       }
 
       if (options.resumeEmbeddings !== false && this.config.embeddings.enabled) {
+        onProgress?.({
+          phase: 'embeddings',
+          repoPath,
+          filesTotal: progress.filesTotal,
+          filesDone: progress.filesTotal,
+          message: 'draining embedding queue',
+        });
         const emb = await this.embeddingQueue.drain(repoPath);
         progress.embeddingsDone = emb.done;
         progress.embeddingsFailed = emb.failed;
@@ -272,6 +329,13 @@ export class IndexOrchestrator {
       progress.status = 'completed';
       this.progress.set(repoPath, progress);
       completeIndexJob(root, job.jobId);
+      onProgress?.({
+        phase: 'done',
+        repoPath,
+        filesTotal: progress.filesTotal,
+        filesDone: progress.filesTotal,
+        message: `completed ${root} — ${artifactsWritten} artifacts, ${dirty.length} dirty (${Date.now() - start}ms)`,
+      });
 
       this.telemetry.record({
         type: 'index_run',
@@ -323,6 +387,7 @@ export class IndexOrchestrator {
       forceHash?: boolean;
       skipPath?: (relPosix: string) => boolean;
       mounts?: readonly ResolvedMount[];
+      onProgress?: (filesDone: number, currentPath: string) => void;
     } = {},
   ): WalkFilesResult {
     const out: WalkedFile[] = [];
@@ -335,6 +400,7 @@ export class IndexOrchestrator {
     const forceHash = !!options.forceHash;
     const skipPath = options.skipPath;
     const mounts = options.mounts ?? [];
+    const onProgress = options.onProgress;
 
     const walkStart = Date.now();
 
@@ -356,6 +422,7 @@ export class IndexOrchestrator {
 
       if (metaMatch) {
         out.push({ abs, rel: storedRel, hash: prev.contentHash, mtime, size });
+        onProgress?.(out.length, storedRel);
         return;
       }
 
@@ -370,12 +437,14 @@ export class IndexOrchestrator {
         hashMs += Date.now() - hashStart;
         skippedBinary++;
         out.push({ abs, rel: storedRel, hash: BINARY_FILE_SENTINEL, mtime, size });
+        onProgress?.(out.length, storedRel);
         return;
       }
       const hash = hashContent(content.toString('utf8'));
       hashMs += Date.now() - hashStart;
       hashedCount++;
       out.push({ abs, rel: storedRel, hash, mtime, size });
+      onProgress?.(out.length, storedRel);
     };
 
     const walkTree = (dir: string, pathFor: (abs: string) => string) => {

@@ -12,6 +12,24 @@ Examples use PowerShell on Windows. Paths like `C:\Repo\…` are **examples only
 
 ---
 
+## Honest install complexity (NOW vs DEFER)
+
+First-time Alora multi-root install was painful because setup still left too much hand-editing (ticket `.` in `EXTRA_ROOTS`, missing `STARGATE_CODE_PROFILE`, dual vscode/claude-code configs, silent long indexes, no CLI `search`). That is real ops debt — not operator error.
+
+| Priority | Item | Effort | Impact |
+|----------|------|--------|--------|
+| **NOW (shipped)** | Index progress on stderr (CLI + MCP) | S | High — know indexing is alive |
+| **NOW (shipped)** | `--workspace` excludes ticket `.` from `EXTRA_ROOTS` (`--include-workspace-dir` opt-in) | S | High — stops bad companion |
+| **NOW (shipped)** | `--code-profile` + auto `alora` when `--target` is `alora-plus` | S | High — no hand-edit MCP env |
+| **NOW (shipped)** | Post-setup next-steps banner + CLI `search` smoke | S | Medium — fewer “what next?” stalls |
+| **DEFER** | Auto text-exclude templates for aloradatabase/classic | M | Medium |
+| **DEFER** | Full wizard TUI / one client config only | L | Medium — dual vscode+claude-code drift remains |
+| **DEFER** | Auto-install skills, npm global publish, IDE progress UI | L | Low for product cut |
+
+**Happy path (typical Alora, after clone+build once):** ~3 commands — setup → reload → index primary (companions as needed). See [§4.2](#42-multi-root--extra-roots).
+
+---
+
 ## 1. Prerequisites
 
 | Requirement | Notes |
@@ -88,6 +106,11 @@ cd C:\Repo\StarGate-SDD
 npm run cli -- discover
 npm run cli -- status
 npm run cli -- index C:\Repos\MyRepo
+# progress lines appear on stderr while indexing, e.g.:
+#   [StarGate index] starting C:/Repos/MyRepo (specialists: code,text)
+#   [StarGate index] walking src/Foo.cs (200 files)
+#   [StarGate index] 100% walk done — 1234 files …
+npm run cli -- search --specialist code --query MySymbol --repo C:\Repos\MyRepo
 # help:
 npm run cli --
 ```
@@ -223,13 +246,16 @@ Wiring companions from a `.code-workspace` is **not** the same as `mounts.json`.
 Wire MCP on the **app** unit (`alora-plus`), **not** the StarGate checkout and not the ticket `"."` folder:
 
 ```powershell
-cd C:\Repo\StarGate-SDD   # or C:\Repo\stargatesdd on some machines
+cd C:\Repo\StarGate-SDD
 $ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
 
-# Prefer: derive companions from the workspace file (skips --target itself):
+# Happy path (~3 commands after build): setup writes EXTRA_ROOTS (skips ticket ".")
+# and STARGATE_CODE_PROFILE=alora when --target is alora-plus; prints next steps.
 npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --workspace $ws
+# Optional: --code-profile alora   (redundant when target is alora-plus)
+# Optional: --include-workspace-dir   (only if you really want ticket "." in EXTRA_ROOTS)
 
 # Or explicit CSV of absolute companions that exist on THIS PC
 # (never include the ticket folder C:\Repo\workspaces\<ticket>):
@@ -238,16 +264,18 @@ npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --extra-roots "C:/Repo/aloradatabase,C:/Repo/alora-central-documentation,C:/Repo/alora-plus-ui,C:/Alora/Repository/aloraclassic"
 ```
 
-That writes `alora-plus\.vscode\mcp.json` (VS Code `servers`) and `alora-plus\.mcp.json` (Claude Code `mcpServers`). Open the multi-root workspace **or** the `alora-plus` folder so the client loads those project files. Hand-add `"STARGATE_CODE_PROFILE": "alora"` in the MCP `env` block when indexing Alora C# (setup does not write the profile). Verify CLI companions in the **same** shell:
+That writes `alora-plus\.vscode\mcp.json` (VS Code `servers`) and `alora-plus\.mcp.json` (Claude Code `mcpServers`) with `STARGATE_CODE_PROFILE=alora` when targeting `alora-plus`. Open the multi-root workspace **or** the `alora-plus` folder so the client loads those project files. **Reload Window**, then verify CLI companions in the **same** shell (setup banner prints these):
 
 ```powershell
 $env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
 $env:STARGATE_EXTRA_ROOTS = "C:/Repo/aloradatabase,C:/Repo/alora-central-documentation,C:/Repo/alora-plus-ui,C:/Alora/Repository/aloraclassic"
 $env:STARGATE_CODE_PROFILE = "alora"
 npm run cli -- discover   # copy exact repo paths — never invent nested paths under StarGate
+npm run cli -- index C:\Repo\alora-plus
+npm run cli -- search --specialist code --query Patient --repo C:\Repo\alora-plus
 ```
 
-Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Skip noisy trees before indexing (`aloraclassic` / `aloradatabase` excludes) — see §5.4.
+Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Skip noisy trees before indexing (`aloraclassic` / `aloradatabase` excludes) — see §5.4. Index prints throttled progress on **stderr**.
 
 ### 4.3 Reload MCP
 
@@ -548,7 +576,7 @@ cd C:\Repo\StarGate-SDD
 Paste into an IDE agent after StarGate is built (`npm ci` + `npm run build` in the StarGate checkout):
 
 ```text
-Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Hand-add STARGATE_CODE_PROFILE=alora in the target MCP env. On the aloraclassic unit create .StarGate-SDD/text-exclude.json with pathPrefixes ["Alora","Deploy"]. On the aloradatabase unit create .StarGate-SDD/text-exclude.json with pathPrefixes for Scripts/Snapshots (Alora Databases/Scripts, Alora Databases/Snapshots, AloraDictionary/AloraDictionary/Scripts, WebGlobal/Scripts). Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
+Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Setup excludes the ticket "." folder from EXTRA_ROOTS by default and writes STARGATE_CODE_PROFILE=alora when --target is alora-plus (override with --code-profile). On the aloraclassic unit create .StarGate-SDD/text-exclude.json with pathPrefixes ["Alora","Deploy"]. On the aloradatabase unit create .StarGate-SDD/text-exclude.json with pathPrefixes for Scripts/Snapshots (Alora Databases/Scripts, Alora Databases/Snapshots, AloraDictionary/AloraDictionary/Scripts, WebGlobal/Scripts). Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Smoke with `npm run cli -- search`. Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
 ```
 
 ---

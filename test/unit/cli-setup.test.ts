@@ -58,6 +58,8 @@ describe('parseSetupArgs', () => {
       npx: undefined,
       extraRoots: undefined,
       workspaceFile: undefined,
+      includeWorkspaceDir: undefined,
+      codeProfile: undefined,
     });
   });
 
@@ -80,6 +82,9 @@ describe('parseSetupArgs', () => {
         'C:/Repo/alora-plus',
         '--workspace',
         'ws.code-workspace',
+        '--code-profile',
+        'alora',
+        '--include-workspace-dir',
       ],
       cwd,
     );
@@ -94,7 +99,14 @@ describe('parseSetupArgs', () => {
       source: path.resolve(cwd, '../tool'),
       extraRoots: ['C:/Repo/alora-plus'],
       workspaceFile: path.resolve(cwd, 'ws.code-workspace'),
+      includeWorkspaceDir: true,
+      codeProfile: 'alora',
     });
+  });
+
+  it('auto-sets codeProfile alora when target basename is alora-plus', () => {
+    const parsed = parseSetupArgs(['--target', 'C:/Repo/alora-plus'], cwd);
+    expect(parsed.codeProfile).toBe('alora');
   });
 
   it('accepts detected and all client modes', () => {

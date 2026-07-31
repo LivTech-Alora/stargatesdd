@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { createThrottledProgressReporter } from '../../infrastructure/indexing/progress-log.js';
 import { startMcpServer } from '../mcp/server.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
 import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
+import { CliSearchError, runCliSearch } from './search.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
 
@@ -100,10 +102,12 @@ async function main(): Promise<void> {
           : []),
       ]);
       const repo = rest.find((a) => !a.startsWith('-') && !skip.has(a));
+      const onProgress = createThrottledProgressReporter((line) => console.error(line));
       const results = resume
         ? await ctx.index.resumeInterrupted(ws, {
             ...(repo ? { repos: [repo] } : {}),
             extraRoots: config.extraRoots,
+            onProgress,
           })
         : await ctx.index.execute(ws, {
             ...(repo ? { repos: [repo] } : {}),
@@ -111,8 +115,21 @@ async function main(): Promise<void> {
             ...(repairTargets ? { repairTargets: true } : {}),
             ...(specialistIds?.length ? { specialistIds } : {}),
             extraRoots: config.extraRoots,
+            onProgress,
           });
       console.log(JSON.stringify(results, null, 2));
+      break;
+    }
+    case 'search': {
+      try {
+        await runCliSearch(rest, ctx, ws, config.extraRoots);
+      } catch (e) {
+        if (e instanceof CliSearchError) {
+          console.error(e.message);
+          process.exit(e.exitCode);
+        }
+        throw e;
+      }
       break;
     }
     case 'status': {
@@ -209,13 +226,14 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|status|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|search|status|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
                    --source <toolRoot>  --local  --npx
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
+                   --code-profile <name>  --include-workspace-dir
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code
@@ -223,12 +241,15 @@ async function main(): Promise<void> {
                    --source <toolRoot>  --local  --npx
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
+                   --code-profile <name>  --include-workspace-dir
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable
   discover       List repository candidates
   index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill;
                    --resume = interrupted jobs only; --specialistIds code,text,db = opt-in list, ADR-0035)
+                   Progress lines go to stderr while indexing.
+  search         Lexical smoke search (JSON) — --query|--specialist|--repo|--limit|--mode
   status         Index / provider status
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
   workspace sync Apply policy: index missing lexical text (--yes confirms ask)

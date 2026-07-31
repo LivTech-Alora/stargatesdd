@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { createThrottledProgressReporter } from '../../infrastructure/indexing/progress-log.js';
 import { MCP_SERVER_INSTRUCTIONS } from './instructions.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
 import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
@@ -166,12 +167,16 @@ export async function startMcpServer(): Promise<void> {
               : roots.resolution.resolutionTier === 'mcp_roots'
                 ? roots.unitPaths
                 : undefined;
+          const onProgress = createThrottledProgressReporter((line) =>
+            console.error(line),
+          );
           structured = {
             ok: true,
             results: await ctx.index.execute(roots.workspaceRoot, {
               ...a,
               repos: indexRepos,
               extraRoots: roots.extraRoots,
+              onProgress,
             }),
           };
           break;

@@ -51,6 +51,8 @@ describe('parseInitArgs', () => {
       npx: undefined,
       extraRoots: undefined,
       workspaceFile: undefined,
+      includeWorkspaceDir: undefined,
+      codeProfile: undefined,
     });
     const parsed = parseInitArgs(
       ['--yes', '--force', '--target', 'nested', '--source', '../tool'],
@@ -209,6 +211,15 @@ describe('buildServerEntry', () => {
     });
     expect(entry.env?.STARGATE_EXTRA_ROOTS).toBe('C:/Repo/alora-plus,C:/Repo/other');
     expect(entry.env?.STARGATE_WORKSPACE_ROOT).toBe(normalizeWorkspaceRootEnv(target));
+  });
+
+  it('writes STARGATE_CODE_PROFILE when provided', () => {
+    const target = path.resolve('/repos/alora-plus');
+    const entry = buildServerEntry(target, undefined, { existsSync: () => false }, {
+      npx: true,
+      codeProfile: 'alora',
+    });
+    expect(entry.env?.STARGATE_CODE_PROFILE).toBe('alora');
   });
 
   it('builds a node source entry when --source server.js exists', () => {
