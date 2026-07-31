@@ -1,10 +1,10 @@
 # Database specialist — research scaffold
 
-**Status:** Research only (not implemented)  
-**Date:** 2026-07-30  
-**Architect: DEFER product / NOW research** — user-explicit follow-on; does **not** improve the current lexical+graph product cut (ADR-0025 six-tool MCP, ADR-0026 neighbors). Trade-off: documents a future vertical without expanding operator MCP or reopening embeddings/answer.
+**Status:** Superseded as execution plan by **[ADR-0035](../adr/0035-database-specialist-ssdt-lexical-graph.md)** (Pending — next product cut). Keep this file for motivation / boundary notes; **do not implement from here** — follow the ADR phases.  
+**Date:** 2026-07-30 (plan promotion 2026-07-31)  
+**Architect: NOW via ADR-0035** — lexical `db` + SSDT `dbo` schema graph. Companion: [ADR-0036](../adr/0036-ef6-entity-graph-enricher.md) (EF entity enricher). Live SQL inside indexer remains **REJECT v1**; offline catalog JSON optional (0035 Phase 6).
 
-**Non-goals for this document:** live MCP tool, new `SpecialistId` in code, embeddings, `stargate_answer`, second database connection (`aloradatabase`), Archive as SoT.
+**Non-goals for this document:** live MCP tool (until 0035 Phase 5), embeddings, `stargate_answer`, live SQL Server from the indexer, Archive as SoT.
 
 ---
 

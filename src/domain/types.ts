@@ -1,4 +1,4 @@
-export type SpecialistId = 'code' | 'text';
+export type SpecialistId = 'code' | 'text' | 'db';
 
 export type SearchMode = 'lexical' | 'semantic' | 'hybrid';
 

@@ -1,4 +1,4 @@
-import type { StatusReport } from '../domain/types.js';
+import type { SpecialistId, StatusReport } from '../domain/types.js';
 import type { RepoDiscovery, TelemetrySink } from '../domain/ports.js';
 import { readIndexJob, reconcileInterruptedJob } from '../domain/index-job.js';
 import { SqliteArtifactStore } from '../infrastructure/sqlite/artifact-store.js';
@@ -71,7 +71,7 @@ export class StatusUseCase {
         path: r.path,
         indexVersion: this.store.getIndexVersion(r.path),
         lastIndexed: this.store.getMeta(r.path, 'last_indexed'),
-        specialists: stats.specialists as ('code' | 'text')[],
+        specialists: stats.specialists as SpecialistId[],
         fileCount: stats.fileCount,
         artifactCount: stats.artifactCount,
         lexicalReady: stats.artifactCount > 0 || stats.fileCount > 0,

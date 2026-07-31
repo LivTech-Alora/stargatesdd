@@ -66,13 +66,34 @@ async function main(): Promise<void> {
       const resume = rest.includes('--resume');
       const full = rest.includes('--full');
       const repairTargets = rest.includes('--repair-targets');
-      const repo = rest.find(
-        (a) =>
-          a !== '--resume' &&
-          a !== '--full' &&
-          a !== '--repair-targets' &&
-          !a.startsWith('-'),
-      );
+      let specialistIds: string[] | undefined;
+      const specialistIdsEq = rest.find((a) => a.startsWith('--specialistIds='));
+      if (specialistIdsEq) {
+        specialistIds = specialistIdsEq
+          .slice('--specialistIds='.length)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else {
+        const flagIdx = rest.indexOf('--specialistIds');
+        if (flagIdx >= 0 && rest[flagIdx + 1] && !rest[flagIdx + 1]!.startsWith('-')) {
+          specialistIds = rest[flagIdx + 1]!
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+      }
+      const skip = new Set([
+        '--resume',
+        '--full',
+        '--repair-targets',
+        '--specialistIds',
+        ...(specialistIdsEq ? [specialistIdsEq] : []),
+        ...(specialistIds && !specialistIdsEq
+          ? [rest[rest.indexOf('--specialistIds') + 1]!]
+          : []),
+      ]);
+      const repo = rest.find((a) => !a.startsWith('-') && !skip.has(a));
       const results = resume
         ? await ctx.index.resumeInterrupted(ws, {
             ...(repo ? { repos: [repo] } : {}),
@@ -82,6 +103,7 @@ async function main(): Promise<void> {
             ...(repo ? { repos: [repo] } : {}),
             ...(full ? { full: true } : {}),
             ...(repairTargets ? { repairTargets: true } : {}),
+            ...(specialistIds?.length ? { specialistIds } : {}),
             extraRoots: config.extraRoots,
           });
       console.log(JSON.stringify(results, null, 2));
@@ -197,7 +219,8 @@ async function main(): Promise<void> {
                    --extra-roots <csv>  --workspace <file.code-workspace>
   doctor         Check Node version, dist layout, better-sqlite3 load
   discover       List repository candidates
-  index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill; --resume = interrupted jobs only)
+  index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill;
+                   --resume = interrupted jobs only; --specialistIds code,text,db = opt-in list, ADR-0035)
   status         Index / provider status
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
   workspace sync Apply policy: index missing lexical text (--yes confirms ask)

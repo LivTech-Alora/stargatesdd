@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0034 Implemented** (0032–0034 Archived). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | **Next cut:** database specialist ([ADR-0035](./adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([ADR-0036](./adr/0036-ef6-entity-graph-enricher.md)). Prior cut lexical+graph **ADR-0025–0034 Implemented**. messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -212,22 +212,22 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 **Product cut 0025–0034 Implemented (Archived).** Satellite mounts (`mounts.json` / `extraWalkRoots`) fold example trees into the parent sqlite; cross-mount neighbors demo GenerateClaimForDS ↔ VB `GenerateClaim_AloraPlus`; goldens 18/18 + mount probes. Schema: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). **Manual smoke (VS Code + Claude Code):** [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Local evidence dumps: `tools/search-quality/runs/adr-0034-*` (gitignored).
 
-**Pending ADRs:** none under `docs/adr/`. Queue: [`adr/README.md`](./adr/README.md).
+**Pending ADRs:** [0035](./adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` specialist — **next cut**), [0036](./adr/0036-ef6-entity-graph-enricher.md) (EF entity graph). Queue: [`adr/README.md`](./adr/README.md).
 
 **Closed recently:** 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### NOW — next session / operator
 
-- **Ops / dogfood** — Follow [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Parent with mounts: warm index after ADR-0030; `--repair-targets` when edge repair needed. Example local mounts at `C:\Repo\alora-plus\.StarGate-SDD\mounts.json` (AloraBP/AloraDL — not product defaults; not committed here).
-- **Regression recipe** — see Next-session prompt.
-- **Backlog pick** — G6 conceptual proof (overload UNIQUE), template swap DEFER, or ops polish — only with explicit user ask.
-- **DB specialist** — research parked at [`design/database-specialist-research.md`](./design/database-specialist-research.md) (Architect DEFER product). Do not implement without explicit reprioritize.
+- **Next product cut — ADR-0035** — Phases **1–2 done** (`SpecialistId` + `db` collect + FK `references-table`). Next: **Phase 3** (join `calls-sql*` targets). Opt-in index: `npm run cli -- index <parent> --full --specialistIds db` (or `code,text,db`). MCP enum still deferred (Phase 5). Plan: [`adr/0035-…`](./adr/0035-database-specialist-ssdt-lexical-graph.md).
+- **ADR-0036** — EF `[Table]`/`[ForeignKey]`/nav enricher; schedule after or overlapping 0035 Phase 2.
+- **Ops / dogfood** — Mounts smoke still valid: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Reindex parent after `dbo` mount changes.
+- **Live SQL / PowerShell FK dump** — offline JSON ingest only (0035 Phase 6); **no** `Invoke-Sqlcmd` inside indexer.
 - **G2** — residual `Html5TextBoxFor` only. No further G2 unless new ctor regressions.
 - **G3** — exact-name + type boost + **token exact-name** (ADR-0034) for multi-word queries.
 
 ### Needs user OK
 
-- None for Archive closeout (0032–0034 done). Ask before G6 / DB specialist / LLM / template swap.
+- MCP enum `specialist=db` (0035 Phase 5), catalog JSON ingest (Phase 6), G6 / LLM / template swap.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -252,7 +252,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 - **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables.
 
-- Parking: DB / UI / Docs specialists; html/css opt-in; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — unless product asks. **DB specialist research scaffold (not implemented):** [`design/database-specialist-research.md`](./design/database-specialist-research.md) — Architect DEFER product; parked after mounts EXECUTE.
+- Parking: UI / Docs specialists; html/css opt-in; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — unless product asks. **DB specialist** moved to pending ADRs **0035/0036** (no longer parked DEFER).
 
 
 

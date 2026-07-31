@@ -8,7 +8,7 @@ import {
   updateIndexJobProgress,
   withIndexJobExclusive,
 } from '../../domain/index-job.js';
-import type { IndexProgress } from '../../domain/types.js';
+import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import {
@@ -199,7 +199,7 @@ export class IndexOrchestrator {
       let artifactsWritten = 0;
       let codeWroteBatch = false;
       for (const id of ids) {
-        const specialist = specialistMap.get(id as 'code' | 'text');
+        const specialist = specialistMap.get(id as SpecialistId);
         if (!specialist) continue;
 
         if (!options.full && dirtyAbs.length === 0) {

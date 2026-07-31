@@ -13,6 +13,7 @@ import { SqliteArtifactStore } from './sqlite/artifact-store.js';
 import { SqliteTranslateCache } from './sqlite/translate-cache.js';
 import { CodeSpecialist } from '../specialists/code/code-specialist.js';
 import { TextSpecialist } from '../specialists/text/text-specialist.js';
+import { DbSpecialist } from '../specialists/db/db-specialist.js';
 import { OllamaEmbeddingProvider } from './providers/ollama-embedding.js';
 import { MessiaGenerationProvider } from './providers/messia-generation.js';
 import { OllamaTranslateProvider } from './providers/ollama-translate.js';
@@ -75,7 +76,8 @@ export function createStarGateContext(
     enrichers: config.code.enrichers,
   });
   const text = new TextSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
-  const specialists: Specialist[] = [code, text];
+  const db = new DbSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
+  const specialists: Specialist[] = [code, text, db];
 
   const store = new SqliteArtifactStore();
   const discovery = new FilesystemRepoDiscovery(specialists, config.indexing.ignoreDirs);
@@ -97,6 +99,7 @@ export function createStarGateContext(
 
   code.setRetrieval(retrieval, config.retrieval.rrfK);
   text.setRetrieval(retrieval);
+  db.setRetrieval(retrieval);
 
   const telemetry: TelemetrySink = config.telemetry.enabled
     ? new SqliteTelemetrySink(config)

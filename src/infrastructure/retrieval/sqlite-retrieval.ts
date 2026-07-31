@@ -4,7 +4,7 @@ import {
 } from '../../domain/code-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import type { NeighborHit, SearchHit } from '../../domain/types.js';
+import type { NeighborHit, SearchHit, SpecialistId } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
 import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
@@ -478,7 +478,7 @@ export class SqliteRetrievalEngine {
     return {
       id: String(r.id),
       repoPath,
-      specialist: r.source as 'code' | 'text',
+      specialist: r.source as SpecialistId,
       name: r.name,
       type: r.type,
       path: r.path,
