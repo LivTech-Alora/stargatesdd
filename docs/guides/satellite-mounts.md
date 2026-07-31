@@ -7,9 +7,11 @@ Parent-owned walk roots declared in `<parent>/.StarGate-SDD/mounts.json` (ADR-00
 | Concept | Config | Index | Search `repo` |
 |---------|--------|-------|---------------|
 | **Mounts** (`extraWalkRoots`) | `mounts.json` on the **parent** | Written into **parent** `<parent>/.StarGate-SDD/index.sqlite` | Parent path only |
-| **Companion units** (`extraRoots`) | `STARGATE_EXTRA_ROOTS` / MCP roots | Each unit may own its own sqlite | Explicit `repo` per unit |
+| **Companion units** (`extraRoots`) | `STARGATE_EXTRA_ROOTS` / MCP roots / setup `--workspace` or `--extra-roots` | Each unit may own its own sqlite | Explicit `repo` per unit |
 
 Do not confuse the two. Mounts share one DB and one name-resolved graph with the parent.
+
+**Excludes:** mount walk skips use `excludePathPrefixes` in `mounts.json` (relative to each mount root). Companion-unit skips (e.g. classic `Alora` / `Deploy` when classic is its own EXTRA_ROOT) use `<unit>/.StarGate-SDD/text-exclude.json` — see [`install-from-scratch.md` §5.4](./install-from-scratch.md).
 
 ## Schema (generic — no hardcoded product paths)
 
