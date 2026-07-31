@@ -1,6 +1,6 @@
 # ADR-0032 — Satellite mount / extraWalkRoots (parent-owned index)
 
-**Status:** Implemented (in place — Archive closeout pending user authorization)  
+**Status:** Implemented  
 **Date:** 2026-07-30  
 **Architect:** NOW — extends lexical index + code-graph neighbors so alora-plus can include classic satellite trees (AloraBP, AloraDL, future API) in one SQLite unit without DLL reading or a second index stack.
 

@@ -210,7 +210,7 @@ Neighbors regression script lives under `tools/search-quality/runs/` (gitignored
 
 ## 6. Out of scope for this smoke
 
-- Archive closeout for ADR-0032–0034 (needs explicit user OK)
 - Ollama embeddings, QueryNormalizer, `stargate_answer` / messIA
 - Mounting classic `Deploy` / `Alora` product trees
 - Committing machine-local `mounts.json` into alora-plus or StarGate (keep as dogfood)
+- DLL / IL reflection (REJECT — source mounts only)

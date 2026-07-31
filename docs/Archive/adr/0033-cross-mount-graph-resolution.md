@@ -1,6 +1,6 @@
 # ADR-0033 — Cross-mount graph name resolution
 
-**Status:** Implemented (in place — Archive closeout pending user authorization)  
+**Status:** Implemented  
 **Date:** 2026-07-30  
 **Architect:** NOW — improves code-graph neighbors across parent ↔ satellite symbols for the lexical + graph product cut; no DLL, no embeddings.
 

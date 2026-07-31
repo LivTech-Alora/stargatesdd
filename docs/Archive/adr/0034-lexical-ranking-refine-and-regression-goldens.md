@@ -1,6 +1,6 @@
 # ADR-0034 — Lexical ranking refine + regression goldens
 
-**Status:** Implemented (in place — Archive closeout pending user authorization)  
+**Status:** Implemented  
 **Date:** 2026-07-30  
 **Architect:** NOW — protects and improves lexical retrieval quality for the product cut; adds regression goldens for alora-plus and classic-mount probes (no LLM).
 
