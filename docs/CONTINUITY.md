@@ -220,7 +220,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 - **Next product cut — ADR-0035** — Phases **1–2 done** (`SpecialistId` + `db` collect + FK `references-table`). Next: **Phase 3** (join `calls-sql*` targets). Opt-in index: `npm run cli -- index <parent> --full --specialistIds db` (or `code,text,db`). MCP enum still deferred (Phase 5). Plan: [`adr/0035-…`](./adr/0035-database-specialist-ssdt-lexical-graph.md).
 - **ADR-0036** — EF `[Table]`/`[ForeignKey]`/nav enricher; schedule after or overlapping 0035 Phase 2.
-- **Ops / dogfood** — Mounts smoke still valid: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Reindex parent after `dbo` mount changes.
+- **Ops / dogfood** — Classic mounts smoke still valid (AloraBP/AloraDL only on plus): [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). **Do not** mount `aloradatabase` into alora-plus — index `C:\Repo\aloradatabase` as its own unit (workspace root or companion/`extraRoots`); SSDT lives under `Alora Databases/dbo`. Optional `text-exclude.json` there for `Scripts`/`Snapshots` when that repo is indexed.
 - **Live SQL / PowerShell FK dump** — offline JSON ingest only (0035 Phase 6); **no** `Invoke-Sqlcmd` inside indexer.
 - **G2** — residual `Html5TextBoxFor` only. No further G2 unless new ctor regressions.
 - **G3** — exact-name + type boost + **token exact-name** (ADR-0034) for multi-word queries.

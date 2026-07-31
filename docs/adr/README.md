@@ -15,7 +15,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 ## Next-cut order (recommended)
 
-1. **0035 Phase 1–2** — `db` stub + **Tables/FK graph** from mounted `dbo` (nodal path).
+1. **0035 Phase 1–2** — `db` stub + **Tables/FK graph** from aloradatabase own-unit `dbo` (nodal path).
 2. **0035 Phase 3–4** — procedures/views + name join to `calls-sql*` + ranking.
 3. **0036 Phase 1–2** — EF attributes + convention nav (can overlap after 0035 P2).
 4. **0035 Phase 5** — MCP `specialist=db` only after dogfood.
