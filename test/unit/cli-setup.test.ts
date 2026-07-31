@@ -60,6 +60,8 @@ describe('parseSetupArgs', () => {
       workspaceFile: undefined,
       includeWorkspaceDir: undefined,
       codeProfile: undefined,
+      seedDefaults: false,
+      forceDefaults: undefined,
     });
   });
 
@@ -85,6 +87,7 @@ describe('parseSetupArgs', () => {
         '--code-profile',
         'alora',
         '--include-workspace-dir',
+        '--force-defaults',
       ],
       cwd,
     );
@@ -101,7 +104,26 @@ describe('parseSetupArgs', () => {
       workspaceFile: path.resolve(cwd, 'ws.code-workspace'),
       includeWorkspaceDir: true,
       codeProfile: 'alora',
+      seedDefaults: true,
+      forceDefaults: true,
     });
+  });
+
+  it('defaults seedDefaults on when --workspace is present', () => {
+    expect(parseSetupArgs(['--workspace', 'ws.code-workspace'], cwd).seedDefaults).toBe(true);
+  });
+
+  it('honors --no-seed-defaults even with --workspace', () => {
+    expect(
+      parseSetupArgs(
+        ['--workspace', 'ws.code-workspace', '--no-seed-defaults'],
+        cwd,
+      ).seedDefaults,
+    ).toBe(false);
+  });
+
+  it('honors --seed-defaults without workspace', () => {
+    expect(parseSetupArgs(['--seed-defaults'], cwd).seedDefaults).toBe(true);
   });
 
   it('auto-sets codeProfile alora when target basename is alora-plus', () => {
@@ -211,6 +233,69 @@ describe('runSetup', () => {
       expect.arrayContaining(['--extra-roots', 'C:/Repo/alora-plus']),
       expect.any(Object),
     );
+  });
+
+  it('seeds text-exclude for known companions when --extra-roots is set', async () => {
+    const target = makeTempDir();
+    const base = makeTempDir();
+    const db = path.join(base, 'aloradatabase');
+    const classic = path.join(base, 'aloraclassic');
+    fs.mkdirSync(db);
+    fs.mkdirSync(classic);
+    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
+    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+    const logs: string[] = [];
+
+    await runSetup(
+      [
+        '--yes',
+        '--quick',
+        '--target',
+        target,
+        '--extra-roots',
+        `${db.replace(/\\/g, '/')},${classic.replace(/\\/g, '/')}`,
+      ],
+      {
+        isTTY: () => false,
+        log: (m) => logs.push(m),
+        runInitFn,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(fs.existsSync(path.join(db, '.StarGate-SDD', 'text-exclude.json'))).toBe(true);
+    expect(fs.existsSync(path.join(classic, '.StarGate-SDD', 'text-exclude.json'))).toBe(true);
+    expect(logs.some((l) => l.includes('Seeded text-exclude for aloradatabase'))).toBe(true);
+    expect(logs.some((l) => l.includes('Seeded text-exclude for aloraclassic'))).toBe(true);
+  });
+
+  it('skips seeding when --no-seed-defaults is set', async () => {
+    const target = makeTempDir();
+    const base = makeTempDir();
+    const classic = path.join(base, 'aloraclassic');
+    fs.mkdirSync(classic);
+    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
+    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+
+    await runSetup(
+      [
+        '--yes',
+        '--quick',
+        '--target',
+        target,
+        '--extra-roots',
+        classic.replace(/\\/g, '/'),
+        '--no-seed-defaults',
+      ],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        runInitFn,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(fs.existsSync(path.join(classic, '.StarGate-SDD', 'text-exclude.json'))).toBe(false);
   });
 
   it('delegates cursor project writes via runInit', async () => {

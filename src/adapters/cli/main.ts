@@ -242,6 +242,8 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
+                   --seed-defaults|--no-seed-defaults  --force-defaults
+                   (default: seed known Alora text-exclude when workspace/extra-roots)
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable

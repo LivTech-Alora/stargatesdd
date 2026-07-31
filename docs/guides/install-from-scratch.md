@@ -22,7 +22,7 @@ First-time Alora multi-root install was painful because setup still left too muc
 | **NOW (shipped)** | `--workspace` excludes ticket `.` from `EXTRA_ROOTS` (`--include-workspace-dir` opt-in) | S | High — stops bad companion |
 | **NOW (shipped)** | `--code-profile` + auto `alora` when `--target` is `alora-plus` | S | High — no hand-edit MCP env |
 | **NOW (shipped)** | Post-setup next-steps banner + CLI `search` smoke | S | Medium — fewer “what next?” stalls |
-| **DEFER** | Auto text-exclude templates for aloradatabase/classic | M | Medium |
+| **NOW (shipped)** | Auto text-exclude stubs for known Alora units (`aloradatabase` / `aloraclassic`) on setup | S | Medium — skips noisy trees without hand-edit |
 | **DEFER** | Full wizard TUI / one client config only | L | Medium — dual vscode+claude-code drift remains |
 | **DEFER** | Auto-install skills, npm global publish, IDE progress UI | L | Low for product cut |
 
@@ -249,13 +249,17 @@ Wire MCP on the **app** unit (`alora-plus`), **not** the StarGate checkout and n
 cd C:\Repo\StarGate-SDD
 $ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
 
-# Happy path (~3 commands after build): setup writes EXTRA_ROOTS (skips ticket ".")
-# and STARGATE_CODE_PROFILE=alora when --target is alora-plus; prints next steps.
+# Happy path (~3 commands after build): setup writes EXTRA_ROOTS (skips ticket "."),
+# STARGATE_CODE_PROFILE=alora when --target is alora-plus, and seeds text-exclude.json
+# for known companions (aloradatabase / aloraclassic) when missing — never overwrites
+# without --force-defaults. Opt out: --no-seed-defaults.
 npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --workspace $ws
 # Optional: --code-profile alora   (redundant when target is alora-plus)
 # Optional: --include-workspace-dir   (only if you really want ticket "." in EXTRA_ROOTS)
+# Optional: --no-seed-defaults        (skip Alora text-exclude stubs)
+# Optional: --force-defaults          (overwrite existing text-exclude stubs)
 
 # Or explicit CSV of absolute companions that exist on THIS PC
 # (never include the ticket folder C:\Repo\workspaces\<ticket>):
@@ -275,7 +279,7 @@ npm run cli -- index C:\Repo\alora-plus
 npm run cli -- search --specialist code --query Patient --repo C:\Repo\alora-plus
 ```
 
-Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Skip noisy trees before indexing (`aloraclassic` / `aloradatabase` excludes) — see §5.4. Index prints throttled progress on **stderr**.
+Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Setup with `--workspace` / `--extra-roots` seeds `text-exclude.json` for known basenames (`aloradatabase`, `aloraclassic`) when missing — see §5.4. Index prints throttled progress on **stderr**.
 
 ### 4.3 Reload MCP
 
@@ -412,6 +416,16 @@ npm run cli -- index C:\Alora\Repository\aloraclassic --full
 #### Path excludes (per unit)
 
 Supported mechanism: `<repo>/.StarGate-SDD/text-exclude.json` — repo-relative `pathPrefixes`. Despite the filename, the same prefixes hard-skip **text and code** collect (and ranking / re-index purge). There is no separate “code-only” exclude file. Mount walk excludes use `mounts.json` `excludePathPrefixes` instead (§5.3) and apply only to satellite paths in the **parent** index.
+
+**Setup auto-seed (known Alora basenames):** when `setup` runs with `--workspace` or `--extra-roots` (default ON; opt out `--no-seed-defaults`), it matches each companion / target **folder basename** (case-insensitive) and writes missing stubs only — never invents `mounts.json`, never touches the ticket `"."` folder, never overwrites without `--force-defaults`.
+
+| Basename | Seeded file | Notes |
+|----------|-------------|--------|
+| `aloradatabase` | `text-exclude.json` (Scripts/Snapshots prefixes below) | Log: `Seeded text-exclude for aloradatabase → …` |
+| `aloraclassic` | `text-exclude.json` (`Alora`, `Deploy`) | Log: `Seeded text-exclude for aloraclassic → …` |
+| `alora-plus` | none | Profile via `STARGATE_CODE_PROFILE=alora` only |
+| `alora-plus-ui` / `alora-central-documentation` | none | No clear default stub |
+| unknown / ticket `.` | none | Skipped |
 
 **aloraclassic** — skip `Alora\` and `Deploy\` under that unit only (adjust absolute classic root to your machine):
 
@@ -576,7 +590,7 @@ cd C:\Repo\StarGate-SDD
 Paste into an IDE agent after StarGate is built (`npm ci` + `npm run build` in the StarGate checkout):
 
 ```text
-Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Setup excludes the ticket "." folder from EXTRA_ROOTS by default and writes STARGATE_CODE_PROFILE=alora when --target is alora-plus (override with --code-profile). On the aloraclassic unit create .StarGate-SDD/text-exclude.json with pathPrefixes ["Alora","Deploy"]. On the aloradatabase unit create .StarGate-SDD/text-exclude.json with pathPrefixes for Scripts/Snapshots (Alora Databases/Scripts, Alora Databases/Snapshots, AloraDictionary/AloraDictionary/Scripts, WebGlobal/Scripts). Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Smoke with `npm run cli -- search`. Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
+Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Setup excludes the ticket "." folder from EXTRA_ROOTS by default, writes STARGATE_CODE_PROFILE=alora when --target is alora-plus (override with --code-profile), and seeds missing text-exclude.json for known companions (aloraclassic: ["Alora","Deploy"]; aloradatabase: Scripts/Snapshots prefixes) — opt out with --no-seed-defaults; overwrite with --force-defaults. Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Smoke with `npm run cli -- search`. Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
 ```
 
 ---

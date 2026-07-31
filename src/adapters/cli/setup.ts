@@ -7,6 +7,10 @@ import {
 } from '../../domain/auto-index-policy.js';
 import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
 import {
+  seedAloraDefaultsForRoots,
+  shouldSeedAloraDefaults,
+} from './alora-defaults.js';
+import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
 } from './detect-extra-roots.js';
@@ -53,6 +57,14 @@ export type SetupArgs = {
   includeWorkspaceDir?: boolean;
   /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
   codeProfile?: string;
+  /**
+   * Seed known Alora `text-exclude.json` stubs (basename match).
+   * Default ON when `--workspace` / `--extra-roots` present; OFF otherwise.
+   * `--seed-defaults` / `--no-seed-defaults` override.
+   */
+  seedDefaults?: boolean;
+  /** Overwrite existing seeded default files (default: never overwrite). */
+  forceDefaults?: boolean;
 };
 
 export class SetupError extends Error {
@@ -127,6 +139,8 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let includeWorkspaceDir = false;
   let codeProfile: string | undefined;
   let codeProfileSet = false;
+  let seedDefaults: boolean | undefined;
+  let forceDefaults = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -144,6 +158,18 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     }
     if (arg === '--global') {
       global = true;
+      continue;
+    }
+    if (arg === '--seed-defaults') {
+      seedDefaults = true;
+      continue;
+    }
+    if (arg === '--no-seed-defaults') {
+      seedDefaults = false;
+      continue;
+    }
+    if (arg === '--force-defaults') {
+      forceDefaults = true;
       continue;
     }
     if (arg === '--clients') {
@@ -232,6 +258,9 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   }
 
   const resolvedTarget = path.resolve(cwd, target ?? cwd);
+  const resolvedWorkspace = workspaceFile
+    ? path.resolve(cwd, workspaceFile)
+    : undefined;
   return {
     yes,
     force,
@@ -244,12 +273,18 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     local: local || undefined,
     npx: npx || undefined,
     extraRoots,
-    workspaceFile: workspaceFile ? path.resolve(cwd, workspaceFile) : undefined,
+    workspaceFile: resolvedWorkspace,
     includeWorkspaceDir: includeWorkspaceDir || undefined,
     codeProfile: resolveCodeProfileForTarget(
       resolvedTarget,
       codeProfileSet ? codeProfile : undefined,
     ),
+    seedDefaults: shouldSeedAloraDefaults({
+      seedDefaults,
+      workspaceFile: resolvedWorkspace,
+      extraRoots,
+    }),
+    forceDefaults: forceDefaults || undefined,
   };
 }
 
@@ -520,6 +555,13 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   if (codeProfile) {
     log(`  STARGATE_CODE_PROFILE: ${codeProfile}`);
   }
+  if (args.seedDefaults) {
+    log(
+      `  seed-defaults: on${args.forceDefaults ? ' (--force-defaults)' : ' (missing files only)'} — known Alora text-exclude stubs`,
+    );
+  } else {
+    log('  seed-defaults: off');
+  }
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   log('  planned writes:');
   for (const client of selected) {
@@ -578,6 +620,20 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   );
   log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);
   written.push(policyPath);
+
+  if (args.seedDefaults) {
+    // Target + companions only (ticket "." already excluded from companions).
+    const seedRoots = [args.target, ...companions];
+    const seeded = seedAloraDefaultsForRoots(seedRoots, {
+      force: args.forceDefaults,
+      log,
+    });
+    for (const r of seeded) {
+      if (r.file && (r.action === 'seeded' || r.action === 'overwritten')) {
+        written.push(r.file);
+      }
+    }
+  }
 
   printSetupNextSteps(argsWithProfile, companions, log);
 
