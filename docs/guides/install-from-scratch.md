@@ -169,6 +169,43 @@ Resolution order (see [`../design/index-unit-roots.md`](../design/index-unit-roo
 
 CLI `discover` / `status` only see `STARGATE_EXTRA_ROOTS` if that env is set **in the same shell** (or via config). MCP-wired extras in `.vscode/mcp.json` apply to the MCP server process, not automatically to a bare CLI session.
 
+**Multi-root `.code-workspace`:** Folder paths in the file are relative to the **directory that contains** the `.code-workspace` (not to StarGate, and not to `cwd`). Resolve with `workspace plan`, or in PowerShell:
+
+```powershell
+$ws = "C:\Repo\work\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust
+$base = Split-Path -Parent $ws
+# Example folders from the workspace JSON → absolute paths:
+Join-Path $base "."
+Join-Path $base "..\..\alora-plus"   # → typically C:\Repo\alora-plus
+npm run cli -- workspace plan $ws    # lists resolved units (no writes)
+```
+
+Wire MCP on the **app** unit you care about (usually `alora-plus`), **not** the StarGate checkout and not an unrelated `"."` ticket folder unless that folder is the real target:
+
+```powershell
+cd C:\Repo\StarGate-SDD
+# Prefer explicit companions that exist on THIS PC (new-PC auto-detect often has stale paths):
+npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
+  --target C:\Repo\alora-plus `
+  --extra-roots "C:/Repo/aloradatabase,C:/Repo/alora-central-documentation,C:/Repo/alora-plus-ui"
+
+# Or derive companions from the workspace file (excludes --target):
+npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
+  --target C:\Repo\alora-plus `
+  --workspace $ws
+```
+
+That writes `alora-plus\.vscode\mcp.json` (VS Code `servers`) and `alora-plus\.mcp.json` (Claude Code `mcpServers`). Open the multi-root workspace **or** the `alora-plus` folder so the client loads those project files. Hand-add `"STARGATE_CODE_PROFILE": "alora"` in the MCP `env` block when indexing Alora C# (setup does not write the profile). Verify CLI companions in the **same** shell:
+
+```powershell
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+$env:STARGATE_EXTRA_ROOTS = "C:/Repo/aloradatabase,C:/Repo/alora-central-documentation,C:/Repo/alora-plus-ui"
+$env:STARGATE_CODE_PROFILE = "alora"
+npm run cli -- discover   # copy exact repo paths — never invent nested paths under StarGate
+```
+
+Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs/UI as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`.
+
 ### 4.3 Reload MCP
 
 After any MCP JSON edit or `dist/` rebuild:
