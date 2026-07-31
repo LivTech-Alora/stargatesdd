@@ -127,8 +127,17 @@ export class IndexOrchestrator {
     try {
       this.store.open(repoPath);
 
+      // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
+      // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
+      // into file_state made the next warm treat them as dirty again (~85 WebUI).
+      const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
       const existing = this.store.getFileStates(root);
-      const walkedResult = this.walkFilesWithHash(root, existing, { forceHash: !!options.full });
+      const walkedResult = this.walkFilesWithHash(root, existing, {
+        forceHash: !!options.full,
+        skipPath: textExcludePrefixes.length
+          ? (rel) => isTextExcludedPath(rel, textExcludePrefixes)
+          : undefined,
+      });
       const walked = walkedResult.files;
       walkMs = walkedResult.walkMs;
       hashMs = walkedResult.hashMs;
@@ -139,7 +148,6 @@ export class IndexOrchestrator {
       progress.filesTotal = walked.length;
       updateIndexJobProgress(root, job.jobId, { filesTotal: walked.length });
 
-      const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
       const dirty = options.full
         ? walked.filter((f) => f.hash !== BINARY_FILE_SENTINEL)
         : walked.filter(
@@ -162,14 +170,17 @@ export class IndexOrchestrator {
             return false;
           });
 
-      // ADR-0008: drop index rows for files removed from disk
+      // ADR-0008: drop index rows for files removed from disk.
+      // Excluded paths are omitted from the walk, so they look "deleted" here
+      // and are purged from artifacts/file_state (same as explicit exclude purge).
       const walkedSet = new Set(walked.map((f) => f.rel));
       const deletedPaths = [...existing.keys()].filter((p) => !walkedSet.has(p));
       let pathsRemoved = deletedPaths.length
         ? this.store.removeByPaths(root, deletedPaths)
         : 0;
-      const excludedPaths = [...existing.keys()].filter((p) =>
-        isTextExcludedPath(p, textExcludePrefixes),
+      // Belt-and-suspenders if any excluded rows remain (e.g. prior stamp race).
+      const excludedPaths = [...existing.keys()].filter(
+        (p) => walkedSet.has(p) && isTextExcludedPath(p, textExcludePrefixes),
       );
       if (excludedPaths.length) {
         pathsRemoved += this.store.removeByPaths(root, excludedPaths);
@@ -291,11 +302,12 @@ export class IndexOrchestrator {
    * Walk repo for incremental dirty detection (ADR-0030).
    * Stat first; content-hash only when mtime/size missing/mismatch or forceHash (full).
    * Skips oversize and NUL-byte binaries (aligned with text specialist caps).
+   * Optional skipPath: omit text-exclude paths from walked/hash/stamp (ADR-0022/0029).
    */
   walkFilesWithHash(
     root: string,
     existing: Map<string, FileStateRow> = new Map(),
-    options: { forceHash?: boolean } = {},
+    options: { forceHash?: boolean; skipPath?: (relPosix: string) => boolean } = {},
   ): WalkFilesResult {
     const out: WalkedFile[] = [];
     let walkMs = 0;
@@ -305,6 +317,7 @@ export class IndexOrchestrator {
     let skippedBinary = 0;
     const maxFileSize = this.config.indexing.maxFileSize;
     const forceHash = !!options.forceHash;
+    const skipPath = options.skipPath;
 
     const walkStart = Date.now();
     const walk = (dir: string) => {
@@ -318,6 +331,11 @@ export class IndexOrchestrator {
         const abs = path.join(dir, e.name);
         if (e.isDirectory()) {
           if (isIgnoredDir(e.name, this.config.indexing.ignoreDirs)) continue;
+          // Skip whole trees when the directory itself matches an exclude prefix.
+          if (skipPath) {
+            const dirRel = toPosix(path.relative(root, abs));
+            if (dirRel && skipPath(dirRel)) continue;
+          }
           walk(abs);
         } else if (e.isFile()) {
           let stat: fs.Stats;
@@ -331,6 +349,7 @@ export class IndexOrchestrator {
             continue;
           }
           const rel = toPosix(path.relative(root, abs));
+          if (skipPath?.(rel)) continue;
           const mtime = Math.floor(stat.mtimeMs);
           const size = stat.size;
           const prev = existing.get(rel);

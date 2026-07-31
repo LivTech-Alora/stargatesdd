@@ -22,7 +22,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | ALORA template Codegraph → StarGate swap | **DEFER** | Graph jobs measured; agent/template refactor later |
-| Dogfood G3 (interface ranking bury) | **DEFER** until user approves fix/ADR | Logged in dogfood gaps |
+| Dogfood G3 (interface ranking bury) | **Done** (no ADR — ranking tweak) | Exact-name base + type boost in `code-lexical-ranking` |
 | Method overloads / signatures (UNIQUE collapse) | **DEFER** | Conceptual proof before any ADR; dogfood **G6** |
 | Dogfood G4/G5 (gov docs ≠ code; Cursor roots) | **DEFER** | Not core product bugs |
 | Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog; not indexer latency |

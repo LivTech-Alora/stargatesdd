@@ -226,11 +226,13 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 
 
-- **Ops / dogfood** — no pending latency ADRs. Prefer incremental index (warm ~1–2s on alora-plus after 0030). Use `--repair-targets` when edge `target_id` repair is needed without dirty code writes.
+- **Ops / dogfood** — no pending latency ADRs. Prefer incremental index (warm ~1.2–1.8s on alora-plus; `dirtyFiles: 0` after exclude walk-skip). Use `--repair-targets` when edge `target_id` repair is needed without dirty code writes.
 
-- **G2 residual** — other types may still show as `method` until broad dirty or `--full` (sample paths already fixed live).
+- **G2** — ctor overwrite fixed in parser; live alora-plus repaired (**2049** paths). Only false-positive residual: `Html5TextBoxFor` (extension method filename). No further G2 work unless new ctor regressions appear.
 
-- **Generated-asset dirty** — ~85 `AloraWebApp.WebUI/Scripts/templates/js/*` (+ site.css/site-basic.js) can churn between warm runs; consider `text-exclude.json` if noise bothers ops.
+- **WebUI exclude** — alora-plus `text-exclude.json` seeded (templates/js + site*.js/css + `.min` variants). Orchestrator skips excluded paths on walk (no hash/restamp dirty loop). Local seed only (alora-plus tree is not a git repo here).
+
+- **G3** — exact-name base score + type-artifact boost shipped (`code-lexical-ranking`); `IOasisEService` interface **#1**. No ADR (ranking tweak within existing lexical contract).
 
 
 
@@ -238,7 +240,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 
 
-- **G3** — `IOasisEService` interface buried under methods (log only). Ranking / type-boost needs explicit approval before ADR or scoped fix.
+- None for dogfood G2/G3.
 
 
 
@@ -283,6 +285,14 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 ### Done (recent product / dogfood)
 
 
+
+- G3 ranking — exact-name base (24) + type boost (1.75×) for interface/class/… when name equals query; `IOasisEService` **#1** (id 49274); `npm test` **279**
+
+- Ops dogfood (2026-07-30) — warm after exclude walk-skip: wallMs ~1.2–1.8s, `dirtyFiles: 0` (was ~85), `templatesFs: 0`, `filesTotal` 15525 (excludes omitted from walk)
+
+- Exclude dirty-loop fix — walk/hash/stamp skip `text-exclude` paths; alora-plus seed + `.min` variants; test `does not restamp excluded paths`
+
+- G2 live repair — 2049 ctor-overwrite residuals reparsed to `class` (`TimePeriod`, Franchise `AccountController`, …); script `g2-repair-ctor-residuals.cjs`
 
 - ADR-0030 — indexer latency pack (mtime/size short-circuit, conditional backfill, batch file_state, walk caps, PRAGMAs, phase telemetry)
 
@@ -336,11 +346,11 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 
 
-1. **Starting state** — ADR-0025–0031 Implemented; no pending ADRs under `docs/adr/`. Indexer latency pack live (mtime/size short-circuit, conditional backfill, batch `file_state`, walk caps, PRAGMAs, phase telemetry). `npm test` green (275). alora-plus warm ~1.6s / 1% touch ~1.1s. Primary host: VS Code + Claude Code + `.mcp.json`.
+1. **Starting state** — ADR-0025–0031 Implemented; no pending ADRs. `npm test` green (**279**). G2+G3 closed. alora-plus warm ~1.2–1.8s, `dirtyFiles: 0`. Primary host: VS Code + Claude Code + `.mcp.json`.
 
-2. **Session objective** — Ops/dogfood only unless user opens new work. Do not reopen 0025–0026 or latency follow-ons without metric regression / explicit ask.
+2. **Session objective** — Only what the user prioritizes. Do not reopen 0025–0026 or latency follow-ons without metric regression / explicit ask.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Needs OK: G3. Residual: generated WebUI template dirty (~85 paths); same-mtime content replace miss. DEFER: G6, G4/G5, FTS tokenizer, LLM, 0031 follow-ons.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Residual: same-mtime content replace miss; CLI `index_run` telemetry may not flush before process exit (ops note). alora-plus `text-exclude.json` is local-only (not a git repo). DEFER: G6, G4/G5, FTS tokenizer, LLM, 0031 follow-ons.
 
 4. **Exit criteria** — Only what the user prioritizes next; keep CONTINUITY current on any new ADR.
 

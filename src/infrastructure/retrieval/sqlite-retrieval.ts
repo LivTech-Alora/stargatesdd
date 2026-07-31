@@ -1,4 +1,7 @@
-import { applyCodeLexicalRanking } from '../../domain/code-lexical-ranking.js';
+import {
+  applyCodeLexicalRanking,
+  CODE_LEXICAL_RANKING,
+} from '../../domain/code-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import type { NeighborHit, SearchHit } from '../../domain/types.js';
@@ -314,18 +317,34 @@ export class SqliteRetrievalEngine {
       for (const r of rows) {
         let score = Math.abs(r.rank);
         if (isCode) {
-          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes, {
+            name: r.name,
+            type: r.type,
+          });
         }
         byId.set(r.id, this.toHit(root, r, score, 'lexical'));
       }
+      // Exact-name injection: large type files can rank poorly on BM25 (dogfood G3).
       for (const r of exact) {
-        let score = 10;
+        if (specialist && r.source !== specialist) continue;
+        let score = isCode
+          ? CODE_LEXICAL_RANKING.exactNameBaseScore
+          : 10;
         if (isCode) {
-          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes);
+          score = applyCodeLexicalRanking(r.path, query, score, textExcludePrefixes, {
+            name: r.name,
+            type: r.type,
+          });
         }
         const existing = byId.get(r.id);
-        if (existing) existing.score = Math.max(existing.score, score);
-        else byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
+        if (existing) {
+          if (score > existing.score) {
+            existing.score = score;
+            existing.matchedBy = 'exact-name';
+          }
+        } else {
+          byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
+        }
       }
       const hits = [...byId.values()];
       if (isCode) {
