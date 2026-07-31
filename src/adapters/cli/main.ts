@@ -7,6 +7,7 @@ import { InitError, runInit } from './init.js';
 import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
 import { runSetup, SetupError } from './setup.js';
+import { runTools } from './tools.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -50,6 +51,11 @@ async function main(): Promise<void> {
   if (cmd === 'doctor') {
     const report = runDoctor();
     process.exit(report.ok ? 0 : 1);
+    return;
+  }
+
+  if (cmd === 'tools') {
+    runTools(rest);
     return;
   }
 
@@ -203,7 +209,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|discover|index|status|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|status|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -218,6 +224,8 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
   doctor         Check Node version, dist layout, better-sqlite3 load
+  tools          List operator-facing MCP tools (+ descriptions)
+                   --all  include unlisted/deferred  --json  machine-readable
   discover       List repository candidates
   index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill;
                    --resume = interrupted jobs only; --specialistIds code,text,db = opt-in list, ADR-0035)

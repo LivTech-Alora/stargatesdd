@@ -61,6 +61,7 @@ npm ci
 npm run build
 npm test               # optional but recommended
 npm run cli -- doctor  # Node, dist layout, better-sqlite3
+npm run cli -- tools   # list MCP tools (operator-facing names + descriptions)
 ```
 
 ### CLI from the checkout

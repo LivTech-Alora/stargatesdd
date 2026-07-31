@@ -13,6 +13,7 @@ import { MCP_SERVER_INSTRUCTIONS } from './instructions.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
 import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
 import { resolveToolRoots } from './resolve-tool-roots.js';
+import { OPERATOR_MCP_TOOLS } from './tool-definitions.js';
 
 const DiscoverArgs = z.object({
   workspaceRoot: z.string().optional(),
@@ -98,151 +99,8 @@ export async function startMcpServer(): Promise<void> {
     { capabilities: { tools: {} }, instructions: MCP_SERVER_INSTRUCTIONS },
   );
 
-  const tools = [
-    {
-      name: 'stargate_discover',
-      description: 'Discover repositories, existing indexes, and inferred specialists.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          workspaceRoot: { type: 'string' },
-          extraRoots: { type: 'array', items: { type: 'string' } },
-        },
-      },
-      annotations: { readOnlyHint: true },
-    },
-    {
-      name: 'stargate_index',
-      description:
-        'Incremental or full indexing with resumable embedding jobs. When specialistIds is omitted, always indexes text (grep corpus) plus applicable code.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          workspaceRoot: { type: 'string' },
-          repos: { type: 'array', items: { type: 'string' } },
-          full: { type: 'boolean' },
-          resumeEmbeddings: { type: 'boolean' },
-          repairTargets: {
-            type: 'boolean',
-            description:
-              'Run unambiguous edge target_id backfill even when no code batch was written (ADR-0030).',
-          },
-          specialistIds: {
-            type: 'array',
-            items: { type: 'string', enum: ['code', 'text', 'db'] },
-            description:
-              'Optional override. Omit to default to text plus applicable code (ADR-0016). Pass db for SSDT/SQL objects (ADR-0035; opt-in).',
-          },
-        },
-      },
-      annotations: { destructiveHint: false },
-    },
-    {
-      name: 'stargate_search',
-      description:
-        'Vertical specialist lexical search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only.',
-      inputSchema: {
-        type: 'object',
-        required: ['query', 'specialist'],
-        properties: {
-          workspaceRoot: { type: 'string' },
-          query: { type: 'string' },
-          specialist: { type: 'string', enum: ['code', 'text', 'db'] },
-          repo: { type: 'string' },
-          mode: {
-            type: 'string',
-            enum: ['lexical'],
-            description: 'Search mode. Product cut exposes lexical only (ADR-0025).',
-          },
-          limit: { type: 'number' },
-          detail: {
-            type: 'string',
-            enum: ['lean', 'full'],
-            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
-          },
-          runLabel: { type: 'string', description: 'A/B run tag (e.g. before, after)' },
-          goldenId: { type: 'string', description: 'Golden query id (e.g. T1, C1)' },
-          expectedPath: {
-            type: 'string',
-            description: 'Optional path substring for later expected-path match rate',
-          },
-          operatorNote: { type: 'string', description: 'Short free-text note (max 200 chars)' },
-        },
-      },
-      annotations: { readOnlyHint: true },
-    },
-    {
-      name: 'stargate_grep',
-      description: 'Raw FTS file/line search (no query translation, no semantic).',
-      inputSchema: {
-        type: 'object',
-        required: ['query'],
-        properties: {
-          workspaceRoot: { type: 'string' },
-          repos: { type: 'array', items: { type: 'string' } },
-          query: { type: 'string' },
-          limit: { type: 'number' },
-          offset: { type: 'number' },
-          detail: {
-            type: 'string',
-            enum: ['lean', 'full'],
-            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
-          },
-        },
-      },
-      annotations: { readOnlyHint: true },
-    },
-    {
-      name: 'stargate_neighbors',
-      description:
-        'Code-graph neighbors for a symbol (direct or multi-hop). Optional hops (1–3, default 1).',
-      inputSchema: {
-        type: 'object',
-        required: ['repoPath', 'artifactId'],
-        properties: {
-          repoPath: { type: 'string' },
-          artifactId: { type: 'string' },
-          limit: { type: 'number' },
-          relation: { type: 'string' },
-          direction: {
-            type: 'string',
-            enum: ['out', 'in', 'both'],
-            description:
-              'Graph traversal relative to artifactId. "out" (default) = callees / outbound edges; "in" = callers / inbound; "both" = out then in.',
-          },
-          hops: {
-            type: 'number',
-            description:
-              'Max graph distance from the seed (ADR-0028). Default 1 (single edge). Max 3. Multi-hop only expands resolved neighbor ids.',
-          },
-          workspaceRoot: { type: 'string' },
-          companionRepos: {
-            type: 'array',
-            items: { type: 'string' },
-            description:
-              'Optional companion index units for cross-repo SQL name join (ADR-0035). When omitted, other indexed MCP roots / STARGATE_EXTRA_ROOTS companions are used.',
-          },
-          detail: {
-            type: 'string',
-            enum: ['lean', 'full'],
-            description: 'Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.',
-          },
-        },
-      },
-      annotations: { readOnlyHint: true },
-    },
-    {
-      name: 'stargate_status',
-      description: 'Index versions, lexical readiness, and durable index job status.',
-      inputSchema: {
-        type: 'object',
-        properties: { workspaceRoot: { type: 'string' } },
-      },
-      annotations: { readOnlyHint: true },
-    },
-    // stargate_answer intentionally omitted from tools/list (ADR-0025 product cut).
-    // tools/call still answers with an explicit product-cut error if invoked by name.
-  ];
+  // Same schemas as CLI `tools`; stargate_answer stays unlisted (ADR-0025).
+  const tools = [...OPERATOR_MCP_TOOLS];
 
   const resolveRoots = async (tool?: {
     workspaceRoot?: string;

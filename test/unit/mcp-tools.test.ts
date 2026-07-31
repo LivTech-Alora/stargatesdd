@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
+import {
+  listMcpToolDefinitions,
+  OPERATOR_MCP_TOOLS,
+  UNLISTED_MCP_TOOLS,
+} from '../../src/adapters/mcp/tool-definitions.js';
 
 describe('MCP tool surface', () => {
   it('defines six listed stargate tools (answer unlisted after ADR-0025)', () => {
@@ -11,9 +16,11 @@ describe('MCP tool surface', () => {
       'stargate_neighbors',
       'stargate_status',
     ];
-    expect(expected).toHaveLength(6);
-    expect(new Set(expected).size).toBe(6);
-    expect(expected).not.toContain('stargate_answer');
+    expect(OPERATOR_MCP_TOOLS.map((t) => t.name)).toEqual(expected);
+    expect(listMcpToolDefinitions()).toHaveLength(6);
+    expect(listMcpToolDefinitions().map((t) => t.name)).not.toContain('stargate_answer');
+    expect(UNLISTED_MCP_TOOLS.map((t) => t.name)).toContain('stargate_answer');
+    expect(listMcpToolDefinitions({ all: true }).map((t) => t.name)).toContain('stargate_answer');
   });
 
   it('stargate_search requires query and specialist; mode schema is lexical-only', () => {
