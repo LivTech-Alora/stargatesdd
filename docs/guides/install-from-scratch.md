@@ -247,7 +247,7 @@ $env:STARGATE_CODE_PROFILE = "alora"
 npm run cli -- discover   # copy exact repo paths — never invent nested paths under StarGate
 ```
 
-Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Skip noisy classic trees before indexing classic — see §5.4.
+Index order: `alora-plus` (code+text, profile `alora`) → optional `aloradatabase` with `--specialistIds code,text,db` → docs / UI / `aloraclassic` as separate units (default text/code). Each unit owns its own `<unit>/.StarGate-SDD/index.sqlite`. Skip noisy trees before indexing (`aloraclassic` / `aloradatabase` excludes) — see §5.4.
 
 ### 4.3 Reload MCP
 
@@ -400,6 +400,23 @@ Supported mechanism: `<repo>/.StarGate-SDD/text-exclude.json` — repo-relative 
 
 Those prefixes match paths relative to the aloraclassic root (e.g. `Alora/...`, `Deploy/...`). They do **not** affect `alora-plus` or other companions. Re-index that unit after editing.
 
+**aloradatabase** — skip SSDT Scripts / Snapshots noise under that unit only:
+
+`C:\Repo\aloradatabase\.StarGate-SDD\text-exclude.json`
+
+```json
+{
+  "pathPrefixes": [
+    "Alora Databases/Scripts",
+    "Alora Databases/Snapshots",
+    "AloraDictionary/AloraDictionary/Scripts",
+    "WebGlobal/Scripts"
+  ]
+}
+```
+
+Prefixes are repo-relative (forward slashes preferred; backslashes also work). Matching is case-insensitive prefix: exact path or `prefix/…`. Parent `AloraDictionary/AloraDictionary/Scripts` already covers `Scripts/Scripts_Post_Deploy` — no separate entry needed. After editing, re-index that unit (`index` or `index --full`); excluded paths are omitted from the walk and purged from the sqlite like deleted files.
+
 Generic / StarGate-repo example:
 
 ```json
@@ -531,7 +548,7 @@ cd C:\Repo\StarGate-SDD
 Paste into an IDE agent after StarGate is built (`npm ci` + `npm run build` in the StarGate checkout):
 
 ```text
-Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Hand-add STARGATE_CODE_PROFILE=alora in the target MCP env. On the aloraclassic unit create .StarGate-SDD/text-exclude.json with pathPrefixes ["Alora","Deploy"]. Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
+Open the typical Alora multi-root ticket workspace (folders: ".", alora-central-documentation, aloradatabase, alora-plus, alora-plus-ui, aloraclassic — relative to the .code-workspace file). From the StarGate-SDD checkout run setup with --target pointing at alora-plus, --clients vscode,claude-code, and --workspace <path-to.code-workspace> (or --extra-roots CSV of absolute companions). Hand-add STARGATE_CODE_PROFILE=alora in the target MCP env. On the aloraclassic unit create .StarGate-SDD/text-exclude.json with pathPrefixes ["Alora","Deploy"]. On the aloradatabase unit create .StarGate-SDD/text-exclude.json with pathPrefixes for Scripts/Snapshots (Alora Databases/Scripts, Alora Databases/Snapshots, AloraDictionary/AloraDictionary/Scripts, WebGlobal/Scripts). Run doctor, tools, discover, then index units (alora-plus with profile alora; aloradatabase with specialistIds code,text,db; other companions as needed). Do not treat the ticket "." folder as --target. Do not put aloradatabase/dbo into alora-plus mounts.json.
 ```
 
 ---
