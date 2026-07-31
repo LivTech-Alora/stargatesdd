@@ -42,3 +42,12 @@
 
 (object_creation_expression
   type: (identifier) @reference.call)
+
+; Qualified types: new AloraBP.GenerateClaim_AloraPlus(...) — rightmost identifier
+(object_creation_expression
+  type: (qualified_name
+    (identifier) @reference.call .))
+
+(object_creation_expression
+  type: (generic_name
+    (identifier) @reference.call))

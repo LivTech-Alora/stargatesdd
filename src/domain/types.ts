@@ -93,6 +93,12 @@ export interface NeighborHit {
   hop?: number;
 }
 
+/** Satellite walk root included in the parent index (ADR-0032). Not a sibling DB. */
+export interface MountDescriptor {
+  id: string;
+  path: string;
+}
+
 export interface RepoDescriptor {
   path: string;
   name: string;
@@ -100,6 +106,8 @@ export interface RepoDescriptor {
   manifestPath?: string;
   hasIndex: boolean;
   specialists: SpecialistScore[];
+  /** Parent-owned mounts from `mounts.json` (extraWalkRoots → this unit's sqlite). */
+  mounts?: MountDescriptor[];
 }
 
 export interface SpecialistScore {
@@ -178,6 +186,8 @@ export interface RepoStatus {
   lexicalReady: boolean;
   /** DEFER — omitted from product-cut status. */
   semanticReady?: boolean;
+  /** Parent-owned satellite mounts (ADR-0032); same sqlite as this unit. */
+  mounts?: MountDescriptor[];
   /** Durable index job (ADR-0020). */
   indexJob?: {
     jobId: string;

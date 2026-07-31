@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0031 Implemented.** No pending product ADRs. messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | **Product cut:** lexical search/grep + graph neighbors — no LLM. **ADR-0025–0034 Implemented in place** (0032–0034 Archive closeout pending user OK). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -112,7 +112,7 @@ Closed through [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-
 
 - [`README.md`](./README.md) — docs layout and archive policy
 
-- [`guides/`](./guides/) — operator / config guides (incl. [`publish-npm.md`](./guides/publish-npm.md), [`search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md), [`alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) — supplementary, not SoT)
+- [`guides/`](./guides/) — operator / config guides (incl. [`smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md), [`satellite-mounts.md`](./guides/satellite-mounts.md), [`publish-npm.md`](./guides/publish-npm.md), [`search-quality-manual-tests.md`](./guides/search-quality-manual-tests.md), [`alora-plus-lexical-query-reference.md`](./guides/alora-plus-lexical-query-reference.md) — supplementary, not SoT)
 
 - [`design/`](./design/) — living design notes
 
@@ -210,38 +210,24 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 
 
-**Product cut 0025–0031 Implemented.** Live alora-plus **26920** `target_id` resolved; multi-hop neighbors via `hops`. Graph notes: [`tools/search-quality/runs/dogfood-2026-07-30-gaps.md`](../tools/search-quality/runs/dogfood-2026-07-30-gaps.md). Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md). Indexer latency benches: [`tools/search-quality/runs/adr-0030-latency-bench.json`](../tools/search-quality/runs/adr-0030-latency-bench.json).
+**Product cut 0025–0034 Implemented in place.** Satellite mounts (`mounts.json` / `extraWalkRoots`) fold example trees into the parent sqlite; cross-mount neighbors demo GenerateClaimForDS ↔ VB `GenerateClaim_AloraPlus`; goldens 18/18 + mount probes. Schema: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). **Manual smoke (VS Code + Claude Code):** [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Local evidence dumps: `tools/search-quality/runs/adr-0034-*` (gitignored).
 
+**Pending ADRs:** none under `docs/adr/` for product cut (0032–0034 await Archive closeout authorization). Queue: [`adr/README.md`](./adr/README.md).
 
-
-**Pending product ADRs:** none.
-
-
-
-**Closed recently:** 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
-
-
+**Closed recently:** 0034, 0033, 0032 (in place), 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### NOW — next session / operator
 
-
-
-- **Ops / dogfood** — no pending latency ADRs. Prefer incremental index (warm ~1.2–1.8s on alora-plus; `dirtyFiles: 0` after exclude walk-skip). Use `--repair-targets` when edge `target_id` repair is needed without dirty code writes.
-
-- **G2** — ctor overwrite fixed in parser; live alora-plus repaired (**2049** paths). Only false-positive residual: `Html5TextBoxFor` (extension method filename). No further G2 work unless new ctor regressions appear.
-
-- **WebUI exclude** — alora-plus `text-exclude.json` seeded (templates/js + site*.js/css + `.min` variants). Orchestrator skips excluded paths on walk (no hash/restamp dirty loop). Local seed only (alora-plus tree is not a git repo here).
-
-- **G3** — exact-name base score + type-artifact boost shipped (`code-lexical-ranking`); `IOasisEService` interface **#1**. No ADR (ranking tweak within existing lexical contract).
-
-
+- **Authorize Archive closeout** for ADR-0032–0034 when ready (phase-closure + doc-keeper + commit only if asked). ADRs stay Implemented in `docs/adr/` until then.
+- **Ops / dogfood** — Follow [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Parent with mounts: warm index after ADR-0030; `--repair-targets` when edge repair needed. Example local mounts at `C:\Repo\alora-plus\.StarGate-SDD\mounts.json` (AloraBP/AloraDL — not product defaults; not committed here).
+- **Regression recipe** — see Next-session prompt.
+- **DB specialist** — research parked at [`design/database-specialist-research.md`](./design/database-specialist-research.md) (Architect DEFER product). Do not implement without explicit reprioritize.
+- **G2** — residual `Html5TextBoxFor` only. No further G2 unless new ctor regressions.
+- **G3** — exact-name + type boost + **token exact-name** (ADR-0034) for multi-word queries.
 
 ### Needs user OK
 
-
-
-- None for dogfood G2/G3.
-
+- Archive closeout (move 0032–0034 to `docs/Archive/adr/`) + optional follow-up commit.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -266,7 +252,7 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 - **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables.
 
-- Parking: DB / UI / Docs specialists; html/css opt-in; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — unless product asks.
+- Parking: DB / UI / Docs specialists; html/css opt-in; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — unless product asks. **DB specialist research scaffold (not implemented):** [`design/database-specialist-research.md`](./design/database-specialist-research.md) — Architect DEFER product; parked after mounts EXECUTE.
 
 
 
@@ -284,9 +270,14 @@ Operator walkthrough: [`guides/zero-to-operator-test.md`](./guides/zero-to-opera
 
 ### Done (recent product / dogfood)
 
+- ADR-0032–0034 Implemented in place — mounts + cross-mount neighbors + goldens/regression (Archive closeout pending user OK)
+- Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code)
+- GenerateClaimForDS neighbors demo — plus #50703 → VB `GenerateClaim_AloraPlus` #151151 (`mount/AloraBP/…`); reverse in OK
+- ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3**
+- Mounts — generic `mounts.json`; path identity `mount/<id>/…`; text specialist shares parent DB; discover shows mounts on parent
+- DB specialist research scaffold — [`design/database-specialist-research.md`](./design/database-specialist-research.md) (DEFER product; not implemented)
 
-
-- G3 ranking — exact-name base (24) + type boost (1.75×) for interface/class/… when name equals query; `IOasisEService` **#1** (id 49274); `npm test` **279**
+- G3 ranking — exact-name base (24) + type boost (1.75×) for interface/class/… when name equals query; `IOasisEService` **#1** (id 49274); `npm test` **291**
 
 - Ops dogfood (2026-07-30) — warm after exclude walk-skip: wallMs ~1.2–1.8s, `dirtyFiles: 0` (was ~85), `templatesFs: 0`, `filesTotal` 15525 (excludes omitted from walk)
 
@@ -344,15 +335,27 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
+1. **Starting state** — ADR-0025–0034 Implemented in place (0032–0034 not Archive-moved). Smoke guide: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). `npm test` green (**291**). alora-plus goldens **18/18**; mount goldens **3/3**; neighbors GenerateClaimForDS demo PASS. Primary host: VS Code + Claude Code + `.mcp.json`. DB research parked (not implemented).
 
+2. **Session objective** — User-authorized Archive closeout for 0032–0034 (phase-closure + doc-keeper) and/or next backlog item (G6 conceptual proof, template swap DEFER, ops polish). Do not reopen 0025–0026; no DLL; no embeddings/answer/messIA; do not start DB specialist implementation without explicit ask.
 
-1. **Starting state** — ADR-0025–0031 Implemented; no pending ADRs. `npm test` green (**279**). G2+G3 closed. alora-plus warm ~1.2–1.8s, `dirtyFiles: 0`. Primary host: VS Code + Claude Code + `.mcp.json`.
+3. **Core pending** / **Open questions** / **Nice-to-have** — Archive closeout auth; residual risks: two parents claiming same mount unsupported (document only); `calls → GenerateClaimForDS` stays dangling (ambiguous names, ADR-0027); artifact ids drift after reindex (match path/name). DEFER: G6, FTS tokenizer, LLM, 0031 follow-ons, DLL, DB specialist product.
 
-2. **Session objective** — Only what the user prioritizes. Do not reopen 0025–0026 or latency follow-ons without metric regression / explicit ask.
+4. **Exit criteria** — If closeout: ADRs in Archive, CONTINUITY + adr README refreshed, `npm test` green, optional commit only if user asks.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Residual: same-mtime content replace miss; CLI `index_run` telemetry may not flush before process exit (ops note). alora-plus `text-exclude.json` is local-only (not a git repo). DEFER: G6, G4/G5, FTS tokenizer, LLM, 0031 follow-ons.
+### Regression recipe (mounts + plus)
 
-4. **Exit criteria** — Only what the user prioritizes next; keep CONTINUITY current on any new ADR.
+```powershell
+cd C:\Repo\StarGate-SDD
+npm test
+$env:STARGATE_CODE_PROFILE = "alora"
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
+node tools/search-quality/runs/adr-0034-neighbors-regression.mjs
+```
+
+Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Operator smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Distinct from `STARGATE_EXTRA_ROOTS` companion units.
 
 
 
@@ -410,13 +413,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0031 Implemented — no pending product ADRs).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0034 Implemented in place; Archive closeout for 0032–0034 pending user OK).
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
-4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed). Cursor secondary.
+4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed). Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) (empty queue after 0030/0031).
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — 0032–0034 Implemented in place; Archive closeout needs user authorization.
 
 
 

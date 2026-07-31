@@ -308,10 +308,24 @@ export class SqliteRetrievalEngine {
         rank: number;
       }>;
 
-      // Exact name boost
-      const exact = db
-        .prepare(`SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`)
-        .all(query, 5) as typeof rows;
+      // Exact name boost (full query + long identifier tokens — ADR-0034 D2 bury).
+      const nameCandidates = new Set<string>();
+      const trimmed = query.trim();
+      if (trimmed) nameCandidates.add(trimmed);
+      if (isCode) {
+        for (const token of trimmed.split(/[^a-zA-Z0-9_-]+/)) {
+          if (token.length >= CODE_LEXICAL_RANKING.exactNameTokenMinLength) {
+            nameCandidates.add(token);
+          }
+        }
+      }
+      const exactStmt = db.prepare(
+        `SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`,
+      );
+      const exactRows: typeof rows = [];
+      for (const candidate of nameCandidates) {
+        exactRows.push(...(exactStmt.all(candidate, 5) as typeof rows));
+      }
 
       const byId = new Map<number, SearchHit>();
       for (const r of rows) {
@@ -325,7 +339,7 @@ export class SqliteRetrievalEngine {
         byId.set(r.id, this.toHit(root, r, score, 'lexical'));
       }
       // Exact-name injection: large type files can rank poorly on BM25 (dogfood G3).
-      for (const r of exact) {
+      for (const r of exactRows) {
         if (specialist && r.source !== specialist) continue;
         let score = isCode
           ? CODE_LEXICAL_RANKING.exactNameBaseScore

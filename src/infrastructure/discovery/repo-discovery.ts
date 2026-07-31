@@ -3,6 +3,11 @@ import path from 'node:path';
 import type { RepoDescriptor, SpecialistId } from '../../domain/types.js';
 import type { RepoDiscovery, Specialist, SpecialistDetectContext } from '../../domain/ports.js';
 import { indexDbPath, manifestPath } from '../../domain/config.js';
+import {
+  collectClaimedMountPaths,
+  loadMountsConfig,
+  mountsToDescriptors,
+} from '../../domain/mounts-config.js';
 import { isIgnoredDir, resolveRepoPath, repoName, toPosix } from '../utils.js';
 
 const MARKER_FILES = [
@@ -63,7 +68,12 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
     for (const root of roots.values()) {
       repos.push(this.describeRepo(root));
     }
-    return repos.sort((a, b) => a.path.localeCompare(b.path));
+
+    // ADR-0032: mounts are walk roots of a parent unit — never sibling index units.
+    // Prefer mount config over listing the same path as an independent repo.
+    const claimedMounts = collectClaimedMountPaths(repos.map((r) => r.path));
+    const filtered = repos.filter((r) => !claimedMounts.has(resolveRepoPath(r.path).toLowerCase()));
+    return filtered.sort((a, b) => a.path.localeCompare(b.path));
   }
 
   private findGitRepos(
@@ -112,6 +122,7 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
 
     const dbPath = indexDbPath(root);
     const hasIndex = fs.existsSync(dbPath);
+    const mounts = mountsToDescriptors(loadMountsConfig(root));
 
     return {
       path: toPosix(root),
@@ -120,6 +131,7 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
       manifestPath: fs.existsSync(manifestPath(root)) ? toPosix(manifestPath(root)) : undefined,
       hasIndex,
       specialists: scores.sort((a, b) => b.score - a.score),
+      ...(mounts.length ? { mounts } : {}),
     };
   }
 

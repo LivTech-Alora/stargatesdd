@@ -164,6 +164,8 @@ export const INDEX_DIR = '.StarGate-SDD';
 export const INDEX_DB = 'index.sqlite';
 export const MANIFEST_FILE = 'manifest.json';
 export const TEXT_EXCLUDE_FILE = 'text-exclude.json';
+/** Parent-owned satellite walk roots (ADR-0032). Not sibling index units. */
+export const MOUNTS_FILE = 'mounts.json';
 export const INDEX_JOB_FILE = 'index-job.json';
 export const INDEX_JOB_LOCK = 'index-job.lock';
 export const TELEMETRY_DB = 'telemetry.sqlite';
@@ -182,6 +184,10 @@ export function manifestPath(repoPath: string): string {
 
 export function textExcludeConfigPath(repoPath: string): string {
   return `${indexDirForRepo(repoPath)}/${TEXT_EXCLUDE_FILE}`;
+}
+
+export function mountsConfigPath(repoPath: string): string {
+  return `${indexDirForRepo(repoPath)}/${MOUNTS_FILE}`;
 }
 
 export function indexJobPath(repoPath: string): string {

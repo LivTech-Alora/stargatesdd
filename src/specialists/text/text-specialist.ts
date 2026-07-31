@@ -9,9 +9,14 @@ import type {
   Specialist,
   SpecialistDetectContext,
 } from '../../domain/ports.js';
-import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import {
+  loadMountsConfig,
+  mountSkipPredicate,
+  toIndexedPath,
+} from '../../domain/mounts-config.js';
 import { scoreTextSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { isIgnoredDir, isProbablyText, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
+import { isIgnoredDir, isProbablyText, resolveRepoPath } from '../../infrastructure/utils.js';
 
 const DEFAULT_MAX = 2 * 1024 * 1024;
 
@@ -61,8 +66,10 @@ export class TextSpecialist implements Specialist {
   async collect(repoPath: string, options: CollectOptions = {}): Promise<CollectResult> {
     const root = resolveRepoPath(repoPath);
     const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
+    const mounts = loadMountsConfig(repoPath).walkRoots;
+    const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
     const textSnippets: TextSnippetRecord[] = [];
-    const files = this.listFiles(root, options.changedPaths);
+    const files = this.listFiles(root, options.changedPaths, mounts);
 
     for (const abs of files) {
       let stat: fs.Stats;
@@ -79,8 +86,9 @@ export class TextSpecialist implements Specialist {
         continue;
       }
       if (!isProbablyText(buf)) continue;
-      const rel = toPosix(path.relative(root, abs));
-      if (isTextExcludedPath(rel, textExcludePrefixes)) continue;
+      const rel = toIndexedPath(root, abs, mounts);
+      // ADR-0032: text specialist indexes mount artifacts into the same parent DB.
+      if (skipPath(rel)) continue;
       textSnippets.push({
         path: rel,
         content: buf.toString('utf8'),
@@ -92,7 +100,11 @@ export class TextSpecialist implements Specialist {
     return { artifacts: [], edges: [], textSnippets };
   }
 
-  private listFiles(root: string, changedPaths?: string[]): string[] {
+  private listFiles(
+    root: string,
+    changedPaths?: string[],
+    mounts: { id: string; path: string }[] = [],
+  ): string[] {
     if (changedPaths?.length) {
       return changedPaths.map((p) => (path.isAbsolute(p) ? p : path.join(root, p)));
     }
@@ -115,6 +127,9 @@ export class TextSpecialist implements Specialist {
       }
     };
     walk(root);
+    for (const m of mounts) {
+      walk(m.path);
+    }
     return out;
   }
 }

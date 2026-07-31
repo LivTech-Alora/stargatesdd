@@ -10,6 +10,8 @@ Guides for running and configuring StarGate-SDD.
 | Post-install workspace plan/sync/enable (ADR-0019) | [`zero-to-operator-test.md#post-install-workspace-cli-adr-0019`](./zero-to-operator-test.md#post-install-workspace-cli-adr-0019) |
 | Per-repo path exclusions (`text-exclude.json`, ADR-0022 / ADR-0029) | [`zero-to-operator-test.md#per-repo-text-exclusions-adr-0022`](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
 | Search quality manual lexical A/B (ADR-0021 Phase 0) | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) |
+| Satellite mounts / `extraWalkRoots` (ADR-0032) | [`satellite-mounts.md`](./satellite-mounts.md) |
+| Smoke: VS Code + Claude Code mounts (ADR-0032–0034) | [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) |
 | Alora-plus lexical golden starters (supplementary, not SoT) | [`alora-plus-lexical-query-reference.md`](./alora-plus-lexical-query-reference.md) |
 | npm publish checklist (ADR-0017 Phase 2) | [`publish-npm.md`](./publish-npm.md) |
 | Package README | See [`../../README.md`](../../README.md) |

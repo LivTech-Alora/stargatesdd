@@ -10,13 +10,15 @@ import type {
   SpecialistDetectContext,
 } from '../../domain/ports.js';
 import { scoreCodeSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { hashContent, isIgnoredDir, resolveRepoPath, toPosix } from '../../infrastructure/utils.js';
+import { hashContent, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
 import { buildEmbeddingText, shortRepoName } from '../../infrastructure/indexing/embedding-text.js';
 import { fuseRankings } from '../../infrastructure/retrieval/fusion.js';
+import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import {
-  isTextExcludedPath,
-  loadTextExcludePrefixes,
-} from '../../domain/text-exclude-config.js';
+  loadMountsConfig,
+  mountSkipPredicate,
+  toIndexedPath,
+} from '../../domain/mounts-config.js';
 import { parseSource } from './parsers/index.js';
 import { buildExtMap } from './parsers/languages.js';
 import { resolveCodeOptions } from './profiles.js';
@@ -150,9 +152,11 @@ export class CodeSpecialist implements Specialist {
     const root = resolveRepoPath(repoPath);
     const repo = shortRepoName(root);
     const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
+    const mounts = loadMountsConfig(repoPath).walkRoots;
+    const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
     const artifacts: ArtifactRecord[] = [];
     const edges: EdgeRecord[] = [];
-    const files = this.listFiles(root, options.changedPaths);
+    const files = this.listFiles(root, options.changedPaths, mounts);
 
     for (const abs of files) {
       const ext = path.extname(abs).toLowerCase();
@@ -163,9 +167,9 @@ export class CodeSpecialist implements Specialist {
       } catch {
         continue;
       }
-      const rel = toPosix(path.relative(root, abs));
-      // ADR-0029: same pathPrefixes as text — hard-skip generated / cemetery paths.
-      if (isTextExcludedPath(rel, textExcludePrefixes)) continue;
+      const rel = toIndexedPath(root, abs, mounts);
+      // ADR-0029 / ADR-0032: text-exclude + mount excludes on stored path identity.
+      if (skipPath(rel)) continue;
       const { symbols, edges: fileEdges } = await parseSource(content, abs, {
         extMap: this.extMap,
         enrichers: this.enrichers,
@@ -200,7 +204,11 @@ export class CodeSpecialist implements Specialist {
     return { artifacts, edges };
   }
 
-  private listFiles(root: string, changedPaths?: string[]): string[] {
+  private listFiles(
+    root: string,
+    changedPaths?: string[],
+    mounts: { id: string; path: string }[] = [],
+  ): string[] {
     if (changedPaths?.length) {
       return changedPaths.map((p) => (path.isAbsolute(p) ? p : path.join(root, p)));
     }
@@ -223,6 +231,9 @@ export class CodeSpecialist implements Specialist {
       }
     };
     walk(root);
+    for (const m of mounts) {
+      walk(m.path);
+    }
     return out;
   }
 }

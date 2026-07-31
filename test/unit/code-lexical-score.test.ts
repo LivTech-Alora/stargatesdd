@@ -29,6 +29,7 @@ describe('CODE_LEXICAL_RANKING', () => {
   it('documents exact-name base and type boost for G3', () => {
     expect(CODE_LEXICAL_RANKING.exactNameBaseScore).toBe(24);
     expect(CODE_LEXICAL_RANKING.exactTypeNameBoostMultiplier).toBe(1.75);
+    expect(CODE_LEXICAL_RANKING.exactNameTokenMinLength).toBe(10);
     expect(CODE_TYPE_ARTIFACT_TYPES.has('interface')).toBe(true);
   });
 });

@@ -11,6 +11,12 @@ import {
 import type { IndexProgress } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import {
+  loadMountsConfig,
+  mountSkipPredicate,
+  toIndexedPath,
+  type ResolvedMount,
+} from '../../domain/mounts-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import {
@@ -130,13 +136,15 @@ export class IndexOrchestrator {
       // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
       // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
       // into file_state made the next warm treat them as dirty again (~85 WebUI).
+      // ADR-0032: merge satellite mounts into the same walk / parent sqlite.
       const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
+      const mounts = loadMountsConfig(repoPath).walkRoots;
       const existing = this.store.getFileStates(root);
+      const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
       const walkedResult = this.walkFilesWithHash(root, existing, {
         forceHash: !!options.full,
-        skipPath: textExcludePrefixes.length
-          ? (rel) => isTextExcludedPath(rel, textExcludePrefixes)
-          : undefined,
+        skipPath,
+        mounts,
       });
       const walked = walkedResult.files;
       walkMs = walkedResult.walkMs;
@@ -180,7 +188,7 @@ export class IndexOrchestrator {
         : 0;
       // Belt-and-suspenders if any excluded rows remain (e.g. prior stamp race).
       const excludedPaths = [...existing.keys()].filter(
-        (p) => walkedSet.has(p) && isTextExcludedPath(p, textExcludePrefixes),
+        (p) => walkedSet.has(p) && skipPath(p),
       );
       if (excludedPaths.length) {
         pathsRemoved += this.store.removeByPaths(root, excludedPaths);
@@ -303,11 +311,16 @@ export class IndexOrchestrator {
    * Stat first; content-hash only when mtime/size missing/mismatch or forceHash (full).
    * Skips oversize and NUL-byte binaries (aligned with text specialist caps).
    * Optional skipPath: omit text-exclude paths from walked/hash/stamp (ADR-0022/0029).
+   * Optional mounts: extra walk roots encoded as `mount/<id>/…` (ADR-0032).
    */
   walkFilesWithHash(
     root: string,
     existing: Map<string, FileStateRow> = new Map(),
-    options: { forceHash?: boolean; skipPath?: (relPosix: string) => boolean } = {},
+    options: {
+      forceHash?: boolean;
+      skipPath?: (relPosix: string) => boolean;
+      mounts?: readonly ResolvedMount[];
+    } = {},
   ): WalkFilesResult {
     const out: WalkedFile[] = [];
     let walkMs = 0;
@@ -318,9 +331,51 @@ export class IndexOrchestrator {
     const maxFileSize = this.config.indexing.maxFileSize;
     const forceHash = !!options.forceHash;
     const skipPath = options.skipPath;
+    const mounts = options.mounts ?? [];
 
     const walkStart = Date.now();
-    const walk = (dir: string) => {
+
+    const pushFile = (abs: string, storedRel: string, stat: fs.Stats) => {
+      if (stat.size > maxFileSize) {
+        skippedOversize++;
+        return;
+      }
+      if (skipPath?.(storedRel)) return;
+      const mtime = Math.floor(stat.mtimeMs);
+      const size = stat.size;
+      const prev = existing.get(storedRel);
+      const metaMatch =
+        !forceHash &&
+        prev != null &&
+        prev.size != null &&
+        prev.mtime === mtime &&
+        prev.size === size;
+
+      if (metaMatch) {
+        out.push({ abs, rel: storedRel, hash: prev.contentHash, mtime, size });
+        return;
+      }
+
+      const hashStart = Date.now();
+      let content: Buffer;
+      try {
+        content = fs.readFileSync(abs);
+      } catch {
+        return;
+      }
+      if (!isProbablyText(content)) {
+        hashMs += Date.now() - hashStart;
+        skippedBinary++;
+        out.push({ abs, rel: storedRel, hash: BINARY_FILE_SENTINEL, mtime, size });
+        return;
+      }
+      const hash = hashContent(content.toString('utf8'));
+      hashMs += Date.now() - hashStart;
+      hashedCount++;
+      out.push({ abs, rel: storedRel, hash, mtime, size });
+    };
+
+    const walkTree = (dir: string, pathFor: (abs: string) => string) => {
       let entries: fs.Dirent[];
       try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -331,12 +386,11 @@ export class IndexOrchestrator {
         const abs = path.join(dir, e.name);
         if (e.isDirectory()) {
           if (isIgnoredDir(e.name, this.config.indexing.ignoreDirs)) continue;
-          // Skip whole trees when the directory itself matches an exclude prefix.
           if (skipPath) {
-            const dirRel = toPosix(path.relative(root, abs));
+            const dirRel = pathFor(abs);
             if (dirRel && skipPath(dirRel)) continue;
           }
-          walk(abs);
+          walkTree(abs, pathFor);
         } else if (e.isFile()) {
           let stat: fs.Stats;
           try {
@@ -344,49 +398,16 @@ export class IndexOrchestrator {
           } catch {
             continue;
           }
-          if (stat.size > maxFileSize) {
-            skippedOversize++;
-            continue;
-          }
-          const rel = toPosix(path.relative(root, abs));
-          if (skipPath?.(rel)) continue;
-          const mtime = Math.floor(stat.mtimeMs);
-          const size = stat.size;
-          const prev = existing.get(rel);
-          const metaMatch =
-            !forceHash &&
-            prev != null &&
-            prev.size != null &&
-            prev.mtime === mtime &&
-            prev.size === size;
-
-          if (metaMatch) {
-            out.push({ abs, rel, hash: prev.contentHash, mtime, size });
-            continue;
-          }
-
-          const hashStart = Date.now();
-          let content: Buffer;
-          try {
-            content = fs.readFileSync(abs);
-          } catch {
-            continue;
-          }
-          if (!isProbablyText(content)) {
-            hashMs += Date.now() - hashStart;
-            skippedBinary++;
-            // Keep in walked + stamp with sentinel so next warm can meta-match without re-read.
-            out.push({ abs, rel, hash: BINARY_FILE_SENTINEL, mtime, size });
-            continue;
-          }
-          const hash = hashContent(content.toString('utf8'));
-          hashMs += Date.now() - hashStart;
-          hashedCount++;
-          out.push({ abs, rel, hash, mtime, size });
+          pushFile(abs, pathFor(abs), stat);
         }
       }
     };
-    walk(root);
+
+    walkTree(root, (abs) => toPosix(path.relative(root, abs)));
+    for (const m of mounts) {
+      walkTree(m.path, (abs) => toIndexedPath(root, abs, [m]));
+    }
+
     walkMs = Date.now() - walkStart - hashMs;
     if (walkMs < 0) walkMs = 0;
 

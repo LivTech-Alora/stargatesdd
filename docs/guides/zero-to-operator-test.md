@@ -16,6 +16,8 @@ Examples use PowerShell on Windows. Use forward slashes inside JSON.
 
 **Client priority:** **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`). Cursor and Copilot are secondary ([ADR-0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](../Archive/adr/0017-operator-distribution-npx-init.md)). Interactive **`stargate-sdd setup`** is the preferred onboarding path ([ADR-0018](../Archive/adr/0018-interactive-setup-multi-client-mcp.md)); use `init` for explicit low-level writes. Human sign-off for the primary path: [§4.0b](#40b-human-sign-off--claude-code-vs-code-plugin).
 
+**Satellite mounts smoke (ADR-0032–0034):** after base install, follow [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) (parent `mounts.json`, search + cross-mount neighbors on alora-plus). Schema: [`satellite-mounts.md`](./satellite-mounts.md).
+
 
 
 ## Recommended layout (KISS)

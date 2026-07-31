@@ -16,6 +16,12 @@ export const CODE_LEXICAL_RANKING = {
    */
   exactNameBaseScore: 24,
   /**
+   * Also inject exact-name floor when a **query token** equals an artifact name
+   * (multi-word queries like D2 `SummaryRepository complex grid…`). Tokens shorter
+   * than this are ignored to avoid boosting generic words (`procedure`, `service`).
+   */
+  exactNameTokenMinLength: 10,
+  /**
    * Extra multiplier when the exact-name hit is a type-level artifact (interface/class/…).
    * Surfaces type declarations above same-file methods for type-name queries (G3).
    */

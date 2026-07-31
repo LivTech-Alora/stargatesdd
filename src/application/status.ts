@@ -61,6 +61,7 @@ export class StatusUseCase {
           fileCount: 0,
           artifactCount: 0,
           lexicalReady: false,
+          ...(r.mounts?.length ? { mounts: r.mounts } : {}),
           indexJob,
         };
       }
@@ -74,6 +75,7 @@ export class StatusUseCase {
         fileCount: stats.fileCount,
         artifactCount: stats.artifactCount,
         lexicalReady: stats.artifactCount > 0 || stats.fileCount > 0,
+        ...(r.mounts?.length ? { mounts: r.mounts } : {}),
         indexJob,
       };
     });

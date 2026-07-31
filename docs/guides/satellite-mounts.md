@@ -1,0 +1,57 @@
+# Satellite mounts (`extraWalkRoots`)
+
+Parent-owned walk roots declared in `<parent>/.StarGate-SDD/mounts.json` (ADR-0032).
+
+## Mounts vs companion `extraRoots`
+
+| Concept | Config | Index | Search `repo` |
+|---------|--------|-------|---------------|
+| **Mounts** (`extraWalkRoots`) | `mounts.json` on the **parent** | Written into **parent** `<parent>/.StarGate-SDD/index.sqlite` | Parent path only |
+| **Companion units** (`extraRoots`) | `STARGATE_EXTRA_ROOTS` / MCP roots | Each unit may own its own sqlite | Explicit `repo` per unit |
+
+Do not confuse the two. Mounts share one DB and one name-resolved graph with the parent.
+
+## Schema (generic — no hardcoded product paths)
+
+```json
+{
+  "walkRoots": [
+    { "id": "satellite-a", "path": "D:/path/to/satellite-a" },
+    { "id": "satellite-b", "path": "D:/path/to/satellite-b" }
+  ],
+  "excludePathPrefixes": ["Deploy", "Alora"]
+}
+```
+
+- `id` — stable label; indexed paths use `mount/<id>/<rel-within-mount>`.
+- `path` — absolute filesystem root to walk into the parent DB.
+- `excludePathPrefixes` — applied to each mount’s relative path (and/or per-root overrides).
+
+Satellite examples such as AloraBP / AloraDL under a classic tree are **operator/dogfood config only** — never StarGate core defaults.
+
+## Text specialist under mounts
+
+Mounted roots participate in the **same parent walk and same sqlite**. `specialist=text` searches that parent index (parent + mount text artifacts). Existing `text-exclude.json` path prefixes apply to mount-encoded paths (`mount/<id>/…`) as well. There is no separate text DB and no silent cross-repo text fan-out.
+
+## Ownership
+
+While a path is listed as a mount of a parent:
+
+- Discover shows mounts as metadata on the parent — not sibling repos.
+- Indexing the satellite path alone warns and skips (index the parent instead).
+
+## Dogfood example (alora-plus)
+
+Optional local file (not shipped as a product default):
+
+`C:\Repo\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL (exclude classic `Deploy` / `Alora` trees).
+
+```powershell
+$env:STARGATE_CODE_PROFILE = "alora"
+$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+# Prefer incremental; use --full only when first-time or mounts just added (slow)
+npm run cli -- index C:\Repo\alora-plus
+npm run cli -- discover
+```
+
+**VS Code + Claude Code operator smoke** (discover → search → neighbors → optional goldens): [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).

@@ -4,13 +4,17 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0031 Implemented.** No pending product ADRs; ops/dogfood residuals only.
+**Product cut (NOW):** internal productive release = **lexical** search/grep + **graph neighbors** — **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md). **ADR-0025–0034 Implemented in place** (0032–0034 Archive closeout pending user authorization).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| — | — | No pending ADRs |
+| [0032](./0032-satellite-mount-extra-walk-roots.md) | Implemented (in place) | Satellite `extraWalkRoots` / `mounts.json` into parent sqlite; ownership; discover mounts; text under mounts |
+| [0033](./0033-cross-mount-graph-resolution.md) | Implemented (in place) | Cross-mount calls/`target_id`; qualified C# `new`; GenerateClaimForDS neighbors (no DLL) |
+| [0034](./0034-lexical-ranking-refine-and-regression-goldens.md) | Implemented (in place) | Exact-name token injection; plus goldens 18/18; mount goldens + neighbors regression |
 
-**Closed (recent):** [0031](../Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient), [0030](../Archive/adr/0030-indexer-latency-cheap-change-detection.md) (cheap change detection + latency pack), [0029](../Archive/adr/0029-code-path-exclude-hard-skip.md), [0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md), [0027](../Archive/adr/0027-unambiguous-edge-target-id-repair.md), [0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md), [0025](../Archive/adr/0025-lexical-only-product-cut.md), [0024](../Archive/adr/0024-mcp-response-compact-token-budgets.md), [0023](../Archive/adr/0023-operator-client-claude-code-docs-hygiene.md), [0021](../Archive/adr/0021-search-telemetry-reports.md), [0015](../Archive/adr/0015-alora-plus-code-manual-validation.md)–[0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) as previously listed. Beta exit items 1–5 **done**.
+**Execute order:** 0032 → 0033 → 0034 — **done this session**. Archive move only when user authorizes closeout.
+
+**Closed (recent archive):** [0031](../Archive/adr/0031-indexer-latency-follow-ons.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md) as previously listed. Beta exit items 1–5 **done**.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -22,26 +26,14 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | ALORA template Codegraph → StarGate swap | **DEFER** | Graph jobs measured; agent/template refactor later |
-| Dogfood G3 (interface ranking bury) | **Done** (no ADR — ranking tweak) | Exact-name base + type boost in `code-lexical-ranking` |
-| Method overloads / signatures (UNIQUE collapse) | **DEFER** | Conceptual proof before any ADR; dogfood **G6** |
-| Dogfood G4/G5 (gov docs ≠ code; Cursor roots) | **DEFER** | Not core product bugs |
-| Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog; not indexer latency |
-| VACUUM / aggressive SQLite optimize | **DEFER** | Low priority ops note only |
-| Indexer latency follow-ons (single-read, text_fts skip, heartbeat, parse pool) | **DEFER** unless metrics regress | ADR-0031 Phase 0 skipped all |
+| Dogfood G3 (interface ranking bury) | **Done** | Exact-name base + type boost |
+| Method overloads / signatures (UNIQUE collapse) | **DEFER** | Dogfood **G6** |
+| Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog |
+| Indexer latency follow-ons | **DEFER** unless metrics regress | ADR-0031 skipped |
+| DLL / IL reflection for classic interop | **REJECT** | Mounts index source only (ADR-0032/0033) |
 
 ## Living ADR shape (pending)
 
 Keep **one file** per workstream. Prefer short phases over companion docs.
 
-| Section | Content |
-|---------|---------|
-| Status / Date | Pending until moved to Archive |
-| Context | Why now |
-| Decision | What we chose |
-| Non-goals | Explicit outs |
-| Phases | `[ ]` / `[~]` / `[x]` checklist |
-| Exit criteria | Tests (`npm test`) + observable outcomes |
-| Pending | Core / open questions / nice-to-have |
-| Next-session prompt | Starting state · objective · pending buckets · exit criteria |
-
-On close: follow the phase-closure rule; run **doc-keeper** before commit if live docs or ADRs changed.
+On close: follow the phase-closure rule; run **doc-keeper** before commit if live docs or ADRs changed. Archive move for 0032–0034 only with explicit user authorization.

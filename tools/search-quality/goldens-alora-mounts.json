@@ -1,0 +1,30 @@
+{
+  "description": "Mount / satellite lexical + path probes for alora-plus parent index (ADR-0032/0034). Requires mounts.json with AloraBP (and optionally AloraDL) and STARGATE_CODE_PROFILE=alora.",
+  "contract": {
+    "mode": "lexical",
+    "limit": 10,
+    "repo": "C:/Repo/alora-plus",
+    "note": "Parent index must include mounts; expectedPath uses mount/<id>/ encoding."
+  },
+  "text": [],
+  "code": [
+    {
+      "goldenId": "M1",
+      "query": "GenerateClaim_AloraPlus",
+      "expectedPath": "mount/AloraBP/ClaimGeneration_AloraPlus.vb",
+      "operatorNote": "VB class on mounted AloraBP tree"
+    },
+    {
+      "goldenId": "M2",
+      "query": "GenerateClaimForDS",
+      "expectedPath": "AloraClassicService.cs",
+      "operatorNote": "Plus service method; mount VB may also appear"
+    },
+    {
+      "goldenId": "M3",
+      "query": "ClaimGeneration_AloraPlus",
+      "expectedPath": "mount/AloraBP/ClaimGeneration_AloraPlus.vb",
+      "operatorNote": "Path / file token for classic claim generation"
+    }
+  ]
+}
