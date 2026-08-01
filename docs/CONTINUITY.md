@@ -114,6 +114,10 @@ Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alo
 
 - [`guides/install-from-scratch.md`](./guides/install-from-scratch.md) — **canonical** operator install
 
+- [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) — human smoke after install
+
+- [`guides/next-session-alora-manual-checks.md`](./guides/next-session-alora-manual-checks.md) — pasteable Alora A/B probe prompt
+
 - [`guides/`](./guides/) — smoke, mounts, enrichers, search-quality, publish (DEFER)
 
 - [`design/`](./design/) — living design notes (roots, durable jobs, job map)
@@ -220,16 +224,15 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### NOW — next session / operator
 
-- **ADR-0035 / 0036 / 0037 Archived** — `db` specialist + EF entity graph + Alora SQL API-first/`RPT_` confidence. Plans: [`Archive/adr/0035-…`](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [`Archive/adr/0036-…`](./Archive/adr/0036-ef6-entity-graph-enricher.md), [`Archive/adr/0037-…`](./Archive/adr/0037-alora-sql-call-site-confidence.md).
-- **Two-repo dogfood (correct)** — **Never** put dbo in `alora-plus/.StarGate-SDD/mounts.json` (plus mounts = AloraBP + AloraDL only). Index `C:\Repo\aloradatabase` as its **own** unit with `--specialistIds db`.
-- **Cross-repo join** — `calls-sql*` / `maps-to-table` → neighbors `xref:…` from companion db artifacts.
-- **Optional** — Incremental/full alora-plus reindex (profile `alora`) so live `CommandSolver`+`RPT_*` edges become `calls-sql-strong`; dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`.
-- **Ops** — Catalog notes: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
-- **Live SQL** — offline JSON only; **no** `Invoke-Sqlcmd` in indexer.
+- **Install validated (NBJAVIGALAXY / ALORAMVC-37165)** — `bootstrap --workspace` → ticket-only MCP; companions indexed (plus, db, docs, ui, classic text). Canonical guide: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md).
+- **Next:** hands-on **manual A/B retrieval checks** / zero-to-operator smoke on alora-plus + aloradatabase + docs — [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md). Probe: discover 5 units; search `RPT_VISIT_NOTE_STATUS` (db); `ReportRepository` (code/plus); `oasis` (text/docs); neighbors on a hit; MCP tools in IDE.
+- **MCP home** = ticket folder only (not dual-write under `alora-plus`). CLI needs `git pull` + `npm run build` if checkout is behind.
+- **Two-repo rule** — Never put dbo in `alora-plus/.StarGate-SDD/mounts.json`. Index `aloradatabase` as its own unit with `--specialistIds` including `db`.
+- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Needs user OK
 
-- **Commit** of 0035–0037 closeout working tree. G6 / LLM / template swap / weak-body `SP_` remain DEFER.
+- Optional plus reindex for live `RPT_*` strong edges. G6 / LLM / template swap / weak-body `SP_` remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -338,13 +341,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0035 + ADR-0036 + ADR-0037 **Implemented/Archived** (uncommitted on `develop`). Alora SQL pass: API-first strong + `RPT_` allowlist; weak-body skips `SP_`. `npm test` **310/310**. Guide: [`guides/code-enrichers.md`](./guides/code-enrichers.md). Fixture covers `CommandSolver`+`RPT_PRIOR_AUTHORIZATION_UTILIZATION` → `calls-sql-strong`.
+1. **Starting state** — Product cut 0025–0037 Implemented/Archived. Alora multi-root **install validated** on NBJAVIGALAXY (`ALORAMVC-37165`): ticket-only MCP via `bootstrap --workspace`; units indexed. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md).
 
-2. **Session objective** — User-authorized **commit** of 0035–0037 closeout; optional alora-plus reindex (profile `alora`) + neighbors dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
+2. **Session objective** — Hands-on **manual retrieval / zero-to-operator smoke** on the configured Alora workspace (plus + db + docs + companions). Discover → search (db/code/text) → neighbors → list → IDE MCP tools probe. Pull/build StarGate CLI if behind. Do not reopen 0025–0026; no embeddings/answer/messIA; never remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift; weak-body `SP_` DEFER; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
+3. **Core pending** / **Open questions** / **Nice-to-have** — A/B quality notes from live probes; optional plus reindex for `RPT_*` strong edges; G6 overloads DEFER. DEFER: Fluent EF, FTS tokenizer, LLM, DLL, npm publish.
 
-4. **Exit criteria** — Commit when asked; `npm test` green; optional plus reindex smoke for `RPT_*` strong edges.
+4. **Exit criteria** — zero-to-operator phases green (or documented gaps); sample hits recorded for `RPT_VISIT_NOTE_STATUS`, `ReportRepository`, docs `oasis`; neighbors OK on at least one hit.
 
 ### Regression recipe (mounts + plus)
 
