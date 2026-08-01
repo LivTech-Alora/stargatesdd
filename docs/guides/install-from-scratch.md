@@ -480,6 +480,8 @@ npm run cli -- index C:\Alora\Repository\aloraclassic --full
 
 Supported mechanism: `<repo>/.StarGate-SDD/text-exclude.json` — repo-relative `pathPrefixes`. Despite the filename, the same prefixes hard-skip **text and code** collect (and ranking / re-index purge). There is no separate “code-only” exclude file. Mount walk excludes use `mounts.json` `excludePathPrefixes` instead (§5.3) and apply only to satellite paths in the **parent** index.
 
+Built-in junk segments always apply (merged with the per-repo file): `.vs`, `.vscode`, `.cursor`, `.git`, `.idea`, `node_modules`, `bin`, `obj` — path-segment match anywhere (e.g. `Project/bin/Debug`). Auto-applying `.gitignore` is deferred.
+
 **Setup auto-seed (known Alora basenames):** when `setup` runs with `--workspace` or `--extra-roots` (default ON; opt out `--no-seed-defaults`), it matches each companion / target **folder basename** (case-insensitive) and writes missing stubs only — never invents `mounts.json`, never touches the ticket `"."` folder, never overwrites without `--force-defaults`.
 
 | Basename | Seeded file | Notes |
