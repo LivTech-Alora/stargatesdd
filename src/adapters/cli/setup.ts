@@ -18,8 +18,10 @@ import {
   describeServerEntryMode,
   isInitMcpClient,
   mcpConfigPath,
+  resolveWorkspaceMcpWriteRoot,
   runInit,
   writeProjectMcpConfig,
+  writeProjectMcpConfigs,
   type InitDeps,
 } from './init.js';
 import { hasCodeCliSync, userVscodeMcpPath } from './vscode-global.js';
@@ -65,6 +67,11 @@ export type SetupArgs = {
   seedDefaults?: boolean;
   /** Overwrite existing seeded default files (default: never overwrite). */
   forceDefaults?: boolean;
+  /**
+   * Opt out of dual-writing project MCP into the `.code-workspace` directory.
+   * Default ON when workspace dir differs from `--target`.
+   */
+  noWorkspaceMcp?: boolean;
 };
 
 export class SetupError extends Error {
@@ -141,6 +148,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let codeProfileSet = false;
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
+  let noWorkspaceMcp = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -170,6 +178,10 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     }
     if (arg === '--force-defaults') {
       forceDefaults = true;
+      continue;
+    }
+    if (arg === '--no-workspace-mcp') {
+      noWorkspaceMcp = true;
       continue;
     }
     if (arg === '--clients') {
@@ -285,6 +297,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
       extraRoots,
     }),
     forceDefaults: forceDefaults || undefined,
+    noWorkspaceMcp: noWorkspaceMcp || undefined,
   };
 }
 
@@ -468,6 +481,9 @@ function buildInitArgv(
   if (args.codeProfile) {
     argv.push('--code-profile', args.codeProfile);
   }
+  if (args.noWorkspaceMcp) {
+    argv.push('--no-workspace-mcp');
+  }
   return argv;
 }
 
@@ -563,9 +579,25 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     log('  seed-defaults: off');
   }
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
+  const workspaceMcpRoot =
+    global
+      ? undefined
+      : resolveWorkspaceMcpWriteRoot({
+          workspaceFile: args.workspaceFile,
+          target: args.target,
+          noWorkspaceMcp: args.noWorkspaceMcp,
+        });
+  if (workspaceMcpRoot) {
+    log(`  workspace MCP dual-write: ${workspaceMcpRoot}`);
+  } else if (args.workspaceFile && !global && args.noWorkspaceMcp) {
+    log('  workspace MCP dual-write: off (--no-workspace-mcp)');
+  }
   log('  planned writes:');
   for (const client of selected) {
     log(`    - ${client}: ${describeWriteTarget(client, args.target, global, deps)}`);
+    if (workspaceMcpRoot) {
+      log(`    - ${client}: ${projectMcpConfigPath(workspaceMcpRoot, client)} (workspace folder)`);
+    }
   }
 
   if (!args.yes) {
@@ -587,6 +619,28 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       const initArgv = buildInitArgv(client, argsWithProfile, global);
       const filePath = await runInitFn(initArgv, deps);
       written.push(filePath);
+      // When tests stub runInitFn, still dual-write to the workspace folder
+      // (real runInit already dual-writes when not stubbed).
+      if (workspaceMcpRoot && deps.runInitFn) {
+        const dualPath = writeProjectMcpConfig(
+          {
+            client,
+            target: args.target,
+            configRoot: workspaceMcpRoot,
+            source: args.source,
+            local: args.local,
+            npx: args.npx,
+            force: args.force,
+            extraRoots: args.extraRoots,
+            workspaceFile: args.workspaceFile,
+            includeWorkspaceDir: args.includeWorkspaceDir,
+            codeProfile,
+          },
+          deps,
+        );
+        log(`Wrote ${dualPath} (workspace folder dual-write)`);
+        written.push(dualPath);
+      }
       continue;
     }
 
@@ -594,7 +648,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       validateGlobalClient(client);
     }
 
-    const filePath = writeProjectMcpConfig(
+    const filePaths = writeProjectMcpConfigs(
       {
         client,
         target: args.target,
@@ -606,11 +660,14 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         workspaceFile: args.workspaceFile,
         includeWorkspaceDir: args.includeWorkspaceDir,
         codeProfile,
+        noWorkspaceMcp: args.noWorkspaceMcp,
       },
       deps,
     );
-    log(`Wrote ${filePath}`);
-    written.push(filePath);
+    for (const filePath of filePaths) {
+      log(`Wrote ${filePath}`);
+      written.push(filePath);
+    }
   }
 
   const policyPath = (deps.persistAutoIndex ?? defaultPersistAutoIndex)(

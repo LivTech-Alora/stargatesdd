@@ -43,6 +43,11 @@ export type InitArgs = {
   includeWorkspaceDir?: boolean;
   /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
   codeProfile?: string;
+  /**
+   * Opt out of dual-writing project MCP into the `.code-workspace` directory.
+   * Default ON when workspace dir differs from `--target`.
+   */
+  noWorkspaceMcp?: boolean;
 };
 
 export type McpServerEntry = {
@@ -101,6 +106,7 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let includeWorkspaceDir = false;
   let codeProfile: string | undefined;
   let codeProfileSet = false;
+  let noWorkspaceMcp = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -163,6 +169,10 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       includeWorkspaceDir = true;
       continue;
     }
+    if (arg === '--no-workspace-mcp') {
+      noWorkspaceMcp = true;
+      continue;
+    }
     if (arg === '--code-profile') {
       const value = argv[++i];
       if (value === undefined || value.startsWith('-')) {
@@ -213,7 +223,38 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       resolvedTarget,
       codeProfileSet ? codeProfile : undefined,
     ),
+    noWorkspaceMcp: noWorkspaceMcp || undefined,
   };
+}
+
+function sameResolvedPath(a: string, b: string): boolean {
+  const left = path.resolve(a);
+  const right = path.resolve(b);
+  if (process.platform === 'win32') {
+    return left.toLowerCase() === right.toLowerCase();
+  }
+  return left === right;
+}
+
+/**
+ * When `--workspace` points at a `.code-workspace` whose directory differs from
+ * `--target`, also write project MCP configs into that directory so Claude Code /
+ * VS Code sessions opened on the ticket folder discover `stargate-sdd`.
+ * `STARGATE_WORKSPACE_ROOT` still stays `--target` (never the ticket folder).
+ */
+export function resolveWorkspaceMcpWriteRoot(opts: {
+  workspaceFile?: string;
+  target: string;
+  noWorkspaceMcp?: boolean;
+}): string | undefined {
+  if (opts.noWorkspaceMcp || !opts.workspaceFile) {
+    return undefined;
+  }
+  const workspaceDir = path.resolve(path.dirname(opts.workspaceFile));
+  if (sameResolvedPath(workspaceDir, opts.target)) {
+    return undefined;
+  }
+  return workspaceDir;
 }
 
 export function normalizeWorkspaceRootEnv(target: string): string {
@@ -516,7 +557,13 @@ export async function confirmWrite(message: string): Promise<boolean> {
 export function writeProjectMcpConfig(
   opts: {
     client: McpClientId;
+    /** Index / env root (`STARGATE_WORKSPACE_ROOT`). */
     target: string;
+    /**
+     * Directory that receives the MCP config files.
+     * Defaults to `target`. Use the `.code-workspace` parent for dual-write.
+     */
+    configRoot?: string;
     source?: string;
     local?: boolean;
     npx?: boolean;
@@ -546,13 +593,54 @@ export function writeProjectMcpConfig(
     extraRoots: companions,
     codeProfile,
   });
-  const filePath = projectMcpConfigPath(opts.target, opts.client);
+  const writeRoot = opts.configRoot ?? opts.target;
+  const filePath = projectMcpConfigPath(writeRoot, opts.client);
   const existing = readMcpJson(filePath, deps);
   const previous = readExistingServerEntry(existing, opts.client);
   const entry = mergeServerEntryEnv(previous, built, { global: false });
   const merged = mergeMcpConfig(existing, entry, opts.force, opts.client);
   writeMcpJson(filePath, merged, deps);
   return filePath;
+}
+
+/**
+ * Write project MCP for `--target`, and (when applicable) also into the
+ * `.code-workspace` directory with the same entry/env.
+ */
+export function writeProjectMcpConfigs(
+  opts: {
+    client: McpClientId;
+    target: string;
+    source?: string;
+    local?: boolean;
+    npx?: boolean;
+    force: boolean;
+    extraRoots?: string[];
+    workspaceFile?: string;
+    includeWorkspaceDir?: boolean;
+    codeProfile?: string;
+    noWorkspaceMcp?: boolean;
+  },
+  deps: InitDeps = {},
+): string[] {
+  const written = [writeProjectMcpConfig(opts, deps)];
+  const workspaceRoot = resolveWorkspaceMcpWriteRoot({
+    workspaceFile: opts.workspaceFile,
+    target: opts.target,
+    noWorkspaceMcp: opts.noWorkspaceMcp,
+  });
+  if (workspaceRoot) {
+    written.push(
+      writeProjectMcpConfig(
+        {
+          ...opts,
+          configRoot: workspaceRoot,
+        },
+        deps,
+      ),
+    );
+  }
+  return written;
 }
 
 export function isInitMcpClient(client: McpClientId): client is InitMcpClientId {
@@ -628,6 +716,14 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const built = buildServerEntry(args.target, args.source, deps, entryOpts);
   const filePath = mcpConfigPath(args.target, { global: args.global, client: args.client }, deps);
   const mode = describeServerEntryMode(args.source, entryOpts, deps);
+  const workspaceMcpRoot =
+    args.global
+      ? undefined
+      : resolveWorkspaceMcpWriteRoot({
+          workspaceFile: args.workspaceFile,
+          target: args.target,
+          noWorkspaceMcp: args.noWorkspaceMcp,
+        });
 
   if (args.global && args.client === 'vscode') {
     const existingGlobal = readMcpJson(filePath, deps);
@@ -670,6 +766,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   log(`Will write MCP config:`);
   log(`  scope: ${scope}`);
   log(`  file: ${filePath}`);
+  if (workspaceMcpRoot) {
+    log(`  also: ${mcpConfigPath(workspaceMcpRoot, { client: args.client }, deps)} (workspace folder)`);
+  }
   log(`  entry: ${mode}`);
   if (entry.env?.STARGATE_WORKSPACE_ROOT) {
     log(`  STARGATE_WORKSPACE_ROOT=${entry.env.STARGATE_WORKSPACE_ROOT}`);
@@ -700,5 +799,26 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
 
   writeMcpJson(filePath, merged, deps);
   log(`Wrote ${filePath}`);
+
+  if (workspaceMcpRoot) {
+    const dualPath = writeProjectMcpConfig(
+      {
+        client: args.client,
+        target: args.target,
+        configRoot: workspaceMcpRoot,
+        source: args.source,
+        local: args.local,
+        npx: args.npx,
+        force: args.force,
+        extraRoots: args.extraRoots,
+        workspaceFile: args.workspaceFile,
+        includeWorkspaceDir: args.includeWorkspaceDir,
+        codeProfile,
+      },
+      deps,
+    );
+    log(`Wrote ${dualPath} (workspace folder dual-write)`);
+  }
+
   return filePath;
 }

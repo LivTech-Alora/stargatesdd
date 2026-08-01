@@ -247,6 +247,7 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
+                   --no-workspace-mcp
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code
@@ -255,8 +256,10 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
+                   --no-workspace-mcp
                    --seed-defaults|--no-seed-defaults  --force-defaults
-                   (default: seed known Alora text-exclude when workspace/extra-roots)
+                   (default: seed known Alora text-exclude when workspace/extra-roots;
+                    with --workspace also dual-writes project MCP into the workspace folder)
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable

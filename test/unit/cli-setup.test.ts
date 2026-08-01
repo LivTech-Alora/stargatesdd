@@ -62,6 +62,7 @@ describe('parseSetupArgs', () => {
       codeProfile: undefined,
       seedDefaults: false,
       forceDefaults: undefined,
+      noWorkspaceMcp: undefined,
     });
   });
 
@@ -88,6 +89,7 @@ describe('parseSetupArgs', () => {
         'alora',
         '--include-workspace-dir',
         '--force-defaults',
+        '--no-workspace-mcp',
       ],
       cwd,
     );
@@ -106,6 +108,7 @@ describe('parseSetupArgs', () => {
       codeProfile: 'alora',
       seedDefaults: true,
       forceDefaults: true,
+      noWorkspaceMcp: true,
     });
   });
 
@@ -336,6 +339,96 @@ describe('runSetup', () => {
     expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(
       normalizeWorkspaceRootEnv(target),
     );
+  });
+
+  it('dual-writes MCP into the .code-workspace folder with same STARGATE_WORKSPACE_ROOT', async () => {
+    const target = makeTempDir();
+    const ticket = makeTempDir();
+    const wsFile = path.join(ticket, 'ticket.code-workspace');
+    fs.writeFileSync(
+      wsFile,
+      JSON.stringify({
+        folders: [{ path: '.' }, { path: target }],
+      }),
+      'utf8',
+    );
+    const logs: string[] = [];
+
+    const written = await runSetup(
+      [
+        '--yes',
+        '--clients',
+        'claude-code,vscode',
+        '--target',
+        target,
+        '--workspace',
+        wsFile,
+        '--force',
+        '--npx',
+      ],
+      {
+        isTTY: () => false,
+        log: (m) => logs.push(m),
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    const ticketMcp = path.join(ticket, '.mcp.json');
+    const ticketVscode = path.join(ticket, '.vscode', 'mcp.json');
+    const targetMcp = path.join(target, '.mcp.json');
+    const targetVscode = path.join(target, '.vscode', 'mcp.json');
+    expect(written).toContain(targetMcp);
+    expect(written).toContain(ticketMcp);
+    expect(written).toContain(targetVscode);
+    expect(fs.existsSync(ticketVscode)).toBe(true);
+    expect(logs.some((l) => l.includes('workspace MCP dual-write'))).toBe(true);
+
+    const rootEnv = normalizeWorkspaceRootEnv(target);
+    for (const file of [targetMcp, ticketMcp]) {
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+        mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
+      };
+      expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(rootEnv);
+      expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).not.toBe(
+        normalizeWorkspaceRootEnv(ticket),
+      );
+    }
+    for (const file of [targetVscode, ticketVscode]) {
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+        servers: { 'stargate-sdd': { env: Record<string, string> } };
+      };
+      expect(doc.servers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(rootEnv);
+    }
+  });
+
+  it('skips workspace-folder dual-write with --no-workspace-mcp', async () => {
+    const target = makeTempDir();
+    const ticket = makeTempDir();
+    const wsFile = path.join(ticket, 'ticket.code-workspace');
+    fs.writeFileSync(wsFile, JSON.stringify({ folders: [{ path: '.' }] }), 'utf8');
+
+    await runSetup(
+      [
+        '--yes',
+        '--clients',
+        'claude-code',
+        '--target',
+        target,
+        '--workspace',
+        wsFile,
+        '--no-workspace-mcp',
+        '--force',
+        '--npx',
+      ],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(fs.existsSync(path.join(target, '.mcp.json'))).toBe(true);
+    expect(fs.existsSync(path.join(ticket, '.mcp.json'))).toBe(false);
   });
 
   it('registers vscode globally via runInit delegation', async () => {

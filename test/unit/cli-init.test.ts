@@ -16,6 +16,7 @@ import {
   resolveLocalPackageRoot,
   runInit,
   userCursorMcpPath,
+  resolveWorkspaceMcpWriteRoot,
 } from '../../src/adapters/cli/init.js';
 
 const tempDirs: string[] = [];
@@ -53,6 +54,7 @@ describe('parseInitArgs', () => {
       workspaceFile: undefined,
       includeWorkspaceDir: undefined,
       codeProfile: undefined,
+      noWorkspaceMcp: undefined,
     });
     const parsed = parseInitArgs(
       ['--yes', '--force', '--target', 'nested', '--source', '../tool'],
@@ -69,11 +71,18 @@ describe('parseInitArgs', () => {
   it('parses --extra-roots CSV and --workspace', () => {
     const cwd = path.resolve('/tmp/project');
     const parsed = parseInitArgs(
-      ['--extra-roots', 'C:/Repo/alora-plus,C:/Repo/other', '--workspace', 'app.code-workspace'],
+      [
+        '--extra-roots',
+        'C:/Repo/alora-plus,C:/Repo/other',
+        '--workspace',
+        'app.code-workspace',
+        '--no-workspace-mcp',
+      ],
       cwd,
     );
     expect(parsed.extraRoots).toEqual(['C:/Repo/alora-plus', 'C:/Repo/other']);
     expect(parsed.workspaceFile).toBe(path.resolve(cwd, 'app.code-workspace'));
+    expect(parsed.noWorkspaceMcp).toBe(true);
   });
 
   it('accepts --cwd as an alias for --target', () => {
@@ -413,6 +422,74 @@ describe('runInit (filesystem)', () => {
     expect(doc.mcpServers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS).toBe(
       path.resolve(companion).replace(/\\/g, '/'),
     );
+  });
+
+  it('dual-writes project MCP into the .code-workspace directory', async () => {
+    const target = makeTempDir();
+    const ticket = makeTempDir();
+    const companion = makeTempDir();
+    const wsFile = path.join(ticket, 'app.code-workspace');
+    fs.writeFileSync(
+      wsFile,
+      JSON.stringify({
+        folders: [{ path: '.' }, { path: companion.replace(/\\/g, '/') }],
+      }),
+      'utf8',
+    );
+    const logs: string[] = [];
+    const filePath = await runInit(
+      [
+        '--yes',
+        '--client',
+        'vscode',
+        '--target',
+        target,
+        '--workspace',
+        wsFile,
+        '--force',
+        '--npx',
+      ],
+      { log: (m) => logs.push(m) },
+    );
+
+    expect(filePath).toBe(mcpConfigPath(target, { client: 'vscode' }));
+    const ticketPath = path.join(ticket, '.vscode', 'mcp.json');
+    expect(fs.existsSync(ticketPath)).toBe(true);
+    expect(logs.some((l) => l.includes('workspace folder dual-write'))).toBe(true);
+
+    const rootEnv = normalizeWorkspaceRootEnv(target);
+    for (const p of [filePath, ticketPath]) {
+      const doc = JSON.parse(fs.readFileSync(p, 'utf8')) as {
+        servers: { 'stargate-sdd': { env: Record<string, string> } };
+      };
+      expect(doc.servers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(rootEnv);
+      expect(doc.servers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS).toBe(
+        path.resolve(companion).replace(/\\/g, '/'),
+      );
+    }
+  });
+
+  it('resolveWorkspaceMcpWriteRoot skips when dirs match or opted out', () => {
+    const dir = path.resolve('/repos/app');
+    expect(
+      resolveWorkspaceMcpWriteRoot({
+        workspaceFile: path.join(dir, 'app.code-workspace'),
+        target: dir,
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveWorkspaceMcpWriteRoot({
+        workspaceFile: path.join('/repos/ticket', 't.code-workspace'),
+        target: dir,
+        noWorkspaceMcp: true,
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveWorkspaceMcpWriteRoot({
+        workspaceFile: path.join('/repos/ticket', 't.code-workspace'),
+        target: dir,
+      }),
+    ).toBe(path.resolve('/repos/ticket'));
   });
 
   it('refuses overwrite without --force', async () => {
