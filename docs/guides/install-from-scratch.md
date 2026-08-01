@@ -317,9 +317,12 @@ npm run cli -- index C:\Repos\MyRepo --full
 
 npm run cli -- discover
 # expect hasIndex: true and indexPath under <repo>/.StarGate-SDD/
+
+npm run cli -- list --limit 20
+# expect indexed file paths from file_state (what’s indexed)
 ```
 
-Then smoke lexical search via MCP `stargate_search` (e.g. a known symbol, `specialist: "code"`). There is no separate CLI `search` subcommand — use MCP after Reload Window, or the goldens kit in [`search-quality-manual-tests.md`](./search-quality-manual-tests.md).
+Then smoke lexical search via `npm run cli -- search --query <symbol> --specialist code` or MCP `stargate_search`.
 
 Discover does **not** create sqlite. Indexes appear only after an index run.
 

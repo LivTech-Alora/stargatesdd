@@ -7,6 +7,7 @@ import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
 import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
+import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
@@ -136,6 +137,18 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(await ctx.status.execute(ws, config.extraRoots), null, 2));
       break;
     }
+    case 'list': {
+      try {
+        runCliList(rest, ctx, ws, config.extraRoots);
+      } catch (e) {
+        if (e instanceof CliListError) {
+          console.error(e.message);
+          process.exit(e.exitCode);
+        }
+        throw e;
+      }
+      break;
+    }
     case 'workspace': {
       const sub = rest[0];
       if (sub === 'plan') {
@@ -226,7 +239,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|search|status|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -253,6 +266,8 @@ async function main(): Promise<void> {
                    Progress lines go to stderr while indexing.
   search         Lexical smoke search (JSON) — --query|--specialist|--repo|--limit|--mode
   status         Index / provider status
+  list [path]    List indexed content (default: file_state paths)
+                   --kind files|artifacts|text  --limit N  --offset N  --prefix <path>  --json
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
   workspace sync Apply policy: index missing lexical text (--yes confirms ask)
                    --yes|-y  <path-to.code-workspace|dir>
