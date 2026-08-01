@@ -1,9 +1,16 @@
-import type { RepoDescriptor, RepoRequiredError } from '../domain/types.js';
-import { resolveRepoPath, toPosix } from '../infrastructure/utils.js';
+import type { RepoRequiredError } from '../domain/types.js';
+import { repoName, resolveRepoPath, toPosix } from '../infrastructure/utils.js';
 
 export type ResolveRepoResult =
   | { ok: true; repoPath: string }
   | RepoRequiredError;
+
+/** Path-only units suffice for matching; name/hasIndex enrich error payloads when present. */
+export type ResolveRepoUnit = {
+  path: string;
+  name?: string;
+  hasIndex?: boolean;
+};
 
 function sameRepoPath(a: string, b: string): boolean {
   const left = resolveRepoPath(a);
@@ -13,11 +20,11 @@ function sameRepoPath(a: string, b: string): boolean {
     : left === right;
 }
 
-function repoList(discovered: RepoDescriptor[]) {
+function repoList(discovered: readonly ResolveRepoUnit[]) {
   return discovered.map((d) => ({
     path: toPosix(d.path),
-    name: d.name,
-    hasIndex: d.hasIndex,
+    name: d.name ?? repoName(d.path),
+    hasIndex: d.hasIndex ?? false,
   }));
 }
 
@@ -29,7 +36,7 @@ function repoList(discovered: RepoDescriptor[]) {
  * - Multiple without `repo` → structured repo_required error
  */
 export function resolveSearchRepo(
-  discovered: RepoDescriptor[],
+  discovered: readonly ResolveRepoUnit[],
   repo?: string,
 ): ResolveRepoResult {
   if (repo) {
