@@ -145,11 +145,6 @@ export function resolveListRepoPath(
   if (repoPath) {
     const resolved = resolveSearchRepo(discovered, repoPath);
     if (!resolved.ok) {
-      // Allow a direct path when sqlite already exists (operator pasted absolute root).
-      const abs = resolveRepoPath(repoPath);
-      if (fs.existsSync(indexDbPath(abs))) {
-        return { ok: true, repoPath: abs, hasIndex: true };
-      }
       return { ok: false, message: resolved.message };
     }
     const match = discovered.find(

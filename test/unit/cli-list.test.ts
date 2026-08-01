@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { SqliteArtifactStore } from '../../src/infrastructure/sqlite/artifact-store.js';
 import { tempDir } from '../helpers.js';
 import {
@@ -70,6 +72,19 @@ describe('resolveListRepoPath', () => {
   it('errors when nothing discovered', () => {
     const r = resolveListRepoPath([]);
     expect(r.ok).toBe(false);
+  });
+
+  it('accepts absolute existing path outside discover (hasIndex from sqlite)', () => {
+    const ws = tempDir('stargate-cli-list-ws-');
+    const companion = tempDir('stargate-cli-list-companion-');
+    fs.mkdirSync(path.join(companion, '.StarGate-SDD'), { recursive: true });
+    fs.writeFileSync(path.join(companion, '.StarGate-SDD', 'index.sqlite'), '');
+    const r = resolveListRepoPath([{ path: ws, hasIndex: true }], companion);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.repoPath.toLowerCase()).toBe(path.resolve(companion).toLowerCase());
+      expect(r.hasIndex).toBe(true);
+    }
   });
 });
 

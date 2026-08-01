@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { SearchResponse, SearchMode, SpecialistId, RepoRequiredError } from '../domain/types.js';
 import type {
   QueryNormalizer,
@@ -5,10 +6,12 @@ import type {
   Specialist,
   TelemetrySink,
 } from '../domain/ports.js';
+import { indexDbPath } from '../domain/config.js';
 import {
   buildRetrievalPayload,
   type RetrievalTrainingTags,
 } from '../infrastructure/telemetry/retrieval-payload.js';
+import { repoName, toPosix } from '../infrastructure/utils.js';
 import { resolveSearchRepo } from './resolve-repo.js';
 
 export interface SearchRequest {
@@ -41,6 +44,20 @@ export class SearchUseCase {
     const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots);
     const resolved = resolveSearchRepo(discovered, req.repo);
     if (!resolved.ok) return resolved;
+
+    if (!fs.existsSync(indexDbPath(resolved.repoPath))) {
+      return {
+        ok: false,
+        error: 'index_not_found',
+        message:
+          `No index found for ${toPosix(resolved.repoPath)}. Run: npm run cli -- index "${resolved.repoPath}"`,
+        repos: discovered.map((d) => ({
+          path: toPosix(d.path),
+          name: d.name ?? repoName(d.path),
+          hasIndex: d.hasIndex,
+        })),
+      };
+    }
 
     const specialist = this.specialists.find((s) => s.id === req.specialist);
     if (!specialist) {

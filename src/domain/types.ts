@@ -43,8 +43,12 @@ export interface NormalizedQuery {
 /** Structured repo resolution failure for vertical search (and answer when re-enabled). */
 export interface RepoRequiredError {
   ok: false;
-  /** `repo_required` = omit/ambiguous; `repo_unknown` = explicit path not in discovered units. */
-  error: 'repo_required' | 'repo_unknown';
+  /**
+   * `repo_required` = omit/ambiguous;
+   * `repo_unknown` = explicit path not a discovered unit and not an existing absolute unit root;
+   * `index_not_found` = resolved unit has no `.StarGate-SDD/index.sqlite` yet.
+   */
+  error: 'repo_required' | 'repo_unknown' | 'index_not_found';
   message: string;
   repos: Array<{ path: string; name: string; hasIndex: boolean }>;
 }

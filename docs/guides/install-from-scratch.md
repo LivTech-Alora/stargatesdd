@@ -190,7 +190,7 @@ Resolution order (see [`../design/index-unit-roots.md`](../design/index-unit-roo
 
 **Operator rule:** set `STARGATE_WORKSPACE_ROOT` to the target you intend to index. Pass `repo` on search/index when multiple units are visible. Copy exact paths from `stargate_discover` — never invent nested paths like `…/StarGate-SDD/alora-plus`.
 
-CLI `discover` / `status` only see `STARGATE_EXTRA_ROOTS` if that env is set **in the same shell** (or via config). MCP-wired extras in `.vscode/mcp.json` apply to the MCP server process, not automatically to a bare CLI session.
+CLI `discover` / `status` only see `STARGATE_EXTRA_ROOTS` if that env is set **in the same shell** (or via config). MCP-wired extras in `.vscode/mcp.json` apply to the MCP server process, not automatically to a bare CLI session. CLI `search` / `list` need `STARGATE_EXTRA_ROOTS` **or** an absolute `--repo` / path to an indexed unit.
 
 **Multi-root `.code-workspace` (typical Alora ticket workspace):** Folder paths are relative to the **directory that contains** the `.code-workspace` file (not to StarGate, and not to `cwd`).
 

@@ -155,6 +155,59 @@ describe('Vertical search contract', () => {
       );
     }
   });
+
+  it('accepts absolute --repo outside discover when indexed', async () => {
+    const ws = tempDir('stargate-search-ws-only-');
+    const companion = tempDir('stargate-search-companion-');
+    fs.mkdirSync(path.join(ws, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(companion, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(companion, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(companion, 'package.json'), '{"name":"companion"}');
+    fs.writeFileSync(
+      path.join(companion, 'src', 'main.ts'),
+      'export function companionOnly() { return 1; }\n',
+    );
+
+    const ctx = createTestContext({ workspaceRoot: ws, embeddingsEnabled: false });
+    await ctx.index.execute(companion, { repos: [companion], resumeEmbeddings: false });
+
+    const res = await ctx.search.execute({
+      workspaceRoot: ws,
+      // No extraRoots — companion is not discovered
+      query: 'companionOnly',
+      specialist: 'code',
+      repo: companion,
+      mode: 'lexical',
+      limit: 5,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.results.some((r) => r.name === 'companionOnly')).toBe(true);
+    }
+  });
+
+  it('returns index_not_found for absolute --repo without index (not repo_unknown)', async () => {
+    const ws = tempDir('stargate-search-noidx-ws-');
+    const companion = tempDir('stargate-search-noidx-companion-');
+    fs.mkdirSync(path.join(ws, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(companion, 'src'), { recursive: true });
+
+    const ctx = createTestContext({ workspaceRoot: ws, embeddingsEnabled: false });
+    const res = await ctx.search.execute({
+      workspaceRoot: ws,
+      query: 'anything',
+      specialist: 'code',
+      repo: companion,
+      mode: 'lexical',
+      limit: 5,
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('index_not_found');
+      expect(res.message).toMatch(/No index found/i);
+      expect(res.message).toMatch(/index /i);
+    }
+  });
 });
 
 describe('QueryNormalizer + TranslateGemma', () => {

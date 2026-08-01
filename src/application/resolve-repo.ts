@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { RepoRequiredError } from '../domain/types.js';
 import { repoName, resolveRepoPath, toPosix } from '../infrastructure/utils.js';
 
@@ -20,6 +22,35 @@ function sameRepoPath(a: string, b: string): boolean {
     : left === right;
 }
 
+function pathKey(p: string): string {
+  const abs = resolveRepoPath(p);
+  return process.platform === 'win32' ? abs.toLowerCase() : abs;
+}
+
+/** True when `candidate` is a strict subdirectory of `unit` (not the unit itself). */
+export function isNestedUnderUnit(candidate: string, unit: string): boolean {
+  const child = pathKey(candidate);
+  const parent = pathKey(unit);
+  if (child === parent) return false;
+  const prefix = parent.endsWith(path.sep) ? parent : parent + path.sep;
+  return child.startsWith(prefix);
+}
+
+function isNestedUnderAnyUnit(
+  candidate: string,
+  discovered: readonly ResolveRepoUnit[],
+): boolean {
+  return discovered.some((d) => isNestedUnderUnit(candidate, d.path));
+}
+
+function isExistingDirectory(abs: string): boolean {
+  try {
+    return fs.statSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function repoList(discovered: readonly ResolveRepoUnit[]) {
   return discovered.map((d) => ({
     path: toPosix(d.path),
@@ -31,7 +62,9 @@ function repoList(discovered: readonly ResolveRepoUnit[]) {
 /**
  * Resolve a single search repo. Never silently fans out across multiple repos.
  * - Explicit `repo` matching a discovered unit → use it
- * - Explicit `repo` not in discovered units → repo_unknown (do not open a phantom path)
+ * - Explicit absolute `repo` that exists as a directory and is not nested under a
+ *   discovered unit → accept (CLI/MCP may pass a companion not in EXTRA_ROOTS)
+ * - Explicit `repo` nested under a discovered unit or otherwise unknown → repo_unknown
  * - Exactly one discovered repo → use it
  * - Multiple without `repo` → structured repo_required error
  */
@@ -41,16 +74,28 @@ export function resolveSearchRepo(
 ): ResolveRepoResult {
   if (repo) {
     const match = discovered.find((d) => sameRepoPath(d.path, repo));
-    if (!match) {
-      return {
-        ok: false,
-        error: 'repo_unknown',
-        message:
-          `Unknown repo "${toPosix(resolveRepoPath(repo))}". Pass an exact path from stargate_discover (do not invent or nest companion roots).`,
-        repos: repoList(discovered),
-      };
+    if (match) {
+      return { ok: true, repoPath: resolveRepoPath(match.path) };
     }
-    return { ok: true, repoPath: resolveRepoPath(match.path) };
+
+    const abs = resolveRepoPath(repo);
+    // Accept an absolute path to an existing unit root even when not discovered
+    // (e.g. CLI shell without STARGATE_EXTRA_ROOTS). Reject invented nested companions.
+    if (
+      path.isAbsolute(repo) &&
+      isExistingDirectory(abs) &&
+      !isNestedUnderAnyUnit(abs, discovered)
+    ) {
+      return { ok: true, repoPath: abs };
+    }
+
+    return {
+      ok: false,
+      error: 'repo_unknown',
+      message:
+        `Unknown repo "${toPosix(abs)}". Pass an exact path from stargate_discover, or an absolute path to an existing indexed unit (do not invent or nest companion roots).`,
+      repos: repoList(discovered),
+    };
   }
 
   if (discovered.length === 1) {
