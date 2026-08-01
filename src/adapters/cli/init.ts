@@ -44,10 +44,15 @@ export type InitArgs = {
   /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
   codeProfile?: string;
   /**
-   * Opt out of dual-writing project MCP into the `.code-workspace` directory.
-   * Default ON when workspace dir differs from `--target`.
+   * With `--workspace`: skip ticket MCP writes and write to `--target` only.
+   * Default is ticket-only when `--workspace` is set.
    */
   noWorkspaceMcp?: boolean;
+  /**
+   * With `--workspace`: also write project MCP into `--target` (legacy dual-write).
+   * Default is ticket-only to avoid multi-root MCP picker duplicates.
+   */
+  alsoTargetMcp?: boolean;
 };
 
 export type McpServerEntry = {
@@ -107,6 +112,7 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let codeProfile: string | undefined;
   let codeProfileSet = false;
   let noWorkspaceMcp = false;
+  let alsoTargetMcp = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -173,6 +179,10 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       noWorkspaceMcp = true;
       continue;
     }
+    if (arg === '--also-target-mcp') {
+      alsoTargetMcp = true;
+      continue;
+    }
     if (arg === '--code-profile') {
       const value = argv[++i];
       if (value === undefined || value.startsWith('-')) {
@@ -205,6 +215,9 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   if (npx && source) {
     throw new InitError('Use either --source or --npx, not both.');
   }
+  if (noWorkspaceMcp && alsoTargetMcp) {
+    throw new InitError('Use either --no-workspace-mcp or --also-target-mcp, not both.');
+  }
 
   const resolvedTarget = path.resolve(cwd, target ?? cwd);
   return {
@@ -224,6 +237,7 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       codeProfileSet ? codeProfile : undefined,
     ),
     noWorkspaceMcp: noWorkspaceMcp || undefined,
+    alsoTargetMcp: alsoTargetMcp || undefined,
   };
 }
 
@@ -237,9 +251,8 @@ function sameResolvedPath(a: string, b: string): boolean {
 }
 
 /**
- * When `--workspace` points at a `.code-workspace` whose directory differs from
- * `--target`, also write project MCP configs into that directory so Claude Code /
- * VS Code sessions opened on the ticket folder discover `stargate-sdd`.
+ * Ticket / `.code-workspace` parent directory when it differs from `--target`.
+ * Used for EXTRA_ROOTS checks and as the default MCP file home in workspace mode.
  * `STARGATE_WORKSPACE_ROOT` still stays `--target` (never the ticket folder).
  */
 export function resolveWorkspaceMcpWriteRoot(opts: {
@@ -255,6 +268,36 @@ export function resolveWorkspaceMcpWriteRoot(opts: {
     return undefined;
   }
   return workspaceDir;
+}
+
+/**
+ * Directories that receive project MCP config files.
+ *
+ * - No `--workspace`: `--target` only.
+ * - With `--workspace` (default): ticket / workspace folder only (one MCP home).
+ * - `--also-target-mcp`: ticket + `--target` (legacy dual-write).
+ * - `--no-workspace-mcp`: `--target` only (skip ticket).
+ *
+ * Env inside each write still uses `STARGATE_WORKSPACE_ROOT` = `--target`.
+ */
+export function resolveMcpConfigWriteRoots(opts: {
+  workspaceFile?: string;
+  target: string;
+  noWorkspaceMcp?: boolean;
+  alsoTargetMcp?: boolean;
+}): string[] {
+  const target = path.resolve(opts.target);
+  if (!opts.workspaceFile || opts.noWorkspaceMcp) {
+    return [target];
+  }
+  const workspaceDir = path.resolve(path.dirname(opts.workspaceFile));
+  if (sameResolvedPath(workspaceDir, target)) {
+    return [target];
+  }
+  if (opts.alsoTargetMcp) {
+    return [workspaceDir, target];
+  }
+  return [workspaceDir];
 }
 
 export function normalizeWorkspaceRootEnv(target: string): string {
@@ -604,8 +647,8 @@ export function writeProjectMcpConfig(
 }
 
 /**
- * Write project MCP for `--target`, and (when applicable) also into the
- * `.code-workspace` directory with the same entry/env.
+ * Write project MCP into the resolved MCP home(s).
+ * With `--workspace`: ticket folder by default; opt in `--also-target-mcp` for target too.
  */
 export function writeProjectMcpConfigs(
   opts: {
@@ -620,27 +663,25 @@ export function writeProjectMcpConfigs(
     includeWorkspaceDir?: boolean;
     codeProfile?: string;
     noWorkspaceMcp?: boolean;
+    alsoTargetMcp?: boolean;
   },
   deps: InitDeps = {},
 ): string[] {
-  const written = [writeProjectMcpConfig(opts, deps)];
-  const workspaceRoot = resolveWorkspaceMcpWriteRoot({
+  const roots = resolveMcpConfigWriteRoots({
     workspaceFile: opts.workspaceFile,
     target: opts.target,
     noWorkspaceMcp: opts.noWorkspaceMcp,
+    alsoTargetMcp: opts.alsoTargetMcp,
   });
-  if (workspaceRoot) {
-    written.push(
-      writeProjectMcpConfig(
-        {
-          ...opts,
-          configRoot: workspaceRoot,
-        },
-        deps,
-      ),
-    );
-  }
-  return written;
+  return roots.map((configRoot) =>
+    writeProjectMcpConfig(
+      {
+        ...opts,
+        configRoot,
+      },
+      deps,
+    ),
+  );
 }
 
 export function isInitMcpClient(client: McpClientId): client is InitMcpClientId {
@@ -714,16 +755,18 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     codeProfile,
   };
   const built = buildServerEntry(args.target, args.source, deps, entryOpts);
-  const filePath = mcpConfigPath(args.target, { global: args.global, client: args.client }, deps);
+  const writeRoots = args.global
+    ? [args.target]
+    : resolveMcpConfigWriteRoots({
+        workspaceFile: args.workspaceFile,
+        target: args.target,
+        noWorkspaceMcp: args.noWorkspaceMcp,
+        alsoTargetMcp: args.alsoTargetMcp,
+      });
+  const primaryRoot = writeRoots[0] ?? args.target;
+  const filePath = mcpConfigPath(primaryRoot, { global: args.global, client: args.client }, deps);
   const mode = describeServerEntryMode(args.source, entryOpts, deps);
-  const workspaceMcpRoot =
-    args.global
-      ? undefined
-      : resolveWorkspaceMcpWriteRoot({
-          workspaceFile: args.workspaceFile,
-          target: args.target,
-          noWorkspaceMcp: args.noWorkspaceMcp,
-        });
+  const extraRoots = writeRoots.slice(1);
 
   if (args.global && args.client === 'vscode') {
     const existingGlobal = readMcpJson(filePath, deps);
@@ -766,8 +809,8 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   log(`Will write MCP config:`);
   log(`  scope: ${scope}`);
   log(`  file: ${filePath}`);
-  if (workspaceMcpRoot) {
-    log(`  also: ${mcpConfigPath(workspaceMcpRoot, { client: args.client }, deps)} (workspace folder)`);
+  for (const root of extraRoots) {
+    log(`  also: ${mcpConfigPath(root, { client: args.client }, deps)} (--also-target-mcp)`);
   }
   log(`  entry: ${mode}`);
   if (entry.env?.STARGATE_WORKSPACE_ROOT) {
@@ -800,12 +843,12 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   writeMcpJson(filePath, merged, deps);
   log(`Wrote ${filePath}`);
 
-  if (workspaceMcpRoot) {
-    const dualPath = writeProjectMcpConfig(
+  for (const configRoot of extraRoots) {
+    const alsoPath = writeProjectMcpConfig(
       {
         client: args.client,
         target: args.target,
-        configRoot: workspaceMcpRoot,
+        configRoot,
         source: args.source,
         local: args.local,
         npx: args.npx,
@@ -817,7 +860,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
       },
       deps,
     );
-    log(`Wrote ${dualPath} (workspace folder dual-write)`);
+    log(`Wrote ${alsoPath} (--also-target-mcp)`);
   }
 
   return filePath;

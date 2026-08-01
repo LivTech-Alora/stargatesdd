@@ -341,7 +341,7 @@ describe('runSetup', () => {
     );
   });
 
-  it('dual-writes MCP into the .code-workspace folder with same STARGATE_WORKSPACE_ROOT', async () => {
+  it('writes MCP into the .code-workspace folder only (ticket MCP home)', async () => {
     const target = makeTempDir();
     const ticket = makeTempDir();
     const wsFile = path.join(ticket, 'ticket.code-workspace');
@@ -377,14 +377,16 @@ describe('runSetup', () => {
     const ticketVscode = path.join(ticket, '.vscode', 'mcp.json');
     const targetMcp = path.join(target, '.mcp.json');
     const targetVscode = path.join(target, '.vscode', 'mcp.json');
-    expect(written).toContain(targetMcp);
     expect(written).toContain(ticketMcp);
-    expect(written).toContain(targetVscode);
+    expect(written).toContain(ticketVscode);
+    expect(written).not.toContain(targetMcp);
+    expect(written).not.toContain(targetVscode);
     expect(fs.existsSync(ticketVscode)).toBe(true);
-    expect(logs.some((l) => l.includes('workspace MCP dual-write'))).toBe(true);
+    expect(fs.existsSync(targetMcp)).toBe(false);
+    expect(logs.some((l) => l.includes('MCP home (ticket folder)'))).toBe(true);
 
     const rootEnv = normalizeWorkspaceRootEnv(target);
-    for (const file of [targetMcp, ticketMcp]) {
+    for (const file of [ticketMcp]) {
       const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {
         mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
       };
@@ -393,7 +395,7 @@ describe('runSetup', () => {
         normalizeWorkspaceRootEnv(ticket),
       );
     }
-    for (const file of [targetVscode, ticketVscode]) {
+    for (const file of [ticketVscode]) {
       const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {
         servers: { 'stargate-sdd': { env: Record<string, string> } };
       };
@@ -401,7 +403,37 @@ describe('runSetup', () => {
     }
   });
 
-  it('skips workspace-folder dual-write with --no-workspace-mcp', async () => {
+  it('writes target MCP as well with --also-target-mcp', async () => {
+    const target = makeTempDir();
+    const ticket = makeTempDir();
+    const wsFile = path.join(ticket, 'ticket.code-workspace');
+    fs.writeFileSync(wsFile, JSON.stringify({ folders: [{ path: '.' }] }), 'utf8');
+
+    const written = await runSetup(
+      [
+        '--yes',
+        '--clients',
+        'claude-code',
+        '--target',
+        target,
+        '--workspace',
+        wsFile,
+        '--also-target-mcp',
+        '--force',
+        '--npx',
+      ],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(written).toContain(path.join(ticket, '.mcp.json'));
+    expect(written).toContain(path.join(target, '.mcp.json'));
+  });
+
+  it('skips ticket MCP with --no-workspace-mcp (target-only)', async () => {
     const target = makeTempDir();
     const ticket = makeTempDir();
     const wsFile = path.join(ticket, 'ticket.code-workspace');

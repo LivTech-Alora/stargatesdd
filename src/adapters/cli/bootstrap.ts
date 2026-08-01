@@ -6,6 +6,7 @@ import {
   MCP_SERVER_KEY,
   normalizeWorkspaceRootEnv,
   readMcpJson,
+  resolveMcpConfigWriteRoots,
   resolveWorkspaceMcpWriteRoot,
   writeProjectMcpConfig,
   type InitDeps,
@@ -38,6 +39,7 @@ export type BootstrapArgs = {
   extraRoots?: string[];
   includeWorkspaceDir?: boolean;
   noWorkspaceMcp?: boolean;
+  alsoTargetMcp?: boolean;
   codeProfile?: string;
   seedDefaults?: boolean;
   forceDefaults?: boolean;
@@ -74,6 +76,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   let extraRoots: string[] | undefined;
   let includeWorkspaceDir = false;
   let noWorkspaceMcp = false;
+  let alsoTargetMcp = false;
   let codeProfile: string | undefined;
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
@@ -136,6 +139,10 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
       noWorkspaceMcp = true;
       continue;
     }
+    if (arg === '--also-target-mcp') {
+      alsoTargetMcp = true;
+      continue;
+    }
     if (arg === '--seed-defaults') {
       seedDefaults = true;
       continue;
@@ -183,6 +190,9 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   if (npx && source) {
     throw new BootstrapError('Use either --source or --npx, not both.');
   }
+  if (noWorkspaceMcp && alsoTargetMcp) {
+    throw new BootstrapError('Use either --no-workspace-mcp or --also-target-mcp, not both.');
+  }
 
   return {
     workspaceFile: path.resolve(cwd, workspaceFile),
@@ -193,6 +203,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
     extraRoots,
     includeWorkspaceDir: includeWorkspaceDir || undefined,
     noWorkspaceMcp: noWorkspaceMcp || undefined,
+    alsoTargetMcp: alsoTargetMcp || undefined,
     codeProfile,
     seedDefaults,
     forceDefaults: forceDefaults || undefined,
@@ -269,6 +280,9 @@ export function buildSetupArgvFromBootstrap(args: BootstrapArgs, target: string)
   }
   if (args.noWorkspaceMcp) {
     argv.push('--no-workspace-mcp');
+  }
+  if (args.alsoTargetMcp) {
+    argv.push('--also-target-mcp');
   }
   if (args.codeProfile) {
     argv.push('--code-profile', args.codeProfile);
@@ -368,6 +382,7 @@ export function verifyBootstrap(
     target: string;
     workspaceFile: string;
     noWorkspaceMcp?: boolean;
+    alsoTargetMcp?: boolean;
     source?: string;
     local?: boolean;
     npx?: boolean;
@@ -383,7 +398,14 @@ export function verifyBootstrap(
     target,
     noWorkspaceMcp: opts.noWorkspaceMcp,
   });
-  const roots = workspaceDir ? [target, workspaceDir] : [target];
+  // Workspace mode: ticket folder is the primary MCP home (target only with
+  // --no-workspace-mcp or --also-target-mcp).
+  const roots = resolveMcpConfigWriteRoots({
+    workspaceFile: opts.workspaceFile,
+    target,
+    noWorkspaceMcp: opts.noWorkspaceMcp,
+    alsoTargetMcp: opts.alsoTargetMcp,
+  });
 
   // Wrong filename: `mcp.json` (no leading dot) — Claude Code ignores it.
   for (const root of roots) {
@@ -401,7 +423,7 @@ export function verifyBootstrap(
   for (const root of roots) {
     const vscodePath = projectMcpConfigPath(root, 'vscode');
     const claudePath = projectMcpConfigPath(root, 'claude-code');
-    const label = root === target ? 'target' : 'workspace folder';
+    const label = workspaceDir && sameRoot(root, workspaceDir) ? 'workspace folder' : 'target';
 
     if (!hasServerEntry(root, 'vscode', deps)) {
       issues.push({
@@ -475,6 +497,7 @@ export function printBootstrapDoneBanner(
   log('');
   log('  Reminder: IDE multi-root workspace ≠ StarGate roots.');
   log('  STARGATE_WORKSPACE_ROOT = alora-plus (target), not the ticket folder.');
+  log('  MCP home = ticket folder (dirname of .code-workspace), not alora-plus.');
   log('  Claude Code reads .mcp.json (leading dot), not mcp.json.');
   log('══════════════════════════════════════════════════════════');
 }
@@ -491,7 +514,7 @@ export async function runBootstrap(argv: string[], deps: BootstrapDeps = {}): Pr
   log(`  workspace: ${args.workspaceFile}`);
   log(`  target (inferred or --target): ${target}`);
   log(`  clients: ${BOOTSTRAP_CLIENTS}`);
-  log('  flags: --yes --quick --force; seed-defaults on; code-profile alora; dual-write MCP');
+  log('  flags: --yes --quick --force; seed-defaults on; code-profile alora; ticket-only MCP');
 
   const setupArgv = buildSetupArgvFromBootstrap(args, target);
   const runSetupFn = deps.runSetupFn ?? runSetup;
@@ -512,6 +535,7 @@ export async function runBootstrap(argv: string[], deps: BootstrapDeps = {}): Pr
       target,
       workspaceFile: args.workspaceFile,
       noWorkspaceMcp: args.noWorkspaceMcp,
+      alsoTargetMcp: args.alsoTargetMcp,
       source: args.source,
       local: args.local,
       npx: args.npx,
@@ -527,7 +551,7 @@ export async function runBootstrap(argv: string[], deps: BootstrapDeps = {}): Pr
   }
   if (!verify.ok) {
     throw new BootstrapError(
-      'Bootstrap verify failed. Fix the issues above (wrong mcp.json name, missing dual-write, or bad env), then re-run bootstrap.',
+      'Bootstrap verify failed. Fix the issues above (wrong mcp.json name, missing ticket MCP, or bad env), then re-run bootstrap.',
     );
   }
   log('  VERIFY OK');

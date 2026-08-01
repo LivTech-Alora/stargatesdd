@@ -263,13 +263,14 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
-                   --no-workspace-mcp
+                   --no-workspace-mcp  --also-target-mcp
   bootstrap      One-command Alora happy path (infers alora-plus target; vscode+claude-code;
-                   --yes --quick --force; seed-defaults; dual-write; post-verify)
+                   --yes --quick --force; seed-defaults; ticket-only MCP; post-verify)
                    --workspace <file.code-workspace>   (required)
                    [--target <alora-plus>]  --source|--local|--npx
                    --extra-roots <csv>  --code-profile <name>
-                   --no-seed-defaults  --force-defaults  --no-workspace-mcp
+                   --no-seed-defaults  --force-defaults
+                   --no-workspace-mcp  --also-target-mcp
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code
@@ -278,10 +279,10 @@ async function main(): Promise<void> {
                    --cwd|--target <dir>
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
-                   --no-workspace-mcp
+                   --no-workspace-mcp  --also-target-mcp
                    --seed-defaults|--no-seed-defaults  --force-defaults
                    (default: seed known Alora text-exclude when workspace/extra-roots;
-                    with --workspace also dual-writes project MCP into the workspace folder)
+                    with --workspace writes project MCP into the ticket folder only)
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable

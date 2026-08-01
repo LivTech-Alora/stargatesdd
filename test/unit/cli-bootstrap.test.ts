@@ -74,6 +74,14 @@ describe('parseBootstrapArgs', () => {
       ),
     ).not.toThrow();
   });
+
+  it('parses --also-target-mcp', () => {
+    const parsed = parseBootstrapArgs(
+      ['--workspace', 'ws.code-workspace', '--also-target-mcp'],
+      cwd,
+    );
+    expect(parsed.alsoTargetMcp).toBe(true);
+  });
 });
 
 describe('inferAloraPlusTarget', () => {
@@ -120,6 +128,14 @@ describe('buildSetupArgvFromBootstrap', () => {
       'C:/ws/ticket.code-workspace',
     ]);
   });
+
+  it('forwards --also-target-mcp', () => {
+    const argv = buildSetupArgvFromBootstrap(
+      { workspaceFile: 'C:/ws/ticket.code-workspace', alsoTargetMcp: true },
+      'C:/Repo/alora-plus',
+    );
+    expect(argv).toContain('--also-target-mcp');
+  });
 });
 
 describe('verifyBootstrap', () => {
@@ -134,7 +150,7 @@ describe('verifyBootstrap', () => {
       JSON.stringify({ folders: [{ path: '.' }, { path: plus }] }),
       'utf8',
     );
-    fs.mkdirSync(path.join(plus, '.vscode'), { recursive: true });
+    fs.mkdirSync(path.join(ticket, '.vscode'), { recursive: true });
     const entry = {
       command: 'npx',
       args: ['-y', 'stargate-sdd'],
@@ -144,12 +160,12 @@ describe('verifyBootstrap', () => {
       },
     };
     fs.writeFileSync(
-      path.join(plus, '.vscode', 'mcp.json'),
+      path.join(ticket, '.vscode', 'mcp.json'),
       JSON.stringify({ servers: { 'stargate-sdd': entry } }),
       'utf8',
     );
     fs.writeFileSync(
-      path.join(plus, '.mcp.json'),
+      path.join(ticket, '.mcp.json'),
       JSON.stringify({ mcpServers: { 'stargate-sdd': entry } }),
       'utf8',
     );
@@ -160,7 +176,7 @@ describe('verifyBootstrap', () => {
     expect(result.issues.some((i) => /no leading dot/i.test(i.message))).toBe(true);
   });
 
-  it('creates missing .mcp.json when VS Code config exists', () => {
+  it('creates missing .mcp.json when VS Code config exists in the ticket', () => {
     const plus = path.join(makeTempDir(), 'alora-plus');
     fs.mkdirSync(plus, { recursive: true });
     const ticket = makeTempDir();
@@ -179,25 +195,23 @@ describe('verifyBootstrap', () => {
         STARGATE_EXTRA_ROOTS: path.resolve(makeTempDir()).replace(/\\/g, '/'),
       },
     };
-    for (const root of [plus, ticket]) {
-      fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
-      fs.writeFileSync(
-        path.join(root, '.vscode', 'mcp.json'),
-        JSON.stringify({ servers: { 'stargate-sdd': entry } }),
-        'utf8',
-      );
-    }
+    fs.mkdirSync(path.join(ticket, '.vscode'), { recursive: true });
+    fs.writeFileSync(
+      path.join(ticket, '.vscode', 'mcp.json'),
+      JSON.stringify({ servers: { 'stargate-sdd': entry } }),
+      'utf8',
+    );
 
     const result = verifyBootstrap({ target: plus, workspaceFile: wsFile, npx: true });
     expect(result.ok).toBe(true);
     expect(result.repaired.length).toBeGreaterThan(0);
-    expect(fs.existsSync(path.join(plus, '.mcp.json'))).toBe(true);
     expect(fs.existsSync(path.join(ticket, '.mcp.json'))).toBe(true);
+    expect(fs.existsSync(path.join(plus, '.mcp.json'))).toBe(false);
   });
 });
 
 describe('runBootstrap', () => {
-  it('infers alora-plus, dual-writes, verifies, and prints Done banner', async () => {
+  it('infers alora-plus, writes ticket-only MCP, verifies, and prints Done banner', async () => {
     const plus = path.join(makeTempDir(), 'alora-plus');
     fs.mkdirSync(plus, { recursive: true });
     const db = path.join(makeTempDir(), 'aloradatabase');
@@ -219,30 +233,51 @@ describe('runBootstrap', () => {
       persistAutoIndex: persistUnderTarget(plus),
     });
 
-    expect(written).toContain(path.join(plus, '.vscode', 'mcp.json'));
-    expect(written).toContain(path.join(plus, '.mcp.json'));
+    expect(written).not.toContain(path.join(plus, '.vscode', 'mcp.json'));
+    expect(written).not.toContain(path.join(plus, '.mcp.json'));
+    expect(fs.existsSync(path.join(plus, '.vscode', 'mcp.json'))).toBe(false);
+    expect(fs.existsSync(path.join(plus, '.mcp.json'))).toBe(false);
     expect(fs.existsSync(path.join(ticket, '.vscode', 'mcp.json'))).toBe(true);
     expect(fs.existsSync(path.join(ticket, '.mcp.json'))).toBe(true);
     expect(written).toContain(path.join(ticket, '.mcp.json'));
+    expect(written).toContain(path.join(ticket, '.vscode', 'mcp.json'));
 
     const rootEnv = normalizeWorkspaceRootEnv(plus);
-    for (const file of [
-      path.join(plus, '.mcp.json'),
-      path.join(ticket, '.mcp.json'),
-    ]) {
-      const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-        mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
-      };
-      expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(rootEnv);
-      expect(doc.mcpServers['stargate-sdd'].env.STARGATE_CODE_PROFILE).toBe('alora');
-      const extras = doc.mcpServers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS ?? '';
-      expect(extras.toLowerCase()).not.toContain(ticket.toLowerCase().replace(/\\/g, '/'));
-    }
+    const doc = JSON.parse(fs.readFileSync(path.join(ticket, '.mcp.json'), 'utf8')) as {
+      mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
+    };
+    expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(rootEnv);
+    expect(doc.mcpServers['stargate-sdd'].env.STARGATE_CODE_PROFILE).toBe('alora');
+    const extras = doc.mcpServers['stargate-sdd'].env.STARGATE_EXTRA_ROOTS ?? '';
+    expect(extras.toLowerCase()).not.toContain(ticket.toLowerCase().replace(/\\/g, '/'));
 
     const blob = logs.join('\n');
     expect(blob).toContain('Done in 3 steps');
     expect(blob).toContain('VERIFY OK');
     expect(blob).toContain('npm run cli -- tools');
+    expect(blob).toContain('MCP home = ticket folder');
+  });
+
+  it('also writes target MCP with --also-target-mcp', async () => {
+    const plus = path.join(makeTempDir(), 'alora-plus');
+    fs.mkdirSync(plus, { recursive: true });
+    const ticket = makeTempDir();
+    const wsFile = path.join(ticket, 'ALORAMVC-also.code-workspace');
+    fs.writeFileSync(
+      wsFile,
+      JSON.stringify({ folders: [{ path: '.' }, { path: plus }] }),
+      'utf8',
+    );
+
+    const written = await runBootstrap(['--workspace', wsFile, '--npx', '--also-target-mcp'], {
+      isTTY: () => false,
+      log: () => {},
+      persistAutoIndex: persistUnderTarget(plus),
+    });
+
+    expect(written).toContain(path.join(ticket, '.mcp.json'));
+    expect(written).toContain(path.join(plus, '.mcp.json'));
+    expect(fs.existsSync(path.join(plus, '.vscode', 'mcp.json'))).toBe(true);
   });
 
   it('throws BootstrapError when alora-plus is absent', async () => {
@@ -263,5 +298,6 @@ describe('printBootstrapDoneBanner', () => {
     expect(blob).toContain('Reload Window');
     expect(blob).toContain('NEW chat');
     expect(blob).toContain('npm run cli -- tools');
+    expect(blob).toContain('MCP home = ticket folder');
   });
 });
