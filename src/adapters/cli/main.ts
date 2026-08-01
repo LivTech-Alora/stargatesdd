@@ -9,6 +9,7 @@ import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
 import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
+import { runBootstrap, BootstrapError } from './bootstrap.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
 
@@ -26,6 +27,21 @@ async function main(): Promise<void> {
       await runInit(rest);
     } catch (e) {
       if (e instanceof InitError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'bootstrap') {
+    try {
+      await runBootstrap(rest);
+    } catch (e) {
+      if (e instanceof BootstrapError) {
         if (e.message) {
           console.error(e.message);
         }
@@ -239,7 +255,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|setup|doctor|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|bootstrap|setup|doctor|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -248,6 +264,12 @@ async function main(): Promise<void> {
                    --extra-roots <csv>  --workspace <file.code-workspace>
                    --code-profile <name>  --include-workspace-dir
                    --no-workspace-mcp
+  bootstrap      One-command Alora happy path (infers alora-plus target; vscode+claude-code;
+                   --yes --quick --force; seed-defaults; dual-write; post-verify)
+                   --workspace <file.code-workspace>   (required)
+                   [--target <alora-plus>]  --source|--local|--npx
+                   --extra-roots <csv>  --code-profile <name>
+                   --no-seed-defaults  --force-defaults  --no-workspace-mcp
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code

@@ -4,7 +4,7 @@ Canonical **step-by-step** operator install for StarGate-SDD: clone/build (or pa
 
 **Product cut:** lexical search/grep + code-graph neighbors. **No** Ollama, messIA, or `stargate_answer` required.
 
-**Primary client:** VS Code host (`.vscode/mcp.json`). **Claude Code** extension needs project `.mcp.json` / `mcpServers` as well. Cursor is secondary.
+**Primary client:** VS Code host (`.vscode/mcp.json` → `servers`). **Claude Code** needs project **`.mcp.json`** (leading dot) → `mcpServers`. Cursor is secondary.
 
 After install, use [`zero-to-operator-test.md`](./zero-to-operator-test.md) for human sign-off / smoke phases. Mounts dogfood: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md). Schema: [`satellite-mounts.md`](./satellite-mounts.md).
 
@@ -12,12 +12,52 @@ Examples use PowerShell on Windows. Paths like `C:\Repo\…` are **examples only
 
 ---
 
+## Alora happy path — one command (`bootstrap`)
+
+After [§3 Clone and build](#3-clone-and-build-stargate-sdd) once, wire a ticket multi-root with a single command. Bootstrap absorbs the mistakes that made first-time install painful (wrong `mcp.json` name, ticket vs `alora-plus` roots, missing Claude Code dual-write, missing `CODE_PROFILE`).
+
+```powershell
+cd C:\Repo\StarGate-SDD
+npm run cli -- bootstrap --workspace C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
+```
+
+What bootstrap does (no hand-edit required):
+
+| Step | Behavior |
+|------|----------|
+| Infer `--target` | First workspace folder basename `alora-plus` |
+| Clients | `vscode` + `claude-code` (project writes) |
+| Flags | `--yes --quick --force`; seed text-exclude for known Alora units; `STARGATE_CODE_PROFILE=alora` |
+| Dual-write MCP | Ticket folder **and** `alora-plus`: `.vscode/mcp.json` + `.mcp.json` |
+| Env | `STARGATE_WORKSPACE_ROOT` = alora-plus (not the ticket); `EXTRA_ROOTS` excludes ticket `.` |
+| Verify | Fails loudly on wrong `mcp.json` (no leading dot); repairs missing `.mcp.json` |
+
+**Done in 3 steps** (printed by bootstrap):
+
+1. **Reload Window** (VS Code: Developer: Reload Window; trust project MCP).
+2. Start a **new chat** / agent session (old sessions keep stale tools).
+3. Verify: `npm run cli -- tools` — then in chat ask for `stargate_*` / `stargate_discover`.
+
+**IDE workspace ≠ StarGate roots.** Opening `ALORAMVC-*.code-workspace` is for the IDE. StarGate’s primary root is always **`alora-plus`** (`STARGATE_WORKSPACE_ROOT`), with companions in `STARGATE_EXTRA_ROOTS`.
+
+### If Claude Code shows no `stargate_*` tools
+
+1. Confirm the file is **`.mcp.json`** (leading dot), **not** `mcp.json` — Claude Code ignores the undotted name.
+2. Confirm dual-write landed in the **ticket folder** (dirname of the `.code-workspace`) **and** in `alora-plus`.
+3. **Reload Window**, then open a **new** chat (do not reuse the old session).
+4. Re-run bootstrap if either `.mcp.json` is still missing.
+
+Advanced / non-Alora wiring stays in [§4 Init / MCP wiring](#4-init--mcp-wiring-primary-path) (`setup` flags, hand-edit, explicit `--extra-roots`).
+
+---
+
 ## Honest install complexity (NOW vs DEFER)
 
-First-time Alora multi-root install was painful because setup still left too much hand-editing (ticket `.` in `EXTRA_ROOTS`, missing `STARGATE_CODE_PROFILE`, dual vscode/claude-code configs, silent long indexes, no CLI `search`). That is real ops debt — not operator error.
+First-time Alora multi-root install was painful because setup left too much hand-editing (ticket `.` in `EXTRA_ROOTS`, missing `STARGATE_CODE_PROFILE`, dual vscode/claude-code configs, wrong `mcp.json` filename). That is ops debt — **`bootstrap` is the fix**.
 
 | Priority | Item | Effort | Impact |
 |----------|------|--------|--------|
+| **NOW (shipped)** | `bootstrap --workspace` one-command Alora path + verify | S | High — single happy path |
 | **NOW (shipped)** | Index progress on stderr (CLI + MCP) | S | High — know indexing is alive |
 | **NOW (shipped)** | `--workspace` excludes ticket `.` from `EXTRA_ROOTS` (`--include-workspace-dir` opt-in) | S | High — stops bad companion |
 | **NOW (shipped)** | `--code-profile` + auto `alora` when `--target` is `alora-plus` | S | High — no hand-edit MCP env |
@@ -27,7 +67,7 @@ First-time Alora multi-root install was painful because setup still left too muc
 | **DEFER** | Full wizard TUI / one client config only | L | Medium — dual vscode+claude-code drift remains |
 | **DEFER** | Auto-install skills, npm global publish, IDE progress UI | L | Low for product cut |
 
-**Happy path (typical Alora, after clone+build once):** ~3 commands — setup → reload → index primary (companions as needed). See [§4.2](#42-multi-root--extra-roots).
+**Happy path (typical Alora, after clone+build once):** `bootstrap --workspace` → Reload → new chat → index primary (companions as needed). Advanced `setup` details: [§4.2](#42-multi-root--extra-roots).
 
 ---
 
@@ -244,16 +284,25 @@ npm run cli -- workspace plan $ws    # lists resolved units (no writes)
 
 Wiring companions from a `.code-workspace` is **not** the same as `mounts.json`. Setup `--workspace` / `--extra-roots` only fill `STARGATE_EXTRA_ROOTS`. Satellite mounts (AloraBP / AloraDL into plus) are a separate optional file — [`satellite-mounts.md`](./satellite-mounts.md).
 
-Wire MCP on the **app** unit (`alora-plus`), **not** the StarGate checkout and not the ticket `"."` folder:
+Wire MCP on the **app** unit (`alora-plus`), **not** the StarGate checkout and not the ticket `"."` folder.
+
+**Preferred (Alora):** use [`bootstrap`](#alora-happy-path--one-command-bootstrap) — one command, no `--target` needed.
+
+```powershell
+cd C:\Repo\StarGate-SDD
+$ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
+npm run cli -- bootstrap --workspace $ws
+```
+
+**Advanced (explicit `setup`):** when you need custom clients, global scope, or non-Alora targets:
 
 ```powershell
 cd C:\Repo\StarGate-SDD
 $ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"  # adjust ticket
 
-# Happy path (~3 commands after build): setup writes EXTRA_ROOTS (skips ticket "."),
-# STARGATE_CODE_PROFILE=alora when --target is alora-plus, and seeds text-exclude.json
-# for known companions (aloradatabase / aloraclassic) when missing — never overwrites
-# without --force-defaults. Opt out: --no-seed-defaults.
+# setup writes EXTRA_ROOTS (skips ticket "."), STARGATE_CODE_PROFILE=alora when
+# --target is alora-plus, seeds text-exclude.json for known companions, and
+# dual-writes MCP into the ticket folder. Opt out: --no-seed-defaults / --no-workspace-mcp.
 npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --workspace $ws
