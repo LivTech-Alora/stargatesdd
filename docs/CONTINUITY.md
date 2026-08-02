@@ -224,10 +224,10 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### NOW — next session / operator
 
-- **ADR-0038 Implemented/Archived** (product cut **0025–0038**). Client smoke **ALORAMVC-37165 PASS 5/5**. Evidence: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md). Remote prep: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md).
-- **Pending ADRs:** none. **`develop` tip synced with `origin/develop`** (post-0038 + smoke notes).
-- **Next work = dogfood-first:** real tickets with `stargate_*` only (discover, index, search, grep, neighbors, status); log measured lexical/graph gaps; **no new ADR without pain**.
-- **Neighbors tip:** C#→VB mount edge is on the C# caller (`GenerateClaimForDS` ~50703); VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+- **Dogfood closed:** ALORAMVC-37165 Medical Record Lite — **2/2 slices PASS** (2026-08-02). Evidence: [`../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md`](../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md). Prior client smoke 5/5: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md).
+- **Pending ADRs:** none. Product cut **0025–0038** Implemented/Archived. No new ADR from this dogfood.
+- **Next work:** implement Medical Record Lite in **alora-plus**. StarGate idle unless a new measured lexical/graph pain appears (then gap note + user OK before any ADR).
+- **Neighbors tip:** C#→VB mount edge is on the C# caller; VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. Prefer **absolute repo paths** (or discover unit ids); short names → `repo_unknown` by design. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
 - **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`). Never mount `aloradatabase` under plus.
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
@@ -278,6 +278,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### Done (recent product / dogfood)
 
+- **Dogfood ALORAMVC-37165 Medical Record Lite CLOSED** (2026-08-02) — 2/2 slices PASS; product cut worked; no ADR. Slice 1: AllDocuments→SummaryRepository→`PRC_GET_ALLDOCSSUMMARY` (`calls-sql-strong`); neighbors C# good; SP→table empty + short-name `repo_unknown` + grep multi-word noise = known non-blocking. Slice 2: PatientChart Index deps + certPeriod JS→`AllDocuments.GetByAdmission` (`calls-action`) + AllDocumentsViewModel single producer. Note: [`../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md`](../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md)
 - **Client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02, VS Code + Claude Code) — discover mounts; `ReportRepository` #7852; `GenerateClaim_AloraPlus` #151151 `mount/AloraBP/…`; neighbors via C# #50703 (VB leaf `out` empty by design); db `RPT_VISIT_NOTE_STATUS` #533. Note: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md)
 - Remote prep via `R:\` (robocopy SoT → `R:\stargatesdd`; mounts.json; MCP sticky extras; **no live index over SMB** — copy warm index / on-box script). Note: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md)
 - ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837; **~20** mount `calls-sql*` edges
@@ -347,16 +348,17 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. Client smoke **ALORAMVC-37165 PASS 5/5**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**. **`develop` tip synced with `origin/develop`**. Remote prep + smoke PASS under `tools/search-quality/runs/`. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. Dogfood **ALORAMVC-37165 Medical Record Lite CLOSED** (2/2 PASS). Client smoke 5/5 prior. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**. Pending ADRs: **none**. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Dogfood note: [`../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md`](../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md).
 
-2. **Session objective** — **Dogfood first (no ADR).** Real tickets with `stargate_*` only; log measured lexical/graph gaps; no new ADR without pain. Keep product cut = lexical + graph; no embeddings/answer/messIA; never remount dbo under plus.
+2. **Session objective** — **Implement Medical Record Lite in alora-plus** (or return to StarGate only on new measured lexical/graph pain). No new ADR without pain + user OK. Keep product cut = lexical + graph; no embeddings/answer/messIA; never remount dbo under plus.
 
 3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs.
    - **Ops:** never live-index SQLite over SMB/`R:\`; index on-box or copy DB; classic path may be `C:/Repo/aloraclassic` vs `D:/Compartida/...`.
-   - **Product tip:** neighbors from C# caller for C#→VB mounts (VB leaf `out` may be empty).
+   - **Product tip:** neighbors from C# caller for C#→VB mounts (VB leaf `out` may be empty); use absolute repo paths (short names → `repo_unknown`).
+   - **Known non-blocking (dogfood):** SP→table empty; grep multi-word noise; occasional search follow-up.
    - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads.
 
-4. **Exit criteria** — At least one real-ticket dogfood pass with gap notes (or explicit no gaps); no ADR without measured pain + user OK; smokes stay green; messIA/answer/embeddings stay closed.
+4. **Exit criteria** — Lite work happens in alora-plus; StarGate stays idle unless measured pain; no ADR without pain + user OK; smokes stay green; messIA/answer/embeddings stay closed.
 
 ### Regression recipe (mounts + plus)
 
