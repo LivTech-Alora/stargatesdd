@@ -224,18 +224,18 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### NOW — next session / operator
 
-- **Product cut closed through ADR-0038** + **client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02). Evidence: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md). Remote prep via `R:\`: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md).
-- **Neighbors tip:** C#→VB mount edge is on the C# caller (`GenerateClaimForDS` ~50703); VB class leaf may have zero `out` — use caller `out|both` or VB `in|both`. Documented in [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
-- **Commit `728b822` on `develop` is ahead of origin by 1** — push only when user asks. Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
-- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json` → `C:/Repo/aloraclassic/AloraBP|AloraDL` on NBJAVIGALAXY; agent machine may use `D:/Compartida/...`).
+- **ADR-0038 Implemented/Archived** (product cut **0025–0038**). Client smoke **ALORAMVC-37165 PASS 5/5**. Evidence: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md). Remote prep: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md).
+- **Pending ADRs:** none. **`develop` tip synced with `origin/develop`** (post-0038 + smoke notes).
+- **Next work = dogfood-first:** real tickets with `stargate_*` only (discover, index, search, grep, neighbors, status); log measured lexical/graph gaps; **no new ADR without pain**.
+- **Neighbors tip:** C#→VB mount edge is on the C# caller (`GenerateClaimForDS` ~50703); VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
 - **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`). Never mount `aloradatabase` under plus.
-- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025). No pending ADRs.
+- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Needs user OK
 
-- **Push `develop` (`728b822`)?** Optional — remote already had file-synced content for smoke.
-- Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount VB parse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM remain DEFER.
-- Next product ADR only if user picks a **candidate backlog** item that passes north-star (lexical/graph); do not invent ADRs.
+- Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount/reparse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM remain DEFER.
+- Next product ADR only after dogfood shows measured pain + user OK (north-star lexical/graph); do not invent ADRs.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -347,17 +347,16 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. Client smoke **ALORAMVC-37165 PASS 5/5**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**. Commit **`728b822`** on `develop` (**ahead 1** of origin — not pushed unless asked). Remote prep notes + smoke PASS under `tools/search-quality/runs/`. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. Client smoke **ALORAMVC-37165 PASS 5/5**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**. **`develop` tip synced with `origin/develop`**. Remote prep + smoke PASS under `tools/search-quality/runs/`. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-2. **Session objective** — **No mandatory ADR.** User decides: (a) push `develop`, (b) pick a small lexical/graph **candidate backlog** item, or (c) more ticket dogfood. Keep product cut = lexical + graph; no embeddings/answer/messIA; never remount dbo under plus.
+2. **Session objective** — **Dogfood first (no ADR).** Real tickets with `stargate_*` only; log measured lexical/graph gaps; no new ADR without pain. Keep product cut = lexical + graph; no embeddings/answer/messIA; never remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs. Plan outline (findings arc close):
-   - **Ops:** never live-index SQLite over SMB/`R:\`; index on-box or copy DB; git dubious ownership on `R:\stargatesdd` → prefer robocopy; classic path may be `C:/Repo/aloraclassic` vs `D:/Compartida/...`.
+3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs.
+   - **Ops:** never live-index SQLite over SMB/`R:\`; index on-box or copy DB; classic path may be `C:/Repo/aloraclassic` vs `D:/Compartida/...`.
    - **Product tip:** neighbors from C# caller for C#→VB mounts (VB leaf `out` may be empty).
-   - **Tech-debt candidates (not ADRs yet):** enricher-only changes need dirty remount/reparse; optional doc/MCP tip polish; G6 overloads DEFER.
-   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact.
+   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads.
 
-4. **Exit criteria** — User-authorized push when ready; any new work must pass north-star lexical/graph filter; smokes stay green after reindex.
+4. **Exit criteria** — At least one real-ticket dogfood pass with gap notes (or explicit no gaps); no ADR without measured pain + user OK; smokes stay green; messIA/answer/embeddings stay closed.
 
 ### Regression recipe (mounts + plus)
 
