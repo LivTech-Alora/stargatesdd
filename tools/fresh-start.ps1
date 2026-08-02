@@ -15,11 +15,12 @@
      every discovered index root so SQLite indexes are gone before re-bootstrap.
 
   ORDER / FILE LOCKS
-  Uninstall removes MCP JSON first; that does NOT close an already-running MCP
-  process. A live StarGate MCP (node) keeps `index.sqlite` open, so wipe of
-  `<root>\.StarGate-SDD` can fail with a file lock. Stop MCP first (close the
-  VS Code/Cursor window that hosts it), OR pass -StopMcpProcesses with -Force
-  so this script stops matching node MCP processes before wipe / retry.
+  A live StarGate MCP (node) keeps `index.sqlite` open, so wipe of
+  `<root>\.StarGate-SDD` can fail with a file lock. When -StopMcpProcesses is
+  passed, this script stops matching node MCP processes FIRST, then runs
+  uninstall, then wipes index roots (and retries failed deletes after a
+  second stop if needed). Close the VS Code/Cursor window that hosts MCP, or
+  pass -StopMcpProcesses with -Force.
 
   SAFETY
   - Dry-run (WhatIf) by default. Destructive deletes require -Force.
@@ -277,9 +278,10 @@ function Get-McpEnvRoots {
     return $result
   }
 
-  $bags = @()
-  if ($doc.PSObject.Properties.Name -contains 'servers' -and $doc.servers) { $bags += $doc.servers }
-  if ($doc.PSObject.Properties.Name -contains 'mcpServers' -and $doc.mcpServers) { $bags += $doc.mcpServers }
+  # Use List — never `$arr +=` after empty @() in PS 5.1 (unwraps to non-array).
+  $bags = [System.Collections.Generic.List[object]]::new()
+  if ($doc.PSObject.Properties.Name -contains 'servers' -and $doc.servers) { $bags.Add($doc.servers) }
+  if ($doc.PSObject.Properties.Name -contains 'mcpServers' -and $doc.mcpServers) { $bags.Add($doc.mcpServers) }
 
   foreach ($bag in $bags) {
     if (-not ($bag.PSObject.Properties.Name -contains 'stargate-sdd')) { continue }
@@ -291,15 +293,15 @@ function Get-McpEnvRoots {
     if ($envNames -contains 'STARGATE_WORKSPACE_ROOT' -and $envObj.STARGATE_WORKSPACE_ROOT) {
       $result.WorkspaceRoot = [string]$envObj.STARGATE_WORKSPACE_ROOT
     }
-    $extras = @()
+    $extras = [System.Collections.Generic.List[string]]::new()
     if ($envNames -contains 'STARGATE_EXTRA_ROOTS' -and $envObj.STARGATE_EXTRA_ROOTS) {
-      $extras += (Split-RootCsv -Csv ([string]$envObj.STARGATE_EXTRA_ROOTS))
+      foreach ($part in (Split-RootCsv -Csv ([string]$envObj.STARGATE_EXTRA_ROOTS))) { $extras.Add($part) }
     }
     if ($envNames -contains 'EXTRA_ROOTS' -and $envObj.EXTRA_ROOTS) {
-      $extras += (Split-RootCsv -Csv ([string]$envObj.EXTRA_ROOTS))
+      foreach ($part in (Split-RootCsv -Csv ([string]$envObj.EXTRA_ROOTS))) { $extras.Add($part) }
     }
     if ($extras.Count -gt 0) {
-      $result.ExtraRoots = $extras
+      $result.ExtraRoots = @($extras)
     }
   }
   return $result
@@ -314,22 +316,22 @@ function Get-WorkspaceFolderRoots {
     $raw = $raw.Substring(1)
   }
   $doc = $raw | ConvertFrom-Json
-  $folders = @()
+  $folders = [System.Collections.Generic.List[object]]::new()
   if ($doc.folders) {
     foreach ($folder in $doc.folders) {
       $rel = [string]$folder.path
       if ([string]::IsNullOrWhiteSpace($rel)) { continue }
       if ($rel -eq '.' -or $rel -eq './' -or $rel -eq '.\') {
-        $folders += [pscustomobject]@{ Path = $wsDir; IsTicket = $true }
+        $folders.Add([pscustomobject]@{ Path = $wsDir; IsTicket = $true })
         continue
       }
       $combined = [System.IO.Path]::GetFullPath((Join-Path $wsDir $rel))
-      $folders += [pscustomobject]@{ Path = $combined; IsTicket = $false }
+      $folders.Add([pscustomobject]@{ Path = $combined; IsTicket = $false })
     }
   }
   return @{
     TicketDir = $wsDir
-    Folders   = $folders
+    Folders   = @($folders)
   }
 }
 
@@ -346,7 +348,10 @@ function Test-IsLikelyFileLockError {
 }
 
 function Get-StargateMcpNodeProcesses {
-  $matches = @()
+  # Do NOT name this $matches — that is a PowerShell automatic variable overwritten
+  # by -match (Hashtable). `$matches += obj` then throws:
+  # "A hash table can only be added to another hash table."
+  $found = [System.Collections.Generic.List[object]]::new()
   $procs = $null
   try {
     $procs = @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'node.exe'" -ErrorAction Stop)
@@ -371,13 +376,13 @@ function Get-StargateMcpNodeProcesses {
       ($cmdLower -match 'adapters[/\\]mcp[/\\]server')
     )
     if ($isStargate -and $isMcp) {
-      $matches += [pscustomobject]@{
-        ProcessId   = [int]$p.ProcessId
-        CommandLine = $cmd
-      }
+      $found.Add([pscustomobject]@{
+          ProcessId   = [int]$p.ProcessId
+          CommandLine = $cmd
+        })
     }
   }
-  return $matches
+  return @($found)
 }
 
 function Show-IndexLockGuidance {
@@ -532,8 +537,9 @@ Write-Info "DryRun (WhatIf): $($script:DryRun)"
 Write-Info "Force: $Force"
 Write-Info "StopMcpProcesses: $StopMcpProcesses"
 Write-Info ''
-Write-Info 'Note: uninstall removes MCP JSON first; a running MCP process can still lock index.sqlite.'
-Write-Info 'Stop MCP (close host window) or use -StopMcpProcesses with -Force before / during wipe.'
+Write-Info 'Note: a running MCP process can lock index.sqlite.'
+Write-Info 'With -StopMcpProcesses: stop matching MCP node processes first, then uninstall, then wipe.'
+Write-Info 'Otherwise close the host window (VS Code/Cursor) before -Force wipe.'
 Write-Info ''
 
 # Expand -ExtraRoots if a single CSV was passed
@@ -629,7 +635,14 @@ else {
 Write-Info "MCP uninstall target: $(if ($mcpHome) { $mcpHome } else { '(none)' })"
 Write-Info ''
 
-# --- 1) MCP / client cleanup via uninstall.ps1 ---
+# --- 1) Optional stop of StarGate MCP node processes FIRST (release index.sqlite) ---
+if ($StopMcpProcesses) {
+  Write-Info 'StopMcpProcesses: scanning for StarGate MCP node processes (before uninstall/wipe)...'
+  [void](Stop-StargateMcpNodeProcesses -WhatIfOnly:$script:DryRun)
+  Write-Info ''
+}
+
+# --- 2) MCP / client cleanup via uninstall.ps1 ---
 if ($mcpHome) {
   $uninstallArgs = @{
     TargetRepo = $mcpHome
@@ -667,21 +680,14 @@ else {
   Add-Summary -Bucket 'Skipped' -Message 'No MCP home for uninstall.ps1'
 }
 
-# --- 1b) Optional stop of StarGate MCP node processes (before wipe) ---
-if ($StopMcpProcesses) {
-  Write-Info 'StopMcpProcesses: scanning for StarGate MCP node processes...'
-  [void](Stop-StargateMcpNodeProcesses -WhatIfOnly:$script:DryRun)
-  Write-Info ''
-}
-
-# --- 2) Wipe .StarGate-SDD under every index root ---
+# --- 3) Wipe .StarGate-SDD under every index root ---
 Write-Info 'Wiping index directories under discovered roots...'
 foreach ($root in $indexRoots) {
   # If uninstall already wiped MCP home index, Remove-PathSafe will Skip "Not found".
   Remove-IndexArtifacts -Root $root -WipePolicy:$WipePolicyFile
 }
 
-# --- 2b) On lock failure: guide, list suspects, optional stop + one retry ---
+# --- 3b) On lock failure: guide, list suspects, optional stop + one retry ---
 if ($script:FailedPaths.Count -gt 0) {
   if ($script:SawLockFailure) {
     Show-IndexLockGuidance
