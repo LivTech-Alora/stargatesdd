@@ -53,12 +53,12 @@ Explicit `languages` or `enrichers` replace profile defaults. Enabling an enrich
 
 ## Alora SQL pass (precision notes)
 
-The Alora SQL pass prefers AST call-sites (`CommandSolver`, `Execute*`, `SqlCommand`, …) plus string literals. Confidence becomes:
+The Alora SQL pass prefers AST call-sites on **C#** (`CommandSolver`, `Execute*`, `SqlCommand`, …) plus string literals. For **VB.NET** (`languageId === 'vbnet'`, classic mounts), the same pass uses regex API-first on method/function bodies (`New SqlCommand("…")`, execute helpers with a string arg) plus the shared weak body scan — no tree-sitter VB WASM. Confidence becomes:
 
 - **`calls-sql-strong` (API-first):** known execute API + SQL-looking string literal (`[dbo].[…]`, `dbo.…`, or underscore SQL object names) — including `RPT_*`, bare names like `Payer_Delete`, and `SP_*` at that site
 - **`calls-sql-strong` (prefix):** `PRC_*` / `FN_*` / `RPT_*` (also on the weak body path)
 - **`calls-sql`:** reserved for non-API paths that are not strong-by-prefix (rare after API-first)
 
-The weak body path only accepts `PRC_*` / `FN_*` / `RPT_*`, strips `//` and `/* */` comments first, rejects constraint-style prefixes (`FK_`, `PK_`, …), and **skips `SP_*`** (ambiguous vs SQL Server `sp_*`; execute-API sites still get strong via API-first). Edges stay dangling by `target_name`; the enricher never opens `aloradatabase` (or any second DB).
+The weak body path only accepts `PRC_*` / `FN_*` / `RPT_*`, strips C# `//` / `/* */` (and VB `'` / `Rem` on the text API path) comments first, rejects constraint-style prefixes (`FK_`, `PK_`, …), and **skips `SP_*`** (ambiguous vs SQL Server `sp_*`; execute-API / `SqlCommand("…")` sites still get strong via API-first). Edges stay dangling by `target_name`; the enricher never opens `aloradatabase` (or any second DB).
 
-Out of scope for this pass: edge evidence JSON, multi-repo reconcile, and `search_global`. Weak-body `SP_*` acceptance is deferred.
+MVC5 / EF6 / Ninject passes remain **C#-only**. Out of scope for this pass: edge evidence JSON, multi-repo reconcile, and `search_global`. Weak-body `SP_*` acceptance is deferred.

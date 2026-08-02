@@ -218,6 +218,52 @@ describe('Alora SQL call-site extraction', () => {
     expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
     expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
   });
+
+  it('emits VB SqlCommand API-first and weak-body PRC_/RPT_ edges (ADR-0038)', async () => {
+    const { createAloraEnricher } = await import('../../src/specialists/code/enrichers/alora/index.js');
+    const filePath = path.join(fixtureDir, 'alora-sql.vb');
+    const { symbols, edges } = await parseSource(readFixture('alora-sql.vb'), filePath, {
+      enrichers: [createAloraEnricher()],
+    });
+
+    expect(symbols.some((s) => s.name === 'GenEcfBatch')).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'GenEcfBatch' &&
+          e.targetName === 'PRC_GET_ANSI837' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'RunReport' &&
+          e.targetName === 'RPT_Payer_Summary' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'SpAtApi' &&
+          e.targetName === 'SP_Custom_ReportHelper' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(
+      edges.some(
+        (e) =>
+          e.sourceName === 'BodyOnlyStrong' &&
+          e.targetName === 'PRC_ORD_CleanupDraft' &&
+          e.relation === 'calls-sql-strong',
+      ),
+    ).toBe(true);
+    expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'SP_DoNotWeakIndex')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
+    expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
+  });
 });
 
 describe('Specialist detection', () => {

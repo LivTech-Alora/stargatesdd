@@ -1,7 +1,8 @@
 /**
  * Alora SQL object name extraction.
  *
- * Prefer AST call-sites (CommandSolver / execute helpers + string literals).
+ * Prefer AST call-sites (C#) or regex API-first (VB.NET) for CommandSolver /
+ * SqlCommand / execute helpers + string literals.
  * Known execute APIs promote SQL-looking literals to strong (API-first).
  * Weak path: high-signal PRC_/FN_/RPT_* literals still in method bodies.
  * SP_* is never strong-by-prefix; weak body skips SP_ (API-first covers execute sites).
@@ -327,37 +328,170 @@ export function sqlCandidatesWithConfidence(body: string): SqlCandidateWithConfi
   return out;
 }
 
-/** Add SQL call edges from AST call-sites, then the legacy high-signal body scan. */
+/**
+ * Strip VB line comments (`'` / `Rem`) while preserving string literals.
+ * Used by the VB text API-first path so comment-only mentions are not call-sites.
+ */
+export function stripVbCommentsForSqlScan(body: string): string {
+  const s = String(body || '');
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i]!;
+
+    if (c === '"') {
+      out += c;
+      i += 1;
+      while (i < s.length) {
+        if (s[i] === '"' && s[i + 1] === '"') {
+          out += '""';
+          i += 2;
+          continue;
+        }
+        out += s[i]!;
+        if (s[i] === '"') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (c === "'") {
+      while (i < s.length && s[i] !== '\n') i += 1;
+      continue;
+    }
+
+    const atLineStart = i === 0 || s[i - 1] === '\n';
+    if (atLineStart && /^\s*Rem\b/i.test(s.slice(i))) {
+      while (i < s.length && s[i] !== '\n') i += 1;
+      continue;
+    }
+
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * Regex API-first sites for languages without tree-sitter (VB.NET).
+ * Matches SqlCommand construction / known execute helpers with a string literal arg.
+ * Same confidence contract as AST extractSqlCallSites: API + SQL-looking name → strong.
+ */
+export function extractSqlApiSitesFromText(text: string): SqlCallSite[] {
+  const out: SqlCallSite[] = [];
+  const seen = new Set<string>();
+  const scan = stripVbCommentsForSqlScan(stripCsharpCommentsForSqlScan(text));
+
+  const pushSite = (site: SqlCallSite) => {
+    const key = `${site.name}\0${site.startIndex}\0${site.callee ?? ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(site);
+  };
+
+  const emitFromLiteral = (callee: string, literal: string, startIndex: number) => {
+    if (!isKnownSqlCallee(callee)) return;
+    for (const name of extractSqlNamesFromLiteral(literal)) {
+      const conf = sqlCandidateConfidence(name);
+      pushSite({
+        name,
+        confidence: 'strong',
+        section: conf.section,
+        callee,
+        literal,
+        startIndex,
+      });
+    }
+  };
+
+  // New SqlCommand("…") / SqlCommand("…")
+  const sqlCmdRe = /\b(?:New\s+)?(SqlCommand)\s*\(\s*("([^"]*)"|'([^']*)')/gi;
+  let m: RegExpExecArray | null;
+  while ((m = sqlCmdRe.exec(scan))) {
+    const literal = m[2]!;
+    emitFromLiteral(m[1]!, literal, m.index);
+  }
+
+  // Known execute / command helpers: Foo("name") or Foo(conn, "name")
+  const execRe =
+    /\b(CommandSolver|ExecuteNonQuery|ExecuteReader|ExecuteScalar|ExecuteSql|ExecuteSqlCommand|ExecuteSqlRaw|ExecuteProcedure|CreateCommand|FromSqlRaw|FromSqlInterpolated)\s*\((?:[^"'()]*?,\s*)*?("([^"]*)"|'([^']*)')/gi;
+  while ((m = execRe.exec(scan))) {
+    const literal = m[2]!;
+    emitFromLiteral(m[1]!, literal, m.index);
+  }
+
+  return out;
+}
+
+function emitSqlEdge(
+  output: Parameters<AloraPass>[1],
+  filePath: string,
+  sourceName: string,
+  targetName: string,
+  confidence: SqlConfidence,
+  seenCalls: Set<string>,
+): void {
+  const key = `${sourceName}\0${targetName}`;
+  if (seenCalls.has(key)) return;
+  const relation =
+    confidence === 'strong' ? ALORA_RELATIONS.callsSqlStrong : ALORA_RELATIONS.callsSql;
+  pushEdge(output, filePath, sourceName, targetName, relation);
+  seenCalls.add(key);
+}
+
+/** Add SQL call edges from AST call-sites (C#), text API-first (VB), then weak body scan. */
 export const runSqlPass: AloraPass = (ctx, output) => {
-  if (ctx.languageId !== 'csharp') return;
+  if (ctx.languageId !== 'csharp' && ctx.languageId !== 'vbnet') return;
 
   const seenCalls = new Set<string>();
-  if (ctx.treeRoot) {
+  if (ctx.languageId === 'csharp' && ctx.treeRoot) {
     for (const site of extractSqlCallSites(ctx.treeRoot)) {
       const enclosing = findInnermostSymbol(output.symbols, site.startIndex);
       if (!enclosing || (enclosing.type !== 'method' && enclosing.type !== 'function')) {
         continue;
       }
-      const relation =
-        site.confidence === 'strong'
-          ? ALORA_RELATIONS.callsSqlStrong
-          : ALORA_RELATIONS.callsSql;
-      pushEdge(output, ctx.filePath, enclosing.name, site.name, relation);
-      seenCalls.add(`${enclosing.name}\0${site.name}`);
+      emitSqlEdge(
+        output,
+        ctx.filePath,
+        enclosing.name,
+        site.name,
+        site.confidence,
+        seenCalls,
+      );
+    }
+  }
+
+  // VB has no tree-sitter root; regex API-first on method/function bodies (ADR-0038).
+  if (ctx.languageId === 'vbnet') {
+    for (const symbol of output.symbols) {
+      if (symbol.type !== 'method' && symbol.type !== 'function') continue;
+      for (const site of extractSqlApiSitesFromText(symbol.body)) {
+        emitSqlEdge(
+          output,
+          ctx.filePath,
+          symbol.name,
+          site.name,
+          site.confidence,
+          seenCalls,
+        );
+      }
     }
   }
 
   for (const symbol of output.symbols) {
     if (symbol.type !== 'method' && symbol.type !== 'function') continue;
     for (const candidate of sqlCandidatesWithConfidence(symbol.body)) {
-      const key = `${symbol.name}\0${candidate.name}`;
-      if (seenCalls.has(key)) continue;
-      const relation =
-        candidate.confidence === 'strong'
-          ? ALORA_RELATIONS.callsSqlStrong
-          : ALORA_RELATIONS.callsSql;
-      pushEdge(output, ctx.filePath, symbol.name, candidate.name, relation);
-      seenCalls.add(key);
+      emitSqlEdge(
+        output,
+        ctx.filePath,
+        symbol.name,
+        candidate.name,
+        candidate.confidence,
+        seenCalls,
+      );
     }
   }
 };

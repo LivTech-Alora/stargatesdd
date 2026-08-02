@@ -46,7 +46,26 @@ While a path is listed as a mount of a parent:
 
 Optional local file (not shipped as a product default):
 
-`C:\Repo\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL (exclude classic `Deploy` / `Alora` trees).
+`C:\Repo\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL under the classic tree. Prefer mounts for BP/DL VB source (not text-only companions). Example classic root `C:/Repo/aloraclassic` (machine-local; some hosts use `D:/…` or `R:/…`):
+
+```json
+{
+  "walkRoots": [
+    {
+      "id": "AloraBP",
+      "path": "C:/Repo/aloraclassic/AloraBP",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    },
+    {
+      "id": "AloraDL",
+      "path": "C:/Repo/aloraclassic/AloraDL",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    }
+  ]
+}
+```
+
+Exclude classic `Deploy` / `Alora` product trees. Never list `aloradatabase`/dbo here.
 
 ```powershell
 $env:STARGATE_CODE_PROFILE = "alora"

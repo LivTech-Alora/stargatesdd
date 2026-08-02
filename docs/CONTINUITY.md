@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0037 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0038 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -216,23 +216,24 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Product cut 0025–0037 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
+**Product cut 0025–0038 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
-**Pending ADRs:** none — queue empty ([`adr/README.md`](./adr/README.md)).
+**Pending ADRs:** none ([`adr/README.md`](./adr/README.md)).
 
-**Closed recently:** 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### NOW — next session / operator
 
+- **Product cut closed through ADR-0038.** Prefer operator dogfood / commit when user asks. Continue VS Code + Claude Code client smokes as needed (ReportRepository + VB mount hit + neighbors + optional db `RPT_*`).
 - **Install validated (NBJAVIGALAXY / ALORAMVC-37165)** — `bootstrap --workspace` → ticket-only MCP; companions indexed (plus, db, docs, ui, classic text). Canonical guide: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md).
-- **Next:** hands-on **manual A/B retrieval checks** / zero-to-operator smoke on alora-plus + aloradatabase + docs — [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md). Probe: discover 5 units; search `RPT_VISIT_NOTE_STATUS` (db); `ReportRepository` (code/plus); `oasis` (text/docs); neighbors on a hit; MCP tools in IDE.
+- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json` → `C:/Repo/aloraclassic/AloraBP|AloraDL`), not text-only for those satellites.
 - **MCP home** = ticket folder only (not dual-write under `alora-plus`). CLI needs `git pull` + `npm run build` if checkout is behind.
 - **Two-repo rule** — Never put dbo in `alora-plus/.StarGate-SDD/mounts.json`. Index `aloradatabase` as its own unit with `--specialistIds` including `db`.
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Needs user OK
 
-- Optional plus reindex for live `RPT_*` strong edges. G6 / LLM / template swap / weak-body `SP_` remain DEFER.
+- Optional plus reindex after enricher upgrades (VB SQL edges need dirty remount VB parse). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -275,6 +276,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### Done (recent product / dogfood)
 
+- ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837
 - ADR-0037 Implemented and Archived — Alora SQL API-first strong + `RPT_` allowlist; weak-body skips `SP_`
 - ADR-0032–0034 Implemented and Archived — mounts + cross-mount neighbors + goldens/regression
 - Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code)
@@ -341,13 +343,13 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut 0025–0037 Implemented/Archived. Alora multi-root **install validated** on NBJAVIGALAXY (`ALORAMVC-37165`): ticket-only MCP via `bootstrap --workspace`; units indexed. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md).
+1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**; neighbors regression out/in OK. Alora multi-root install validated on NBJAVIGALAXY; guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-2. **Session objective** — Hands-on **manual retrieval / zero-to-operator smoke** on the configured Alora workspace (plus + db + docs + companions). Discover → search (db/code/text) → neighbors → list → IDE MCP tools probe. Pull/build StarGate CLI if behind. Do not reopen 0025–0026; no embeddings/answer/messIA; never remount dbo under plus.
+2. **Session objective** — Operator dogfood / commit of 0035–0038 **only if user asks**. Continue VS Code + Claude Code ticket smokes as needed. No embeddings/answer/messIA; never remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — A/B quality notes from live probes; optional plus reindex for `RPT_*` strong edges; G6 overloads DEFER. DEFER: Fluent EF, FTS tokenizer, LLM, DLL, npm publish.
+3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs. G6 / LLM / tree-sitter VB WASM / weak-body `SP_` remain DEFER. Prefer docs-only mounts bootstrap (`C:/Repo/aloraclassic` examples; machine may use `D:/` or `R:/`).
 
-4. **Exit criteria** — zero-to-operator phases green (or documented gaps); sample hits recorded for `RPT_VISIT_NOTE_STATUS`, `ReportRepository`, docs `oasis`; neighbors OK on at least one hit.
+4. **Exit criteria** — User-authorized commit/push when ready; client smokes remain green after any reindex.
 
 ### Regression recipe (mounts + plus)
 
@@ -419,13 +421,13 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0034 Implemented/Archived).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0038 Implemented/Archived).
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed). Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — product-cut queue empty.
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **none** (0025–0038 closed).
 
 
 

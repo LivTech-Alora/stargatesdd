@@ -13,6 +13,9 @@
     },
     {
       "path": "../aloradatabase"
+    },
+    {
+      "path": "../alora-plus-ui"
     }
   ],
   "settings": {

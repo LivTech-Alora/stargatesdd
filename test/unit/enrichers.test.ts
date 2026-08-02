@@ -260,6 +260,22 @@ describe('Alora SQL precision helpers', () => {
     expect(names).not.toContain('SP_DoNotWeakIndex');
     expect(names).not.toContain('IDENTITY_INSERT');
   });
+
+  it('extractSqlApiSitesFromText promotes VB SqlCommand literals (ADR-0038)', async () => {
+    const { extractSqlApiSitesFromText } = await import(
+      '../../src/specialists/code/enrichers/alora/sql-candidates.js'
+    );
+    const sites = extractSqlApiSitesFromText(`
+      ' comment: PRC_LEGACY_DoNotIndex
+      Dim Com As New SqlCommand("DBO.PRC_GET_ANSI837", Con)
+      Dim Sp As New SqlCommand("DBO.SP_Custom_ReportHelper", Con)
+    `);
+    expect(sites.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['PRC_GET_ANSI837', 'SP_Custom_ReportHelper']),
+    );
+    expect(sites.every((s) => s.confidence === 'strong')).toBe(true);
+    expect(sites.some((s) => s.name === 'PRC_LEGACY_DoNotIndex')).toBe(false);
+  });
 });
 
 describe('in-repo enricher registry', () => {

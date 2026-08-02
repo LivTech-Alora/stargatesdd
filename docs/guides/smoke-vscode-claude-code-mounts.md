@@ -47,23 +47,31 @@ After any `.mcp.json` or `dist/` rebuild: **new Claude Code chat** or reload the
 
 ### Mounts config (local dogfood — not a product default)
 
-Optional local file only: `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`.
+Optional local file only: `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`. Prefer **docs-only** copy-paste (no setup seed required).
 
-Example (operator machine paths; adjust as needed):
+Example (prefer `C:/Repo/aloraclassic/…`; adjust if your classic root differs):
 
 ```json
 {
   "walkRoots": [
-    { "id": "AloraBP", "path": "D:/Compartida/MisRepos/aloraclassic/AloraBP" },
-    { "id": "AloraDL", "path": "D:/Compartida/MisRepos/aloraclassic/AloraDL" }
-  ],
-  "excludePathPrefixes": ["Deploy", "Alora"]
+    {
+      "id": "AloraBP",
+      "path": "C:/Repo/aloraclassic/AloraBP",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    },
+    {
+      "id": "AloraDL",
+      "path": "C:/Repo/aloraclassic/AloraDL",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    }
+  ]
 }
 ```
 
 - AloraBP / AloraDL are **example satellites**, not StarGate core defaults.
 - Classic trees **Deploy** and **Alora** stay unmounted via `excludePathPrefixes` (and/or by not listing them as walk roots).
 - Indexed satellite paths use `mount/<id>/…` identity inside the **parent** sqlite (`C:\Repo\alora-plus\.StarGate-SDD\index.sqlite`).
+- Profile **`alora`** indexes mounted `.vb` (lexical + SQL `calls-sql*` edges). Reindex the parent after changing mounts or upgrading StarGate for VB SQL (ADR-0038).
 
 See [`satellite-mounts.md`](./satellite-mounts.md) for mounts vs companion `STARGATE_EXTRA_ROOTS`.
 
@@ -151,6 +159,17 @@ Optional reverse: neighbors on the VB artifact with direction "in".
 **PASS:** Cross-mount edge with `mount/AloraBP/…` path (demo ids from evidence were plus ~50703 ↔ VB ~151151 — **ids drift after reindex**; trust names/paths).  
 **FAIL:** Empty / only same-tree neighbors → need index with mounts + target repair (`--repair-targets` or reindex after mounts). Do not expect DLL / IL reflection.
 
+### Step D2 — VB SQL edge (optional after ADR-0038)
+
+```text
+stargate_search: query "GenECFile" or "PRC_GET_ANSI837", specialist "code", repo "C:/Repo/alora-plus".
+Prefer a hit under mount/AloraBP/ANSI837.vb. Then neighbors out on the GenECFile (or enclosing) artifact —
+expect calls-sql-strong toward PRC_GET_ANSI837 (dangling target_name OK unless aloradatabase companion joined).
+```
+
+**PASS:** VB method ↔ `PRC_*` / `RPT_*` SQL edge after parent reindex with profile `alora`.  
+**FAIL:** No SQL edge → confirm ADR-0038 build + reindex mounts; weak-body skips `SP_*` unless `SqlCommand("SP_…")` API-first.
+
 ### Step E — Text specialist (optional one check)
 
 ```text
@@ -174,7 +193,7 @@ node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens
 node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
 ```
 
-**PASS:** Plus **18/18**; mounts **3/3** (requires local `mounts.json` + indexed satellites).
+**PASS:** Plus **18/18**; mounts **4/4** (requires local `mounts.json` + indexed satellites; M4 = VB GenECFile).
 
 Neighbors regression script lives under `tools/search-quality/runs/` (gitignored disposable runs folder) — regenerate/run locally when dogfooding; see CONTINUITY regression recipe.
 

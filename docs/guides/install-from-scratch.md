@@ -251,7 +251,28 @@ Optional offline FK catalog: `<repo>/.StarGate-SDD/db-catalog.json` — [`../../
 
 ### 5.3 Satellite mounts (parent DB only)
 
-Mounts put classic satellites into the **parent** sqlite via `mounts.json` — **not** companion units. Never mount `aloradatabase`/dbo under plus. Details: [`satellite-mounts.md`](./satellite-mounts.md).
+Mounts put classic **VB.NET** satellites (AloraBP / AloraDL) into the **parent** sqlite via `mounts.json` — **not** companion units. Prefer this over text-only for BP/DL. Index the **parent** with `STARGATE_CODE_PROFILE=alora` (profile includes `vbnet` + Alora SQL pass for C# and VB). Never mount `aloradatabase`/dbo under plus.
+
+**Docs-only bootstrap** (do not commit machine-local `mounts.json` into product repos). Example paths under `C:/Repo/aloraclassic` — adjust to your classic root (`D:/…`, `R:/…`, etc.):
+
+```json
+{
+  "walkRoots": [
+    {
+      "id": "AloraBP",
+      "path": "C:/Repo/aloraclassic/AloraBP",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    },
+    {
+      "id": "AloraDL",
+      "path": "C:/Repo/aloraclassic/AloraDL",
+      "excludePathPrefixes": ["Deploy", "Alora"]
+    }
+  ]
+}
+```
+
+Write to `C:/Repo/alora-plus/.StarGate-SDD/mounts.json`, then index the parent. Details / ownership: [`satellite-mounts.md`](./satellite-mounts.md). Smoke: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
 
 ### 5.4 Path excludes
 
