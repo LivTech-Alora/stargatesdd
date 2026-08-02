@@ -150,14 +150,16 @@ Expect lexical readiness for the parent index (not a separate satellite DB).
 ### Step D — Neighbors (cross-mount)
 
 ```text
-Call stargate_neighbors on the GenerateClaimForDS plus artifact id from Step C
+Call stargate_neighbors on the GenerateClaimForDS plus (C#) artifact id from Step C
 (direction "out" or "both"; hops 1 is enough).
 Expect a neighbor toward VB GenerateClaim_AloraPlus with path under mount/AloraBP/.
-Optional reverse: neighbors on the VB artifact with direction "in".
+Optional reverse: neighbors on the VB artifact with direction "in" (or "both").
 ```
 
 **PASS:** Cross-mount edge with `mount/AloraBP/…` path (demo ids from evidence were plus ~50703 ↔ VB ~151151 — **ids drift after reindex**; trust names/paths).  
 **FAIL:** Empty / only same-tree neighbors → need index with mounts + target repair (`--repair-targets` or reindex after mounts). Do not expect DLL / IL reflection.
+
+**Neighbors tip (C#→VB mount edge):** The cross-mount `calls` edge is stored on the **C# caller** (`GenerateClaimForDS`), not as an outbound edge from the VB class. Neighbors `out` on the VB class/leaf may be **empty by design**. To see cross-mount wiring: query neighbors on `GenerateClaimForDS` (or another C# caller) with `out`/`both`, or on the VB artifact with direction `in`/`both`.
 
 ### Step D2 — VB SQL edge (optional after ADR-0038)
 
@@ -206,9 +208,10 @@ Neighbors regression script lives under `tools/search-quality/runs/` (gitignored
 | Six MCP tools | discover, index, search, grep, neighbors, status | `stargate_answer` listed → wrong build / old server |
 | Discover mounts | Metadata on parent | Sibling “repos” for BP/DL → confused with `extraRoots` |
 | Search VB name | `mount/AloraBP/…` path | Empty → not indexed; wrong profile |
-| Neighbors cross-mount | Edge to mount path | No edge → repair-targets / full index once |
+| Neighbors cross-mount | Edge to mount path from **C# caller** `out` / VB `in` | No edge → repair-targets / full index once; empty VB `out` alone is OK (leaf) |
 | Index satellite alone | Skipped with ownership warn | Separate sqlite created → dual-index risk |
 | Full reindex | Completes eventually | Operator surprise latency — prefer incremental |
+| VB `neighbors out` empty | Expected for leaf class — use C# caller or VB `in` | Do not treat as mounts FAIL if Step C hit `mount/…` and C#→VB edge exists |
 
 ---
 

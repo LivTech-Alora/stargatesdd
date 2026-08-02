@@ -224,16 +224,18 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### NOW — next session / operator
 
-- **Product cut closed through ADR-0038.** Prefer operator dogfood / commit when user asks. Continue VS Code + Claude Code client smokes as needed (ReportRepository + VB mount hit + neighbors + optional db `RPT_*`).
-- **Install validated (NBJAVIGALAXY / ALORAMVC-37165)** — `bootstrap --workspace` → ticket-only MCP; companions indexed (plus, db, docs, ui, classic text). Canonical guide: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md).
-- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json` → `C:/Repo/aloraclassic/AloraBP|AloraDL`), not text-only for those satellites.
-- **MCP home** = ticket folder only (not dual-write under `alora-plus`). CLI needs `git pull` + `npm run build` if checkout is behind.
-- **Two-repo rule** — Never put dbo in `alora-plus/.StarGate-SDD/mounts.json`. Index `aloradatabase` as its own unit with `--specialistIds` including `db`.
-- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
+- **Product cut closed through ADR-0038** + **client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02). Evidence: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md). Remote prep via `R:\`: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md).
+- **Neighbors tip:** C#→VB mount edge is on the C# caller (`GenerateClaimForDS` ~50703); VB class leaf may have zero `out` — use caller `out|both` or VB `in|both`. Documented in [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+- **Commit `728b822` on `develop` is ahead of origin by 1** — push only when user asks. Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
+- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json` → `C:/Repo/aloraclassic/AloraBP|AloraDL` on NBJAVIGALAXY; agent machine may use `D:/Compartida/...`).
+- **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`). Never mount `aloradatabase` under plus.
+- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025). No pending ADRs.
 
 ### Needs user OK
 
-- Optional plus reindex after enricher upgrades (VB SQL edges need dirty remount VB parse). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM remain DEFER.
+- **Push `develop` (`728b822`)?** Optional — remote already had file-synced content for smoke.
+- Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount VB parse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM remain DEFER.
+- Next product ADR only if user picks a **candidate backlog** item that passes north-star (lexical/graph); do not invent ADRs.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -276,12 +278,14 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### Done (recent product / dogfood)
 
-- ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837
+- **Client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02, VS Code + Claude Code) — discover mounts; `ReportRepository` #7852; `GenerateClaim_AloraPlus` #151151 `mount/AloraBP/…`; neighbors via C# #50703 (VB leaf `out` empty by design); db `RPT_VISIT_NOTE_STATUS` #533. Note: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md)
+- Remote prep via `R:\` (robocopy SoT → `R:\stargatesdd`; mounts.json; MCP sticky extras; **no live index over SMB** — copy warm index / on-box script). Note: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md)
+- ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837; **~20** mount `calls-sql*` edges
 - ADR-0037 Implemented and Archived — Alora SQL API-first strong + `RPT_` allowlist; weak-body skips `SP_`
 - ADR-0032–0034 Implemented and Archived — mounts + cross-mount neighbors + goldens/regression
-- Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code)
+- Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code; neighbors tip for VB leaf)
 - GenerateClaimForDS neighbors demo — plus #50703 → VB `GenerateClaim_AloraPlus` #151151 (`mount/AloraBP/…`); reverse in OK
-- ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3**
+- ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3** (now **4/4** with M4 GenECFile)
 - Mounts — generic `mounts.json`; path identity `mount/<id>/…`; text specialist shares parent DB; discover shows mounts on parent
 - DB specialist research scaffold — archived [`Archive/20260731-database-specialist-research.md`](./Archive/20260731-database-specialist-research.md) (superseded by ADR-0035/0036)
 
@@ -343,13 +347,17 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**; neighbors regression out/in OK. Alora multi-root install validated on NBJAVIGALAXY; guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+1. **Starting state** — Product cut **0025–0038 Implemented/Archived**. Client smoke **ALORAMVC-37165 PASS 5/5**. `npm test` **379** green. Mount goldens **4/4**; plus **18/18**. Commit **`728b822`** on `develop` (**ahead 1** of origin — not pushed unless asked). Remote prep notes + smoke PASS under `tools/search-quality/runs/`. Guides: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md), [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-2. **Session objective** — Operator dogfood / commit of 0035–0038 **only if user asks**. Continue VS Code + Claude Code ticket smokes as needed. No embeddings/answer/messIA; never remount dbo under plus.
+2. **Session objective** — **No mandatory ADR.** User decides: (a) push `develop`, (b) pick a small lexical/graph **candidate backlog** item, or (c) more ticket dogfood. Keep product cut = lexical + graph; no embeddings/answer/messIA; never remount dbo under plus.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs. G6 / LLM / tree-sitter VB WASM / weak-body `SP_` remain DEFER. Prefer docs-only mounts bootstrap (`C:/Repo/aloraclassic` examples; machine may use `D:/` or `R:/`).
+3. **Core pending** / **Open questions** / **Nice-to-have** — No pending ADRs. Plan outline (findings arc close):
+   - **Ops:** never live-index SQLite over SMB/`R:\`; index on-box or copy DB; git dubious ownership on `R:\stargatesdd` → prefer robocopy; classic path may be `C:/Repo/aloraclassic` vs `D:/Compartida/...`.
+   - **Product tip:** neighbors from C# caller for C#→VB mounts (VB leaf `out` may be empty).
+   - **Tech-debt candidates (not ADRs yet):** enricher-only changes need dirty remount/reparse; optional doc/MCP tip polish; G6 overloads DEFER.
+   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact.
 
-4. **Exit criteria** — User-authorized commit/push when ready; client smokes remain green after any reindex.
+4. **Exit criteria** — User-authorized push when ready; any new work must pass north-star lexical/graph filter; smokes stay green after reindex.
 
 ### Regression recipe (mounts + plus)
 
