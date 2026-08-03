@@ -106,6 +106,8 @@ export function leanSearchLikeResponse(
     translatedQuery: structured.translatedQuery,
     mode: structured.mode,
     specialist: structured.specialist,
+    fused: structured.fused,
+    fuseSpecialists: structured.fuseSpecialists,
     repo: structured.repo,
     results,
     pagination: structured.pagination,

@@ -44,9 +44,27 @@ describe('parseCliSearchArgs', () => {
     expect(parseCliSearchArgs(['Foo', '--specialist', 'text', '--repo', 'C:/r'])).toEqual({
       query: 'Foo',
       specialist: 'text',
+      fuse: undefined,
+      fuseSpecialists: undefined,
       repo: 'C:/r',
       limit: undefined,
       mode: 'lexical',
+    });
+  });
+
+  it('parses --fuse and --fuse-specialists', () => {
+    expect(parseCliSearchArgs(['q', '--fuse', '--repo', 'C:/r'])).toEqual({
+      query: 'q',
+      specialist: undefined,
+      fuse: true,
+      fuseSpecialists: undefined,
+      repo: 'C:/r',
+      limit: undefined,
+      mode: 'lexical',
+    });
+    expect(parseCliSearchArgs(['q', '--fuse-specialists', 'code,db'])).toMatchObject({
+      query: 'q',
+      fuseSpecialists: ['code', 'db'],
     });
   });
 

@@ -23,21 +23,40 @@ describe('MCP tool surface', () => {
     expect(listMcpToolDefinitions({ all: true }).map((t) => t.name)).toContain('stargate_answer');
   });
 
-  it('stargate_search requires query and specialist; mode schema is lexical-only', () => {
-    const SearchArgs = z.object({
-      query: z.string().min(1),
-      specialist: z.enum(['code', 'text', 'db']),
-      repo: z.string().optional(),
-      mode: z.enum(['lexical']).optional(),
-      limit: z.number().int().min(1).max(100).optional(),
-      runLabel: z.string().max(200).optional(),
-      goldenId: z.string().max(200).optional(),
-      expectedPath: z.string().max(500).optional(),
-      operatorNote: z.string().max(200).optional(),
-    });
+  it('stargate_search requires query; specialist required unless fuse', () => {
+    const SearchArgs = z
+      .object({
+        query: z.string().min(1),
+        specialist: z.enum(['code', 'text', 'db']).optional(),
+        fuse: z.boolean().optional(),
+        fuseSpecialists: z.array(z.enum(['code', 'text', 'db'])).min(2).max(3).optional(),
+        repo: z.string().optional(),
+        mode: z.enum(['lexical']).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+        runLabel: z.string().max(200).optional(),
+        goldenId: z.string().max(200).optional(),
+        expectedPath: z.string().max(500).optional(),
+        operatorNote: z.string().max(200).optional(),
+      })
+      .superRefine((val, ctx) => {
+        const hasFuse =
+          val.fuse === true ||
+          (Array.isArray(val.fuseSpecialists) && val.fuseSpecialists.length >= 2);
+        if (!hasFuse && !val.specialist) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'specialist is required unless fuse or fuseSpecialists is set',
+            path: ['specialist'],
+          });
+        }
+      });
     expect(() => SearchArgs.parse({ query: 'x' })).toThrow();
     expect(SearchArgs.parse({ query: 'x', specialist: 'code' }).specialist).toBe('code');
     expect(SearchArgs.parse({ query: 'x', specialist: 'db' }).specialist).toBe('db');
+    expect(SearchArgs.parse({ query: 'x', fuse: true }).fuse).toBe(true);
+    expect(
+      SearchArgs.parse({ query: 'x', fuseSpecialists: ['code', 'text'] }).fuseSpecialists,
+    ).toEqual(['code', 'text']);
     expect(SearchArgs.parse({ query: 'x', specialist: 'code', mode: 'lexical' }).mode).toBe(
       'lexical',
     );
@@ -55,6 +74,13 @@ describe('MCP tool surface', () => {
         goldenId: 'C1',
       }).runLabel,
     ).toBe('before');
+  });
+
+  it('lists fuse / fuseSpecialists on stargate_search schema (ADR-0039)', () => {
+    const search = OPERATOR_MCP_TOOLS.find((t) => t.name === 'stargate_search')!;
+    expect(search.inputSchema.required).toEqual(['query']);
+    expect(search.inputSchema.properties).toHaveProperty('fuse');
+    expect(search.inputSchema.properties).toHaveProperty('fuseSpecialists');
   });
 
   it('stargate_search accepts detail lean|full and defaults to undefined (lean at handler)', () => {

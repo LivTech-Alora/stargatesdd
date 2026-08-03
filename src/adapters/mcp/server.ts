@@ -36,21 +36,35 @@ const DetailArg = z
   .optional()
   .describe('Response detail level. "lean" (default) omits empties, caps snippets, drops metadata. "full" returns the complete domain payload.');
 
-const SearchArgs = z.object({
-  workspaceRoot: z.string().optional(),
-  query: z.string().min(1),
-  specialist: z.enum(['code', 'text', 'db']),
-  repo: z.string().optional(),
-  /** Legacy callers may still send mode; MCP product cut always forces lexical (ADR-0025). */
-  mode: z.string().optional(),
-  limit: z.number().int().min(1).max(100).optional(),
-  detail: DetailArg,
-  /** Optional training / A/B tags (ADR-0021 Phase 1). */
-  runLabel: z.string().max(200).optional(),
-  goldenId: z.string().max(200).optional(),
-  expectedPath: z.string().max(500).optional(),
-  operatorNote: z.string().max(200).optional(),
-});
+const SearchArgs = z
+  .object({
+    workspaceRoot: z.string().optional(),
+    query: z.string().min(1),
+    specialist: z.enum(['code', 'text', 'db']).optional(),
+    fuse: z.boolean().optional(),
+    fuseSpecialists: z.array(z.enum(['code', 'text', 'db'])).min(2).max(3).optional(),
+    repo: z.string().optional(),
+    /** Legacy callers may still send mode; MCP product cut always forces lexical (ADR-0025). */
+    mode: z.string().optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    detail: DetailArg,
+    /** Optional training / A/B tags (ADR-0021 Phase 1). */
+    runLabel: z.string().max(200).optional(),
+    goldenId: z.string().max(200).optional(),
+    expectedPath: z.string().max(500).optional(),
+    operatorNote: z.string().max(200).optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasFuse =
+      val.fuse === true || (Array.isArray(val.fuseSpecialists) && val.fuseSpecialists.length >= 2);
+    if (!hasFuse && !val.specialist) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'specialist is required unless fuse or fuseSpecialists is set',
+        path: ['specialist'],
+      });
+    }
+  });
 
 const GrepArgs = z.object({
   workspaceRoot: z.string().optional(),
@@ -190,6 +204,8 @@ export async function startMcpServer(): Promise<void> {
             extraRoots: roots.extraRoots,
             query: a.query,
             specialist: a.specialist,
+            fuse: a.fuse,
+            fuseSpecialists: a.fuseSpecialists,
             repo: a.repo,
             // ADR-0025: MCP path always lexical (ignore legacy semantic/hybrid).
             mode: 'lexical',

@@ -57,14 +57,30 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'stargate_search',
     description:
-      'Vertical specialist lexical search (requires specialist). Pass repo when multiple repos exist; no silent cross-repo fan-out. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only.',
+      'Vertical specialist lexical search (requires specialist unless fuse). Pass repo when multiple repos exist; no silent cross-repo fan-out. Opt-in fuse (ADR-0039): fuse:true (code+text) or fuseSpecialists:[...] merges lists via RRF — do not sort fused hits by leftover BM25. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only.',
     inputSchema: {
       type: 'object',
-      required: ['query', 'specialist'],
+      required: ['query'],
       properties: {
         workspaceRoot: { type: 'string' },
         query: { type: 'string' },
-        specialist: { type: 'string', enum: ['code', 'text', 'db'] },
+        specialist: {
+          type: 'string',
+          enum: ['code', 'text', 'db'],
+          description: 'Required for single-specialist search. Omit when fuse / fuseSpecialists is set.',
+        },
+        fuse: {
+          type: 'boolean',
+          description:
+            'Opt-in RRF fusion of code+text (ADR-0039). Ignored when fuseSpecialists is set. Never includes db unless listed explicitly.',
+        },
+        fuseSpecialists: {
+          type: 'array',
+          items: { type: 'string', enum: ['code', 'text', 'db'] },
+          minItems: 2,
+          maxItems: 3,
+          description: 'Explicit specialists to fuse via RRF (min 2, max 3). Wins over fuse:true.',
+        },
         repo: { type: 'string' },
         mode: {
           type: 'string',

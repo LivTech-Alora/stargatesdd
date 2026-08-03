@@ -124,6 +124,52 @@ describe('Vertical search contract', () => {
     }
   });
 
+  it('opt-in fuse merges code+text via RRF (ADR-0039)', async () => {
+    const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });
+    await indexFixture(ctx, repo);
+    const res = await ctx.search.execute({
+      workspaceRoot: repo,
+      query: 'helloWorld',
+      fuse: true,
+      mode: 'lexical',
+      limit: 10,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.fused).toBe(true);
+      expect(res.fuseSpecialists).toEqual(['code', 'text']);
+      expect(res.specialist).toBeUndefined();
+      expect(res.results.length).toBeGreaterThan(0);
+      expect(res.results.every((r) => r.rankChannel === 'fused')).toBe(true);
+    }
+  });
+
+  it('fuse without repo still returns repo_required on multi-repo (ADR-0039)', async () => {
+    const ws = tempDir('stargate-fuse-multi-');
+    const repoA = path.join(ws, 'repo-a');
+    const repoB = path.join(ws, 'repo-b');
+    for (const r of [repoA, repoB]) {
+      fs.mkdirSync(path.join(r, '.git'), { recursive: true });
+      fs.mkdirSync(path.join(r, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(r, 'package.json'), '{"name":"x"}');
+      fs.writeFileSync(path.join(r, 'src', 'main.ts'), 'export function marker() { return 1; }\n');
+    }
+
+    const ctx = createTestContext({ workspaceRoot: ws, embeddingsEnabled: false });
+    await ctx.index.execute(ws, { repos: [repoA, repoB], resumeEmbeddings: false });
+
+    const res = await ctx.search.execute({
+      workspaceRoot: ws,
+      query: 'marker',
+      fuse: true,
+      mode: 'lexical',
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('repo_required');
+    }
+  });
+
   it('multi-repo with unknown nested repo path returns repo_unknown', async () => {
     const ws = tempDir('stargate-multi-unknown-');
     const repoA = path.join(ws, 'repo-a');

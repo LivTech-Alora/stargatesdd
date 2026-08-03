@@ -1,0 +1,80 @@
+{
+  "description": "ADR-0039 fusion fixtures — dual-specialist baseline vs RRF fuse dogfood.",
+  "contract": {
+    "mode": "lexical",
+    "limit": 10,
+    "note": "Absolute repo paths only. fuseSpecialists never defaults db."
+  },
+  "queries": [
+    {
+      "id": "F1",
+      "query": "SearchUseCase vertical specialist",
+      "repo": "C:/Repo/StarGate-SDD",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": true,
+      "expectedPath": "src/application/search.ts",
+      "expectedSpecialist": "code",
+      "tags": ["stargate", "docs+code"]
+    },
+    {
+      "id": "F2",
+      "query": "lexical text code result fusion ranking",
+      "repo": "C:/Repo/StarGate-SDD",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": true,
+      "expectedPath": "docs/Archive/adr/0039-lexical-text-code-result-fusion.md",
+      "expectedSpecialist": "text",
+      "tags": ["stargate", "docs+code"]
+    },
+    {
+      "id": "F3",
+      "query": "token-first hybrid retrieval",
+      "repo": "C:/Repo/StarGate-SDD",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": false,
+      "expectedPath": "README.md",
+      "expectedSpecialist": "text",
+      "tags": ["stargate", "text-heavy"]
+    },
+    {
+      "id": "F4",
+      "query": "buildRetrievalPayload",
+      "repo": "C:/Repo/StarGate-SDD",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": false,
+      "expectedPath": "src/infrastructure/telemetry/retrieval-payload.ts",
+      "expectedSpecialist": "code",
+      "tags": ["stargate", "code-heavy"]
+    },
+    {
+      "id": "F5",
+      "query": "IOasisEService",
+      "repo": "C:/Repo/alora-plus",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": false,
+      "expectedPath": "IOasisEService",
+      "expectedSpecialist": "code",
+      "tags": ["alora-plus", "code-heavy"]
+    },
+    {
+      "id": "F6",
+      "query": "SummaryRepository",
+      "repo": "C:/Repo/alora-plus",
+      "fuseSpecialists": ["code", "text"],
+      "expectsBoth": false,
+      "expectedPath": "SummaryRepository",
+      "expectedSpecialist": "code",
+      "tags": ["alora-plus", "code-heavy"]
+    },
+    {
+      "id": "F7",
+      "query": "RPT_VISIT_NOTE_STATUS",
+      "repo": "C:/Repo/aloradatabase",
+      "fuseSpecialists": ["code", "db"],
+      "expectsBoth": false,
+      "expectedPath": "RPT_VISIT_NOTE_STATUS",
+      "expectedSpecialist": "db",
+      "tags": ["aloradatabase", "db"]
+    }
+  ]
+}

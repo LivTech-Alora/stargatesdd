@@ -13,18 +13,40 @@ export class CliSearchError extends Error {
 
 export type CliSearchArgs = {
   query: string;
-  specialist: SpecialistId;
+  specialist?: SpecialistId;
+  fuse?: boolean;
+  fuseSpecialists?: SpecialistId[];
   repo?: string;
   limit?: number;
   mode?: 'lexical' | 'hybrid' | 'semantic';
 };
+
+function parseSpecialistList(raw: string): SpecialistId[] {
+  const parts = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const out: SpecialistId[] = [];
+  for (const value of parts) {
+    if (value !== 'code' && value !== 'text' && value !== 'db') {
+      throw new CliSearchError(`Unknown fuse specialist: ${value}. Use code, text, or db.`);
+    }
+    if (!out.includes(value)) out.push(value);
+  }
+  if (out.length < 2 || out.length > 3) {
+    throw new CliSearchError('--fuse-specialists requires 2 or 3 distinct specialists (code|text|db).');
+  }
+  return out;
+}
 
 /**
  * Parse `stargate-sdd search` flags (thin smoke wrapper around SearchUseCase).
  */
 export function parseCliSearchArgs(argv: string[]): CliSearchArgs {
   let query: string | undefined;
-  let specialist: SpecialistId = 'code';
+  let specialist: SpecialistId | undefined;
+  let fuse: boolean | undefined;
+  let fuseSpecialists: SpecialistId[] | undefined;
   let repo: string | undefined;
   let limit: number | undefined;
   let mode: CliSearchArgs['mode'] = 'lexical';
@@ -48,6 +70,18 @@ export function parseCliSearchArgs(argv: string[]): CliSearchArgs {
         throw new CliSearchError(`Unknown specialist: ${value}. Use code, text, or db.`);
       }
       specialist = value;
+      continue;
+    }
+    if (arg === '--fuse') {
+      fuse = true;
+      continue;
+    }
+    if (arg === '--fuse-specialists') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new CliSearchError('Missing value after --fuse-specialists (e.g. code,text).');
+      }
+      fuseSpecialists = parseSpecialistList(value);
       continue;
     }
     if (arg === '--repo' || arg === '-r') {
@@ -94,12 +128,17 @@ export function parseCliSearchArgs(argv: string[]): CliSearchArgs {
 
   if (!query) {
     throw new CliSearchError(
-      'Usage: stargate-sdd search [--specialist code|text|db] [--repo <path>] [--limit n] [--mode lexical] <query>\n' +
+      'Usage: stargate-sdd search [--specialist code|text|db | --fuse | --fuse-specialists code,text[,db]] [--repo <path>] [--limit n] [--mode lexical] <query>\n' +
         '   or: stargate-sdd search --query <query> --specialist code --repo <path>',
     );
   }
 
-  return { query, specialist, repo, limit, mode };
+  const hasFuse = fuse === true || (fuseSpecialists && fuseSpecialists.length >= 2);
+  if (!hasFuse && !specialist) {
+    specialist = 'code';
+  }
+
+  return { query, specialist, fuse, fuseSpecialists, repo, limit, mode };
 }
 
 export async function runCliSearch(
@@ -114,6 +153,8 @@ export async function runCliSearch(
     extraRoots,
     query: args.query,
     specialist: args.specialist,
+    fuse: args.fuse,
+    fuseSpecialists: args.fuseSpecialists,
     repo: args.repo,
     mode: args.mode,
     limit: args.limit,

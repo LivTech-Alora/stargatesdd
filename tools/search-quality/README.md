@@ -14,7 +14,10 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 |------|---------|
 | `goldens.json` | Self-dogfood golden queries (T1…T5 / C1…C5) |
 | `goldens-alora.json` | alora-plus code golden queries (A/S/SE/D/U ids) |
+| `goldens-fusion.json` | ADR-0039 fusion fixtures (F1…F7) |
 | `run-goldens.mjs` | Disposable runner — `--run-label`, `--goldens`, `--repo`, `--out` |
+| `dump-fusion-baseline.mjs` | ADR-0039 Phase 0 single-specialist baseline dumps |
+| `compare-fusion.mjs` | ADR-0039 Phase 3 baseline vs RRF fuse compare (exit non-zero on fail) |
 | `run-checklist.md` | Before/after recording sheet |
 | `runs/` | Local report dumps (gitignored) |
 

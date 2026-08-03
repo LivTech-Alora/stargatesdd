@@ -155,6 +155,10 @@ export interface SearchResponse {
   translatedQuery?: string;
   mode: string;
   specialist?: SpecialistId;
+  /** ADR-0039: true when results were fused via RRF across specialists. */
+  fused?: boolean;
+  /** ADR-0039: specialists included in the fuse (when fused). */
+  fuseSpecialists?: SpecialistId[];
   repo?: string;
   results: RankedHit[];
   pagination: PaginationMeta;
