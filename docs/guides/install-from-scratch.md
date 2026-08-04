@@ -329,6 +329,7 @@ Next: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
 |---------|-----|
 | No `stargate_*` in Claude Code | Need **`.mcp.json`** (leading dot), not `mcp.json`; must be on **ticket** folder with `--workspace` |
 | Duplicate MCP / two Running servers | Ticket-only MCP; remove `stargate-sdd` from `alora-plus` MCP files |
+| Clone exists but verify fails / no `dist/` | From the epic folder: `verify-stargate.ps1 -EnsureBuild -InstallMcp -StargateHome <checkout>`. If Claude Code auto-mode blocks `npm`, run `npm ci` + `npm run build` in an **external** terminal inside the StarGate checkout, then re-verify with `-StargateHome` |
 | Tools missing / stale after rebuild | Rebuild `dist/` → **Reload Window** → **new** chat |
 | Wrong / empty discover | Set `STARGATE_WORKSPACE_ROOT` to target; reload; do not rely on tool cwd |
 | `repo_required` / `repo_unknown` | Pass exact `repo` from discover — never invent nested paths |
