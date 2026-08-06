@@ -458,7 +458,9 @@ async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promis
     return false;
   }
   const ask = deps.ask ?? defaultAsk;
-  const answer = await ask('Registration scope — [p]roject or [g]lobal? [p]: ');
+  const answer = await ask(
+    'Registration scope — [p]roject or [g]lobal? Prefer [g] for always-on MCP + active-context activate (ADR-0041). [p]: ',
+  );
   const choice = answer.trim().toLowerCase();
   if (!choice || choice.startsWith('p')) {
     return false;

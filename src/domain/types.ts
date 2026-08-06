@@ -180,6 +180,18 @@ export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];
   /**
+   * ADR-0041: lean summary of machine-local active-context pointer when present.
+   */
+  activeContext?: {
+    epicRoot: string;
+    primaryRoot: string;
+    extraRootCount: number;
+    codeProfile?: string;
+    activatedAt: string;
+    source?: string;
+    path: string;
+  };
+  /**
    * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
    * Type retained for a future DEFER re-enable.
    */

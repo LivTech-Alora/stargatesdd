@@ -1,6 +1,6 @@
-# Durable index jobs (ADR-0020)
+# Durable index jobs (ADR-0020) + FS watcher (ADR-0040)
 
-**Status:** Implemented (Phases 1–3). Phases 4–5 (FS watcher, detached CLI worker) deferred.
+**Status:** ADR-0020 Phases 1–3 Implemented. ADR-0040 Implemented (MCP FS watcher auto-reindex). Phase 5 (detached CLI worker) still deferred.
 
 ## Contract (v1)
 
@@ -19,8 +19,23 @@
 
 In-process callers for the same repo are queued; a live lock from another process is rejected (`IndexJobBusyError`).
 
-## Non-goals (deferred)
+## FS watcher auto-reindex (ADR-0040)
 
-- Opt-in FS watcher while MCP is up (Phase 4)
-- Detached CLI worker / `background: true` (Phase 5)
+While the **MCP stdio server** is running, StarGate watches resolved index-unit roots (MCP roots, sticky env, and/or active-context units) and, after a debounce, runs **incremental** lexical index (`full: false`). Branch switches / `git checkout` are covered because they change files on disk; dirty detection remains ADR-0030 mtime/size.
+
+| Env | Default | Meaning |
+|-----|---------|---------|
+| `STARGATE_WATCH` | on (unset) | Set `0` / `false` / `off` / `no` to disable |
+| `STARGATE_WATCH_DEBOUNCE_MS` | `1500` | Coalesce edit/checkout bursts |
+
+- Ignores configured `indexing.ignoreDirs` (includes `.StarGate-SDD`, `node_modules`, `.git`, …) to avoid write loops.
+- Cross-process lock busy → log and skip (MCP stays up); in-process jobs still queue per ADR-0020.
+- CLI does **not** start a watcher. No new MCP tools. No embeddings drain.
+- Two MCP hosts watching the same repo can contend on `index-job.lock` / SQLite — close duplicates.
+
+## Non-goals (still deferred)
+
+- Detached CLI worker / `background: true` (ADR-0020 Phase 5)
 - Boot embedding drain (DEFER — search without LLM)
+- Always-on OS service / HTTP job multiplex
+- Exposing `watcher: { enabled, roots }` on `stargate_status` (stderr logs suffice for v1)

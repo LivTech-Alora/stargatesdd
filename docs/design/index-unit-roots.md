@@ -1,6 +1,6 @@
-# Index units and root resolution (ADR-0016 Phase 1–4)
+# Index units and root resolution (ADR-0016 + ADR-0041)
 
-**Status:** Contract in `src/domain/index-unit.ts`; MCP `roots/list` cache/refresh in `src/adapters/mcp/` (Phase 2); discovery prefers MCP/tool roots (Phase 3); default index always runs `text` plus applicable `code` (Phase 4).
+**Status:** Contract in `src/domain/index-unit.ts`; MCP `roots/list` cache/refresh in `src/adapters/mcp/` (Phase 2); discovery prefers MCP/tool roots (Phase 3); default index always runs `text` plus applicable `code` (Phase 4); active-context tier + merge (ADR-0041).
 
 ## Index unit
 
@@ -15,9 +15,10 @@ One IDE workspace folder (or explicit root) maps to one SQLite index at `<unit>/
 | 1 | MCP `roots/list` (`file://` URIs) | Client advertises roots capability and returns a non-empty list |
 | 2 | Tool args | `workspaceRoot`, `extraRoots`, explicit `repos` on MCP tools / CLI paths |
 | 3 | Environment | `STARGATE_WORKSPACE_ROOT`, sticky `STARGATE_EXTRA_ROOTS` (CSV or JSON array of absolute paths) |
-| 4 | `process.cwd()` | Last resort when nothing else is set |
+| 4 | Active context | `%USERPROFILE%\.stargate\active-context.json` (`primaryRoot` + `extraRoots`; override `STARGATE_ACTIVE_CONTEXT`) |
+| 5 | `process.cwd()` | CLI last resort; MCP tools refuse silent cwd (`no_active_context`) |
 
-`resolveIndexUnitRoots()` implements tiers 1–4. Sticky `STARGATE_EXTRA_ROOTS` merge into the MCP and tool tiers (same pattern as per-call `extraRoots` on the MCP tier) so companion repos stay visible without repeating tool args. MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
+`resolveIndexUnitRoots()` implements the tiers. Sticky `STARGATE_EXTRA_ROOTS` **and** active-context primary+extras **merge** into the MCP and tool tiers so companions (and Alora primary) stay visible when the IDE only advertises the ticket folder. Active-context-only resolution stays primary-first (not alphabetically re-sorted). MCP tool handlers call `resolveToolRoots()` after refreshing `McpRootsCache` (session start + `notifications/roots/list_changed`).
 
 ## Discovery (Phase 3)
 
@@ -46,13 +47,30 @@ Explicit `specialistIds` remains an operator override (e.g. `["code"]` only skip
 - Cached URIs feed `resolveIndexUnitRoots` → `workspaceRoot` + `extraRoots` for discover/search/index/grep/neighbors/status (answer path unlisted / DEFER).
 - When the MCP tier yields multiple units and `stargate_index` omits `repos`, those unit paths are indexed directly.
 
+## Active context (ADR-0041)
+
+Machine-local pointer written by Alora `verify-stargate.ps1` / `/cmd-verify-stargate` or CLI `stargate-sdd use` / `activate`:
+
+| Field | Role |
+|-------|------|
+| `epicRoot` | Ticket / epic folder |
+| `primaryRoot` | Default index unit (alora-plus) |
+| `extraRoots` | Companions (db, ui, classic, …) |
+| `codeProfile` | Optional hint (`alora`) |
+| `activatedAt` / `source` / `hash` | Observability |
+
+Single pointer per machine — **last activate wins**. Concurrent IDEs on different epics are unsupported in v1.
+
+Global MCP (user-profile `stargate-sdd` without sticky `STARGATE_WORKSPACE_ROOT`) relies on this file. When MCP has no roots/tool/env/active context, tools fail with `no_active_context` (never silent wrong-cwd search). `stargate_status` may include a lean `activeContext` summary.
+
 ## Fallback when `roots/list` is unsupported
 
 Many MCP clients (or sessions without the roots capability) do not expose workspace folders. StarGate keeps the transitional path:
 
 1. Per-tool `workspaceRoot` / `extraRoots` / `repos` on `stargate_discover` and siblings.
 2. `STARGATE_WORKSPACE_ROOT` and sticky `STARGATE_EXTRA_ROOTS` in MCP env (project or global registration via `init` / `setup`).
-3. `process.cwd()` of the MCP server process.
+3. Active context pointer (global MCP + verify/activate).
+4. `process.cwd()` of the MCP server process (CLI only).
 
 `setup` / `init` auto-write sticky companions when known: folders from a `.code-workspace` next to `--target` (excluding the primary root), or explicit `--extra-roots <csv>` / `--workspace <file.code-workspace>`. Unrelated env keys on an existing `stargate-sdd` entry are preserved on `--force` replace.
 
@@ -73,7 +91,9 @@ The MCP adapter does **not** parse `.code-workspace` as primary discovery. Polic
 ## Related
 
 - [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
+- [ADR-0041](../Archive/adr/0041-global-mcp-active-workspace-context.md) — global MCP + active-context pointer
 - [ADR-0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy
+- `src/domain/active-context.ts` — pointer path/read/write
 - `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
 - `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
 - `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`

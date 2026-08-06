@@ -8,12 +8,14 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
+import { IndexJobBusyError } from '../../domain/index-job.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
+import { FsIndexWatcher } from '../../infrastructure/indexing/fs-index-watcher.js';
 import { createThrottledProgressReporter } from '../../infrastructure/indexing/progress-log.js';
 import { MCP_SERVER_INSTRUCTIONS } from './instructions.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
 import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
-import { resolveToolRoots } from './resolve-tool-roots.js';
+import { resolveToolRoots, NoActiveContextError } from './resolve-tool-roots.js';
 import { OPERATOR_MCP_TOOLS } from './tool-definitions.js';
 
 const DiscoverArgs = z.object({
@@ -128,17 +130,27 @@ export async function startMcpServer(): Promise<void> {
       tool,
       envWorkspaceRoot: config.workspaceRoot,
       envExtraRoots: config.extraRoots,
+      requireActiveContextOrRoots: true,
     });
   };
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 
+  let fsWatcher: FsIndexWatcher | undefined;
+
+  const syncWatcherRoots = async () => {
+    if (!fsWatcher) return;
+    await rootsCache.ensureFetched(server);
+    const roots = await resolveRoots();
+    fsWatcher.setRoots(roots.unitPaths);
+  };
+
   server.setNotificationHandler(RootsListChangedNotificationSchema, () => {
-    void rootsCache.refresh(server);
+    void rootsCache.refresh(server).then(() => syncWatcherRoots());
   });
 
   server.oninitialized = () => {
-    void rootsCache.refresh(server);
+    void rootsCache.refresh(server).then(() => syncWatcherRoots());
   };
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -286,6 +298,18 @@ export async function startMcpServer(): Promise<void> {
         structuredContent: lean as Record<string, unknown>,
       };
     } catch (e) {
+      if (e instanceof NoActiveContextError) {
+        const payload = {
+          ok: false,
+          error: e.code,
+          message: e.message,
+        };
+        return {
+          content: [{ type: 'text', text: JSON.stringify(payload) }],
+          structuredContent: payload,
+          isError: true,
+        };
+      }
       const message = e instanceof Error ? e.message : String(e);
       return {
         content: [{ type: 'text', text: JSON.stringify({ ok: false, error: message }) }],
@@ -299,10 +323,46 @@ export async function startMcpServer(): Promise<void> {
 
   // ADR-0020 Phase 2: fire-and-forget lexical resume after connect (do not block handshake).
   const resumeRoot = config.workspaceRoot ?? process.cwd();
-  void ctx.index.resumeInterrupted(resumeRoot).catch((err) => {
+  void ctx.index.resumeInterrupted(resumeRoot, { extraRoots: config.extraRoots }).catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[StarGate] resume-on-boot failed: ${message}`);
   });
+
+  // ADR-0040: debounced FS watcher → incremental reindex while MCP is up.
+  if (config.watch.enabled) {
+    const onProgress = createThrottledProgressReporter((line) => console.error(line));
+    fsWatcher = new FsIndexWatcher({
+      roots: [],
+      ignoreDirs: config.indexing.ignoreDirs,
+      debounceMs: config.watch.debounceMs,
+      log: (line) => console.error(line),
+      onDirtyRepos: async (repos) => {
+        try {
+          const roots = await resolveRoots();
+          await ctx.index.execute(roots.workspaceRoot, {
+            repos,
+            extraRoots: roots.extraRoots,
+            full: false,
+            resumeEmbeddings: false,
+            onProgress,
+          });
+        } catch (err) {
+          if (err instanceof IndexJobBusyError) {
+            console.error(`[StarGate] watch reindex skipped (lock busy): ${err.message}`);
+            return;
+          }
+          throw err;
+        }
+      },
+    });
+    fsWatcher.start();
+    void syncWatcherRoots().catch((err) => {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`[StarGate] watch roots sync failed: ${message}`);
+    });
+  } else {
+    console.error('[StarGate] FS watcher disabled (STARGATE_WATCH=0)');
+  }
 }
 
 import { pathToFileURL } from 'node:url';

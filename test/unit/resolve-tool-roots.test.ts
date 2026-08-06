@@ -14,7 +14,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       true,
     );
 
-    const result = resolveToolRoots({ cache, cwd: 'C:/ignored' });
+    const result = resolveToolRoots({ cache, cwd: 'C:/ignored', activeContext: null });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
     expect(result.resolution.mcpRootsFallback).toBe(false);
@@ -34,6 +34,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       cache,
       tool: { workspaceRoot: 'C:/tool/ws', extraRoots: ['C:/tool/extra'] },
       envWorkspaceRoot: 'C:/env',
+      activeContext: null,
     });
 
     expect(result.resolution.resolutionTier).toBe('tool');
@@ -49,11 +50,12 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       cache,
       envWorkspaceRoot: 'C:/env/root',
       cwd: 'C:/cwd',
+      activeContext: null,
     });
     expect(env.resolution.resolutionTier).toBe('env');
     expect(env.workspaceRoot).toBe(path.resolve('C:/env/root'));
 
-    const cwd = resolveToolRoots({ cache, cwd: 'C:/cwd' });
+    const cwd = resolveToolRoots({ cache, cwd: 'C:/cwd', activeContext: null });
     expect(cwd.resolution.resolutionTier).toBe('cwd');
     expect(cwd.workspaceRoot).toBe(path.resolve('C:/cwd'));
   });
@@ -67,6 +69,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       tool: {
         extraRoots: ['C:/ws/alora-plus', 'C:/ws/docs'],
       },
+      activeContext: null,
     });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
@@ -80,6 +83,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
     const result = resolveToolRoots({
       cache,
       envExtraRoots: ['C:/Repo/alora-plus'],
+      activeContext: null,
     });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');

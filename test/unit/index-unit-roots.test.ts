@@ -75,7 +75,7 @@ describe('resolveIndexUnitRoots (ADR-0016 Phase 1)', () => {
     expect(result.units.map((u) => u.source).sort()).toEqual(['env_extra_root', 'env_workspace']);
   });
 
-  it('falls back to cwd when MCP, tool, and env inputs are absent', () => {
+  it('falls back to cwd when MCP, tool, env, and active context are absent', () => {
     const result = resolveIndexUnitRoots({ cwd: '/fallback/cwd' });
 
     expect(result.resolutionTier).toBe('cwd');

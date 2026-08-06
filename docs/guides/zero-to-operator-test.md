@@ -64,10 +64,21 @@ Paste once per session (preamble):
 ### Phase 6 — Grep / status / neighbors
 
 - `stargate_grep` hit
-- `stargate_status` lexical readiness / index job
+- `stargate_status` lexical readiness / index job (optional `activeContext` summary when pointer present)
 - `stargate_neighbors` on a search hit `id` (`direction: "in"` or `"out"`)
 
 **Pass:** Phases 1–6 green without Ollama/messIA.
+
+### Optional — Global MCP + activate (ADR-0041)
+
+1. Register user-profile `stargate-sdd` **without** sticky `STARGATE_WORKSPACE_ROOT` (`setup --global` / Claude Code user MCP). Avoid a second Running `stargate-sdd` in the ticket project `.mcp.json`.
+2. Activate: Alora `/cmd-verify-stargate` (writes `%USERPROFILE%\.stargate\active-context.json`) or `stargate-sdd use`.
+3. `stargate_discover` → units match primary + companions (even if IDE `roots/list` is ticket-only).
+4. Without activate and without roots/env → structured `no_active_context` (not silent cwd).
+
+### Optional — FS watcher (ADR-0040)
+
+With MCP Running and `STARGATE_WATCH` unset (default on): edit a file under an indexed unit → after ~1.5s debounce, stderr shows incremental reindex. Disable with `STARGATE_WATCH=0` on the MCP env.
 
 ---
 

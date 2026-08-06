@@ -201,13 +201,49 @@ Prefer drive letters over UNC for MCP env / `--extra-roots`. Plan without writes
 npm run cli -- workspace plan $ws
 ```
 
-**Resolution order** (see [`../design/index-unit-roots.md`](../design/index-unit-roots.md)): MCP roots → tool args → `STARGATE_*` env → `cwd`. Pass `repo` when multi-unit. CLI only sees `EXTRA_ROOTS` if set in the **same shell**.
+**Resolution order** (see [`../design/index-unit-roots.md`](../design/index-unit-roots.md)): MCP roots → tool args → `STARGATE_*` env → **active context** → `cwd` (CLI only; MCP fails `no_active_context`). Sticky env extras and active-context primary+companions merge into non-empty MCP roots. Pass `repo` when multi-unit. CLI only sees `EXTRA_ROOTS` if set in the **same shell**.
 
-### 4.3 Reload
+### 4.3 Global MCP + active context (ADR-0041)
+
+Prefer a **user-profile / global** `stargate-sdd` MCP entry **without** sticky `STARGATE_WORKSPACE_ROOT` / `EXTRA_ROOTS` on that entry. The epic map lives in a machine-local pointer:
+
+| Path | Writer |
+|------|--------|
+| `%USERPROFILE%\.stargate\active-context.json` (Unix: `$HOME/.stargate/…`) | Alora `/cmd-verify-stargate` / `verify-stargate.ps1`, or `stargate-sdd use` / `activate` |
+| Override | `STARGATE_ACTIVE_CONTEXT` |
+
+```powershell
+# Dogfood / non-Alora activate
+npm run cli -- use --epic C:\Repo\workspaces\ALORAMVC-37165 --primary C:\Repo\alora-plus `
+  --extra-roots C:\Repo\aloradatabase,C:\Repo\alora-plus-ui --code-profile alora
+
+# Alora pipeline (preferred)
+powershell -File C:\Repo\workspaces\ALORAMVC-37165\tools\verify-stargate.ps1
+# Activate-only: … -Activate -SkipMcpFix -SkipIndex
+```
+
+**Single active** per machine — last write wins. Switch epic → re-run verify/`use`.
+
+**Global registration:** `setup --global` / `init --global` for **VS Code** and **Cursor** (omits sticky `STARGATE_WORKSPACE_ROOT`). Claude Code has no StarGate global file path — keep project ticket `.mcp.json` (template default) and still run verify so the pointer exists for any global-capable host.
+
+**Migration (avoid duplicate `stargate-sdd`):** if you add a VS Code/Cursor global entry, remove or disable the project-scoped `stargate-sdd` in the ticket `.mcp.json` / `.vscode/mcp.json` (or keep project pin and skip global — both remain valid). Two Running servers on the same repos contend on index locks.
+
+Optional sticky on the global entry only: `STARGATE_CODE_PROFILE=alora`. Project-scoped sticky env remains supported for operators who prefer it.
+
+### 4.4 FS watcher (ADR-0040)
+
+While MCP is running, StarGate watches index-unit roots and debounces incremental reindex (default **on**).
+
+| Env | Default | Meaning |
+|-----|---------|---------|
+| `STARGATE_WATCH` | on (unset) | `0` / `false` / `off` / `no` disables |
+| `STARGATE_WATCH_DEBOUNCE_MS` | `1500` | Coalesce edit/checkout bursts |
+
+### 4.5 Reload
 
 After MCP JSON edit or `dist/` rebuild: **Reload Window** → **new** Claude Code chat.
 
-### 4.4 Smoke: discover → index → list → search → tools
+### 4.6 Smoke: discover → index → list → search → tools
 
 ```powershell
 cd C:\Repo\StarGate-SDD
@@ -335,6 +371,7 @@ Next: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
 | `repo_required` / `repo_unknown` | Pass exact `repo` from discover — never invent nested paths |
 | Bad `EXTRA_ROOTS` on new PC | Edit MCP JSON or re-setup with paths that exist here |
 | Ticket `.` in extras | Re-run bootstrap/setup (excluded by default) |
+| Alora dogfood layout incomplete (classic / mounts / companions) | From the epic template folder: `/cmd-configure-stargate` preset **C** (path remaps + plus `mounts.json`). Step 1 verify only prints `RECOMMENDED:` warnings — see template `docs/stargate-setup.md` |
 | dbo under plus | Remove from plus `mounts.json`; index `aloradatabase` as its own unit |
 | `better-sqlite3` ABI | Same Node for terminal and IDE; `npm ci` + rebuild; `doctor` |
 | Index interrupted | Next MCP boot or `index --resume` continues lexical work |

@@ -33,6 +33,16 @@ export const StarGateConfigSchema = z.object({
       ]),
     })
     .default({}),
+  /**
+   * MCP FS watcher auto-reindex (ADR-0040). CLI does not start a watcher.
+   * Default enabled; set STARGATE_WATCH=0 to disable.
+   */
+  watch: z
+    .object({
+      enabled: z.boolean().default(true),
+      debounceMs: z.number().int().min(0).default(1500),
+    })
+    .default({}),
   embeddings: z
     .object({
       /** Product cut default off (DEFER); set true / STARGATE_EMBEDDINGS_ENABLED=1 to opt in. */
@@ -156,6 +166,28 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
         .map((s) => s.trim())
         .filter(Boolean),
     };
+  }
+  if (process.env.STARGATE_WATCH !== undefined) {
+    const raw = process.env.STARGATE_WATCH.trim().toLowerCase();
+    const off = raw === '0' || raw === 'false' || raw === 'off' || raw === 'no';
+    const on = raw === '1' || raw === 'true' || raw === 'on' || raw === 'yes' || raw === '';
+    if (off || on) {
+      envOverrides.watch = {
+        ...defaults.watch,
+        ...(envOverrides.watch ?? {}),
+        enabled: !off,
+      };
+    }
+  }
+  if (process.env.STARGATE_WATCH_DEBOUNCE_MS !== undefined) {
+    const n = Number.parseInt(process.env.STARGATE_WATCH_DEBOUNCE_MS.trim(), 10);
+    if (Number.isFinite(n) && n >= 0) {
+      envOverrides.watch = {
+        ...defaults.watch,
+        ...(envOverrides.watch ?? {}),
+        debounceMs: n,
+      };
+    }
   }
   return StarGateConfigSchema.parse({ ...defaults, ...envOverrides, ...overrides });
 }

@@ -12,6 +12,7 @@ import { CliSearchError, runCliSearch } from './search.js';
 import { runBootstrap, BootstrapError } from './bootstrap.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
+import { runUse, UseError } from './use.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -57,6 +58,21 @@ async function main(): Promise<void> {
       await runSetup(rest);
     } catch (e) {
       if (e instanceof SetupError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'use' || cmd === 'activate') {
+    try {
+      runUse(rest);
+    } catch (e) {
+      if (e instanceof UseError) {
         if (e.message) {
           console.error(e.message);
         }
@@ -255,7 +271,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|bootstrap|setup|doctor|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|bootstrap|setup|use|activate|doctor|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -283,6 +299,9 @@ async function main(): Promise<void> {
                    --seed-defaults|--no-seed-defaults  --force-defaults
                    (default: seed known Alora text-exclude when workspace/extra-roots;
                     with --workspace writes project MCP into the ticket folder only)
+  use|activate   Write/show machine-local active workspace context (ADR-0041)
+                   --epic <path> --primary <path> [--extra-roots <csv>]
+                   [--code-profile alora] [--source <label>]  |  --show
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable

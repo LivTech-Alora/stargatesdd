@@ -1,6 +1,11 @@
 import type { SpecialistId, StatusReport } from '../domain/types.js';
 import type { RepoDiscovery, TelemetrySink } from '../domain/ports.js';
 import { readIndexJob, reconcileInterruptedJob } from '../domain/index-job.js';
+import {
+  readActiveContext,
+  resolveActiveContextPath,
+  summarizeActiveContext,
+} from '../domain/active-context.js';
 import { SqliteArtifactStore } from '../infrastructure/sqlite/artifact-store.js';
 import { SqliteTelemetrySink } from '../infrastructure/telemetry/telemetry-sink.js';
 
@@ -83,9 +88,16 @@ export class StatusUseCase {
     const telemetryStatus =
       this.telemetry instanceof SqliteTelemetrySink ? this.telemetry.getStatus() : undefined;
 
+    const activeContextPath = resolveActiveContextPath();
+    const activeContext = summarizeActiveContext(
+      readActiveContext(activeContextPath),
+      activeContextPath,
+    );
+
     return {
       workspaceRoot,
       repos: repoStatuses,
+      ...(activeContext ? { activeContext } : {}),
       telemetry: telemetryStatus,
     };
   }

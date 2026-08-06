@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-/** How an index-unit path entered the resolved candidate set (ADR-0016). */
+/** How an index-unit path entered the resolved candidate set (ADR-0016 / ADR-0041). */
 export type IndexUnitSource =
   | 'mcp_root'
   | 'tool_workspace'
@@ -8,6 +8,7 @@ export type IndexUnitSource =
   | 'tool_explicit_repo'
   | 'env_workspace'
   | 'env_extra_root'
+  | 'active_context'
   | 'cwd'
   | 'nested_git';
 
@@ -27,12 +28,16 @@ export interface RootResolutionInput {
   toolExplicitRepos?: string[];
   envWorkspaceRoot?: string;
   envExtraRoots?: string[];
+  /** ADR-0041: machine-local active epic primary (after env, before cwd). */
+  activeContextPrimary?: string;
+  /** ADR-0041: companion roots from active context. */
+  activeContextExtraRoots?: string[];
   cwd?: string;
   /** Converts MCP `file://` URIs to absolute paths (injected for tests). */
   uriToPath?: (uri: string) => string;
 }
 
-export type RootResolutionTier = 'mcp_roots' | 'tool' | 'env' | 'cwd';
+export type RootResolutionTier = 'mcp_roots' | 'tool' | 'env' | 'active_context' | 'cwd';
 
 export interface RootResolutionResult {
   units: IndexUnitDescriptor[];
@@ -71,14 +76,16 @@ function addUnit(
 }
 
 /**
- * Resolve index-unit candidate paths in ADR-0016 order:
+ * Resolve index-unit candidate paths in ADR-0016 / ADR-0041 order:
  * 1. MCP client roots (`roots/list`) when non-empty
  * 2. Tool args: workspaceRoot, extraRoots, explicit repos
  * 3. Env: STARGATE_WORKSPACE_ROOT (+ STARGATE_EXTRA_ROOTS)
- * 4. process.cwd()
+ * 4. Active context: primaryRoot + extraRoots (ADR-0041; primary-first, not re-sorted)
+ * 5. process.cwd() — CLI fallback; MCP should refuse via requireActiveContextOrRoots
  *
- * Sticky `envExtraRoots` merge into MCP and tool tiers (same as tool `extraRoots`
- * on the MCP tier) so companion repos stay visible without per-call args.
+ * Sticky `envExtraRoots` and active-context primary+extras merge into MCP and tool
+ * tiers so companion (and Alora primary) repos stay visible when the IDE only
+ * advertises the ticket folder via `roots/list`.
  *
  * Nested `.git` expansion is a secondary heuristic applied in discovery (Phase 3), not here.
  */
@@ -98,6 +105,7 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     for (const extra of input.envExtraRoots ?? []) {
       addUnit(seen, units, extra, 'env_extra_root');
     }
+    mergeActiveContextUnits(seen, units, input);
     return {
       units: sortUnits(units),
       resolutionTier: 'mcp_roots',
@@ -122,6 +130,7 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     for (const extra of input.envExtraRoots ?? []) {
       addUnit(seen, units, extra, 'env_extra_root');
     }
+    mergeActiveContextUnits(seen, units, input);
     return {
       units: sortUnits(units),
       resolutionTier: 'tool',
@@ -147,6 +156,19 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     };
   }
 
+  if (input.activeContextPrimary) {
+    addUnit(seen, units, input.activeContextPrimary, 'active_context');
+    for (const extra of input.activeContextExtraRoots ?? []) {
+      addUnit(seen, units, extra, 'active_context');
+    }
+    // Preserve primary-first order (do not alphabetically re-sort).
+    return {
+      units,
+      resolutionTier: 'active_context',
+      mcpRootsFallback: true,
+    };
+  }
+
   const cwd = input.cwd ?? process.cwd();
   addUnit(seen, units, cwd, 'cwd');
   return {
@@ -154,6 +176,20 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     resolutionTier: 'cwd',
     mcpRootsFallback: true,
   };
+}
+
+/** Merge active-context primary + extras into a higher tier (deduped). */
+function mergeActiveContextUnits(
+  seen: Set<string>,
+  units: IndexUnitDescriptor[],
+  input: RootResolutionInput,
+): void {
+  if (input.activeContextPrimary) {
+    addUnit(seen, units, input.activeContextPrimary, 'active_context');
+  }
+  for (const extra of input.activeContextExtraRoots ?? []) {
+    addUnit(seen, units, extra, 'active_context');
+  }
 }
 
 function sortUnits(units: IndexUnitDescriptor[]): IndexUnitDescriptor[] {

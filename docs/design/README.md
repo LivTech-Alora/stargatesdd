@@ -4,8 +4,8 @@ Living design notes for StarGate-SDD. When a note is fully superseded, move it t
 
 | Note | Status |
 |------|--------|
-| [Index units and root resolution](./index-unit-roots.md) | Live — MCP roots / env / companions (ADR-0016 / 0019) |
-| [Durable index jobs](./durable-index-jobs.md) | Live — resume-on-boot (ADR-0020); watcher phases deferred |
+| [Index units and root resolution](./index-unit-roots.md) | Live — MCP roots / env / active context (ADR-0016 / 0019 / 0041) |
+| [Durable index jobs](./durable-index-jobs.md) | Live — resume-on-boot (ADR-0020); MCP FS watcher (ADR-0040 Implemented); Phase 5 detach still deferred |
 | [Codegraph jobs → StarGate tools](./codegraph-jobs-to-stargate.md) | Live — job map for lexical + neighbors (no Codegraph aliases) |
 
 Archived research (not SoT): [`../Archive/20260731-database-specialist-research.md`](../Archive/20260731-database-specialist-research.md) — superseded by ADR-0035 / 0036. Historical baseline: [`../Archive/architecture-start-point-research.md`](../Archive/architecture-start-point-research.md).
