@@ -169,7 +169,8 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'stargate_status',
-    description: 'Index versions, lexical readiness, and durable index job status.',
+    description:
+      'Index versions, lexical readiness, and durable index job status. Returns workspaceRoot, repos (path, lexicalReady, fileCount, artifactCount, indexJob, …), optional activeContext/telemetry — not epic repos.json; do not invent alternate health JSON.',
     inputSchema: {
       type: 'object',
       properties: { workspaceRoot: { type: 'string' } },
