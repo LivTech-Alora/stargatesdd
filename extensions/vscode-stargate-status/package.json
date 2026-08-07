@@ -1,0 +1,42 @@
+{
+  "name": "vscode-stargate-status",
+  "displayName": "StarGate Status",
+  "description": "Honest StarGate config/doctor/active-context status bar and Run Doctor command. Local-only (.vsix); not published to the marketplace.",
+  "version": "0.1.0",
+  "publisher": "stargate-local",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "stargate.runDoctor",
+        "title": "StarGate: Run Doctor"
+      },
+      {
+        "command": "stargate.refreshStatus",
+        "title": "StarGate: Refresh Status"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "npm run compile && node ./scripts/package-local.mjs",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.1",
+    "typescript": "^5.3.3"
+  }
+}

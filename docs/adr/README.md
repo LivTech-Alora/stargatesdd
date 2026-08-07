@@ -4,32 +4,33 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** (**ADR-0025–0043 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **thin VS Code status extension** (**ADR-0025–0044 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
 | *(empty)* | — | No Pending ADRs |
 
-**Portfolio note (2026-08-06):** Live Pending queue **empty**. Last closed: [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md). LLM/answer/embeddings rows below stay **DEFER**.
+**Portfolio note (2026-08-07):** Live Pending queue **empty**. Last closed: [0044](../Archive/adr/0044-vscode-status-extension.md) (exceptional thin VS Code status + Doctor). Prior: [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md). LLM/answer/embeddings rows below stay **DEFER**.
 
-**Closed (recent archive):** [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0044](../Archive/adr/0044-vscode-status-extension.md), [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Batch execute later (ordered)
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| — | *(none)* | — | — | Queue empty after 0043 closeout |
+| — | *(none)* | — | — | Queue empty after 0044 closeout |
 
-**Out of batch (do not schedule):** DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; optional ops (plus reindex, multi-SSDT) without ADR unless user opens one.
+**Out of batch (do not schedule):** DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; optional ops (plus reindex, multi-SSDT) without ADR unless user opens one. Further operator UX (Restart MCP, tool catalog, webviews, marketplace) stays **DEFER**. Local VSIX install for ADR-0044 is documented in the extension README.
 
 ## Next-cut order (recommended)
 
-1. Optional operator fuse smoke on VS Code + Claude Code (`fuse: true` / `fuseSpecialists`).
-2. Optional VS Code global MCP + `/cmd-verify-stargate` activate smoke.
-3. Optional alora-plus warm-reindex smoke after ADR-0042 (no `packages/` walk; no watcher cascade).
-4. Optional setup smoke: repo with non-builtin `.gitignore` dirs → `text-exclude.json` (ADR-0043).
-5. Optional plus reindex after StarGate upgrades that change enrichers.
-6. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads — only with explicit OK.
+1. Optional F5 / local `npm run package` + `code --install-extension` smoke of `extensions/vscode-stargate-status` (ADR-0044).
+2. Optional operator fuse smoke on VS Code + Claude Code (`fuse: true` / `fuseSpecialists`).
+3. Optional VS Code global MCP + `/cmd-verify-stargate` activate smoke.
+4. Optional alora-plus warm-reindex smoke after ADR-0042 (no `packages/` walk; no watcher cascade).
+5. Optional setup smoke: repo with non-builtin `.gitignore` dirs → `text-exclude.json` (ADR-0043).
+6. Optional plus reindex after StarGate upgrades that change enrichers.
+7. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -56,6 +57,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Setup wizard default `--global` | **DEFER** | ADR-0041 — project pin remains valid; docs prefer-global |
 | Full `.gitignore` walk-time parser | **DEFER** | ADR-0043 covers setup seed only |
 | Doctor hint for missing gitignore excludes | **DEFER** | ADR-0043 nice-to-have |
+| Broader operator UX (Restart MCP, tool catalog, webviews, marketplace) | **DEFER** | ADR-0044 carved out status+Doctor only |
 
 ## Living ADR shape (pending)
 
