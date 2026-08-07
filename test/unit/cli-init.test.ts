@@ -697,9 +697,15 @@ describe('runInit (filesystem)', () => {
   });
 
   it('uses code --add-mcp when VS Code CLI is available', async () => {
+    const home = makeTempDir();
     const target = makeTempDir();
+    const vscodeDir = path.join(home, 'AppData', 'Roaming', 'Code', 'User');
+    fs.mkdirSync(vscodeDir, { recursive: true });
     const execFile = vi.fn((_cmd, _args, _opts, cb) => cb(null, '', ''));
     const filePath = await runInit(['--yes', '--global', '--client', 'vscode', '--target', target], {
+      homedir: () => home,
+      platform: 'win32',
+      env: { APPDATA: path.join(home, 'AppData', 'Roaming') },
       execSync: () => Buffer.from('1.99.0'),
       execFile: execFile as never,
       log: () => undefined,

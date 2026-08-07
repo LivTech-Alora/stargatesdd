@@ -1,10 +1,11 @@
 /**
- * MCP FS watcher → debounced incremental reindex (ADR-0040).
+ * MCP FS watcher → debounced incremental reindex (ADR-0040 / ADR-0042).
  * Uses Node fs.watch (no chokidar). Injectable watch API for unit tests.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { INDEX_DIR } from '../../domain/config.js';
 import { resolveRepoPath, toPosix } from '../utils.js';
 
 export type WatchEventKind = 'rename' | 'change';
@@ -55,11 +56,55 @@ export function resolveUnitForChangedPath(
   return best;
 }
 
-/** True when any path segment matches an ignore dir name (case-sensitive, matches walk). */
+/** True when any path segment matches an ignore dir name (case-insensitive). */
 export function pathHasIgnoredSegment(relOrAbs: string, ignoreDirs: string[]): boolean {
+  if (!ignoreDirs.length) return false;
+  const ignoreLower = ignoreDirs.map((d) => d.toLowerCase());
   const parts = toPosix(relOrAbs).split('/').filter(Boolean);
   for (const part of parts) {
-    if (ignoreDirs.includes(part)) return true;
+    if (ignoreLower.includes(part.toLowerCase())) return true;
+  }
+  return false;
+}
+
+/**
+ * Index write artifacts that must never re-trigger watch reindex (ADR-0042).
+ * Covers basename-only Windows watch reports that omit `.StarGate-SDD/`.
+ */
+export function isIndexArtifactBasename(fileName: string): boolean {
+  const base = path.basename(fileName).toLowerCase();
+  if (!base) return false;
+  if (base === 'index-job.json' || base === 'index-job.lock') return true;
+  // index.sqlite, index.sqlite-wal, index.sqlite-shm, index.sqlite-journal, …
+  if (base === 'index.sqlite' || base.startsWith('index.sqlite')) return true;
+  return false;
+}
+
+/**
+ * True when a changed path should not enqueue a watch reindex.
+ * Combines ignore-dir segments (incl. `.StarGate-SDD`, `packages`, `node_modules`)
+ * with index artifact basenames.
+ */
+export function shouldIgnoreWatchPath(
+  changedPath: string,
+  ignoreDirs: string[],
+  unitRoot?: string | null,
+): boolean {
+  const abs = resolveRepoPath(changedPath);
+  if (pathHasIgnoredSegment(abs, ignoreDirs)) return true;
+  if (isIndexArtifactBasename(abs)) return true;
+
+  if (unitRoot) {
+    const rel = path.relative(unitRoot, abs);
+    if (rel && pathHasIgnoredSegment(rel, ignoreDirs)) return true;
+    // Explicit INDEX_DIR prefix even if ignoreDirs was customized without it.
+    const relPosix = toPosix(rel);
+    if (
+      relPosix === INDEX_DIR ||
+      relPosix.toLowerCase().startsWith(`${INDEX_DIR.toLowerCase()}/`)
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -174,14 +219,10 @@ export class FsIndexWatcher {
 
   private handleRawChange(changedPath: string): void {
     const abs = resolveRepoPath(changedPath);
-    if (pathHasIgnoredSegment(abs, this.ignoreDirs)) return;
-
     const unit = resolveUnitForChangedPath(abs, this.roots);
     if (!unit) return;
 
-    // Also skip when the relative path under the unit hits ignore dirs.
-    const rel = path.relative(unit, abs);
-    if (rel && pathHasIgnoredSegment(rel, this.ignoreDirs)) return;
+    if (shouldIgnoreWatchPath(abs, this.ignoreDirs, unit)) return;
 
     this.pending.add(toPosix(unit));
     this.scheduleFlush();

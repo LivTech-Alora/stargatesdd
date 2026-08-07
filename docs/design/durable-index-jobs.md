@@ -1,6 +1,6 @@
-# Durable index jobs (ADR-0020) + FS watcher (ADR-0040)
+# Durable index jobs (ADR-0020) + FS watcher (ADR-0040 / ADR-0042)
 
-**Status:** ADR-0020 Phases 1–3 Implemented. ADR-0040 Implemented (MCP FS watcher auto-reindex). Phase 5 (detached CLI worker) still deferred.
+**Status:** ADR-0020 Phases 1–3 Implemented. ADR-0040 Implemented (MCP FS watcher auto-reindex). ADR-0042 Implemented (watcher ignore harden + NuGet `packages/` walk skip). Phase 5 (detached CLI worker) still deferred.
 
 ## Contract (v1)
 
@@ -28,7 +28,8 @@ While the **MCP stdio server** is running, StarGate watches resolved index-unit 
 | `STARGATE_WATCH` | on (unset) | Set `0` / `false` / `off` / `no` to disable |
 | `STARGATE_WATCH_DEBOUNCE_MS` | `1500` | Coalesce edit/checkout bursts |
 
-- Ignores configured `indexing.ignoreDirs` (includes `.StarGate-SDD`, `node_modules`, `.git`, …) to avoid write loops.
+- Ignores configured `indexing.ignoreDirs` (includes `.StarGate-SDD`, `node_modules`, `packages`, `.git`, …) to avoid write loops and NuGet walk noise (ADR-0042).
+- Additionally ignores index artifact basenames (`index.sqlite*`, `index-job.json`, `index-job.lock`) even when Windows reports basename-only events.
 - Cross-process lock busy → log and skip (MCP stays up); in-process jobs still queue per ADR-0020.
 - CLI does **not** start a watcher. No new MCP tools. No embeddings drain.
 - Two MCP hosts watching the same repo can contend on `index-job.lock` / SQLite — close duplicates.

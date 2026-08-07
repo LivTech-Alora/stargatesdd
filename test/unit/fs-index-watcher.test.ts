@@ -3,10 +3,12 @@ import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import {
   FsIndexWatcher,
+  isIndexArtifactBasename,
   parseWatchDebounceMsEnv,
   parseWatchEnabledEnv,
   pathHasIgnoredSegment,
   resolveUnitForChangedPath,
+  shouldIgnoreWatchPath,
   type FsWatchFn,
   type FsWatchHandle,
 } from '../../src/infrastructure/indexing/fs-index-watcher.js';
@@ -31,12 +33,36 @@ describe('ADR-0040 FS watcher helpers', () => {
     expect(resolveUnitForChangedPath(path.join(base, 'other', 'x.ts'), [a, b])).toBeNull();
   });
 
-  it('detects ignore dir segments', () => {
+  it('detects ignore dir segments (case-insensitive)', () => {
     expect(pathHasIgnoredSegment('src/node_modules/pkg/index.js', ['node_modules', '.git'])).toBe(
       true,
     );
     expect(pathHasIgnoredSegment('src/.StarGate-SDD/index.sqlite', ['.StarGate-SDD'])).toBe(true);
+    expect(pathHasIgnoredSegment('src/.stargate-sdd/index.sqlite', ['.StarGate-SDD'])).toBe(true);
+    expect(pathHasIgnoredSegment('packages/Ninject/lib/net45/Ninject.dll', ['packages'])).toBe(
+      true,
+    );
     expect(pathHasIgnoredSegment('src/app/foo.ts', ['node_modules', '.git'])).toBe(false);
+  });
+
+  it('detects index artifact basenames (ADR-0042)', () => {
+    expect(isIndexArtifactBasename('index.sqlite')).toBe(true);
+    expect(isIndexArtifactBasename('index.sqlite-wal')).toBe(true);
+    expect(isIndexArtifactBasename('index.sqlite-shm')).toBe(true);
+    expect(isIndexArtifactBasename('index-job.json')).toBe(true);
+    expect(isIndexArtifactBasename('index-job.lock')).toBe(true);
+    expect(isIndexArtifactBasename('foo.ts')).toBe(false);
+  });
+
+  it('shouldIgnoreWatchPath covers INDEX_DIR and basename-only artifacts', () => {
+    const root = tempDir('watch-ignore-');
+    const ignores = ['node_modules', 'packages', '.StarGate-SDD', '.git'];
+    expect(
+      shouldIgnoreWatchPath(path.join(root, '.StarGate-SDD', 'index.sqlite'), ignores, root),
+    ).toBe(true);
+    expect(shouldIgnoreWatchPath(path.join(root, 'index.sqlite-wal'), ignores, root)).toBe(true);
+    expect(shouldIgnoreWatchPath(path.join(root, 'packages', 'x.dll'), ignores, root)).toBe(true);
+    expect(shouldIgnoreWatchPath(path.join(root, 'src', 'App.cs'), ignores, root)).toBe(false);
   });
 
   it('parses STARGATE_WATCH env (default on)', () => {
@@ -71,6 +97,13 @@ describe('ADR-0040 FS watcher helpers', () => {
       else process.env.STARGATE_WATCH_DEBOUNCE_MS = prevDebounce;
     }
   });
+
+  it('default ignoreDirs include packages and .StarGate-SDD (ADR-0042)', () => {
+    const cfg = loadConfig();
+    expect(cfg.indexing.ignoreDirs).toContain('packages');
+    expect(cfg.indexing.ignoreDirs).toContain('.StarGate-SDD');
+    expect(cfg.indexing.ignoreDirs).toContain('node_modules');
+  });
 });
 
 describe('FsIndexWatcher debounce + ignore', () => {
@@ -100,12 +133,43 @@ describe('FsIndexWatcher debounce + ignore', () => {
     watcher.notifyChange(path.join(root, 'src', 'b.ts'));
     watcher.notifyChange(path.join(root, 'node_modules', 'x', 'index.js'));
     watcher.notifyChange(path.join(root, '.StarGate-SDD', 'index.sqlite'));
+    watcher.notifyChange(path.join(root, 'packages', 'Ninject', 'Ninject.dll'));
+    // Basename-only sqlite sidecars (Windows watch quirk) must not dirty.
+    watcher.notifyChange(path.join(root, 'index.sqlite-wal'));
+    watcher.notifyChange(path.join(root, 'index-job.lock'));
 
     await new Promise((r) => setTimeout(r, 90));
 
     expect(dirtyCalls).toHaveLength(1);
     expect(dirtyCalls[0]).toEqual([root.replace(/\\/g, '/')]);
 
+    watcher.stop();
+  });
+
+  it('does not reindex when only index artifacts change (ADR-0042 cascade)', async () => {
+    const root = tempDir('watch-cascade-');
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+
+    const dirtyCalls: string[][] = [];
+    const watcher = new FsIndexWatcher({
+      roots: [root],
+      ignoreDirs: ['node_modules', 'packages', '.StarGate-SDD', '.git'],
+      debounceMs: 40,
+      watchFn: () => ({ close: () => undefined }),
+      log: () => undefined,
+      onDirtyRepos: async (repos) => {
+        dirtyCalls.push(repos);
+      },
+    });
+    watcher.start();
+
+    watcher.notifyChange(path.join(root, '.StarGate-SDD', 'index.sqlite'));
+    watcher.notifyChange(path.join(root, '.StarGate-SDD', 'index-job.json'));
+    watcher.notifyChange(path.join(root, 'index.sqlite-shm'));
+
+    await new Promise((r) => setTimeout(r, 90));
+
+    expect(dirtyCalls).toHaveLength(0);
     watcher.stop();
   });
 

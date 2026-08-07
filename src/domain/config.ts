@@ -23,6 +23,7 @@ export const StarGateConfigSchema = z.object({
       batchSize: z.number().default(50),
       ignoreDirs: z.array(z.string()).default([
         'node_modules',
+        'packages', // NuGet restore tree (ADR-0042)
         '.git',
         'dist',
         'build',

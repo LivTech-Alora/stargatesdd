@@ -43,11 +43,10 @@ describe('isTextExcludedPath', () => {
   });
 
   it('does not match nested archive segments unless prefix covers them', () => {
-    expect(isTextExcludedPath('packages/foo/docs/Archive/legacy.md', prefixes)).toBe(false);
+    // Under a non-junk parent (not NuGet `packages/` segment).
+    expect(isTextExcludedPath('vendor/foo/docs/Archive/legacy.md', prefixes)).toBe(false);
     expect(
-      isTextExcludedPath('packages/foo/docs/Archive/legacy.md', [
-        'packages/foo/docs/Archive',
-      ]),
+      isTextExcludedPath('vendor/foo/docs/Archive/legacy.md', ['vendor/foo/docs/Archive']),
     ).toBe(true);
   });
 
@@ -57,16 +56,16 @@ describe('isTextExcludedPath', () => {
 });
 
 describe('built-in exclude segments', () => {
-  it('excludes IDE / VCS / node_modules junk as path segments', () => {
+  it('excludes IDE / VCS / node_modules / packages junk as path segments', () => {
     expect(isTextExcludedPath('.vs/Alora.slnx/v18/file.json', [])).toBe(true);
     expect(isTextExcludedPath('.vscode/mcp.json', [])).toBe(true);
     expect(isTextExcludedPath('.cursor/rules/foo.mdc', [])).toBe(true);
     expect(isTextExcludedPath('.git/config', [])).toBe(true);
     expect(isTextExcludedPath('.idea/workspace.xml', [])).toBe(true);
     expect(isTextExcludedPath('node_modules/lodash/index.js', [])).toBe(true);
+    expect(isTextExcludedPath('packages/Ninject.3.2.2.0/lib/net45/Ninject.xml', [])).toBe(true);
     expect(isTextExcludedPath('packages/foo/node_modules/bar/index.js', [])).toBe(true);
   });
-
   it('excludes nested bin/obj (not bare Debug/Release)', () => {
     expect(isTextExcludedPath('AloraWebApp/bin/Debug/AloraWebApp.dll', [])).toBe(true);
     expect(isTextExcludedPath('AloraWebApp\\bin\\Release\\AloraWebApp.dll', [])).toBe(true);

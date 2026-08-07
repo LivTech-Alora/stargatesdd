@@ -12,6 +12,16 @@ function makeTempDir(): string {
   return dir;
 }
 
+/** Isolate Windows APPDATA so doctor does not see the operator's real VS Code mcp.json. */
+function isolatedEnv(fakeHome: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    APPDATA: path.join(fakeHome, 'AppData', 'Roaming'),
+    HOME: fakeHome,
+    USERPROFILE: fakeHome,
+  };
+}
+
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -39,6 +49,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       modulesVersion: '127',
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'better-sqlite3 loads in this Node process' }),
       log: (m) => logs.push(m),
@@ -58,6 +69,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });
@@ -80,6 +92,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       tryLoadBetterSqlite3: () => ({
         ok: false,
         detail: 'better-sqlite3 failed to load (NODE_MODULE_VERSION mismatch)',
@@ -113,6 +126,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });
@@ -135,6 +149,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });
@@ -155,6 +170,7 @@ describe('runDoctor', () => {
       packageRoot: root,
       workspaceRoot: root,
       homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
       tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
       log: () => undefined,
     });

@@ -20,6 +20,7 @@ export const BUILTIN_TEXT_EXCLUDE_SEGMENTS: readonly string[] = [
   '.git',
   '.idea',
   'node_modules',
+  'packages', // NuGet restore tree (ADR-0042); mirrors indexing.ignoreDirs
   'bin',
   'obj',
 ];

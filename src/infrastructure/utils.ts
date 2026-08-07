@@ -15,8 +15,10 @@ export function repoName(repoPath: string): string {
   return path.basename(resolveRepoPath(repoPath));
 }
 
+/** Case-insensitive dir-name match (Windows-safe; matches walk + watcher). */
 export function isIgnoredDir(name: string, ignoreDirs: string[]): boolean {
-  return ignoreDirs.includes(name);
+  const lower = name.toLowerCase();
+  return ignoreDirs.some((d) => d.toLowerCase() === lower);
 }
 
 export function hashContent(content: string): string {

@@ -26,6 +26,8 @@ export type DoctorDeps = {
   workspaceRoot?: string;
   existsSync?: (p: string) => boolean;
   homedir?: () => string;
+  /** Override process.env for global VS Code path resolution (APPDATA on Windows). */
+  env?: NodeJS.ProcessEnv;
   tryLoadBetterSqlite3?: () => { ok: boolean; detail: string };
   log?: (message: string) => void;
   readMcpJsonFn?: typeof readMcpJson;
@@ -106,7 +108,7 @@ function findStargateMcpRegistrations(
     tryHit('project', client, projectMcpConfigPath(workspaceRoot, client));
   }
 
-  tryHit('global', 'vscode', userVscodeMcpPath({ homedir }));
+  tryHit('global', 'vscode', userVscodeMcpPath({ homedir, env: deps.env }));
   tryHit('global', 'cursor', path.join(homedir(), '.cursor', 'mcp.json'));
 
   return { hits, unreadable };
