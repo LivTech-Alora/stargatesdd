@@ -62,7 +62,9 @@ describe('parseSetupArgs', () => {
       codeProfile: undefined,
       seedDefaults: false,
       forceDefaults: undefined,
+      gitignoreExclude: true,
       noWorkspaceMcp: undefined,
+      alsoTargetMcp: undefined,
     });
   });
 
@@ -127,6 +129,10 @@ describe('parseSetupArgs', () => {
 
   it('honors --seed-defaults without workspace', () => {
     expect(parseSetupArgs(['--seed-defaults'], cwd).seedDefaults).toBe(true);
+  });
+
+  it('honors --no-gitignore-exclude', () => {
+    expect(parseSetupArgs(['--no-gitignore-exclude'], cwd).gitignoreExclude).toBe(false);
   });
 
   it('auto-sets codeProfile alora when target basename is alora-plus', () => {

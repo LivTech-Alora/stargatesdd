@@ -10,6 +10,7 @@ import {
   seedAloraDefaultsForRoots,
   shouldSeedAloraDefaults,
 } from './alora-defaults.js';
+import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
 import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
@@ -68,6 +69,11 @@ export type SetupArgs = {
   seedDefaults?: boolean;
   /** Overwrite existing seeded default files (default: never overwrite). */
   forceDefaults?: boolean;
+  /**
+   * Merge simple root `.gitignore` directory prefixes into `text-exclude.json`
+   * (ADR-0043). Default ON; `--no-gitignore-exclude` disables.
+   */
+  gitignoreExclude?: boolean;
   /**
    * With `--workspace`: skip ticket MCP writes and write to `--target` only.
    * Default is ticket-only when `--workspace` is set.
@@ -154,6 +160,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let codeProfileSet = false;
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
+  let gitignoreExclude = true;
   let noWorkspaceMcp = false;
   let alsoTargetMcp = false;
 
@@ -185,6 +192,10 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     }
     if (arg === '--force-defaults') {
       forceDefaults = true;
+      continue;
+    }
+    if (arg === '--no-gitignore-exclude') {
+      gitignoreExclude = false;
       continue;
     }
     if (arg === '--no-workspace-mcp') {
@@ -311,6 +322,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
       extraRoots,
     }),
     forceDefaults: forceDefaults || undefined,
+    gitignoreExclude,
     noWorkspaceMcp: noWorkspaceMcp || undefined,
     alsoTargetMcp: alsoTargetMcp || undefined,
   };
@@ -604,6 +616,11 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   } else {
     log('  seed-defaults: off');
   }
+  log(
+    args.gitignoreExclude === false
+      ? '  gitignore-exclude: off (--no-gitignore-exclude)'
+      : '  gitignore-exclude: on — simple root .gitignore dirs → text-exclude.json',
+  );
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   const mcpWriteRoots = global
     ? [args.target]
@@ -726,15 +743,25 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);
   written.push(policyPath);
 
+  // Target + companions only (ticket "." already excluded from companions).
+  const seedRoots = [args.target, ...companions];
+
   if (args.seedDefaults) {
-    // Target + companions only (ticket "." already excluded from companions).
-    const seedRoots = [args.target, ...companions];
     const seeded = seedAloraDefaultsForRoots(seedRoots, {
       force: args.forceDefaults,
       log,
     });
     for (const r of seeded) {
       if (r.file && (r.action === 'seeded' || r.action === 'overwritten')) {
+        written.push(r.file);
+      }
+    }
+  }
+
+  if (args.gitignoreExclude !== false) {
+    const fromGit = seedGitignoreExcludesForRoots(seedRoots, { log });
+    for (const r of fromGit) {
+      if (r.file && (r.action === 'seeded' || r.action === 'merged')) {
         written.push(r.file);
       }
     }

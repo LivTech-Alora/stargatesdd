@@ -43,6 +43,8 @@ export type BootstrapArgs = {
   codeProfile?: string;
   seedDefaults?: boolean;
   forceDefaults?: boolean;
+  /** Default ON via setup; set false for `--no-gitignore-exclude`. */
+  gitignoreExclude?: boolean;
 };
 
 export type BootstrapDeps = SetupDeps &
@@ -80,6 +82,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   let codeProfile: string | undefined;
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
+  let gitignoreExclude: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -155,6 +158,10 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
       forceDefaults = true;
       continue;
     }
+    if (arg === '--no-gitignore-exclude') {
+      gitignoreExclude = false;
+      continue;
+    }
     // Absorbed into bootstrap defaults; accept for muscle-memory / copy-paste.
     if (
       arg === '--yes' ||
@@ -207,6 +214,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
     codeProfile,
     seedDefaults,
     forceDefaults: forceDefaults || undefined,
+    gitignoreExclude,
   };
 }
 
@@ -294,6 +302,9 @@ export function buildSetupArgvFromBootstrap(args: BootstrapArgs, target: string)
   }
   if (args.forceDefaults) {
     argv.push('--force-defaults');
+  }
+  if (args.gitignoreExclude === false) {
+    argv.push('--no-gitignore-exclude');
   }
   return argv;
 }

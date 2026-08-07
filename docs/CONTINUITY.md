@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0042 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0043 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md) (watcher ignore harden + NuGet `packages/` walk skip), [0041](./Archive/adr/0041-global-mcp-active-workspace-context.md) (global MCP + active-context pointer) and [0040](./Archive/adr/0040-fs-watcher-auto-reindex.md) (MCP FS watcher auto-reindex). Prior: [0039](./Archive/adr/0039-lexical-text-code-result-fusion.md) (lexical text+code(+db) RRF fusion on `stargate_search`). Prior: [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md) (setup seeds simple root `.gitignore` dirs into `text-exclude.json`), [0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md) (watcher ignore harden + NuGet `packages/` walk skip), [0041](./Archive/adr/0041-global-mcp-active-workspace-context.md) (global MCP + active-context pointer) and [0040](./Archive/adr/0040-fs-watcher-auto-reindex.md) (MCP FS watcher auto-reindex). Prior: [0039](./Archive/adr/0039-lexical-text-code-result-fusion.md) (lexical text+code(+db) RRF fusion on `stargate_search`). Prior: [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -216,11 +216,11 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Product cut 0025–0042 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
+**Product cut 0025–0043 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)); **simple gitignore → text-exclude seed** ([0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
 **Pending ADRs:** none. Queue index: [`adr/README.md`](./adr/README.md).
 
-**Closed recently:** 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### Batch execute later (ordered)
 
@@ -232,12 +232,13 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### NOW — next session / operator
 
+- **ADR-0043 Implemented/Archived (2026-08-06):** `setup`/`bootstrap` merge simple root `.gitignore` dirs into `text-exclude.json` (additive; `--no-gitignore-exclude` opt-out). Not a full gitignore parser.
 - **ADR-0042 Implemented/Archived (2026-08-06):** Default `ignoreDirs` + built-in exclude include NuGet `packages/`; watcher case-insensitive ignore + `index.sqlite*` / `index-job*` basename harden (stops write→reindex cascade).
 - **ADR-0041 Implemented/Archived (2026-08-06):** Global MCP + `%USERPROFILE%\.stargate\active-context.json`. Resolution: mcp → tool → env → **active_context** → cwd; MCP tools fail loud with `no_active_context`. Active-context primary+extras merge into non-empty MCP roots (ticket-only IDE). Writers: `stargate-sdd use` / template `verify-stargate.ps1`. Single pointer per machine (last wins).
 - **ADR-0040 Implemented/Archived (2026-08-06):** MCP lifecycle FS watcher → debounced incremental reindex. Default **on**; `STARGATE_WATCH=0` disables.
 - **ADR-0039 Implemented/Archived (2026-08-03):** opt-in RRF fuse on `stargate_search`. Dual Claude debate **REJECT**.
 - **Dogfood closed (prior):** ALORAMVC-37165 Medical Record Lite — **2/2 slices PASS** (2026-08-02).
-- **Next StarGate work:** optional VS Code global+activate / watcher / fuse / ADR-0042 alora-plus smoke; otherwise backlog only with explicit OK (DEFER LLM / template swap / G6).
+- **Next StarGate work:** optional VS Code global+activate / watcher / fuse / ADR-0042 alora-plus smoke / ADR-0043 setup gitignore seed smoke; otherwise backlog only with explicit OK (DEFER LLM / template swap / G6).
 - **Neighbors tip:** C#→VB mount edge is on the C# caller; VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. Prefer **absolute repo paths** (or discover unit ids); short names → `repo_unknown` by design. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
 - **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`, **or** global MCP + active-context activate). Never mount `aloradatabase` under plus.
@@ -289,6 +290,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### Done (recent product / dogfood)
 
+- **ADR-0043 Implemented and Archived** (2026-08-06) — setup/bootstrap seeds simple root `.gitignore` dirs into `text-exclude.json` (additive merge; `--no-gitignore-exclude`); full walk-time parser stays DEFER.
 - **ADR-0042 Implemented and Archived** (2026-08-06) — NuGet `packages/` in default `ignoreDirs` + built-in exclude; watcher case-insensitive ignore + index artifact basename harden; hermetic doctor/init APPDATA isolation in unit tests.
 - **ADR-0041 Implemented and Archived** (2026-08-06) — global MCP + active-context pointer; MCP `no_active_context`; template verify writer; merge active-context into non-empty MCP roots; install/smoke/template docs.
 - **ADR-0040 Implemented and Archived** (2026-08-06) — MCP FS watcher debounced incremental reindex; `STARGATE_WATCH=0` disable; design + install/smoke env docs.
@@ -363,14 +365,14 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0042 Implemented/Archived** (packages walk skip + watcher cascade harden closed). Live Pending queue: **empty**. `npm test` green after closeout. Mount goldens **4/4**; plus **18/18**.
+1. **Starting state** — Product cut **0025–0043 Implemented/Archived** (simple gitignore → text-exclude seed closed). Live Pending queue: **empty**. `npm test` green after closeout (421). Mount goldens **4/4**; plus **18/18**.
 
-2. **Session objective** — Optional VS Code + Claude Code smoke (fuse / global+activate / watcher / ADR-0042 alora-plus warm reindex); otherwise wait for explicit backlog OK (DEFER LLM / template swap / G6 / thin Claude fuse skill). No Pending ADR to EXECUTE.
+2. **Session objective** — Optional VS Code + Claude Code smoke (fuse / global+activate / watcher / ADR-0042 alora-plus warm reindex / ADR-0043 setup seed); otherwise wait for explicit backlog OK (DEFER LLM / template swap / G6 / thin Claude fuse skill). No Pending ADR to EXECUTE.
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`.
-   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema.
-   - **Nice:** refresh self-dogfood text goldens if operators care about T1/T2/T5; confirm alora-plus warm reindex no longer walks `packages/`.
+   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser.
+   - **Nice:** refresh self-dogfood text goldens if operators care about T1/T2/T5; confirm alora-plus warm reindex no longer walks `packages/`; doctor hint for missing gitignore excludes.
 
 4. **Exit criteria** — N/A until a new Pending ADR is approved; keep six MCP tools; messIA/answer/embeddings stay closed.
 
@@ -444,13 +446,13 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0042 Implemented/Archived).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0043 Implemented/Archived).
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed) **or** global MCP + `/cmd-verify-stargate` active-context activate. Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — queue empty after 0042. Re-run `inspect-adrs.js` before coding.
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — queue empty after 0043. Re-run `inspect-adrs.js` before coding.
 
 
 

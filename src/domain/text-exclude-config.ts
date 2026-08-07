@@ -11,7 +11,8 @@ export type TextExcludeConfig = z.infer<typeof TextExcludeConfigSchema>;
 /**
  * Always-on junk folder names (path segments), applied to text and code collect.
  * Matched case-insensitively anywhere in the repo-relative path (`bin`, `foo/bin/…`,
- * `…/bin/…`). Not a full `.gitignore` parser — auto-gitignore remains deferred.
+ * `…/bin/…`). Not a full `.gitignore` parser — setup may seed simple root
+ * `.gitignore` dirs into `text-exclude.json` (ADR-0043); walk-time gitignore remains deferred.
  */
 export const BUILTIN_TEXT_EXCLUDE_SEGMENTS: readonly string[] = [
   '.vs',

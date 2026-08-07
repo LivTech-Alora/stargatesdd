@@ -286,6 +286,7 @@ async function main(): Promise<void> {
                    [--target <alora-plus>]  --source|--local|--npx
                    --extra-roots <csv>  --code-profile <name>
                    --no-seed-defaults  --force-defaults
+                   --no-gitignore-exclude
                    --no-workspace-mcp  --also-target-mcp
   setup          Interactive MCP onboarding (VS Code-first; delegates to init)
                    --yes  --force  --quick  --global
@@ -297,7 +298,9 @@ async function main(): Promise<void> {
                    --code-profile <name>  --include-workspace-dir
                    --no-workspace-mcp  --also-target-mcp
                    --seed-defaults|--no-seed-defaults  --force-defaults
+                   --no-gitignore-exclude
                    (default: seed known Alora text-exclude when workspace/extra-roots;
+                    merge simple root .gitignore dirs into text-exclude.json;
                     with --workspace writes project MCP into the ticket folder only)
   use|activate   Write/show machine-local active workspace context (ADR-0041)
                    --epic <path> --primary <path> [--extra-roots <csv>]

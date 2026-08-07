@@ -4,21 +4,21 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** (**ADR-0025–0042 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** (**ADR-0025–0043 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
 | *(empty)* | — | No Pending ADRs |
 
-**Portfolio note (2026-08-06):** Live Pending queue **empty**. Last closed: [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md). LLM/answer/embeddings rows below stay **DEFER**.
+**Portfolio note (2026-08-06):** Live Pending queue **empty**. Last closed: [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md). LLM/answer/embeddings rows below stay **DEFER**.
 
-**Closed (recent archive):** [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md), [0038](../Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md), [0037](../Archive/adr/0037-alora-sql-call-site-confidence.md), [0036](../Archive/adr/0036-ef6-entity-graph-enricher.md), [0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [0034](../Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Batch execute later (ordered)
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| — | *(none)* | — | — | Queue empty after 0042 closeout |
+| — | *(none)* | — | — | Queue empty after 0043 closeout |
 
 **Out of batch (do not schedule):** DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; optional ops (plus reindex, multi-SSDT) without ADR unless user opens one.
 
@@ -27,8 +27,9 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 1. Optional operator fuse smoke on VS Code + Claude Code (`fuse: true` / `fuseSpecialists`).
 2. Optional VS Code global MCP + `/cmd-verify-stargate` activate smoke.
 3. Optional alora-plus warm-reindex smoke after ADR-0042 (no `packages/` walk; no watcher cascade).
-4. Optional plus reindex after StarGate upgrades that change enrichers.
-5. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads — only with explicit OK.
+4. Optional setup smoke: repo with non-builtin `.gitignore` dirs → `text-exclude.json` (ADR-0043).
+5. Optional plus reindex after StarGate upgrades that change enrichers.
+6. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -53,6 +54,8 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | ADR-0020 Phase 5 detached CLI worker | **DEFER** | Index-while-IDE-closed only if product asks |
 | `stargate_status` watcher schema | **DEFER** | ADR-0040 — stderr sufficient for v1 |
 | Setup wizard default `--global` | **DEFER** | ADR-0041 — project pin remains valid; docs prefer-global |
+| Full `.gitignore` walk-time parser | **DEFER** | ADR-0043 covers setup seed only |
+| Doctor hint for missing gitignore excludes | **DEFER** | ADR-0043 nice-to-have |
 
 ## Living ADR shape (pending)
 
