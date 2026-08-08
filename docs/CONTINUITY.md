@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0045 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed + VS Code status + Environment panel). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0045](./Archive/adr/0045-vscode-environment-panel.md) (VS Code Environment panel + Dump Environment; extends 0044), [0044](./Archive/adr/0044-vscode-status-extension.md) (thin VS Code status bar + Run Doctor; exceptional NOW carve-out), [0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md) (setup seeds simple root `.gitignore` dirs into `text-exclude.json`), [0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md) (watcher ignore harden + NuGet `packages/` walk skip), [0041](./Archive/adr/0041-global-mcp-active-workspace-context.md) (global MCP + active-context pointer) and [0040](./Archive/adr/0040-fs-watcher-auto-reindex.md) (MCP FS watcher auto-reindex). Prior: [0039](./Archive/adr/0039-lexical-text-code-result-fusion.md) (lexical text+code(+db) RRF fusion on `stargate_search`). Prior: [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0046](./Archive/adr/0046-claude-code-lifecycle-adapter.md) (Claude Code lifecycle adapter O1–O3), [0045](./Archive/adr/0045-vscode-environment-panel.md) (VS Code Environment panel + Dump Environment; extends 0044), [0044](./Archive/adr/0044-vscode-status-extension.md) (thin VS Code status bar + Run Doctor; exceptional NOW carve-out), [0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md) (setup seeds simple root `.gitignore` dirs into `text-exclude.json`), [0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md) (watcher ignore harden + NuGet `packages/` walk skip), [0041](./Archive/adr/0041-global-mcp-active-workspace-context.md) (global MCP + active-context pointer) and [0040](./Archive/adr/0040-fs-watcher-auto-reindex.md) (MCP FS watcher auto-reindex). Prior: [0039](./Archive/adr/0039-lexical-text-code-result-fusion.md) (lexical text+code(+db) RRF fusion on `stargate_search`). Prior: [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -117,6 +117,8 @@ Closed through [0045](./Archive/adr/0045-vscode-environment-panel.md) (VS Code E
 - [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) — human smoke after install
 
 - [`guides/next-session-alora-manual-checks.md`](./guides/next-session-alora-manual-checks.md) — pasteable Alora A/B probe prompt
+
+- [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md) — Claude Code hooks adapter dogfood (ADR-0046)
 
 - [`guides/`](./guides/) — smoke, mounts, enrichers, search-quality, publish (DEFER)
 
@@ -216,11 +218,11 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Product cut 0025–0045 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)); **simple gitignore → text-exclude seed** ([0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)); **VS Code status** ([0044](./Archive/adr/0044-vscode-status-extension.md)); **Environment panel** ([0045](./Archive/adr/0045-vscode-environment-panel.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
+**Product cut 0025–0046 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)); **simple gitignore → text-exclude seed** ([0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)); **VS Code status** ([0044](./Archive/adr/0044-vscode-status-extension.md)); **Environment panel** ([0045](./Archive/adr/0045-vscode-environment-panel.md)); **Claude Code lifecycle adapter O1–O3** ([0046](./Archive/adr/0046-claude-code-lifecycle-adapter.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
 **Pending ADRs:** none. Queue index: [`adr/README.md`](./adr/README.md).
 
-**Closed recently:** 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### Batch execute later (ordered)
 
@@ -232,6 +234,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### NOW — next session / operator
 
+- **ADR-0046 Implemented/Archived (2026-08-07):** Claude Code lifecycle adapter (O1 SessionStart briefing, O2 cwd coach → `use`, O3 PostToolUse telemetry). Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Research (O4–O12): [`Archive/20260807-claude-code-hooks-opportunity-research.md`](./Archive/20260807-claude-code-hooks-opportunity-research.md). CLI: `status --brief`, `use --coach` [`--auto`], `report hook`.
 - **ADR-0045 Implemented/Archived (2026-08-07):** Exceptional NOW carve-out — Environment webview + Dump Environment in `extensions/vscode-stargate-status/` **0.2.0**. Explained config, six-tool accordion, honest telemetry (no fake token KPIs). Local VSIX: `npm run package` → `artifacts/stargate-status-0.2.0.vsix`. Does not expand MCP tools; Restart MCP / marketplace stay DEFER.
 - **ADR-0044 Implemented/Archived (2026-08-07):** Thin VS Code status bar + `StarGate: Run Doctor` baseline (extended by 0045).
 - **ADR-0043 Implemented/Archived (2026-08-06):** `setup`/`bootstrap` merge simple root `.gitignore` dirs into `text-exclude.json` (additive; `--no-gitignore-exclude` opt-out). Not a full gitignore parser.
@@ -240,7 +243,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 - **ADR-0040 Implemented/Archived (2026-08-06):** MCP lifecycle FS watcher → debounced incremental reindex. Default **on**; `STARGATE_WATCH=0` disables.
 - **ADR-0039 Implemented/Archived (2026-08-03):** opt-in RRF fuse on `stargate_search`. Dual Claude debate **REJECT**.
 - **Dogfood closed (prior):** ALORAMVC-37165 Medical Record Lite — **2/2 slices PASS** (2026-08-02).
-- **Next StarGate work:** optional smoke of Environment panel Copy report (**0.2.1**); optional VS Code global+activate / watcher / fuse / ADR-0042 alora-plus smoke / ADR-0043 setup gitignore seed smoke; otherwise backlog only with explicit OK (DEFER LLM / template swap / G6 / Restart MCP / marketplace). **Extension known improvements** (auto-refresh, faster telemetry SQL, aggregates, Claude deep-link, webview Refresh/Dump, doctor/status TTL, multi-root picker) live in `extensions/vscode-stargate-status/README.md` — not scheduled.
+- **Next StarGate work:** **dogfood ADR-0046 hooks** (merge example settings → new Claude session → cwd coach → MCP tool telemetry); optional Environment panel smoke; otherwise backlog only with explicit OK (DEFER LLM / template swap / G6 / Restart MCP / marketplace / O4–O8).
 - **Neighbors tip:** C#→VB mount edge is on the C# caller; VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. Prefer **absolute repo paths** (or discover unit ids); short names → `repo_unknown` by design. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
 - **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`, **or** global MCP + active-context activate). Never mount `aloradatabase` under plus.
@@ -248,6 +251,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### Needs user OK (optional follow-ups)
 
+- Claude Code hooks dogfood (ADR-0046) — merge settings + SessionStart / cwd / PostToolUse smoke.
 - Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
 - Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount/reparse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / thin Claude fuse skill remain DEFER.
 
@@ -292,6 +296,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### Done (recent product / dogfood)
 
+- **ADR-0046 Implemented and Archived** (2026-08-07) — Claude Code lifecycle adapter O1–O3: `adapters/claude-code/` hooks + `status --brief` / `use --coach` / `report hook`; research O4–O12 archived; no new MCP tools; messIA/answer/embeddings stay DEFER.
 - **ADR-0045 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: Environment webview + Dump Environment; extension **0.2.0**; honest telemetry; no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
 - **ADR-0044 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: `extensions/vscode-stargate-status/` status bar (OK/warn/err) + Run Doctor; local-only VSIX packaging (`npm run package`); no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
 - **ADR-0043 Implemented and Archived** (2026-08-06) — setup/bootstrap seeds simple root `.gitignore` dirs into `text-exclude.json` (additive merge; `--no-gitignore-exclude`); full walk-time parser stays DEFER.
@@ -369,14 +374,14 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0045 Implemented/Archived** (Environment panel + Dump closed; extension **0.2.0**). Live Pending queue: **empty**. `npm run compile` / `package` green for `extensions/vscode-stargate-status/`. Mount goldens **4/4**; plus **18/18**.
+1. **Starting state** — Product cut **0025–0046 Implemented/Archived** (Claude Code hooks adapter O1–O3 closed). Live Pending queue: **empty**. `npm test` **431** green. Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
-2. **Session objective** — Optional install/smoke of `stargate-status-0.2.0.vsix` (Environment panel + Dump); optional VS Code + Claude Code smoke (fuse / global+activate / watcher / ADR-0042 / ADR-0043); otherwise wait for explicit backlog OK (DEFER LLM / template swap / G6 / Restart MCP / marketplace). No Pending ADR to EXECUTE.
+2. **Session objective** — Dogfood ADR-0046: merge `settings.hooks.example.json` into Claude settings → new session briefing → cwd coach on epic → MCP tool telemetry row. Optional Environment panel / fuse / activate smokes. Otherwise wait for explicit backlog OK (DEFER LLM / O4–O8 / template swap / G6).
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`.
-   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser, Restart MCP / marketplace.
-   - **Nice:** panel live-refresh polish; telemetry SQL without CLI spawn; Claude chat deep-link; doctor hint for missing gitignore excludes.
+   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser, Restart MCP / marketplace, Claude O4–O8.
+   - **Nice:** hooks settings merge helper; O5 plugin packaging if dogfood sticks.
 
 4. **Exit criteria** — N/A until a new Pending ADR is approved; keep six MCP tools; messIA/answer/embeddings stay closed.
 
@@ -450,13 +455,13 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0043 Implemented/Archived).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0046 Implemented/Archived).
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
-4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed) **or** global MCP + `/cmd-verify-stargate` active-context activate. Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed) **or** global MCP + `/cmd-verify-stargate` active-context activate. Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — queue empty after 0043. Re-run `inspect-adrs.js` before coding.
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — queue empty after 0046. Re-run `inspect-adrs.js` before coding.
 
 
 

@@ -1,0 +1,58 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Repo/StarGate-SDD/adapters/claude-code/scripts/session-start.mjs\""
+          }
+        ]
+      }
+    ],
+    "CwdChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Repo/StarGate-SDD/adapters/claude-code/scripts/cwd-coach.mjs\""
+          }
+        ]
+      }
+    ],
+    "DirectoryAdded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Repo/StarGate-SDD/adapters/claude-code/scripts/cwd-coach.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__stargate-sdd__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "node \"C:/Repo/StarGate-SDD/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__stargate-sdd__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "node \"C:/Repo/StarGate-SDD/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

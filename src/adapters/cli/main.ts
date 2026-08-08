@@ -7,12 +7,14 @@ import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
 import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
+import { ReportHookError, runReportHook } from './report-hook.js';
 import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
 import { runBootstrap, BootstrapError } from './bootstrap.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
 import { runUse, UseError } from './use.js';
+import { buildLeanBriefing } from '../../application/lean-briefing.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -166,7 +168,20 @@ async function main(): Promise<void> {
       break;
     }
     case 'status': {
-      console.log(JSON.stringify(await ctx.status.execute(ws, config.extraRoots), null, 2));
+      const brief = rest.includes('--brief') || rest.includes('-b');
+      const status = await ctx.status.execute(ws, config.extraRoots);
+      if (brief) {
+        let doctorOk: boolean | null = null;
+        try {
+          doctorOk = runDoctor({ log: () => {} }).ok;
+        } catch {
+          doctorOk = null;
+        }
+        process.stdout.write(buildLeanBriefing({ status, doctorOk }));
+        process.stdout.write('\n');
+      } else {
+        console.log(JSON.stringify(status, null, 2));
+      }
       break;
     }
     case 'list': {
@@ -262,10 +277,26 @@ async function main(): Promise<void> {
         }
         break;
       }
+      if (sub === 'hook') {
+        try {
+          await runReportHook(rest.slice(1));
+        } catch (e) {
+          if (e instanceof ReportHookError) {
+            if (e.message) {
+              console.error(e.message);
+            }
+            process.exit(e.exitCode);
+          }
+          console.error(e instanceof Error ? e.message : e);
+          process.exit(1);
+        }
+        break;
+      }
       console.error(
-        'Usage: stargate-sdd report search|compare …\n' +
+        'Usage: stargate-sdd report search|compare|hook …\n' +
           '  search   [--format json|md] [--workspace <path>] …\n' +
-          '  compare  --before <json> --after <json> [--format json|md]',
+          '  compare  --before <json> --after <json> [--format json|md]\n' +
+          '  hook     [--stdin] [--session-id] [--prompt-id] [--tool] [--ok|--fail] …',
       );
       process.exit(1);
       break;
@@ -305,6 +336,7 @@ async function main(): Promise<void> {
   use|activate   Write/show machine-local active workspace context (ADR-0041)
                    --epic <path> --primary <path> [--extra-roots <csv>]
                    [--code-profile alora] [--source <label>]  |  --show
+                   --coach [--cwd <path>] [--auto]  (ADR-0046 epic suggest / opt-in write)
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable
@@ -313,7 +345,7 @@ async function main(): Promise<void> {
                    --resume = interrupted jobs only; --specialistIds code,text,db = opt-in list, ADR-0035)
                    Progress lines go to stderr while indexing.
   search         Lexical smoke search (JSON) — --query|--specialist|--repo|--limit|--mode
-  status         Index / provider status
+  status         Index / provider status (--brief = ≤500 char Claude SessionStart text)
   list [path]    List indexed content (default: file_state paths)
                    --kind files|artifacts|text  --limit N  --offset N  --prefix <path>  --json
   workspace plan List .code-workspace units + effective auto-index policy (no writes)
@@ -326,7 +358,8 @@ async function main(): Promise<void> {
                    --mode <mode>  --specialist code|text|db  --run-label <label>
                    --limit <n>
   report compare Structured before/after dump from two report JSON files
-                   --before <path>  --after <path>  --format json|md`);
+                   --before <path>  --after <path>  --format json|md
+  report hook    Record Claude Code PostToolUse correlation (ADR-0046; sanitized)`);
       process.exit(1);
   }
 }
