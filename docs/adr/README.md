@@ -24,13 +24,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 ## Next-cut order (recommended)
 
-1. Claude Code hooks dogfood: merge [`adapters/claude-code/settings.hooks.example.json`](../../adapters/claude-code/settings.hooks.example.json) per [`guides/claude-code-hooks.md`](../guides/claude-code-hooks.md).
-2. Optional F5 / local `npm run package` + `code --install-extension` smoke of Environment panel + Dump (ADR-0045 / `0.2.0`).
+1. **Done** — Claude Code hooks dogfood O1–O3 PASS (2026-08-08); SessionStart plain-JS fix `11ad7a4`. Guide: [`guides/claude-code-hooks.md`](../guides/claude-code-hooks.md).
+2. Optional F5 / local `npm run package` + `code --install-extension` smoke of Environment panel + Dump (ADR-0045 / `0.2.0+`).
 3. Optional operator fuse smoke on VS Code + Claude Code (`fuse: true` / `fuseSpecialists`).
 4. Optional VS Code global MCP + `/cmd-verify-stargate` activate smoke.
 5. Optional alora-plus warm-reindex smoke after ADR-0042 (no `packages/` walk; no watcher cascade).
 6. Optional setup smoke: repo with non-builtin `.gitignore` dirs → `text-exclude.json` (ADR-0043).
-7. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads — only with explicit OK.
+7. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads, Claude O4–O8 — only with explicit OK.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

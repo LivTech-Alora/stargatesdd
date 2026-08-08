@@ -234,8 +234,8 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### NOW — next session / operator
 
-- **ADR-0046 Implemented/Archived (2026-08-07):** Claude Code lifecycle adapter (O1 SessionStart briefing, O2 cwd coach → `use`, O3 PostToolUse telemetry). Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Research (O4–O12): [`Archive/20260807-claude-code-hooks-opportunity-research.md`](./Archive/20260807-claude-code-hooks-opportunity-research.md). CLI: `status --brief`, `use --coach` [`--auto`], `report hook`.
-- **ADR-0045 Implemented/Archived (2026-08-07):** Exceptional NOW carve-out — Environment webview + Dump Environment in `extensions/vscode-stargate-status/` **0.2.0**. Explained config, six-tool accordion, honest telemetry (no fake token KPIs). Local VSIX: `npm run package` → `artifacts/stargate-status-0.2.0.vsix`. Does not expand MCP tools; Restart MCP / marketplace stay DEFER.
+- **ADR-0046 Implemented/Archived (2026-08-07) + dogfood PASS (2026-08-08):** Claude Code lifecycle adapter O1–O3 validated on test env (SessionStart briefing, cwd coach, PostToolUse telemetry with `host:claude-code` in epic `.StarGate-SDD/telemetry.sqlite`). Adapter: `adapters/claude-code/` (plain ESM `.mjs` only — no TS annotations). Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Research O4–O12 archived (not NOW): [`Archive/20260807-claude-code-hooks-opportunity-research.md`](./Archive/20260807-claude-code-hooks-opportunity-research.md). CLI: `status --brief`, `use --coach` [`--auto`], `report hook` (**writes** telemetry; does not query). Bugfix: `11ad7a4` removed illegal `: string` from `lib.mjs`.
+- **ADR-0045 Implemented/Archived (2026-08-07):** Exceptional NOW carve-out — Environment webview + Dump Environment in `extensions/vscode-stargate-status/` **0.2.0+**. Explained config, six-tool accordion, honest telemetry (no fake token KPIs). Local VSIX: `npm run package`. Does not expand MCP tools; Restart MCP / marketplace stay DEFER.
 - **ADR-0044 Implemented/Archived (2026-08-07):** Thin VS Code status bar + `StarGate: Run Doctor` baseline (extended by 0045).
 - **ADR-0043 Implemented/Archived (2026-08-06):** `setup`/`bootstrap` merge simple root `.gitignore` dirs into `text-exclude.json` (additive; `--no-gitignore-exclude` opt-out). Not a full gitignore parser.
 - **ADR-0042 Implemented/Archived (2026-08-06):** Default `ignoreDirs` + built-in exclude include NuGet `packages/`; watcher case-insensitive ignore + `index.sqlite*` / `index-job*` basename harden (stops write→reindex cascade).
@@ -243,17 +243,17 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 - **ADR-0040 Implemented/Archived (2026-08-06):** MCP lifecycle FS watcher → debounced incremental reindex. Default **on**; `STARGATE_WATCH=0` disables.
 - **ADR-0039 Implemented/Archived (2026-08-03):** opt-in RRF fuse on `stargate_search`. Dual Claude debate **REJECT**.
 - **Dogfood closed (prior):** ALORAMVC-37165 Medical Record Lite — **2/2 slices PASS** (2026-08-02).
-- **Next StarGate work:** **dogfood ADR-0046 hooks** (merge example settings → new Claude session → cwd coach → MCP tool telemetry); optional Environment panel smoke; otherwise backlog only with explicit OK (DEFER LLM / template swap / G6 / Restart MCP / marketplace / O4–O8).
+- **Next StarGate work:** Pending queue empty — wait for explicit backlog OK (optional Environment panel / fuse / activate smokes; DEFER LLM / template swap / G6 / Restart MCP / marketplace / Claude O4–O8).
 - **Neighbors tip:** C#→VB mount edge is on the C# caller; VB leaf `out` may be empty — use caller `out|both` or VB `in|both`. Prefer **absolute repo paths** (or discover unit ids); short names → `repo_unknown` by design. See [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Prefer `R:\` file sync for remote dogfood when git share ownership blocks pull.
-- **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`, **or** global MCP + active-context activate). Never mount `aloradatabase` under plus.
+- **MCP home** = ticket folder only (sticky `STARGATE_EXTRA_ROOTS` + `STARGATE_CODE_PROFILE=alora`, **or** global MCP + active-context activate). Never mount `aloradatabase` under plus. Claude **hooks** are separate from VS Code/Claude MCP registration — see [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Needs user OK (optional follow-ups)
 
-- Claude Code hooks dogfood (ADR-0046) — merge settings + SessionStart / cwd / PostToolUse smoke.
+- Optional Environment panel / Dump smoke (ADR-0045).
 - Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
-- Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount/reparse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / thin Claude fuse skill remain DEFER.
+- Optional plus **on-box** reindex after enricher upgrades (VB SQL edges need dirty remount/reparse — mtime alone may miss). G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / thin Claude fuse skill / Claude O4–O8 remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -296,6 +296,7 @@ Live Pending: **empty**. DEFER LLM/answer/embeddings rows are **not** scheduled.
 
 ### Done (recent product / dogfood)
 
+- **ADR-0046 dogfood PASS** (2026-08-08) — O1 SessionStart OK (after `11ad7a4` plain-JS fix), O2 cwd coach OK, O3 telemetry OK (`host:claude-code` in epic `telemetry.sqlite`). Guide refreshed: disable = remove hooks; opt-in merge; `report hook` writes to Claude cwd.
 - **ADR-0046 Implemented and Archived** (2026-08-07) — Claude Code lifecycle adapter O1–O3: `adapters/claude-code/` hooks + `status --brief` / `use --coach` / `report hook`; research O4–O12 archived; no new MCP tools; messIA/answer/embeddings stay DEFER.
 - **ADR-0045 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: Environment webview + Dump Environment; extension **0.2.0**; honest telemetry; no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
 - **ADR-0044 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: `extensions/vscode-stargate-status/` status bar (OK/warn/err) + Run Doctor; local-only VSIX packaging (`npm run package`); no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
@@ -374,16 +375,16 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0046 Implemented/Archived** (Claude Code hooks adapter O1–O3 closed). Live Pending queue: **empty**. `npm test` **431** green. Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
+1. **Starting state** — Product cut **0025–0046 Implemented/Archived**; ADR-0046 dogfood **PASS** (2026-08-08) + SessionStart plain-JS fix `11ad7a4`. Live Pending queue: **empty**. Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Unrelated WIP may exist on durable index-job files — ignore unless that workstream is opened.
 
-2. **Session objective** — Dogfood ADR-0046: merge `settings.hooks.example.json` into Claude settings → new session briefing → cwd coach on epic → MCP tool telemetry row. Optional Environment panel / fuse / activate smokes. Otherwise wait for explicit backlog OK (DEFER LLM / O4–O8 / template swap / G6).
+2. **Session objective** — No mandatory StarGate work. Optional: Environment panel / fuse / activate smokes. Otherwise wait for explicit backlog OK (DEFER LLM / Claude O4–O8 / template swap / G6).
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`.
-   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser, Restart MCP / marketplace, Claude O4–O8.
-   - **Nice:** hooks settings merge helper; O5 plugin packaging if dogfood sticks.
+   - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`; Claude hooks ≠ MCP `mcp.json`.
+   - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser, Restart MCP / marketplace, Claude O4–O8 (research archived).
+   - **Nice:** hooks settings merge helper; O5 plugin packaging if operators want distribution polish.
 
-4. **Exit criteria** — N/A until a new Pending ADR is approved; keep six MCP tools; messIA/answer/embeddings stay closed.
+4. **Exit criteria** — N/A until a new Pending ADR is approved; keep six MCP tools; messIA/answer/embeddings stay closed; do not reopen O4–O12 without explicit OK.
 
 ### Regression recipe (mounts + plus)
 
