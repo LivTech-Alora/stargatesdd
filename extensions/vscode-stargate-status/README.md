@@ -1,17 +1,20 @@
 # StarGate Status (VS Code extension)
 
-Minimal **local-only** operator aid for **StarGate-SDD**: honest config / doctor / active-context **traffic light** (three balls), Command Palette tool catalog, and **StarGate: Run Doctor**.
+Local-only operator aid for **StarGate-SDD**: honest config / doctor / active-context **traffic light**, **StarGate Environment** webview, **Dump Environment**, Command Palette tool catalog, and **StarGate: Run Doctor**.
 
 - **Not** published to the marketplace — install from a local `.vsix` only.
 - Does **not** claim “MCP Running in Claude Code.”
 - Does **not** restart MCP or depend on skills-graph.
 - Tool commands show description + copy-paste MCP examples (they do **not** call Claude’s MCP session).
+- Metrics are honest: **No telemetry yet** when `telemetry.sqlite` is absent; optional token figures are **estimate only** (`resultBytes/4`).
 
-Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044).
+Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044 baseline; **ADR-0045** Environment panel).
 
 ## Versioning (single SoT)
 
-Bump **`package.json` → `version`** before packaging (patch for fixes, minor for small additions). That string is the only version source; `npm run package` names the VSIX from it (`artifacts/stargate-status-<version>.vsix`). VS Code accepts an update when the new VSIX has a **higher** version than the installed one.
+Bump **`package.json` → `version`** before packaging (patch for fixes, minor for features). That string is the only version source; `npm run package` names the VSIX from it (`artifacts/stargate-status-<version>.vsix`). VS Code accepts an update when the new VSIX has a **higher** version than the installed one.
+
+Current: **0.2.0**.
 
 ## Status bar (traffic light)
 
@@ -25,14 +28,30 @@ Three emoji balls with the **active** severity lit and the others dimmed (`🟢�
 
 Hover shows registration paths, doctor first line, active-context `primaryRoot` age, and home path — never “MCP Running.”
 
-**Click** opens a QuickPick (Doctor first, Refresh, Show Tools, then the six MCP tools) so status-bar and palette share the same discoverability path.
+**Click** opens a QuickPick with **Open Environment Panel** and **Dump Environment** near the top, then Doctor, Refresh, Show Tools, and the six MCP tools.
+
+## Environment panel
+
+Command **`StarGate: Open Environment Panel`** opens a webview with:
+
+- Explained at-a-glance config (home, traffic, MCP hits, doctor)
+- Active-context (epic, primary, extras, activatedAt, source) + optional raw JSON fold
+- Index / `status` fields when CLI is cheap (`fileCount`, `artifactCount`, `lexicalReady`)
+- Collapsible accordion for the six MCP tools (from `tools-catalog.ts`)
+- Honest metrics from `telemetry.sqlite` / `report search` when present
+
+## Dump Environment
+
+Command **`StarGate: Dump Environment`** concatenates home, MCP hits, active-context JSON, doctor, status JSON (or error), and telemetry path/aggregates into Output channel **StarGate**.
 
 ## Commands (Command Palette → category **StarGate**)
 
 | Command | Role |
 |---------|------|
+| `StarGate: Open Environment Panel` | Webview — explained config + tools + honest metrics |
+| `StarGate: Dump Environment` | Full dump → Output **StarGate** |
 | `StarGate: Run Doctor` | Spawns CLI doctor; streams to Output **StarGate** |
-| `StarGate: Refresh Status` | Re-run health probes |
+| `StarGate: Refresh Status` | Re-run health probes (also refreshes open panel) |
 | `StarGate: Show Menu` | Same QuickPick as status-bar click |
 | `StarGate: Show Tools` | QuickPick of the six operator MCP tools |
 | `StarGate: Tool: Discover` | Help + MCP example (`stargate_discover`); optional Run via CLI |
@@ -64,25 +83,24 @@ code .
 # F5 → Run Extension
 ```
 
-Ensure the main StarGate package is built (`cd C:\Repo\StarGate-SDD; npm run build`) so Doctor can resolve the CLI.
+Ensure the main StarGate package is built (`cd C:\Repo\StarGate-SDD; npm run build`) so Doctor / status / report can resolve the CLI.
 
-## Local install / upgrade (one-liner path)
+## Local install / upgrade
 
 ```powershell
-cd C:\Repo\StarGate-SDD\extensions\vscode-stargate-status
+cd C:\Repo\StarGate-SDD
+git pull origin develop
+cd extensions\vscode-stargate-status
 npm install
-# 1) Bump "version" in package.json (required for upgrades)
-# 2) Compile
 npm run compile
-# 3) Pack → artifacts\stargate-status-<version>.vsix  (also re-runs compile)
 npm run package
-# 4) Install (overwrites previous install of same publisher.name when version is higher)
-code --install-extension .\artifacts\stargate-status-0.1.1.vsix
+code --install-extension .\artifacts\stargate-status-0.2.0.vsix
+# Then: Developer: Reload Window
 # Cursor IDE (if using Cursor CLI instead of Code):
-# cursor --install-extension .\artifacts\stargate-status-0.1.1.vsix
+# cursor --install-extension .\artifacts\stargate-status-0.2.0.vsix
 ```
 
-Replace `0.1.1` with the version you bumped to. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
+Replace `0.2.0` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
 
 **Reinstall / upgrade:** bump `package.json` version → `npm run compile` → `npm run package` → `code --install-extension …\stargate-status-x.y.z.vsix`. Installing a new VSIX overwrites the previous build; VS Code may require a window reload.
 
@@ -90,4 +108,4 @@ Publisher id is private placeholder `stargate-local` (vsce pack only — **no** 
 
 ## Non-goals
 
-Marketplace publish, Restart MCP, Claude session detection, webviews, wizards, Codegraph aliases, messIA / answer / embeddings, skills-graph.
+Marketplace publish, Restart MCP, Claude session detection, messIA / answer / embeddings, skills-graph, sales dashboards / fake token KPIs as primary metrics.
