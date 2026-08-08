@@ -3,10 +3,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
+import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog';
 
 const MCP_SERVER_KEY = 'stargate-sdd';
 const REFRESH_MS = 45_000;
 const DOCTOR_TIMEOUT_MS = 25_000;
+const CLI_TIMEOUT_MS = 25_000;
 
 type Traffic = 'green' | 'yellow' | 'red';
 
@@ -44,16 +46,24 @@ let refreshInFlight: Promise<void> | null = null;
 export function activate(context: vscode.ExtensionContext): void {
   output = vscode.window.createOutputChannel('StarGate');
   statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBar.command = 'stargate.runDoctor';
+  statusBar.command = 'stargate.showMenu';
   statusBar.tooltip = 'StarGate — refreshing…';
-  statusBar.text = '$(sync~spin) SG · …';
+  statusBar.text = '⚫⚫⚫ SG · …';
   statusBar.show();
 
   context.subscriptions.push(
     statusBar,
     output,
+    vscode.commands.registerCommand('stargate.showMenu', () => showStarGateMenu()),
     vscode.commands.registerCommand('stargate.runDoctor', () => runDoctorCommand()),
     vscode.commands.registerCommand('stargate.refreshStatus', () => refreshHealth()),
+    vscode.commands.registerCommand('stargate.showTools', () => showToolsQuickPick()),
+    vscode.commands.registerCommand('stargate.tool.discover', () => showToolHelp('stargate_discover')),
+    vscode.commands.registerCommand('stargate.tool.index', () => showToolHelp('stargate_index')),
+    vscode.commands.registerCommand('stargate.tool.search', () => showToolHelp('stargate_search')),
+    vscode.commands.registerCommand('stargate.tool.grep', () => showToolHelp('stargate_grep')),
+    vscode.commands.registerCommand('stargate.tool.neighbors', () => showToolHelp('stargate_neighbors')),
+    vscode.commands.registerCommand('stargate.tool.status', () => showToolHelp('stargate_status')),
   );
 
   void refreshHealth();
@@ -79,7 +89,7 @@ async function refreshHealth(): Promise<void> {
       applyStatusBar(snap);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      statusBar.text = '$(error) SG · err';
+      statusBar.text = '⚫⚫🔴 SG · err';
       statusBar.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
       statusBar.tooltip = `StarGate health check failed: ${message}\nNever claims MCP is running in Claude Code.`;
     } finally {
@@ -136,13 +146,26 @@ async function collectHealth(): Promise<HealthSnapshot> {
   };
 }
 
+/** Three-ball traffic light: active lit, others dimmed with black circle. */
+function trafficLightGlyphs(traffic: Traffic): string {
+  switch (traffic) {
+    case 'green':
+      return '🟢⚫⚫';
+    case 'yellow':
+      return '⚫🟡⚫';
+    case 'red':
+      return '⚫⚫🔴';
+  }
+}
+
 function applyStatusBar(snap: HealthSnapshot): void {
-  const labels: Record<Traffic, string> = {
-    green: '$(check) SG · OK',
-    yellow: '$(warning) SG · warn',
-    red: '$(error) SG · err',
+  const short: Record<Traffic, string> = {
+    green: 'OK',
+    yellow: 'warn',
+    red: 'err',
   };
-  statusBar.text = labels[snap.traffic];
+  statusBar.text = `${trafficLightGlyphs(snap.traffic)} SG · ${short[snap.traffic]}`;
+  statusBar.color = undefined;
   statusBar.backgroundColor =
     snap.traffic === 'red'
       ? new vscode.ThemeColor('statusBarItem.errorBackground')
@@ -179,8 +202,187 @@ function buildHover(snap: HealthSnapshot): string {
   if (snap.home) {
     lines.push(`Home: ${snap.home}`);
   }
-  lines.push(`Checked: ${snap.resolvedAt}`, 'Click: Run Doctor');
+  lines.push(`Checked: ${snap.resolvedAt}`, 'Click: StarGate menu (Doctor + tools)');
   return lines.join('\n');
+}
+
+type MenuPick = vscode.QuickPickItem & {
+  action: 'doctor' | 'refresh' | 'tools' | 'tool';
+  toolId?: string;
+};
+
+async function showStarGateMenu(): Promise<void> {
+  const items: MenuPick[] = [
+    {
+      label: '$(heart) Run Doctor',
+      description: 'CLI doctor → Output',
+      action: 'doctor',
+    },
+    {
+      label: '$(sync) Refresh Status',
+      description: 'Re-probe health',
+      action: 'refresh',
+    },
+    {
+      label: '$(list-unordered) Show Tools',
+      description: 'Browse six MCP tools',
+      action: 'tools',
+    },
+    { label: '', kind: vscode.QuickPickItemKind.Separator, action: 'tools' },
+    ...OPERATOR_TOOLS.map(
+      (t): MenuPick => ({
+        label: `$(${t.icon}) ${t.emoji} ${t.label}`,
+        description: t.id,
+        detail: t.description,
+        action: 'tool',
+        toolId: t.id,
+      }),
+    ),
+  ];
+
+  const picked = await vscode.window.showQuickPick(items, {
+    title: 'StarGate',
+    placeHolder: 'Doctor, tools, or refresh',
+    matchOnDescription: true,
+    matchOnDetail: true,
+  });
+  if (!picked || picked.kind === vscode.QuickPickItemKind.Separator) {
+    return;
+  }
+  switch (picked.action) {
+    case 'doctor':
+      await runDoctorCommand();
+      break;
+    case 'refresh':
+      await refreshHealth();
+      break;
+    case 'tools':
+      await showToolsQuickPick();
+      break;
+    case 'tool':
+      if (picked.toolId) {
+        await showToolHelp(picked.toolId);
+      }
+      break;
+  }
+}
+
+async function showToolsQuickPick(): Promise<void> {
+  const items = OPERATOR_TOOLS.map((t) => ({
+    label: `$(${t.icon}) ${t.emoji} ${t.label}`,
+    description: t.id,
+    detail: t.description,
+    toolId: t.id,
+  }));
+  const picked = await vscode.window.showQuickPick(items, {
+    title: 'StarGate MCP tools',
+    placeHolder: 'Select a tool for description + copy-paste example',
+    matchOnDescription: true,
+    matchOnDetail: true,
+  });
+  if (!picked) {
+    return;
+  }
+  await showToolHelp(picked.toolId);
+}
+
+async function showToolHelp(toolId: string): Promise<void> {
+  const tool = findTool(toolId);
+  if (!tool) {
+    void vscode.window.showWarningMessage(`Unknown StarGate tool: ${toolId}`);
+    return;
+  }
+
+  output.show(true);
+  output.appendLine('');
+  output.appendLine(`── ${tool.id} ──`);
+  output.appendLine(tool.description);
+  output.appendLine('');
+  output.appendLine('This extension does not call Claude Code MCP. Use the example below in your MCP client.');
+  output.appendLine('');
+  output.appendLine('MCP example:');
+  output.appendLine(tool.mcpExample);
+  if (tool.cliExample) {
+    output.appendLine('');
+    output.appendLine('CLI equivalent:');
+    output.appendLine(`  ${tool.cliExample}`);
+  }
+  output.appendLine('──');
+
+  const actions: string[] = ['Copy MCP example'];
+  if (tool.cliExample) {
+    actions.push('Run via CLI');
+  }
+  const choice = await vscode.window.showInformationMessage(
+    `${tool.emoji} ${tool.id}: ${tool.description}`,
+    ...actions,
+  );
+  if (choice === 'Copy MCP example') {
+    await vscode.env.clipboard.writeText(tool.mcpExample);
+    void vscode.window.showInformationMessage('MCP example copied to clipboard');
+  } else if (choice === 'Run via CLI' && tool.cliExample) {
+    await runCliHelpCommand(tool);
+  }
+}
+
+async function runCliHelpCommand(tool: ToolCatalogEntry): Promise<void> {
+  const home = resolveStargateHome();
+  const subcommand = tool.cliExample?.replace(/^stargate-sdd\s+/, '').trim();
+  if (!subcommand) {
+    return;
+  }
+  const { command, args, cwd } = cliSpawnSpec(home, subcommand.split(/\s+/));
+  output.show(true);
+  output.appendLine('');
+  output.appendLine(`── StarGate CLI ${subcommand} @ ${new Date().toISOString()} ──`);
+  output.appendLine(`$ ${command} ${args.join(' ')}`);
+  if (home) {
+    output.appendLine(`home: ${home}`);
+  }
+
+  await new Promise<void>((resolve) => {
+    const child = spawn(command, args, {
+      cwd,
+      env: process.env,
+      windowsHide: true,
+    });
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      child.kill();
+      output.appendLine(`── timed out after ${CLI_TIMEOUT_MS}ms ──`);
+      resolve();
+    }, CLI_TIMEOUT_MS);
+
+    child.stdout?.on('data', (buf: Buffer) => {
+      output.append(buf.toString('utf8'));
+    });
+    child.stderr?.on('data', (buf: Buffer) => {
+      output.append(buf.toString('utf8'));
+    });
+    child.on('error', (err) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      output.appendLine(`spawn error: ${err.message}`);
+      void vscode.window.showErrorMessage(`StarGate CLI failed: ${err.message}`);
+      resolve();
+    });
+    child.on('close', (code) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      output.appendLine(`── exit ${code ?? '?'} ──`);
+      resolve();
+    });
+  });
 }
 
 function findMcpRegistrations(workspaceFolders: string[]): McpHit[] {
@@ -203,7 +405,6 @@ function findMcpRegistrations(workspaceFolders: string[]): McpHit[] {
     tryFile(path.join(root, '.cursor', 'mcp.json'), 'project', 'mcpServers');
   }
 
-  // User-profile VS Code MCP (Windows: %APPDATA%\Code\User\mcp.json)
   tryFile(userVscodeMcpPath(), 'global', 'servers');
   tryFile(path.join(os.homedir(), '.cursor', 'mcp.json'), 'global', 'mcpServers');
 
@@ -224,12 +425,10 @@ function userVscodeMcpPath(): string {
 function hasStargateEntry(filePath: string, bagKey: 'servers' | 'mcpServers'): boolean {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
-    // Strip // and /* */ comments often present in host mcp.json files
     const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const doc = JSON.parse(stripped) as Record<string, unknown>;
     const bag = doc[bagKey];
     if (!bag || typeof bag !== 'object' || Array.isArray(bag)) {
-      // VS Code global sometimes uses flat add-mcp shape; also accept top-level key
       return MCP_SERVER_KEY in doc;
     }
     return MCP_SERVER_KEY in (bag as Record<string, unknown>);
@@ -306,7 +505,7 @@ function resolveStargateHome(): string | null {
     envHome,
     'C:/Repo/StarGate-SDD',
     'C:/Repo/stargatesdd',
-    path.resolve(__dirname, '..', '..', '..'), // extensions/vscode-stargate-status/out → repo root
+    path.resolve(__dirname, '..', '..', '..'),
   ].filter((p): p is string => Boolean(p));
 
   for (const candidate of probes) {
@@ -319,7 +518,6 @@ function resolveStargateHome(): string | null {
 }
 
 function canUsePathBinary(): boolean {
-  // Optimistic: spawn will fail loudly if missing
   return true;
 }
 
@@ -373,15 +571,21 @@ function runDoctorQuiet(home: string | null): Promise<DoctorQuietResult> {
 }
 
 function doctorSpawnSpec(home: string | null): { command: string; args: string[]; cwd?: string } {
+  return cliSpawnSpec(home, ['doctor']);
+}
+
+function cliSpawnSpec(
+  home: string | null,
+  subArgs: string[],
+): { command: string; args: string[]; cwd?: string } {
   if (home) {
     const mainJs = path.join(home, 'dist', 'adapters', 'cli', 'main.js');
-    return { command: process.execPath, args: [mainJs, 'doctor'], cwd: home };
+    return { command: process.execPath, args: [mainJs, ...subArgs], cwd: home };
   }
-  // Fall back to PATH binary
   if (process.platform === 'win32') {
-    return { command: 'cmd.exe', args: ['/c', 'stargate-sdd', 'doctor'] };
+    return { command: 'cmd.exe', args: ['/c', 'stargate-sdd', ...subArgs] };
   }
-  return { command: 'stargate-sdd', args: ['doctor'] };
+  return { command: 'stargate-sdd', args: subArgs };
 }
 
 async function runDoctorCommand(): Promise<void> {
@@ -417,7 +621,9 @@ async function runDoctorCommand(): Promise<void> {
       if (code === 0) {
         void vscode.window.showInformationMessage('StarGate doctor: OK');
       } else {
-        void vscode.window.showWarningMessage(`StarGate doctor: issues (exit ${code ?? '?'}) — see Output → StarGate`);
+        void vscode.window.showWarningMessage(
+          `StarGate doctor: issues (exit ${code ?? '?'}) — see Output → StarGate`,
+        );
       }
       void refreshHealth();
       resolve();

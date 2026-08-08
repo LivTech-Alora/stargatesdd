@@ -1,8 +1,8 @@
 {
   "name": "vscode-stargate-status",
   "displayName": "StarGate Status",
-  "description": "Honest StarGate config/doctor/active-context status bar and Run Doctor command. Local-only (.vsix); not published to the marketplace.",
-  "version": "0.1.0",
+  "description": "Honest StarGate config/doctor/active-context traffic light, Run Doctor, and MCP tool catalog. Local-only (.vsix); not published to the marketplace.",
+  "version": "0.1.1",
   "publisher": "stargate-local",
   "private": true,
   "engines": {
@@ -18,12 +18,64 @@
   "contributes": {
     "commands": [
       {
+        "command": "stargate.showMenu",
+        "title": "Show Menu",
+        "category": "StarGate",
+        "icon": "$(tools)"
+      },
+      {
         "command": "stargate.runDoctor",
-        "title": "StarGate: Run Doctor"
+        "title": "Run Doctor",
+        "category": "StarGate",
+        "icon": "$(heart)"
       },
       {
         "command": "stargate.refreshStatus",
-        "title": "StarGate: Refresh Status"
+        "title": "Refresh Status",
+        "category": "StarGate",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "stargate.showTools",
+        "title": "Show Tools",
+        "category": "StarGate",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "stargate.tool.discover",
+        "title": "Tool: Discover",
+        "category": "StarGate",
+        "icon": "$(folder-library)"
+      },
+      {
+        "command": "stargate.tool.index",
+        "title": "Tool: Index",
+        "category": "StarGate",
+        "icon": "$(database)"
+      },
+      {
+        "command": "stargate.tool.search",
+        "title": "Tool: Search",
+        "category": "StarGate",
+        "icon": "$(search)"
+      },
+      {
+        "command": "stargate.tool.grep",
+        "title": "Tool: Grep",
+        "category": "StarGate",
+        "icon": "$(regex)"
+      },
+      {
+        "command": "stargate.tool.neighbors",
+        "title": "Tool: Neighbors",
+        "category": "StarGate",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "stargate.tool.status",
+        "title": "Tool: Status",
+        "category": "StarGate",
+        "icon": "$(checklist)"
       }
     ]
   },
