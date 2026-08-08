@@ -13,6 +13,46 @@ import { parseHookStdin } from '../../src/adapters/cli/report-hook.js';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HOOK_SCRIPTS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../adapters/claude-code/scripts',
+);
+const HOOK_SCRIPTS = [
+  'lib.mjs',
+  'session-start.mjs',
+  'cwd-coach.mjs',
+  'post-tool-telemetry.mjs',
+];
+
+describe('claude-code hook scripts (ADR-0046)', () => {
+  it('parses as plain ESM (no TypeScript annotations)', () => {
+    for (const name of HOOK_SCRIPTS) {
+      const file = path.join(HOOK_SCRIPTS_DIR, name);
+      const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+      expect(check.status, `${name}: ${check.stderr}`).toBe(0);
+    }
+  });
+
+  it('resolves package root from adapter scripts path', () => {
+    const libUrl = pathToFileURL(path.join(HOOK_SCRIPTS_DIR, 'lib.mjs')).href;
+    const probe = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { packageRootFromAdapter } from ${JSON.stringify(libUrl)};
+         const root = packageRootFromAdapter();
+         process.stdout.write(root);`,
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(probe.status, probe.stderr).toBe(0);
+    expect(fs.existsSync(path.join(probe.stdout.trim(), 'package.json'))).toBe(true);
+  });
+});
 
 describe('lean briefing (ADR-0046 O1)', () => {
   it('caps output at LEAN_BRIEFING_MAX_CHARS', () => {

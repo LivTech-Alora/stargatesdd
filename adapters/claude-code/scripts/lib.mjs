@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Repo adapters/claude-code/scripts → package root is ../../.. */
-export function packageRootFromAdapter(): string {
+export function packageRootFromAdapter() {
   return path.resolve(__dirname, '../../..');
 }
 
