@@ -12,7 +12,7 @@ import {
   type McpHit,
   type Traffic,
 } from './environment';
-import { renderEnvironmentHtml } from './environment-panel';
+import { buildPlainTextReport, renderEnvironmentHtml } from './environment-panel';
 import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog';
 
 const REFRESH_MS = 45_000;
@@ -53,6 +53,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('stargate.showTools', () => showToolsQuickPick()),
     vscode.commands.registerCommand('stargate.openEnvironment', () => openEnvironmentPanel()),
     vscode.commands.registerCommand('stargate.dumpEnvironment', () => dumpEnvironment()),
+    vscode.commands.registerCommand('stargate.copyEnvironmentReport', () => copyEnvironmentReport()),
     vscode.commands.registerCommand('stargate.tool.discover', () => showToolHelp('stargate_discover')),
     vscode.commands.registerCommand('stargate.tool.index', () => showToolHelp('stargate_index')),
     vscode.commands.registerCommand('stargate.tool.search', () => showToolHelp('stargate_search')),
@@ -174,7 +175,7 @@ function buildHover(snap: HealthSnapshot): string {
 }
 
 type MenuPick = vscode.QuickPickItem & {
-  action: 'environment' | 'dump' | 'doctor' | 'refresh' | 'tools' | 'tool';
+  action: 'environment' | 'dump' | 'copy' | 'doctor' | 'refresh' | 'tools' | 'tool';
   toolId?: string;
 };
 
@@ -189,6 +190,11 @@ async function showStarGateMenu(): Promise<void> {
       label: '$(clippy) Dump Environment',
       description: 'Full dump → Output StarGate',
       action: 'dump',
+    },
+    {
+      label: '$(copy) Copy Environment Report',
+      description: 'Plain-text panel summary → clipboard',
+      action: 'copy',
     },
     {
       label: '$(heart) Run Doctor',
@@ -233,6 +239,9 @@ async function showStarGateMenu(): Promise<void> {
     case 'dump':
       await dumpEnvironment();
       break;
+    case 'copy':
+      await copyEnvironmentReport();
+      break;
     case 'doctor':
       await runDoctorCommand();
       break;
@@ -262,12 +271,23 @@ async function openEnvironmentPanel(): Promise<void> {
     'stargate.environment',
     'StarGate Environment',
     vscode.ViewColumn.Beside,
-    { enableScripts: false, retainContextWhenHidden: true },
+    { enableScripts: true, retainContextWhenHidden: true },
   );
   environmentPanel.webview.html = renderEnvironmentHtml(snap);
+  environmentPanel.webview.onDidReceiveMessage((msg: { type?: string }) => {
+    if (msg?.type === 'copyReport') {
+      void copyEnvironmentReport(false);
+    }
+  });
   environmentPanel.onDidDispose(() => {
     environmentPanel = undefined;
   });
+}
+
+async function copyEnvironmentReport(forceRefresh = true): Promise<void> {
+  const snap = await ensureEnvironment(forceRefresh);
+  await vscode.env.clipboard.writeText(buildPlainTextReport(snap));
+  void vscode.window.showInformationMessage('StarGate report copied');
 }
 
 async function dumpEnvironment(): Promise<void> {

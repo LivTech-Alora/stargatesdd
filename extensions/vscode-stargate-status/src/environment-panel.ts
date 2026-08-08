@@ -1,5 +1,9 @@
 /**
- * StarGate Environment webview HTML (generated in-extension; no React).
+ * StarGate Environment webview HTML + plain-text report (generated in-extension; no React).
+ * Panel dump shape is intentional: at-a-glance / MCP / active-context / doctor / index /
+ * honest metrics / tools. Status CLI or telemetry failures often mean better-sqlite3 ABI
+ * mismatch (NODE_MODULE_VERSION) — rebuild native module with the Node used to spawn CLI,
+ * not empty product metrics.
  */
 import type { EnvironmentSnapshot } from './environment';
 import { MCP_SERVER_KEY } from './environment';
@@ -22,6 +26,15 @@ function trafficLabel(t: EnvironmentSnapshot['traffic']): string {
     case 'red':
       return '⚫⚫🔴 err';
   }
+}
+
+function nonce(): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  for (let i = 0; i < 32; i++) {
+    out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+  }
+  return out;
 }
 
 function section(title: string, bodyHtml: string, open = true): string {
@@ -206,7 +219,122 @@ function buildTools(snap: EnvironmentSnapshot): string {
     .join('\n');
 }
 
+/**
+ * Markdown-ish plain-text twin of the Environment panel (same snapshot as HTML).
+ * Used by Copy report button and `StarGate: Copy Environment Report`.
+ */
+export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
+  const lines: string[] = [
+    `# StarGate Environment report`,
+    `Checked: ${snap.resolvedAt}`,
+    ``,
+    `## At a glance`,
+    `- Traffic: ${trafficLabel(snap.traffic)}`,
+    `- StarGate home: ${snap.home ?? '(not resolved)'}`,
+    `- MCP registered: ${snap.registered ? 'yes' : 'no'}`,
+    `- Doctor: ${snap.doctorOk === null ? 'n/a' : snap.doctorOk ? 'OK' : 'FAIL'} — ${snap.doctorDetail}`,
+    ``,
+    `## MCP registration`,
+  ];
+
+  if (snap.mcpHits.length === 0) {
+    lines.push(`(none — no ${MCP_SERVER_KEY} entry in project/global MCP JSON)`);
+  } else {
+    for (const h of snap.mcpHits) {
+      lines.push(`- ${h.scope}: \`${h.path}\` (\`${h.bagKey}.${MCP_SERVER_KEY}\`)`);
+    }
+  }
+
+  lines.push(``, `## Active context`);
+  if (!snap.activeContext) {
+    lines.push(
+      `(none — global MCP without project pin needs \`stargate-sdd use\` / verify-stargate activate)`,
+    );
+  } else {
+    const ctx = snap.activeContext;
+    lines.push(
+      `- File: \`${ctx.path}\``,
+      `- Epic: \`${ctx.epicRoot}\``,
+      `- Primary: \`${ctx.primaryRoot}\``,
+      `- Extras: ${ctx.extraRoots.length ? ctx.extraRoots.map((r) => `\`${r}\``).join(', ') : '(none)'}`,
+      `- Activated: ${ctx.activatedAt} (${ctx.ageLabel})`,
+      `- Source: ${ctx.source ?? '(unset)'}`,
+      `- Code profile: ${ctx.codeProfile ?? '(unset)'}`,
+    );
+  }
+
+  lines.push(``, `## Doctor`);
+  lines.push(
+    `Result: ${snap.doctorOk === true ? 'OK' : snap.doctorOk === false ? 'FAIL' : 'n/a'}`,
+  );
+  lines.push(snap.doctorFull ?? snap.doctorDetail);
+
+  lines.push(``, `## Index / status`);
+  if (snap.indexUnits.length === 0) {
+    lines.push(`(no workspace folders or primaryRoot to probe)`);
+  } else {
+    for (const u of snap.indexUnits) {
+      const ready =
+        u.lexicalReady === true ? 'lexicalReady' : u.present ? 'sqlite present' : 'missing';
+      lines.push(
+        `- \`${u.root}\``,
+        `  - Index: \`${u.indexSqlite}\` — ${ready}`,
+        `  - fileCount: ${u.fileCount ?? 'n/a'}`,
+        `  - artifactCount: ${u.artifactCount ?? 'n/a'}`,
+        `  - lexicalReady: ${u.lexicalReady ?? 'n/a'}`,
+      );
+    }
+  }
+  if (snap.statusRaw) {
+    lines.push(``, `### Raw status JSON`, '```', snap.statusRaw, '```');
+  } else {
+    lines.push(`Status CLI: ${snap.statusError ?? 'unavailable'}`);
+  }
+
+  lines.push(``, `## Honest metrics`);
+  const t = snap.telemetry;
+  if (t.state === 'missing') {
+    lines.push(`**No telemetry yet** — ${t.message}`);
+    lines.push(`Tried: ${t.pathsTried.length ? t.pathsTried.join(' | ') : '(no roots)'}`);
+  } else {
+    lines.push(
+      `- Telemetry DB: \`${t.path}\``,
+      `- Event count: ${t.eventCount}`,
+      `- Retrieval events (report search): ${t.retrievalEventCount}`,
+      `- Avg durationMs: ${t.avgDurationMs !== null ? Math.round(t.avgDurationMs * 10) / 10 : 'n/a'}`,
+      `- Total resultBytes: ${t.totalResultBytes ?? 'n/a'}`,
+    );
+    if (t.approxTokensEstimate !== null) {
+      lines.push(
+        `- Approx tokens: ${t.approxTokensEstimate} _(estimate only = resultBytes ÷ 4)_`,
+      );
+    }
+    lines.push(`- Source: ${t.source}`);
+    if (t.note) {
+      lines.push(`- Note: ${t.note}`);
+    }
+    const specialists = Object.entries(t.bySpecialist);
+    if (specialists.length > 0) {
+      lines.push(`- By specialist:`);
+      for (const [k, v] of specialists) {
+        lines.push(`  - ${k}: ${v}`);
+      }
+    } else {
+      lines.push(`- By specialist: (none yet)`);
+    }
+  }
+
+  lines.push(``, `## MCP tools (6)`);
+  for (const tool of snap.tools) {
+    lines.push(`- ${tool.emoji} \`${tool.id}\` — ${tool.label}: ${tool.description}`);
+  }
+
+  lines.push(``, `---`, `End of StarGate Environment report`);
+  return lines.join('\n');
+}
+
 export function renderEnvironmentHtml(snap: EnvironmentSnapshot): string {
+  const scriptNonce = nonce();
   const css = `
 :root {
   color-scheme: light dark;
@@ -217,13 +345,23 @@ export function renderEnvironmentHtml(snap: EnvironmentSnapshot): string {
   --accent: var(--vscode-textLink-foreground);
   --warn: var(--vscode-editorWarning-foreground, #c9a227);
   --card: var(--vscode-sideBar-background, transparent);
+  --btn-bg: var(--vscode-button-background);
+  --btn-fg: var(--vscode-button-foreground);
+  --btn-hover: var(--vscode-button-hoverBackground);
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
 }
 body { margin: 0; padding: 16px 20px 40px; background: var(--bg); color: var(--fg); line-height: 1.45; }
 h1 { font-size: 1.35rem; margin: 0 0 4px; }
+.header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .sub { color: var(--muted); margin: 0 0 16px; }
 .lead { margin-top: 0; }
+.btn {
+  appearance: none; border: none; border-radius: 4px; cursor: pointer;
+  background: var(--btn-bg); color: var(--btn-fg);
+  padding: 6px 12px; font: inherit; font-weight: 600;
+}
+.btn:hover { background: var(--btn-hover); }
 .sec, .tool { border: 1px solid var(--border); border-radius: 6px; margin: 0 0 10px; padding: 0 10px; background: var(--card); }
 .sec > summary, .tool > summary { cursor: pointer; font-weight: 600; padding: 10px 4px; list-style: none; }
 .sec > summary::-webkit-details-marker, .tool > summary::-webkit-details-marker { display: none; }
@@ -250,13 +388,18 @@ code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${scriptNonce}';" />
 <title>StarGate Environment</title>
 <style>${css}</style>
 </head>
 <body>
-  <h1>StarGate Environment</h1>
-  <p class="sub">Operator panel (ADR-0045) — lexical + graph product cut; no messIA / answer.</p>
+  <div class="header">
+    <div>
+      <h1>StarGate Environment</h1>
+      <p class="sub">Operator panel (ADR-0045) — lexical + graph product cut; no messIA / answer.</p>
+    </div>
+    <button type="button" class="btn" id="copyReport" title="Copy at-a-glance report to clipboard">Copy report</button>
+  </div>
   ${section('At a glance', buildOverview(snap), true)}
   ${section('MCP registration', buildMcp(snap), true)}
   ${section('Active context', buildActiveContext(snap), true)}
@@ -264,6 +407,12 @@ code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
   ${section('Index / status', buildIndex(snap), true)}
   ${section('Honest metrics', buildTelemetry(snap), true)}
   ${section('MCP tools (6)', buildTools(snap), true)}
+  <script nonce="${scriptNonce}">
+    const vscode = acquireVsCodeApi();
+    document.getElementById('copyReport').addEventListener('click', () => {
+      vscode.postMessage({ type: 'copyReport' });
+    });
+  </script>
 </body>
 </html>`;
 }
