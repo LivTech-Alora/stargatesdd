@@ -5,13 +5,20 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import type { ToolCatalogEntry } from './tools-catalog';
 import { OPERATOR_TOOLS } from './tools-catalog';
 
 export const MCP_SERVER_KEY = 'stargate-sdd';
 export const CLI_TIMEOUT_MS = 25_000;
 export const DOCTOR_TIMEOUT_MS = 25_000;
+
+/** Node used to spawn StarGate CLI (never Electron/Code/Cursor). */
+export type CliNodeInfo = {
+  path: string;
+  modules: string | null;
+  source: 'env' | 'path' | 'common' | 'fallback';
+};
 
 export type Traffic = 'green' | 'yellow' | 'red';
 
@@ -70,6 +77,8 @@ export type EnvironmentSnapshot = {
   doctorDetail: string;
   doctorFull: string | null;
   home: string | null;
+  /** Real Node binary used for CLI spawns (not Electron/Code/Cursor). */
+  cliNode: CliNodeInfo | null;
   activeContext: ActiveContextView | null;
   indexUnits: IndexUnitView[];
   statusJson: unknown | null;
@@ -84,6 +93,211 @@ export type CliSpawnSpec = { command: string; args: string[]; cwd?: string };
 
 function canTryPathBinary(): boolean {
   return true;
+}
+
+/** True when `execPath` is VS Code / Cursor / Electron — never use for native modules. */
+export function isElectronLikeExecPath(execPath: string): boolean {
+  const base = path.basename(execPath).toLowerCase();
+  return (
+    base === 'code.exe' ||
+    base === 'code' ||
+    base === 'cursor.exe' ||
+    base === 'cursor' ||
+    base === 'electron.exe' ||
+    base === 'electron' ||
+    base.includes('code - ') ||
+    /[/\\]electron[/\\]/i.test(execPath)
+  );
+}
+
+function looksLikeNodeBinary(candidate: string): boolean {
+  const base = path.basename(candidate).toLowerCase();
+  return base === 'node' || base === 'node.exe';
+}
+
+function fileExistsExecutable(candidate: string): boolean {
+  try {
+    if (!fs.existsSync(candidate)) {
+      return false;
+    }
+    const st = fs.statSync(candidate);
+    return st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function probeNodeModules(nodePath: string): string | null {
+  try {
+    const r = spawnSync(nodePath, ['-p', 'process.versions.modules'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5_000,
+    });
+    if (r.error || r.status !== 0) {
+      return null;
+    }
+    const out = (r.stdout || '').trim();
+    return out.length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function lookupNodeOnPath(): string | null {
+  try {
+    if (process.platform === 'win32') {
+      const r = spawnSync('where.exe', ['node'], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 5_000,
+      });
+      const lines = (r.stdout || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      for (const line of lines) {
+        if (fileExistsExecutable(line) && looksLikeNodeBinary(line) && !isElectronLikeExecPath(line)) {
+          return path.resolve(line);
+        }
+      }
+      return null;
+    }
+    const r = spawnSync('which', ['node'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5_000,
+    });
+    const line = (r.stdout || '').trim().split(/\r?\n/)[0]?.trim();
+    if (line && fileExistsExecutable(line) && !isElectronLikeExecPath(line)) {
+      return path.resolve(line);
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function commonNodeCandidates(): string[] {
+  const home = os.homedir();
+  if (process.platform === 'win32') {
+    return [
+      path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'nodejs', 'node.exe'),
+      path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'nodejs', 'node.exe'),
+      path.join(home, 'AppData', 'Local', 'Programs', 'nodejs', 'node.exe'),
+      path.join(home, '.nvm', 'nodejs', 'node.exe'),
+    ];
+  }
+  return ['/usr/local/bin/node', '/usr/bin/node', path.join(home, '.nvm', 'current', 'bin', 'node')];
+}
+
+let cachedCliNode: CliNodeInfo | null | undefined;
+
+/**
+ * Resolve a real Node.js binary for spawning StarGate CLI (better-sqlite3 ABI).
+ * Prefer STARGATE_NODE / NODE_BINARY, then PATH, then common install paths.
+ * Never returns Electron / Code.exe / Cursor.exe.
+ */
+export function resolveCliNode(): CliNodeInfo | null {
+  if (cachedCliNode !== undefined) {
+    return cachedCliNode;
+  }
+
+  const envCandidates: Array<{ path: string; source: CliNodeInfo['source'] }> = [];
+  for (const key of ['STARGATE_NODE', 'NODE_BINARY'] as const) {
+    const v = process.env[key]?.trim();
+    if (v) {
+      envCandidates.push({ path: v, source: 'env' });
+    }
+  }
+
+  const tryCandidate = (
+    candidate: string,
+    source: CliNodeInfo['source'],
+  ): CliNodeInfo | null => {
+    const resolved = path.resolve(candidate);
+    if (!fileExistsExecutable(resolved)) {
+      return null;
+    }
+    if (isElectronLikeExecPath(resolved)) {
+      return null;
+    }
+    if (!looksLikeNodeBinary(resolved) && source !== 'env') {
+      return null;
+    }
+    return {
+      path: resolved,
+      modules: probeNodeModules(resolved),
+      source,
+    };
+  };
+
+  for (const c of envCandidates) {
+    const hit = tryCandidate(c.path, c.source);
+    if (hit) {
+      cachedCliNode = hit;
+      return hit;
+    }
+  }
+
+  const onPath = lookupNodeOnPath();
+  if (onPath) {
+    const hit = tryCandidate(onPath, 'path');
+    if (hit) {
+      cachedCliNode = hit;
+      return hit;
+    }
+  }
+
+  for (const c of commonNodeCandidates()) {
+    const hit = tryCandidate(c, 'common');
+    if (hit) {
+      cachedCliNode = hit;
+      return hit;
+    }
+  }
+
+  // Last resort: process.execPath only if it is real Node (e.g. extension host under node in tests).
+  if (!isElectronLikeExecPath(process.execPath) && looksLikeNodeBinary(process.execPath)) {
+    cachedCliNode = {
+      path: process.execPath,
+      modules: probeNodeModules(process.execPath),
+      source: 'fallback',
+    };
+    return cachedCliNode;
+  }
+
+  cachedCliNode = null;
+  return null;
+}
+
+/** Format for Dump / Output headers. */
+export function formatCliNodeHeader(info: CliNodeInfo | null): string {
+  if (!info) {
+    return 'CLI Node: (not resolved — set STARGATE_NODE or install node on PATH)';
+  }
+  const mod = info.modules ?? '?';
+  return `CLI Node: ${info.path} (NODE_MODULE_VERSION ${mod}, source=${info.source})`;
+}
+
+export function abiMismatchHint(statusError: string | null, cliNode: CliNodeInfo | null): string | null {
+  if (!statusError) {
+    return null;
+  }
+  const lower = statusError.toLowerCase();
+  if (
+    !lower.includes('node_module_version') &&
+    !lower.includes('better_sqlite3') &&
+    !lower.includes('was compiled against')
+  ) {
+    return null;
+  }
+  const nodeLine = formatCliNodeHeader(cliNode);
+  const rebuild =
+    cliNode != null
+      ? `Rebuild with that Node: cd <StarGate home> && "${cliNode.path}" -p process.versions.modules && npm rebuild better-sqlite3`
+      : 'Rebuild better-sqlite3 with the same Node the extension uses (STARGATE_NODE / PATH node).';
+  return `${nodeLine}. ${rebuild}`;
 }
 
 export function resolveStargateHome(): string | null {
@@ -110,7 +324,15 @@ export function cliSpawnSpec(
 ): CliSpawnSpec {
   if (home) {
     const mainJs = path.join(home, 'dist', 'adapters', 'cli', 'main.js');
-    return { command: process.execPath, args: [mainJs, ...subArgs], cwd: home };
+    const node = resolveCliNode();
+    if (node) {
+      return { command: node.path, args: [mainJs, ...subArgs], cwd: home };
+    }
+    // No real Node found — do not fall back to Electron execPath (ABI crash).
+    if (process.platform === 'win32') {
+      return { command: 'cmd.exe', args: ['/c', 'node', mainJs, ...subArgs], cwd: home };
+    }
+    return { command: 'node', args: [mainJs, ...subArgs], cwd: home };
   }
   if (process.platform === 'win32') {
     return { command: 'cmd.exe', args: ['/c', 'stargate-sdd', ...subArgs] };
@@ -484,6 +706,7 @@ async function collectTelemetry(
 
 export async function collectEnvironment(workspaceFolders: string[]): Promise<EnvironmentSnapshot> {
   const home = resolveStargateHome();
+  const cliNode = resolveCliNode();
   const mcpHits = findMcpRegistrations(workspaceFolders);
   const registered = mcpHits.length > 0;
   const activeContext = readActiveContextView();
@@ -554,6 +777,7 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
     doctorDetail,
     doctorFull,
     home,
+    cliNode,
     activeContext,
     indexUnits,
     statusJson,
@@ -597,6 +821,7 @@ export function healthFromEnvironment(snap: EnvironmentSnapshot): {
 export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
   const lines: string[] = [
     `── StarGate Environment dump @ ${snap.resolvedAt} ──`,
+    formatCliNodeHeader(snap.cliNode),
     '',
     '## Home',
     snap.home ?? '(not resolved — set STARGATE_SDD_HOME or install stargate-sdd on PATH)',
@@ -651,6 +876,10 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
     lines.push(snap.statusRaw);
   } else {
     lines.push(snap.statusError ?? '(unavailable)');
+    const abi = abiMismatchHint(snap.statusError, snap.cliNode);
+    if (abi) {
+      lines.push(abi);
+    }
   }
 
   lines.push('', '## Telemetry');

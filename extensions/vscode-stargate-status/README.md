@@ -15,7 +15,7 @@ Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044 baselin
 
 Bump **`package.json` → `version`** before packaging (patch for fixes, minor for features). That string is the only version source; `npm run package` names the VSIX from it (`artifacts/stargate-status-<version>.vsix`). VS Code accepts an update when the new VSIX has a **higher** version than the installed one.
 
-Current: **0.2.1**.
+Current: **0.2.2**.
 
 ## Status bar (traffic light)
 
@@ -74,7 +74,19 @@ Lean descriptions live in `src/tools-catalog.ts` (static copy of operator tools 
 2. Probe `C:/Repo/StarGate-SDD`, `C:/Repo/stargatesdd`, then parent of this extension folder
 3. Else `stargate-sdd …` on PATH
 
-Preferred invoke: `node <home>/dist/adapters/cli/main.js <subcommand>`
+**Node binary** (for `node <home>/dist/adapters/cli/main.js …` — never Electron / `Code.exe` / `Cursor.exe`):
+
+1. `STARGATE_NODE` or `NODE_BINARY` if set
+2. `node` on PATH (`where` / `which`)
+3. Common install paths (`Program Files\nodejs`, etc.)
+
+Dump / Output / Environment panel print **CLI Node** + `NODE_MODULE_VERSION` so ABI mismatches are diagnosable. If Status CLI still reports compiled-against N vs required M after this fix, rebuild with that same Node:
+
+```powershell
+cd C:\Repo\StarGate-SDD   # or stargatesdd
+node -p process.versions.modules
+npm rebuild better-sqlite3
+```
 
 MCP registration probes: workspace `.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`, and user `%APPDATA%\Code\User\mcp.json` (plus `~/.cursor/mcp.json`).
 
@@ -99,13 +111,13 @@ cd extensions\vscode-stargate-status
 npm install
 npm run compile
 npm run package
-code --install-extension .\artifacts\stargate-status-0.2.1.vsix
+code --install-extension .\artifacts\stargate-status-0.2.2.vsix
 # Then: Developer: Reload Window
 # Cursor IDE (if using Cursor CLI instead of Code):
-# cursor --install-extension .\artifacts\stargate-status-0.2.1.vsix
+# cursor --install-extension .\artifacts\stargate-status-0.2.2.vsix
 ```
 
-Replace `0.2.1` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
+Replace `0.2.2` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
 
 **Reinstall / upgrade:** bump `package.json` version → `npm run compile` → `npm run package` → `code --install-extension …\stargate-status-x.y.z.vsix`. Installing a new VSIX overwrites the previous build; VS Code may require a window reload.
 

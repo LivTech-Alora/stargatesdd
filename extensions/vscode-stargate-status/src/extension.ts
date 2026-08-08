@@ -4,8 +4,10 @@ import {
   CLI_TIMEOUT_MS,
   collectEnvironment,
   formatEnvironmentDump,
+  formatCliNodeHeader,
   healthFromEnvironment,
   resolveStargateHome,
+  resolveCliNode,
   cliSpawnSpec,
   type ActiveContextView,
   type EnvironmentSnapshot,
@@ -366,6 +368,7 @@ async function runCliHelpCommand(tool: ToolCatalogEntry): Promise<void> {
   output.show(true);
   output.appendLine('');
   output.appendLine(`── StarGate CLI ${subcommand} @ ${new Date().toISOString()} ──`);
+  output.appendLine(formatCliNodeHeader(resolveCliNode()));
   output.appendLine(`$ ${command} ${args.join(' ')}`);
   if (home) {
     output.appendLine(`home: ${home}`);
@@ -422,6 +425,7 @@ async function runDoctorCommand(): Promise<void> {
   output.show(true);
   output.appendLine('');
   output.appendLine(`── StarGate doctor @ ${new Date().toISOString()} ──`);
+  output.appendLine(formatCliNodeHeader(resolveCliNode()));
   output.appendLine(`$ ${command} ${args.join(' ')}`);
   if (home) {
     output.appendLine(`home: ${home}`);

@@ -6,7 +6,7 @@
  * not empty product metrics.
  */
 import type { EnvironmentSnapshot } from './environment';
-import { MCP_SERVER_KEY } from './environment';
+import { MCP_SERVER_KEY, abiMismatchHint, formatCliNodeHeader } from './environment';
 
 function esc(s: string): string {
   return s
@@ -57,20 +57,22 @@ function pre(text: string): string {
 }
 
 function buildOverview(snap: EnvironmentSnapshot): string {
+  const rows: Array<[string, string]> = [
+    ['Traffic', esc(trafficLabel(snap.traffic))],
+    ['Checked', esc(snap.resolvedAt)],
+    ['StarGate home', esc(snap.home ?? '(not resolved)')],
+    ['CLI Node', esc(formatCliNodeHeader(snap.cliNode).replace(/^CLI Node:\s*/, ''))],
+    ['MCP registered', snap.registered ? 'yes' : 'no'],
+    [
+      'Doctor',
+      esc(
+        `${snap.doctorOk === null ? 'n/a' : snap.doctorOk ? 'OK' : 'FAIL'} — ${snap.doctorDetail}`,
+      ),
+    ],
+  ];
   return (
     `<p class="lead">Explained StarGate operator config. This panel never claims Claude MCP is running.</p>` +
-    dl([
-      ['Traffic', esc(trafficLabel(snap.traffic))],
-      ['Checked', esc(snap.resolvedAt)],
-      ['StarGate home', esc(snap.home ?? '(not resolved)')],
-      ['MCP registered', snap.registered ? 'yes' : 'no'],
-      [
-        'Doctor',
-        esc(
-          `${snap.doctorOk === null ? 'n/a' : snap.doctorOk ? 'OK' : 'FAIL'} — ${snap.doctorDetail}`,
-        ),
-      ],
-    ])
+    dl(rows)
   );
 }
 
@@ -145,7 +147,13 @@ function buildIndex(snap: EnvironmentSnapshot): string {
     .join('');
   const statusFold = snap.statusRaw
     ? section('Raw status JSON', pre(snap.statusRaw), false)
-    : `<p class="muted">Status CLI: ${esc(snap.statusError ?? 'unavailable')}</p>`;
+    : (() => {
+        const abi = abiMismatchHint(snap.statusError, snap.cliNode);
+        return (
+          `<p class="muted">Status CLI: ${esc(snap.statusError ?? 'unavailable')}</p>` +
+          (abi ? `<p class="warn">${esc(abi)}</p>` : '')
+        );
+      })();
   return cards + statusFold;
 }
 
@@ -231,6 +239,7 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
     `## At a glance`,
     `- Traffic: ${trafficLabel(snap.traffic)}`,
     `- StarGate home: ${snap.home ?? '(not resolved)'}`,
+    `- CLI Node: ${formatCliNodeHeader(snap.cliNode).replace(/^CLI Node:\s*/, '')}`,
     `- MCP registered: ${snap.registered ? 'yes' : 'no'}`,
     `- Doctor: ${snap.doctorOk === null ? 'n/a' : snap.doctorOk ? 'OK' : 'FAIL'} — ${snap.doctorDetail}`,
     ``,
@@ -289,6 +298,10 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
     lines.push(``, `### Raw status JSON`, '```', snap.statusRaw, '```');
   } else {
     lines.push(`Status CLI: ${snap.statusError ?? 'unavailable'}`);
+    const abi = abiMismatchHint(snap.statusError, snap.cliNode);
+    if (abi) {
+      lines.push(abi);
+    }
   }
 
   lines.push(``, `## Honest metrics`);
