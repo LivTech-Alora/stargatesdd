@@ -127,6 +127,8 @@ MCP stdio: `node C:\Repo\StarGate-SDD\dist\adapters\mcp\server.js`
 
 Clients do **not** auto-discover local stdio servers.
 
+**Portability:** project `.mcp.json`, `.vscode/mcp.json`, and `.cursor/mcp.json` are **machine-local** (setup/init writes absolute `node …/server.js` paths). They are gitignored in this checkout; committed shapes live in `*.mcp.json.example`. Prefer regenerating via setup — do not commit another machine’s absolute paths.
+
 ### 4.1 Single-repo target (no `.code-workspace`)
 
 ```powershell
@@ -136,16 +138,16 @@ npm run cli -- setup --yes --quick --clients vscode,claude-code --target C:\Repo
 
 Writes `<target>\.vscode\mcp.json` (`servers`) and `<target>\.mcp.json` (`mcpServers`). Reload Window; trust project MCP.
 
-Hand-edit Claude Code example:
+Hand-edit Claude Code example (replace placeholders; or copy from `.mcp.json.example`):
 
 ```json
 {
   "mcpServers": {
     "stargate-sdd": {
       "command": "node",
-      "args": ["C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"],
+      "args": ["<STARGATE_SDD_HOME>/dist/adapters/mcp/server.js"],
       "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
+        "STARGATE_WORKSPACE_ROOT": "<TARGET_REPO>"
       }
     }
   }
@@ -370,6 +372,7 @@ Next: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
 | Wrong / empty discover | Set `STARGATE_WORKSPACE_ROOT` to target; reload; do not rely on tool cwd |
 | `repo_required` / `repo_unknown` | Pass exact `repo` from discover — never invent nested paths |
 | Bad `EXTRA_ROOTS` on new PC | Edit MCP JSON or re-setup with paths that exist here |
+| Cloned StarGate; MCP paths wrong / missing | Run `setup`/`init` locally (MCP JSON is gitignored here); do not copy another machine’s absolute paths |
 | Ticket `.` in extras | Re-run bootstrap/setup (excluded by default) |
 | Alora dogfood layout incomplete (classic / mounts / companions) | From the epic template folder: `/cmd-configure-stargate` preset **C** (path remaps + plus `mounts.json`). Step 1 verify only prints `RECOMMENDED:` warnings — see template `docs/stargate-setup.md` |
 | dbo under plus | Remove from plus `mounts.json`; index `aloradatabase` as its own unit |

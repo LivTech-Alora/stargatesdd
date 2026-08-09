@@ -452,17 +452,107 @@ function indexPathFor(root: string): string {
   return path.join(root, '.StarGate-SDD', 'index.sqlite');
 }
 
-function candidateRoots(workspaceFolders: string[], primaryRoot: string | undefined): string[] {
+/**
+ * Normalize path keys for Map/Set merge (Windows-safe).
+ * Same idea as core `toPosix`: resolve + `\` → `/` + lowerCase.
+ */
+export function normalizeRootKey(root: string): string {
+  return path.resolve(root).replace(/\\/g, '/').toLowerCase();
+}
+
+/** CSV for `STARGATE_EXTRA_ROOTS` (forward slashes; mirrors core formatExtraRootsCsv). */
+export function formatExtraRootsCsv(paths: string[]): string {
+  return paths
+    .map((p) => String(p).trim().replace(/\\/g, '/'))
+    .filter((p) => p.length > 0)
+    .join(',');
+}
+
+/**
+ * Dedupe roots for index-unit probes: workspace folders ∪ primary ∪ active extras ∪ epic.
+ */
+export function candidateRoots(
+  workspaceFolders: string[],
+  primaryRoot?: string,
+  extraRoots: string[] = [],
+  epicRoot?: string,
+): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const r of [...workspaceFolders, primaryRoot].filter((x): x is string => Boolean(x))) {
-    const n = path.resolve(r);
-    if (!seen.has(n.toLowerCase())) {
-      seen.add(n.toLowerCase());
-      out.push(n);
+  for (const r of [
+    ...workspaceFolders,
+    primaryRoot,
+    ...extraRoots,
+    epicRoot,
+  ].filter((x): x is string => Boolean(x && String(x).trim()))) {
+    const resolved = path.resolve(r);
+    const key = normalizeRootKey(resolved);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(resolved);
     }
   }
   return out;
+}
+
+/**
+ * Companion roots for one status CLI spawn: workspace folders + active extras, minus primary.
+ */
+export function statusCompanionRoots(
+  workspaceFolders: string[],
+  primaryRoot: string,
+  activeExtraRoots: string[] = [],
+): string[] {
+  const primaryKey = normalizeRootKey(primaryRoot);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const r of [...workspaceFolders, ...activeExtraRoots]) {
+    if (!r || !String(r).trim()) {
+      continue;
+    }
+    const resolved = path.resolve(r);
+    const key = normalizeRootKey(resolved);
+    if (key === primaryKey || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    out.push(resolved);
+  }
+  return out;
+}
+
+export type IndexTotals = {
+  fileCount: number;
+  artifactCount: number;
+  withMetrics: number;
+  total: number;
+};
+
+/** Sum defined file/artifact counts; count how many roots have metrics vs listed. */
+export function summarizeIndexTotals(units: IndexUnitView[]): IndexTotals {
+  let fileCount = 0;
+  let artifactCount = 0;
+  let withMetrics = 0;
+  for (const u of units) {
+    const hasFile = typeof u.fileCount === 'number';
+    const hasArt = typeof u.artifactCount === 'number';
+    if (hasFile || hasArt) {
+      withMetrics += 1;
+    }
+    if (hasFile) {
+      fileCount += u.fileCount as number;
+    }
+    if (hasArt) {
+      artifactCount += u.artifactCount as number;
+    }
+  }
+  return { fileCount, artifactCount, withMetrics, total: units.length };
+}
+
+/** User-facing totals line for Environment report / dump. */
+export function formatIndexTotalsLine(units: IndexUnitView[]): string {
+  const t = summarizeIndexTotals(units);
+  return `Totals: ${t.fileCount} files, ${t.artifactCount} artifacts across ${t.withMetrics}/${t.total} roots with status`;
 }
 
 type CliCapture = { code: number | null; stdout: string; stderr: string; timedOut: boolean };
@@ -470,13 +560,16 @@ type CliCapture = { code: number | null; stdout: string; stderr: string; timedOu
 function runCliCapture(
   home: string | null,
   subArgs: string[],
-  opts: { timeoutMs: number; workspaceRoot?: string },
+  opts: { timeoutMs: number; workspaceRoot?: string; extraRoots?: string[] },
 ): Promise<CliCapture> {
   return new Promise((resolve) => {
     const { command, args, cwd } = cliSpawnSpec(home, subArgs);
     const env = { ...process.env };
     if (opts.workspaceRoot) {
       env.STARGATE_WORKSPACE_ROOT = opts.workspaceRoot;
+    }
+    if (opts.extraRoots && opts.extraRoots.length > 0) {
+      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
     }
     const child = spawn(command, args, {
       cwd: opts.workspaceRoot ?? cwd,
@@ -543,15 +636,16 @@ async function runDoctorQuiet(home: string | null): Promise<{ ok: boolean; detai
   };
 }
 
-function parseStatusRepos(
+export function parseStatusRepos(
   statusJson: unknown,
   fallbackRoots: string[],
 ): IndexUnitView[] {
   const byRoot = new Map<string, IndexUnitView>();
   for (const root of fallbackRoots) {
-    const sqlite = indexPathFor(root);
-    byRoot.set(root.toLowerCase(), {
-      root,
+    const resolved = path.resolve(root);
+    const sqlite = indexPathFor(resolved);
+    byRoot.set(normalizeRootKey(resolved), {
+      root: resolved,
       indexSqlite: sqlite,
       present: fs.existsSync(sqlite),
     });
@@ -569,14 +663,19 @@ function parseStatusRepos(
         if (!root) {
           continue;
         }
-        const sqlite = indexPathFor(root);
-        byRoot.set(root.toLowerCase(), {
-          root,
+        const resolved = path.resolve(root);
+        const key = normalizeRootKey(resolved);
+        const sqlite = indexPathFor(resolved);
+        const prev = byRoot.get(key);
+        byRoot.set(key, {
+          root: prev?.root ?? resolved,
           indexSqlite: sqlite,
           present: fs.existsSync(sqlite),
-          fileCount: typeof row.fileCount === 'number' ? row.fileCount : undefined,
-          artifactCount: typeof row.artifactCount === 'number' ? row.artifactCount : undefined,
-          lexicalReady: typeof row.lexicalReady === 'boolean' ? row.lexicalReady : undefined,
+          fileCount: typeof row.fileCount === 'number' ? row.fileCount : prev?.fileCount,
+          artifactCount:
+            typeof row.artifactCount === 'number' ? row.artifactCount : prev?.artifactCount,
+          lexicalReady:
+            typeof row.lexicalReady === 'boolean' ? row.lexicalReady : prev?.lexicalReady,
         });
       }
     }
@@ -710,7 +809,12 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
   const mcpHits = findMcpRegistrations(workspaceFolders);
   const registered = mcpHits.length > 0;
   const activeContext = readActiveContextView();
-  const roots = candidateRoots(workspaceFolders, activeContext?.primaryRoot);
+  const roots = candidateRoots(
+    workspaceFolders,
+    activeContext?.primaryRoot,
+    activeContext?.extraRoots ?? [],
+    activeContext?.epicRoot,
+  );
 
   let doctorOk: boolean | null = null;
   let doctorDetail = 'doctor not run';
@@ -727,12 +831,18 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
   }
 
   const statusRoot = activeContext?.primaryRoot ?? workspaceFolders[0] ?? home ?? process.cwd();
+  const statusExtras = statusCompanionRoots(
+    workspaceFolders,
+    statusRoot,
+    activeContext?.extraRoots ?? [],
+  );
   let statusJson: unknown | null = null;
   let statusRaw: string | null = null;
   let statusError: string | null = null;
   const statusCap = await runCliCapture(home, ['status'], {
     timeoutMs: CLI_TIMEOUT_MS,
     workspaceRoot: statusRoot,
+    extraRoots: statusExtras,
   });
   if (statusCap.timedOut) {
     statusError = `status timed out after ${CLI_TIMEOUT_MS}ms`;
@@ -869,6 +979,7 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
         `  fileCount=${u.fileCount ?? 'n/a'} artifactCount=${u.artifactCount ?? 'n/a'} lexicalReady=${u.lexicalReady ?? 'n/a'}`,
       );
     }
+    lines.push(formatIndexTotalsLine(snap.indexUnits));
   }
 
   lines.push('', '## Status JSON');

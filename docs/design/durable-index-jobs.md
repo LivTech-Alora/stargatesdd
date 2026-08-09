@@ -9,7 +9,7 @@
 | Artifact | Path | Role |
 |----------|------|------|
 | Job record | `<repo>/.StarGate-SDD/index-job.json` | States: `running` \| `interrupted` \| `completed` \| `failed` |
-| Lock | `<repo>/.StarGate-SDD/index-job.lock` | Single writer per repo (PID); stale lock → `interrupted` |
+| Lock | `<repo>/.StarGate-SDD/index-job.lock` | Single writer per repo (PID); stale lock → `interrupted`; orphan reclaim when durable job is already terminal |
 
 ## Resume
 
@@ -18,6 +18,8 @@
 - **Status:** `stargate_status` / CLI `status` includes `repos[].indexJob` and lexical readiness. Product cut omits `providers`, `embeddingQueue`, and `semanticReady` (no Ollama/messIA health probes). When `indexJob.error` looks like SQLite lock (`database is locked` / `SQLITE_BUSY`), status adds `indexJob.hint` (multi-MCP / close duplicate hosts).
 
 In-process callers for the same repo are queued; a live lock from another process is rejected (`IndexJobBusyError`).
+
+**Orphan lock reclaim:** if `index-job.lock` remains after the durable job is already `completed` or `failed` (same or different `jobId` — e.g. crash between `wx` lock create and `index-job.json` write, or failed `releaseLock`), reconcile clears the lock and does **not** rewrite the terminal job to `interrupted`. An alive lock PID (long-lived MCP node) must not block reclaim when the durable record is already terminal.
 
 ## FS watcher auto-reindex (ADR-0040)
 

@@ -15,7 +15,7 @@ Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044 baselin
 
 Bump **`package.json` → `version`** before packaging (patch for fixes, minor for features). That string is the only version source; `npm run package` names the VSIX from it (`artifacts/stargate-status-<version>.vsix`). VS Code accepts an update when the new VSIX has a **higher** version than the installed one.
 
-Current: **0.2.2**.
+Current: **0.2.3**.
 
 ## Status bar (traffic light)
 
@@ -111,10 +111,10 @@ cd extensions\vscode-stargate-status
 npm install
 npm run compile
 npm run package
-code --install-extension .\artifacts\stargate-status-0.2.2.vsix
+code --install-extension .\artifacts\stargate-status-0.2.3.vsix
 # Then: Developer: Reload Window
 # Cursor IDE (if using Cursor CLI instead of Code):
-# cursor --install-extension .\artifacts\stargate-status-0.2.2.vsix
+# cursor --install-extension .\artifacts\stargate-status-0.2.3.vsix
 ```
 
 Replace `0.2.2` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.

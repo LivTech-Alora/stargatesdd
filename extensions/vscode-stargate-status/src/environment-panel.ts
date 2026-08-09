@@ -6,7 +6,12 @@
  * not empty product metrics.
  */
 import type { EnvironmentSnapshot } from './environment';
-import { MCP_SERVER_KEY, abiMismatchHint, formatCliNodeHeader } from './environment';
+import {
+  MCP_SERVER_KEY,
+  abiMismatchHint,
+  formatCliNodeHeader,
+  formatIndexTotalsLine,
+} from './environment';
 
 function esc(s: string): string {
   return s
@@ -145,6 +150,7 @@ function buildIndex(snap: EnvironmentSnapshot): string {
 </div>`;
     })
     .join('');
+  const totals = `<p class="totals"><strong>${esc(formatIndexTotalsLine(snap.indexUnits))}</strong></p>`;
   const statusFold = snap.statusRaw
     ? section('Raw status JSON', pre(snap.statusRaw), false)
     : (() => {
@@ -154,7 +160,7 @@ function buildIndex(snap: EnvironmentSnapshot): string {
           (abi ? `<p class="warn">${esc(abi)}</p>` : '')
         );
       })();
-  return cards + statusFold;
+  return cards + totals + statusFold;
 }
 
 function buildTelemetry(snap: EnvironmentSnapshot): string {
@@ -293,6 +299,7 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
         `  - lexicalReady: ${u.lexicalReady ?? 'n/a'}`,
       );
     }
+    lines.push(formatIndexTotalsLine(snap.indexUnits));
   }
   if (snap.statusRaw) {
     lines.push(``, `### Raw status JSON`, '```', snap.statusRaw, '```');

@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "stargate-sdd": {
+      "command": "node",
+      "args": ["<STARGATE_SDD_HOME>/dist/adapters/mcp/server.js"],
+      "env": {
+        "STARGATE_WORKSPACE_ROOT": "<TARGET_REPO>"
+      }
+    }
+  }
+}

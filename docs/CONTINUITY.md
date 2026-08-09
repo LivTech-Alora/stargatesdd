@@ -375,12 +375,14 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0046 Implemented/Archived**; ADR-0046 dogfood **PASS** (2026-08-08) + SessionStart plain-JS fix `11ad7a4`. Live Pending queue: **empty**. Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Unrelated WIP may exist on durable index-job files — ignore unless that workstream is opened.
+1. **Starting state** — Product cut **0025–0046 Implemented/Archived**; ADR-0046 dogfood **PASS** (2026-08-08) + SessionStart plain-JS fix `11ad7a4`. **Hygiene (committed):** path-portability Option B — machine-local MCP configs gitignored + `*.mcp.json.example`; hooks example uses `<STARGATE_SDD_HOME>` (not a baked `C:/Repo/...`). Live Pending queue: **empty**. Adapter: `adapters/claude-code/`. Guide: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md). Unrelated WIP may exist on durable index-job files — ignore unless that workstream is opened.
 
 2. **Session objective** — No mandatory StarGate work. Optional: Environment panel / fuse / activate smokes. Otherwise wait for explicit backlog OK (DEFER LLM / Claude O4–O8 / template swap / G6).
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`; Claude hooks ≠ MCP `mcp.json`.
+   - **Ops:** never live-index SQLite over SMB/`R:\`; use absolute repo paths; avoid duplicate project+global `stargate-sdd`; Claude hooks ≠ MCP `mcp.json`. After clone of StarGate itself: `npm ci && npm run build` then `setup`/`init` to regenerate local MCP (do not commit those files).
+   - **Trade-off (Option B):** ops/onboarding hygiene — **DEFER** relative to lexical+graph product cut; done only because user asked. Does not change MCP tool contract.
+   - **Follow-up (low):** `tools/search-quality/compare-fusion.mjs` still hardcodes sibling probe `C:/Repo/StarGate-SDD` ↔ `C:/Repo/alora-plus` (leave unless aligned).
    - **DEFER:** messIA, embeddings, QueryNormalizer, tree-sitter VB WASM, weak-body `SP_`, template Codegraph swap, explore-lite/impact, G6 overloads, thin Claude fuse skill, setup default `--global`, status watcher schema, full walk-time gitignore parser, Restart MCP / marketplace, Claude O4–O8 (research archived).
    - **Nice:** hooks settings merge helper; O5 plugin packaging if operators want distribution polish.
 

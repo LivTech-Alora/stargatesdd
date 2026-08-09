@@ -13,7 +13,7 @@ Hooks are **Claude Code settings**, not MCP config. StarGate MCP may live in pro
 ## Install hooks (opt-in merge)
 
 1. Open [`adapters/claude-code/settings.hooks.example.json`](../../adapters/claude-code/settings.hooks.example.json).
-2. Replace `C:/Repo/StarGate-SDD` with your checkout path if different (forward slashes work on Windows in the example).
+2. Replace every `<STARGATE_SDD_HOME>` with your absolute checkout path (forward slashes work on Windows). Claude does not expand env vars in hook `command` strings — substitute before merging.
 3. **Merge** the `"hooks"` object into **user** `~/.claude/settings.json` or **project** `.claude/settings.json` — keep any existing non-StarGate hooks; do not replace the whole file.
 4. Restart Claude Code / start a new session.
 
@@ -31,12 +31,12 @@ Example merge shape:
 }
 ```
 
-Path example (edit to match your checkout):
+Path example (after substituting `<STARGATE_SDD_HOME>`):
 
 ```text
-node "C:/Repo/StarGate-SDD/adapters/claude-code/scripts/session-start.mjs"
-node "C:/Repo/StarGate-SDD/adapters/claude-code/scripts/cwd-coach.mjs"
-node "C:/Repo/StarGate-SDD/adapters/claude-code/scripts/post-tool-telemetry.mjs"
+node "<STARGATE_SDD_HOME>/adapters/claude-code/scripts/session-start.mjs"
+node "<STARGATE_SDD_HOME>/adapters/claude-code/scripts/cwd-coach.mjs"
+node "<STARGATE_SDD_HOME>/adapters/claude-code/scripts/post-tool-telemetry.mjs"
 ```
 
 Scripts under `adapters/claude-code/scripts/` are **plain ESM `.mjs`** (JavaScript only). Do **not** add TypeScript annotations (`: string`, etc.) — Claude runs them with Node; a TS type in `.mjs` breaks SessionStart (fixed in `11ad7a4`).

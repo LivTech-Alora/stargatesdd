@@ -12,6 +12,12 @@ coverage/
 # dotenv environment variables
 .env
 
+# Machine-local MCP configs (absolute paths from setup/init).
+# Regenerate via `npm run cli -- setup` / `init`; do not commit. See *.mcp.json.example.
+.mcp.json
+.vscode/mcp.json
+.cursor/mcp.json
+
 # Disposable search-quality campaign dumps (ADR-0021 harness)
 tools/search-quality/runs/*
 !tools/search-quality/runs/.gitkeep

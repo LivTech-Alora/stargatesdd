@@ -2,7 +2,7 @@
   "name": "vscode-stargate-status",
   "displayName": "StarGate Status",
   "description": "Honest StarGate Environment panel, traffic light, Run Doctor, Dump Environment, and MCP tool catalog. Local-only (.vsix); not published to the marketplace.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "stargate-local",
   "private": true,
   "engines": {
