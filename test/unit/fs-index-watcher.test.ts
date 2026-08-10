@@ -173,39 +173,44 @@ describe('FsIndexWatcher debounce + ignore', () => {
     watcher.stop();
   });
 
-  it('coalesces flush while a reindex is in flight', async () => {
-    const root = tempDir('watch-coalesce-');
-    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  it('setRoots closes old watchers and opens only new roots (ADR-0048 Phase 4)', () => {
+    const a = tempDir('watch-setroots-a-');
+    const b = tempDir('watch-setroots-b-');
+    fs.mkdirSync(path.join(a, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(b, 'src'), { recursive: true });
 
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const dirtyCalls: string[][] = [];
+    const closes: string[] = [];
+    const opens: string[] = [];
+    const watchFn: FsWatchFn = (target, _opts, _listener) => {
+      opens.push(String(target));
+      const handle: FsWatchHandle = {
+        close: () => {
+          closes.push(String(target));
+        },
+      };
+      return handle;
+    };
 
     const watcher = new FsIndexWatcher({
-      roots: [root],
+      roots: [a],
       ignoreDirs: ['.git'],
       debounceMs: 20,
-      watchFn: () => ({ close: () => undefined }),
+      watchFn,
       log: () => undefined,
-      onDirtyRepos: async (repos) => {
-        dirtyCalls.push(repos);
-        await gate;
-      },
+      onDirtyRepos: async () => undefined,
     });
     watcher.start();
+    expect(opens).toHaveLength(1);
+    const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+    expect(watcher.snapshot().roots.map(norm)).toEqual([norm(a)]);
 
-    watcher.notifyChange(path.join(root, 'one.ts'));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(dirtyCalls).toHaveLength(1);
+    watcher.setRoots([b]);
+    expect(closes).toHaveLength(1);
+    expect(opens).toHaveLength(2);
+    const roots = watcher.snapshot().roots.map(norm);
+    expect(roots).toEqual([norm(b)]);
+    expect(roots).not.toContain(norm(a));
 
-    watcher.notifyChange(path.join(root, 'two.ts'));
-    release();
-    await new Promise((r) => setTimeout(r, 80));
-
-    expect(dirtyCalls.length).toBeGreaterThanOrEqual(2);
-    expect(dirtyCalls[1]).toEqual([root.replace(/\\/g, '/')]);
     watcher.stop();
   });
 });

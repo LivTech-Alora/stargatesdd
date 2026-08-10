@@ -52,6 +52,16 @@ describe('lookupAloraUnitDefaults', () => {
     ).toBeUndefined();
   });
 
+  it('recognizes optional API companion basenames (ADR-0048)', () => {
+    expect(lookupAloraUnitDefaults('/x/webservice2')?.name).toBe('webservice2');
+    expect(lookupAloraUnitDefaults('/x/alora-gateway')?.name).toBe('alora-gateway');
+    expect(lookupAloraUnitDefaults('/x/alora-ai-orchestrator-api')?.name).toBe(
+      'alora-ai-orchestrator-api',
+    );
+    expect(lookupAloraUnitDefaults('/x/oasiscalculator')?.name).toBe('oasiscalculator');
+    expect(lookupAloraUnitDefaults('/x/webservice2')?.textExcludePrefixes).toBeUndefined();
+  });
+
   it('returns undefined for unknown folders', () => {
     expect(lookupAloraUnitDefaults('/x/random-ticket')).toBeUndefined();
     expect(lookupAloraUnitDefaults('/x/StarGate-SDD')).toBeUndefined();

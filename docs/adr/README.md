@@ -8,9 +8,15 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | ADR | Status | Summary |
 |-----|--------|---------|
-| *(empty)* | — | No Pending ADRs |
+| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending (sole NOW)** | Interactive Alora **product default template** CLI TTY menu: CORE + companions + optional connect (no epic row) → remap → db prompt → mounts → index-now / attach; extend bootstrap/setup; VS Code + Claude Code first; mockup design-only |
 
-**Portfolio note (2026-08-07):** Live Pending queue **empty**. Last closed: [0046](../Archive/adr/0046-claude-code-lifecycle-adapter.md) (Claude Code hooks adapter O1–O3). Research for deferred/rejected opportunities: [`../Archive/20260807-claude-code-hooks-opportunity-research.md`](../Archive/20260807-claude-code-hooks-opportunity-research.md). LLM/answer/embeddings rows below stay **DEFER**.
+**Deferred (not Pending NOW):**
+
+| ADR | Status | Summary |
+|-----|--------|---------|
+| [0047](./0047-database-specialist-alora-daily-readiness.md) | Deferred → improvements | `db` daily readiness (catalog export, recipe, goldens) — draft in [`../design/improvements-backlog.md`](../design/improvements-backlog.md) P1; menu may still offer Include db |
+
+**Portfolio note (2026-08-09):** Single NOW track = interactive Alora setup **menu** (0048). Former dual track (0047+0048) reshaped: 0047 demoted to improvements. Research: [`../design/alora-db-and-interactive-setup-research.md`](../design/alora-db-and-interactive-setup-research.md). Improvements: [`../design/improvements-backlog.md`](../design/improvements-backlog.md). Last closed archive family: [0046](../Archive/adr/0046-claude-code-lifecycle-adapter.md). LLM/answer/embeddings rows below stay **DEFER**.
 
 **Closed (recent archive):** [0046](../Archive/adr/0046-claude-code-lifecycle-adapter.md), [0045](../Archive/adr/0045-vscode-environment-panel.md), [0044](../Archive/adr/0044-vscode-status-extension.md), [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
@@ -18,19 +24,17 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| — | *(none)* | — | — | Queue empty after 0046 closeout |
+| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phase 0 UX locked → Phase 1+ CLI TTY (product template; no epic row) → remap → specialists → index-now → attach → watcher → mounts. REJECT day-watcher-sleep + dump-all + HTML runtime |
 
-**Out of batch (do not schedule):** DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects (see research archive); optional ops without ADR unless user opens one. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
+**Out of batch (do not schedule as NOW ADR):** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise; optional ops without ADR unless user opens one. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
 
 ## Next-cut order (recommended)
 
-1. **Done** — Claude Code hooks dogfood O1–O3 PASS (2026-08-08); SessionStart plain-JS fix `11ad7a4`. Guide: [`guides/claude-code-hooks.md`](../guides/claude-code-hooks.md).
-2. Optional F5 / local `npm run package` + `code --install-extension` smoke of Environment panel + Dump (ADR-0045 / `0.2.0+`).
-3. Optional operator fuse smoke on VS Code + Claude Code (`fuse: true` / `fuseSpecialists`).
-4. Optional VS Code global MCP + `/cmd-verify-stargate` activate smoke.
-5. Optional alora-plus warm-reindex smoke after ADR-0042 (no `packages/` walk; no watcher cascade).
-6. Optional setup smoke: repo with non-builtin `.gitignore` dirs → `text-exclude.json` (ADR-0043).
-7. Optional backlog: multi-SSDT units, catalog drift report, weak-body `SP_`, G6 overloads, Claude O4–O8 — only with explicit OK.
+1. **ADR-0048** Phase 1+ via **adr-orchestrator** — Phase 0 UX locked; implement CLI TTY template flow ([`alora-epic-default-template.md`](../design/alora-epic-default-template.md), mockup design-only). Handoff: [`../design/handoff-implement-adr-0048.md`](../design/handoff-implement-adr-0048.md).
+2. **ADR-0048** Phase 1–2 — template load / path remap + specialist/index-now.
+3. **ADR-0048** Phase 3–5 — attach policy, watcher roots, mounts.
+4. **Improvements P1** (optional after/beside; not blocking) — db daily readiness + discover/doctor sqlproj hint — see [`../design/improvements-backlog.md`](../design/improvements-backlog.md).
+5. Optional: Environment panel / fuse / activate smokes (0044–0046 follow-ons).
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -60,6 +64,12 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Broader operator UX (Restart MCP, marketplace) | **DEFER** | ADR-0045 carved out Environment panel + dump only |
 | Claude Code O4–O8 hook follow-ons | **DEFER** | Research archived; not required for product cut |
 | Claude Code O9–O12 (auto-search / transcript / rerank / answer) | **REJECT** | Contaminates lexical cut / privacy / ADR-0025 |
+| Watcher sleep after X days without mods | **REJECT** | ADR-0048 — prefer roots/MCP-lifetime bound idle |
+| Dump-all Alora org products into every epic MCP | **REJECT** | ADR-0048 — product default template companions only (not empty wizard; not whole org catalog; no epic row in this UI) |
+| html/css opt-in for plus-ui | **DEFER / parked** | Explicit user park; improvements P3 profile enable only |
+| Day-calendar watcher / always-on OS index service | **REJECT** | Conflicts with durable-job + MCP lifetime model |
+| ADR-0047 db daily readiness (catalog/goldens) | **DEFER → improvements P1** | Not blocking menu ADR-0048 |
+| Handlebars custom parser / UI specialist | **P2 / parked** | Improvements backlog — not 0048 |
 
 ## Living ADR shape (pending)
 

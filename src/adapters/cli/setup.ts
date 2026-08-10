@@ -10,11 +10,22 @@ import {
   seedAloraDefaultsForRoots,
   shouldSeedAloraDefaults,
 } from './alora-defaults.js';
+import {
+  buildIndexNowUnits,
+  formatPasteableIndexCommands,
+  runAloraProductTemplateFlow,
+  shouldOfferAloraTemplate,
+  writeAloraClassicMountsJson,
+  type AloraIndexNowUnit,
+  type AloraTemplateSelection,
+} from './alora-product-template.js';
 import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
 import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
 } from './detect-extra-roots.js';
+import { createStarGateContext } from '../../infrastructure/composition.js';
+import { loadConfig } from '../../domain/config.js';
 import {
   describeServerEntryMode,
   isInitMcpClient,
@@ -84,6 +95,26 @@ export type SetupArgs = {
    * Default is ticket-only to avoid multi-root MCP picker duplicates.
    */
   alsoTargetMcp?: boolean;
+  /**
+   * Force Alora product template menu on/off (ADR-0048).
+   * Default: auto when target/workspace looks like Alora (alora-plus present).
+   */
+  aloraTemplate?: boolean;
+  /** Non-interactive: include `db` on aloradatabase index-now / specialist plan. */
+  includeDb?: boolean;
+  /** Non-interactive: run index after setup write (default off — no silent dump-all). */
+  indexNow?: boolean;
+  /** Non-interactive: write classic AloraBP/AloraDL mounts under plus (default when classic known). */
+  mounts?: boolean;
+  /** Non-interactive: sticky-index whole aloraclassic (default N — prefer mounts). */
+  classicSticky?: boolean;
+  /** Non-interactive: enable optional API companion keys (CSV). */
+  enableOptional?: string[];
+  /** Non-interactive: Connect another repo path → sticky EXTRA_ROOTS. */
+  connectRepo?: string;
+  connectLabel?: string;
+  /** Non-interactive watcher preference note (default on; disable via STARGATE_WATCH=0). */
+  watchEnabled?: boolean;
 };
 
 export class SetupError extends Error {
@@ -107,6 +138,8 @@ export type SetupDeps = InitDeps &
       scope: 'workspace' | 'user',
       target: string,
     ) => string;
+    /** ADR-0048 index-now runner (injectable for tests). */
+    runIndexNow?: (units: AloraIndexNowUnit[]) => Promise<void>;
   };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -163,6 +196,15 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let gitignoreExclude = true;
   let noWorkspaceMcp = false;
   let alsoTargetMcp = false;
+  let aloraTemplate: boolean | undefined;
+  let includeDb: boolean | undefined;
+  let indexNow: boolean | undefined;
+  let mounts: boolean | undefined;
+  let classicSticky = false;
+  let enableOptional: string[] | undefined;
+  let connectRepo: string | undefined;
+  let connectLabel: string | undefined;
+  let watchEnabled: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -204,6 +246,75 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     }
     if (arg === '--also-target-mcp') {
       alsoTargetMcp = true;
+      continue;
+    }
+    if (arg === '--alora-template') {
+      aloraTemplate = true;
+      continue;
+    }
+    if (arg === '--no-alora-template') {
+      aloraTemplate = false;
+      continue;
+    }
+    if (arg === '--include-db') {
+      includeDb = true;
+      continue;
+    }
+    if (arg === '--no-db') {
+      includeDb = false;
+      continue;
+    }
+    if (arg === '--index-now') {
+      indexNow = true;
+      continue;
+    }
+    if (arg === '--no-index-now') {
+      indexNow = false;
+      continue;
+    }
+    if (arg === '--mounts') {
+      mounts = true;
+      continue;
+    }
+    if (arg === '--no-mounts') {
+      mounts = false;
+      continue;
+    }
+    if (arg === '--classic-sticky') {
+      classicSticky = true;
+      continue;
+    }
+    if (arg === '--no-watch') {
+      watchEnabled = false;
+      continue;
+    }
+    if (arg === '--enable-optional') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError(
+          'Missing value after --enable-optional (CSV of optional API keys).',
+        );
+      }
+      enableOptional = value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      continue;
+    }
+    if (arg === '--connect-repo') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing path after --connect-repo.');
+      }
+      connectRepo = value;
+      continue;
+    }
+    if (arg === '--connect-label') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new SetupError('Missing value after --connect-label.');
+      }
+      connectLabel = value;
       continue;
     }
     if (arg === '--clients') {
@@ -325,6 +436,15 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     gitignoreExclude,
     noWorkspaceMcp: noWorkspaceMcp || undefined,
     alsoTargetMcp: alsoTargetMcp || undefined,
+    aloraTemplate,
+    includeDb,
+    indexNow,
+    mounts,
+    classicSticky: classicSticky || undefined,
+    enableOptional,
+    connectRepo: connectRepo ? path.resolve(cwd, connectRepo) : undefined,
+    connectLabel,
+    watchEnabled,
   };
 }
 
@@ -530,6 +650,7 @@ export function printSetupNextSteps(
   args: SetupArgs,
   companions: string[],
   log: (message: string) => void = console.log,
+  selection?: AloraTemplateSelection,
 ): void {
   const target = args.target.replace(/\\/g, '/');
   const extras = companions.length > 0 ? formatExtraRootsCsv(companions) : undefined;
@@ -546,27 +667,135 @@ export function printSetupNextSteps(
   if (profile) {
     log(`       $env:STARGATE_CODE_PROFILE = "${profile}"`);
   }
+  if (selection && !selection.watchEnabled) {
+    log('       $env:STARGATE_WATCH = "0"');
+  }
   log('       npm run cli -- discover');
   log(`  3. Index primary: npm run cli -- index "${target}"`);
   if (extras) {
-    log('     Then index each companion (aloradatabase: --specialistIds code,text,db).');
+    const dbHint = selection?.includeDb
+      ? 'aloradatabase: --specialistIds code,text,db'
+      : 'aloradatabase: add --specialistIds code,text,db only when Include db was Yes';
+    log(`     Then index each companion (${dbHint}).`);
   }
   log('  4. Smoke: npm run cli -- search --specialist code --query YourSymbol --repo <path-from-discover>');
   log('  Operator tools: discover, index, search, grep, neighbors, status (npm run cli -- tools)');
+  log('  Mounts guide: docs/guides/satellite-mounts.md');
+  log('  Product template: docs/design/alora-epic-default-template.md');
+}
+
+async function defaultRunIndexNow(units: AloraIndexNowUnit[]): Promise<void> {
+  const config = loadConfig();
+  const ctx = createStarGateContext(config);
+  for (const unit of units) {
+    const prevProfile = process.env.STARGATE_CODE_PROFILE;
+    try {
+      if (unit.codeProfile) {
+        process.env.STARGATE_CODE_PROFILE = unit.codeProfile;
+      }
+      await ctx.index.execute(unit.path, {
+        repos: [unit.path],
+        ...(unit.specialistIds?.length ? { specialistIds: unit.specialistIds } : {}),
+      });
+    } finally {
+      if (unit.codeProfile) {
+        if (prevProfile === undefined) delete process.env.STARGATE_CODE_PROFILE;
+        else process.env.STARGATE_CODE_PROFILE = prevProfile;
+      }
+    }
+  }
+}
+
+function printAloraTemplateDoneSummary(
+  selection: AloraTemplateSelection,
+  written: string[],
+  log: (message: string) => void,
+): void {
+  log('');
+  log('Alora product template — summary');
+  log(`  primary: ${selection.primaryPath.replace(/\\/g, '/')}`);
+  log(
+    `  sticky extras: ${
+      selection.stickyExtras.length
+        ? selection.stickyExtras.map((p) => p.replace(/\\/g, '/')).join(', ')
+        : '(none)'
+    }`,
+  );
+  log(`  include db: ${selection.includeDb ? 'yes' : 'no'}`);
+  log(`  mounts: ${selection.mounts.enabled ? 'yes' : 'no'}`);
+  log(`  index-now: ${selection.indexNow ? 'yes' : 'no'}`);
+  log(`  auto-index (attach): ${selection.autoIndex}`);
+  log(
+    `  watcher: ${selection.watchEnabled ? 'ON (MCP lifetime; STARGATE_WATCH=0 to disable)' : 'operator prefers off'}`,
+  );
+  log(`  writes: ${written.length} path(s)`);
 }
 
 /**
  * Interactive onboarding wizard — detects clients, confirms scope, delegates writes to `init`.
+ * When Alora product template applies (ADR-0048), runs TTY Screens B–I (or `--yes` equivalents).
  */
 export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
   const log = deps.log ?? console.log;
-  const args = parseSetupArgs(argv);
+  let args = parseSetupArgs(argv);
   const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
 
   if (!args.yes && !isTTY) {
     throw new SetupError(
       'Refusing to run setup without confirmation. Re-run with --yes (non-interactive) or use an interactive terminal.',
     );
+  }
+
+  let templateSelection: AloraTemplateSelection | undefined;
+  const offerTemplate = shouldOfferAloraTemplate({
+    target: args.target,
+    workspaceFile: args.workspaceFile,
+    force: args.aloraTemplate,
+  });
+
+  if (offerTemplate) {
+    log('StarGate-SDD setup — Alora product template (ADR-0048)');
+    try {
+      templateSelection = await runAloraProductTemplateFlow({
+        target: args.target,
+        workspaceFile: args.workspaceFile,
+        explicitExtraRoots: args.extraRoots,
+        yes: args.yes || args.quick,
+        includeDb: args.includeDb,
+        indexNow: args.indexNow,
+        mounts: args.mounts,
+        classicSticky: args.classicSticky,
+        enableOptional: args.enableOptional,
+        connectRepo: args.connectRepo,
+        connectLabel: args.connectLabel,
+        autoIndex: args.autoIndex,
+        watchEnabled: args.watchEnabled,
+        ask: args.yes || args.quick ? undefined : deps.ask ?? defaultAsk,
+        log,
+      });
+    } catch (e) {
+      throw new SetupError(e instanceof Error ? e.message : String(e));
+    }
+
+    if (templateSelection.usedTemplate) {
+      args = {
+        ...args,
+        target: templateSelection.primaryPath,
+        extraRoots: templateSelection.stickyExtras,
+        codeProfile:
+          args.codeProfile ??
+          resolveCodeProfileForTarget(templateSelection.primaryPath) ??
+          'alora',
+        autoIndex: templateSelection.autoIndex,
+        // Seed defaults when template companions are present.
+        seedDefaults:
+          args.seedDefaults !== false &&
+          (templateSelection.stickyExtras.length > 0 || Boolean(args.workspaceFile)),
+      };
+    } else {
+      log('  Custom / non-Alora setup — using generic ADR-0018 flow.');
+      templateSelection = undefined;
+    }
   }
 
   const detected = resolveSetupClients({ clients: 'detected', target: args.target }, deps);
@@ -584,19 +813,24 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   }
 
   const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
-  const companions = resolveCompanionExtraRoots(
-    {
-      target: args.target,
-      explicitExtraRoots: args.extraRoots,
-      workspaceFile: args.workspaceFile,
-      includeWorkspaceDir: args.includeWorkspaceDir,
-    },
-    deps,
-  );
+  const companions =
+    templateSelection?.usedTemplate
+      ? templateSelection.stickyExtras
+      : resolveCompanionExtraRoots(
+          {
+            target: args.target,
+            explicitExtraRoots: args.extraRoots,
+            workspaceFile: args.workspaceFile,
+            includeWorkspaceDir: args.includeWorkspaceDir,
+          },
+          deps,
+        );
   const codeProfile =
     args.codeProfile ?? resolveCodeProfileForTarget(args.target);
   const scopeLabel = global ? 'user-profile (--global)' : 'project';
-  log('StarGate-SDD setup');
+  if (!offerTemplate || !templateSelection) {
+    log('StarGate-SDD setup');
+  }
   log(`  target: ${args.target}`);
   log(`  scope: ${scopeLabel}`);
   log(`  clients: ${selected.join(', ')}`);
@@ -622,6 +856,11 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       : '  gitignore-exclude: on — simple root .gitignore dirs → text-exclude.json',
   );
   log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
+  if (templateSelection) {
+    log(`  include-db: ${templateSelection.includeDb ? 'yes' : 'no'}`);
+    log(`  index-now: ${templateSelection.indexNow ? 'yes' : 'no'}`);
+    log(`  mounts: ${templateSelection.mounts.enabled ? 'yes' : 'no'}`);
+  }
   const mcpWriteRoots = global
     ? [args.target]
     : resolveMcpConfigWriteRoots({
@@ -673,7 +912,11 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   const written: string[] = [];
 
   // Ensure init/delegation sees the resolved profile (auto alora for alora-plus).
-  const argsWithProfile: SetupArgs = { ...args, codeProfile };
+  const argsWithProfile: SetupArgs = {
+    ...args,
+    codeProfile,
+    extraRoots: companions.length > 0 ? companions : args.extraRoots,
+  };
 
   for (const client of selected) {
     if (isInitMcpClient(client)) {
@@ -692,7 +935,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
               local: args.local,
               npx: args.npx,
               force: args.force,
-              extraRoots: args.extraRoots,
+              extraRoots: companions.length > 0 ? companions : args.extraRoots,
               workspaceFile: args.workspaceFile,
               includeWorkspaceDir: args.includeWorkspaceDir,
               codeProfile,
@@ -720,7 +963,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         local: args.local,
         npx: args.npx,
         force: args.force,
-        extraRoots: args.extraRoots,
+        extraRoots: companions.length > 0 ? companions : args.extraRoots,
         workspaceFile: args.workspaceFile,
         includeWorkspaceDir: args.includeWorkspaceDir,
         codeProfile,
@@ -767,7 +1010,36 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     }
   }
 
-  printSetupNextSteps(argsWithProfile, companions, log);
+  if (templateSelection?.mounts.enabled) {
+    const mountsFile = writeAloraClassicMountsJson(args.target, templateSelection.mounts);
+    if (mountsFile) {
+      log(`Wrote mounts: ${mountsFile.replace(/\\/g, '/')}`);
+      written.push(mountsFile);
+    }
+  }
+
+  if (templateSelection?.indexNow) {
+    const units = buildIndexNowUnits(templateSelection);
+    log('');
+    log('Index now — running sequential index…');
+    const runIndex = deps.runIndexNow ?? defaultRunIndexNow;
+    try {
+      await runIndex(units);
+      log('Index now — completed (per-unit failures are logged above if any).');
+    } catch (e) {
+      log(
+        `Index now — failed (${e instanceof Error ? e.message : String(e)}); MCP config was still saved.`,
+      );
+      log('Pasteable retry commands:');
+      for (const line of formatPasteableIndexCommands(units)) log(line);
+    }
+  }
+
+  if (templateSelection) {
+    printAloraTemplateDoneSummary(templateSelection, written, log);
+  }
+
+  printSetupNextSteps(argsWithProfile, companions, log, templateSelection);
 
   return written;
 }

@@ -312,14 +312,20 @@ async function main(): Promise<void> {
                    --code-profile <name>  --include-workspace-dir
                    --no-workspace-mcp  --also-target-mcp
   bootstrap      One-command Alora happy path (infers alora-plus target; vscode+claude-code;
-                   --yes --quick --force; seed-defaults; ticket-only MCP; post-verify)
+                   --yes --quick --force; seed-defaults; ticket-only MCP; post-verify;
+                   Alora product template sticky companions — ADR-0048)
                    --workspace <file.code-workspace>   (required)
                    [--target <alora-plus>]  --source|--local|--npx
                    --extra-roots <csv>  --code-profile <name>
                    --no-seed-defaults  --force-defaults
                    --no-gitignore-exclude
                    --no-workspace-mcp  --also-target-mcp
-  setup          Interactive MCP onboarding (VS Code-first; delegates to init)
+                   --include-db|--no-db  --index-now|--no-index-now
+                   --mounts|--no-mounts  --classic-sticky
+                   --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
+                   --alora-template|--no-alora-template  --no-watch
+  setup          Interactive MCP onboarding (VS Code-first; Alora product template when
+                   alora-plus detected — ADR-0048 Screens A–I; delegates to init)
                    --yes  --force  --quick  --global
                    --clients detected|all|cursor,vscode,claude-code
                    --auto-index off|ask|missing-text
@@ -330,9 +336,15 @@ async function main(): Promise<void> {
                    --no-workspace-mcp  --also-target-mcp
                    --seed-defaults|--no-seed-defaults  --force-defaults
                    --no-gitignore-exclude
+                   --alora-template|--no-alora-template
+                   --include-db|--no-db  --index-now|--no-index-now
+                   --mounts|--no-mounts  --classic-sticky
+                   --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
+                   --no-watch
                    (default: seed known Alora text-exclude when workspace/extra-roots;
                     merge simple root .gitignore dirs into text-exclude.json;
-                    with --workspace writes project MCP into the ticket folder only)
+                    with --workspace writes project MCP into the ticket folder only;
+                    template remap never includes epic folder; db opt-in; no silent index)
   use|activate   Write/show machine-local active workspace context (ADR-0041)
                    --epic <path> --primary <path> [--extra-roots <csv>]
                    [--code-profile alora] [--source <label>]  |  --show

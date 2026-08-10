@@ -45,6 +45,16 @@ export type BootstrapArgs = {
   forceDefaults?: boolean;
   /** Default ON via setup; set false for `--no-gitignore-exclude`. */
   gitignoreExclude?: boolean;
+  /** ADR-0048: force Alora product template on/off. */
+  aloraTemplate?: boolean;
+  includeDb?: boolean;
+  indexNow?: boolean;
+  mounts?: boolean;
+  classicSticky?: boolean;
+  enableOptional?: string[];
+  connectRepo?: string;
+  connectLabel?: string;
+  watchEnabled?: boolean;
 };
 
 export type BootstrapDeps = SetupDeps &
@@ -83,6 +93,15 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
   let gitignoreExclude: boolean | undefined;
+  let aloraTemplate: boolean | undefined;
+  let includeDb: boolean | undefined;
+  let indexNow: boolean | undefined;
+  let mounts: boolean | undefined;
+  let classicSticky = false;
+  let enableOptional: string[] | undefined;
+  let connectRepo: string | undefined;
+  let connectLabel: string | undefined;
+  let watchEnabled: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -162,6 +181,73 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
       gitignoreExclude = false;
       continue;
     }
+    if (arg === '--alora-template') {
+      aloraTemplate = true;
+      continue;
+    }
+    if (arg === '--no-alora-template') {
+      aloraTemplate = false;
+      continue;
+    }
+    if (arg === '--include-db') {
+      includeDb = true;
+      continue;
+    }
+    if (arg === '--no-db') {
+      includeDb = false;
+      continue;
+    }
+    if (arg === '--index-now') {
+      indexNow = true;
+      continue;
+    }
+    if (arg === '--no-index-now') {
+      indexNow = false;
+      continue;
+    }
+    if (arg === '--mounts') {
+      mounts = true;
+      continue;
+    }
+    if (arg === '--no-mounts') {
+      mounts = false;
+      continue;
+    }
+    if (arg === '--classic-sticky') {
+      classicSticky = true;
+      continue;
+    }
+    if (arg === '--no-watch') {
+      watchEnabled = false;
+      continue;
+    }
+    if (arg === '--enable-optional') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new BootstrapError('Missing value after --enable-optional.');
+      }
+      enableOptional = value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      continue;
+    }
+    if (arg === '--connect-repo') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new BootstrapError('Missing path after --connect-repo.');
+      }
+      connectRepo = value;
+      continue;
+    }
+    if (arg === '--connect-label') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new BootstrapError('Missing value after --connect-label.');
+      }
+      connectLabel = value;
+      continue;
+    }
     // Absorbed into bootstrap defaults; accept for muscle-memory / copy-paste.
     if (
       arg === '--yes' ||
@@ -215,6 +301,15 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
     seedDefaults,
     forceDefaults: forceDefaults || undefined,
     gitignoreExclude,
+    aloraTemplate,
+    includeDb,
+    indexNow,
+    mounts,
+    classicSticky: classicSticky || undefined,
+    enableOptional,
+    connectRepo: connectRepo ? path.resolve(cwd, connectRepo) : undefined,
+    connectLabel,
+    watchEnabled,
   };
 }
 
@@ -305,6 +400,41 @@ export function buildSetupArgvFromBootstrap(args: BootstrapArgs, target: string)
   }
   if (args.gitignoreExclude === false) {
     argv.push('--no-gitignore-exclude');
+  }
+  if (args.aloraTemplate === true) {
+    argv.push('--alora-template');
+  } else if (args.aloraTemplate === false) {
+    argv.push('--no-alora-template');
+  }
+  if (args.includeDb === true) {
+    argv.push('--include-db');
+  } else if (args.includeDb === false) {
+    argv.push('--no-db');
+  }
+  if (args.indexNow === true) {
+    argv.push('--index-now');
+  } else if (args.indexNow === false) {
+    argv.push('--no-index-now');
+  }
+  if (args.mounts === true) {
+    argv.push('--mounts');
+  } else if (args.mounts === false) {
+    argv.push('--no-mounts');
+  }
+  if (args.classicSticky) {
+    argv.push('--classic-sticky');
+  }
+  if (args.enableOptional && args.enableOptional.length > 0) {
+    argv.push('--enable-optional', args.enableOptional.join(','));
+  }
+  if (args.connectRepo) {
+    argv.push('--connect-repo', args.connectRepo);
+  }
+  if (args.connectLabel) {
+    argv.push('--connect-label', args.connectLabel);
+  }
+  if (args.watchEnabled === false) {
+    argv.push('--no-watch');
   }
   return argv;
 }

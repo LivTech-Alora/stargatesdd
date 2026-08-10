@@ -40,6 +40,11 @@ export const ALORA_UNIT_DEFAULTS: readonly AloraUnitDefaults[] = [
     name: 'aloraclassic',
     textExcludePrefixes: ['Alora', 'Deploy'],
   },
+  // Optional API companions (ADR-0048) — recognized for basename sync; no text-exclude stubs.
+  { name: 'webservice2' },
+  { name: 'alora-gateway' },
+  { name: 'alora-ai-orchestrator-api' },
+  { name: 'oasiscalculator' },
 ];
 
 const BY_NAME = new Map(ALORA_UNIT_DEFAULTS.map((u) => [u.name, u]));

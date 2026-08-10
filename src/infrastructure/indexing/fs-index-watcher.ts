@@ -153,10 +153,18 @@ export class FsIndexWatcher {
 
   /** Replace watched roots (e.g. MCP roots/list_changed). */
   setRoots(roots: string[]): void {
-    this.roots = roots.map((r) => resolveRepoPath(r));
+    const next = roots.map((r) => resolveRepoPath(r));
+    const prevKey = this.roots.map((r) => r.toLowerCase()).join('|');
+    const nextKey = next.map((r) => r.toLowerCase()).join('|');
+    this.roots = next;
     if (this.stopped) return;
     this.closeWatchers();
     this.openWatchers();
+    if (prevKey !== nextKey) {
+      this.log(
+        `[StarGate] watch roots updated (${next.length} unit(s); removed units are no longer watched; not day-based sleep)`,
+      );
+    }
   }
 
   stop(): void {

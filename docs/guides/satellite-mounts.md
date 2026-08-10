@@ -29,7 +29,7 @@ Do not confuse the two. Mounts share one DB and one name-resolved graph with the
 - `path` — absolute filesystem root to walk into the parent DB.
 - `excludePathPrefixes` — applied to each mount’s relative path (and/or per-root overrides).
 
-Satellite examples such as AloraBP / AloraDL under a classic tree are **operator/dogfood config only** — never StarGate core defaults.
+Satellite examples such as AloraBP / AloraDL under a classic tree are **operator/dogfood config only** — never StarGate core defaults. The Alora product template setup (ADR-0048 Screen E) may **offer** writing this recipe under `alora-plus/.StarGate-SDD/mounts.json` when classic paths resolve; it never suggests mounting `aloradatabase` / `dbo` under plus. Prefer mounts over sticky-indexing whole `aloraclassic`.
 
 ## Text specialist under mounts
 

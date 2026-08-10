@@ -88,13 +88,32 @@ When MCP roots are unavailable (or for scripted maintenance), operators use path
 
 The MCP adapter does **not** parse `.code-workspace` as primary discovery. Policy file: workspace `.stargate-sdd.json` next to the `.code-workspace` (or folder root); precedence workspace > user > `off`.
 
+### Attach / activate policy (ADR-0048 Phase 3)
+
+Alora product template setup defaults attach policy to **`ask`** (Screen G). Never silently full-index unknown large trees on attach.
+
+| Policy | Behavior |
+|--------|----------|
+| `off` | No auto-index on sync |
+| `ask` | Require `--yes` (or TTY confirm path) before indexing missing units |
+| `missing-text` | Index missing lexical text without confirm |
+
+`missing-index` was considered as a new enum; **not added** — use `ask` (recommended) or `missing-text`. Index-now during setup is a separate explicit confirm (default **No** on TTY; `--index-now` for `--yes`).
+
+### Watcher roots hygiene (ADR-0048 Phase 4)
+
+FS watcher (`STARGATE_WATCH`) watches **resolved index-unit roots** for the MCP process lifetime. `setRoots` drops watchers for units that leave roots/active-context. **REJECT** day-based idle sleep; disable with `STARGATE_WATCH=0`.
+
 ## Related
 
 - [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) — full decision and phases
 - [ADR-0041](../Archive/adr/0041-global-mcp-active-workspace-context.md) — global MCP + active-context pointer
 - [ADR-0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md) — workspace plan/sync/enable + auto-index policy
+- [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) — Alora product template setup (Pending)
 - `src/domain/active-context.ts` — pointer path/read/write
 - `src/adapters/mcp/mcp-roots-cache.ts` — roots list cache + refresh
 - `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
 - `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`
 - `src/application/workspace-plan.ts` / `workspace-sync.ts` / `workspace-enable.ts` — CLI workspace ops
+- `src/adapters/cli/alora-product-template.ts` — template remap / mounts / index-now
+- `src/infrastructure/indexing/fs-index-watcher.ts` — setRoots hygiene

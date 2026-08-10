@@ -65,6 +65,15 @@ describe('parseSetupArgs', () => {
       gitignoreExclude: true,
       noWorkspaceMcp: undefined,
       alsoTargetMcp: undefined,
+      aloraTemplate: undefined,
+      includeDb: undefined,
+      indexNow: undefined,
+      mounts: undefined,
+      classicSticky: undefined,
+      enableOptional: undefined,
+      connectRepo: undefined,
+      connectLabel: undefined,
+      watchEnabled: undefined,
     });
   });
 

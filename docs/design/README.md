@@ -7,5 +7,9 @@ Living design notes for StarGate-SDD. When a note is fully superseded, move it t
 | [Index units and root resolution](./index-unit-roots.md) | Live — MCP roots / env / active context (ADR-0016 / 0019 / 0041) |
 | [Durable index jobs](./durable-index-jobs.md) | Live — resume-on-boot (ADR-0020); MCP FS watcher (ADR-0040) + packages/ignore harden (ADR-0042); Phase 5 detach still deferred |
 | [Codegraph jobs → StarGate tools](./codegraph-jobs-to-stargate.md) | Live — job map for lexical + neighbors (no Codegraph aliases) |
+| [Alora db daily + interactive setup research](./alora-db-and-interactive-setup-research.md) | Live — fact check + critique; sole NOW = ADR-0048 menu; 0047 → improvements |
+| [Alora epic default template](./alora-epic-default-template.md) | Live — ADR-0048 Phase 0 default config shape (confirm/remap UX) |
+| [Alora setup menu mockup](./mockups/alora-setup-menu-mockup.html) | Visual — interactive epic template UI (core + companions + index) |
+| [Improvements backlog](./improvements-backlog.md) | Live — P1–P3 / parked drafts (db daily readiness, hbs, css, enrichers, hints) |
 
 Archived research (not SoT): [`../Archive/20260731-database-specialist-research.md`](../Archive/20260731-database-specialist-research.md) — superseded by ADR-0035 / 0036. Historical baseline: [`../Archive/architecture-start-point-research.md`](../Archive/architecture-start-point-research.md).
