@@ -5,17 +5,13 @@
       "path": "."
     },
     {
-      "name": "alora-plus",
-      "path": "C:/Repo/alora-plus"
+      "path": "../workspaces/ALORAPLUS-MVC5-Template-Claude-V2"
     },
     {
-      "path": "D:/Compartida/MisRepos/aloraclassic"
+      "path": "../workspaces/ALORAMVC-35629"
     },
     {
-      "path": "../aloradatabase"
-    },
-    {
-      "path": "../alora-plus-ui"
+      "path": "../alora-plus"
     }
   ],
   "settings": {
