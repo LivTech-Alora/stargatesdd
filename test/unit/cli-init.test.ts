@@ -7,18 +7,22 @@ import {
   backupMcpJson,
   buildServerEntry,
   describeServerEntryMode,
+  loadMcpJsonForWrite,
   mergeMcpConfig,
   mergeServerEntryEnv,
   mcpConfigPath,
   normalizeWorkspaceRootEnv,
   packageRootFromHere,
   parseInitArgs,
+  readMcpJson,
   resolveLocalPackageRoot,
   runInit,
   userCursorMcpPath,
   resolveWorkspaceMcpWriteRoot,
   resolveMcpConfigWriteRoots,
+  writeProjectMcpConfig,
 } from '../../src/adapters/cli/init.js';
+import { projectMcpConfigPath } from '../../src/adapters/cli/mcp-clients.js';
 
 const tempDirs: string[] = [];
 
@@ -357,6 +361,80 @@ describe('backupMcpJson', () => {
 
   it('returns null when file is missing', () => {
     expect(backupMcpJson(path.join(makeTempDir(), 'missing.json'))).toBeNull();
+  });
+});
+
+describe('readMcpJson / loadMcpJsonForWrite / writeProjectMcpConfig resilience', () => {
+  it('returns null for a missing file', () => {
+    expect(readMcpJson(path.join(makeTempDir(), 'missing.mcp.json'))).toBeNull();
+  });
+
+  it('returns null for an empty file', () => {
+    const filePath = path.join(makeTempDir(), '.mcp.json');
+    fs.writeFileSync(filePath, '   \n', 'utf8');
+    expect(readMcpJson(filePath)).toBeNull();
+  });
+
+  it('returns null for invalid JSON instead of throwing', () => {
+    const filePath = path.join(makeTempDir(), '.mcp.json');
+    fs.writeFileSync(filePath, '{ not valid', 'utf8');
+    expect(readMcpJson(filePath)).toBeNull();
+  });
+
+  it('parses BOM-prefixed and JSONC mcp.json', () => {
+    const filePath = path.join(makeTempDir(), '.mcp.json');
+    fs.writeFileSync(
+      filePath,
+      '\uFEFF{\n  // comment\n  "mcpServers": { "other": { "command": "x" } }\n}\n',
+      'utf8',
+    );
+    expect(readMcpJson(filePath)).toEqual({
+      mcpServers: { other: { command: 'x' } },
+    });
+  });
+
+  it('backs up unreadable file and writeProjectMcpConfig merges without aborting', () => {
+    const target = makeTempDir();
+    const filePath = projectMcpConfigPath(target, 'claude-code');
+    fs.writeFileSync(filePath, '{ truncated', 'utf8');
+    const logs: string[] = [];
+    const written = writeProjectMcpConfig(
+      { client: 'claude-code', target, force: true },
+      {
+        log: (m) => logs.push(m),
+        now: () => new Date('2026-08-12T12:00:00.000Z'),
+      },
+    );
+    expect(written).toBe(filePath);
+    expect(logs.some((m) => /unreadable or empty mcp\.json/i.test(m))).toBe(true);
+    expect(fs.existsSync(`${filePath}.bak.2026-08-12T12-00-00-000Z`)).toBe(true);
+    const doc = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(doc.mcpServers['stargate-sdd']).toBeDefined();
+  });
+
+  it('preserves other servers when existing mcp.json is valid', () => {
+    const target = makeTempDir();
+    const filePath = projectMcpConfigPath(target, 'claude-code');
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({ mcpServers: { other: { command: 'keep-me' } } }, null, 2),
+      'utf8',
+    );
+    writeProjectMcpConfig({ client: 'claude-code', target, force: true }, { log: () => undefined });
+    const doc = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(doc.mcpServers.other).toEqual({ command: 'keep-me' });
+    expect(doc.mcpServers['stargate-sdd']).toBeDefined();
+  });
+
+  it('loadMcpJsonForWrite returns null for missing without warning backup', () => {
+    const logs: string[] = [];
+    const missing = path.join(makeTempDir(), 'nope.json');
+    expect(loadMcpJsonForWrite(missing, { log: (m) => logs.push(m) })).toBeNull();
+    expect(logs).toHaveLength(0);
   });
 });
 

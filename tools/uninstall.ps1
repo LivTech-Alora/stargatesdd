@@ -254,7 +254,14 @@ if (remainingKeys.length === 0) {
   finish({ status: 'delete_file' }, 0);
 }
 
-finish({ status: 'updated', content: `${JSON.stringify(doc, null, 2)}\n` }, 0);
+// Write UTF-8 without BOM from Node so PowerShell Set-Content cannot leave a BOM-only/corrupt file.
+try {
+  fs.writeFileSync(filePath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+} catch (err) {
+  finish({ status: 'write_error', message: String(err.message || err) }, 5);
+}
+
+finish({ status: 'updated' }, 0);
 '@
 
   $tempScript = Join-Path ([System.IO.Path]::GetTempPath()) ("stargate-uninstall-mcp-{0}.js" -f [Guid]::NewGuid().ToString('N'))
@@ -331,13 +338,11 @@ function Remove-StargateFromMcpJson {
       }
     }
     'updated' {
-      try {
-        Set-Content -LiteralPath $Path -Value $result.content -Encoding UTF8 -NoNewline
-        Add-Summary -Bucket 'Removed' -Message "Removed `"$McpServerKey`" from MCP config: $Label ($Path)"
-      }
-      catch {
-        Add-Summary -Bucket 'Failed' -Message "Could not update MCP config: $Label ($Path) - $($_.Exception.Message)"
-      }
+      # Node already wrote UTF-8 without BOM; only record success.
+      Add-Summary -Bucket 'Removed' -Message "Removed `"$McpServerKey`" from MCP config: $Label ($Path)"
+    }
+    'write_error' {
+      Add-Summary -Bucket 'Failed' -Message "Could not update MCP config: $Label ($Path) - $($result.message)"
     }
     'invalid_json' {
       Add-Summary -Bucket 'Failed' -Message "Invalid JSON in MCP config: $Label ($Path)"

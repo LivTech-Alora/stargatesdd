@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { stripJsonc } from '../../domain/code-workspace.js';
 import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
 import {
   resolveCodeProfileForTarget,
@@ -532,26 +533,56 @@ export function mergeMcpConfig(
   return base;
 }
 
+/**
+ * Read an MCP JSON file. Missing, empty, BOM-only, JSONC, or unparseable
+ * content returns `null` (never throws) so setup/init can recover.
+ */
 export function readMcpJson(filePath: string, deps: InitDeps = {}): McpJson | null {
   const existsSync = deps.existsSync ?? fs.existsSync;
   const readFileSync = deps.readFileSync ?? fs.readFileSync;
   if (!existsSync(filePath)) {
     return null;
   }
-  const raw = readFileSync(filePath, 'utf8');
+  const raw = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
   if (!raw.trim()) {
     return null;
   }
   try {
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = JSON.parse(stripJsonc(raw)) as unknown;
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new InitError(`Invalid mcp.json (expected a JSON object): ${filePath}`);
+      return null;
     }
     return parsed as McpJson;
-  } catch (e) {
-    if (e instanceof InitError) throw e;
-    throw new InitError(`Failed to parse mcp.json: ${filePath}`);
+  } catch {
+    return null;
   }
+}
+
+/**
+ * Load MCP JSON for a write/merge. When the file exists but is empty or
+ * unparseable, back it up and treat as empty so setup does not abort.
+ */
+export function loadMcpJsonForWrite(filePath: string, deps: InitDeps = {}): McpJson | null {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const log = deps.log ?? console.log;
+  const existing = readMcpJson(filePath, deps);
+  if (existing !== null) {
+    return existing;
+  }
+  if (!existsSync(filePath)) {
+    return null;
+  }
+  const backupPath = backupMcpJson(filePath, deps);
+  if (backupPath) {
+    log(
+      `Warning: unreadable or empty mcp.json at ${filePath}; backed up to ${backupPath} and treating as empty MCP config.`,
+    );
+  } else {
+    log(
+      `Warning: unreadable or empty mcp.json at ${filePath}; treating as empty MCP config.`,
+    );
+  }
+  return null;
 }
 
 export function writeMcpJson(filePath: string, doc: McpJson, deps: InitDeps = {}): void {
@@ -638,7 +669,7 @@ export function writeProjectMcpConfig(
   });
   const writeRoot = opts.configRoot ?? opts.target;
   const filePath = projectMcpConfigPath(writeRoot, opts.client);
-  const existing = readMcpJson(filePath, deps);
+  const existing = loadMcpJsonForWrite(filePath, deps);
   const previous = readExistingServerEntry(existing, opts.client);
   const entry = mergeServerEntryEnv(previous, built, { global: false });
   const merged = mergeMcpConfig(existing, entry, opts.force, opts.client);
@@ -695,7 +726,7 @@ export async function writeVscodeGlobalMcpConfig(
 ): Promise<string> {
   const log = deps.log ?? console.log;
   const filePath = userVscodeMcpPath(deps);
-  const existing = readMcpJson(filePath, deps);
+  const existing = loadMcpJsonForWrite(filePath, deps);
   const servers = existing?.servers;
   const hasExisting =
     servers &&
@@ -769,7 +800,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const extraRoots = writeRoots.slice(1);
 
   if (args.global && args.client === 'vscode') {
-    const existingGlobal = readMcpJson(filePath, deps);
+    const existingGlobal = loadMcpJsonForWrite(filePath, deps);
     const previous = readExistingServerEntry(existingGlobal, 'vscode');
     const entry = mergeServerEntryEnv(previous, built, { global: true });
 
@@ -800,7 +831,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     return writeVscodeGlobalMcpConfig({ entry, force: args.force, yes: args.yes }, deps);
   }
 
-  const existing = readMcpJson(filePath, deps);
+  const existing = loadMcpJsonForWrite(filePath, deps);
   const previous = readExistingServerEntry(existing, args.client);
   const entry = mergeServerEntryEnv(previous, built, { global: args.global });
   const merged = mergeMcpConfig(existing, entry, args.force, args.client);

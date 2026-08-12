@@ -91,8 +91,13 @@ function findStargateMcpRegistrations(
       unreadable.push(filePath);
       return;
     }
+    // readMcpJson returns null for empty/unparseable without throwing.
+    if (doc === null) {
+      unreadable.push(filePath);
+      return;
+    }
     const key = serversBagKey(client);
-    const bag = doc?.[key];
+    const bag = doc[key];
     if (
       bag &&
       typeof bag === 'object' &&

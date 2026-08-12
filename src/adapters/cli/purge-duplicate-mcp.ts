@@ -1,6 +1,7 @@
 ﻿import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { stripJsonc } from '../../domain/code-workspace.js';
 import {
   MCP_SERVER_KEY,
   resolveLocalPackageRoot,
@@ -148,7 +149,7 @@ export function stripStargateFromMcpFile(
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(stripJsonc(raw));
   } catch (e) {
     return {
       status: 'invalid_json',
