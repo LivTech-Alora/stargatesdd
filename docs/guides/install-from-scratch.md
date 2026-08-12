@@ -20,7 +20,8 @@ After [§3 Clone and build](#3-clone-and-build-stargate-sdd) once:
 
 ```powershell
 cd C:\Repo\StarGate-SDD
-npm run cli -- bootstrap --workspace C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
+# Prefer node direct — npm owns `--workspace` and can swallow it from `npm run cli -- …`
+node dist/adapters/cli/main.js bootstrap --workspace C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
 ```
 
 | Step | Behavior |
@@ -138,6 +139,14 @@ npm run cli -- setup --yes --quick --clients vscode,claude-code --target C:\Repo
 
 Writes `<target>\.vscode\mcp.json` (`servers`) and `<target>\.mcp.json` (`mcpServers`). Reload Window; trust project MCP.
 
+> **npm `--workspace` footgun:** `npm run cli -- setup --workspace …` is **swallowed by npm** (npm owns `--workspace`). Use one of:
+> ```powershell
+> node dist/adapters/cli/main.js setup --workspace C:\Repo\workspaces\ALORAMVC-XXXX\ALORAMVC-XXXX.code-workspace --target C:\Repo\alora-plus --local
+> # or (after build):
+> npm run setup -- --workspace C:\Repo\workspaces\ALORAMVC-XXXX\ALORAMVC-XXXX.code-workspace --target C:\Repo\alora-plus --local
+> ```
+> Prefer the direct `node dist/…` path when in doubt — it never fights npm flag parsing.
+
 Hand-edit Claude Code example (replace placeholders; or copy from `.mcp.json.example`):
 
 ```json
@@ -172,9 +181,13 @@ Prefer [bootstrap](#alora-happy-path--bootstrap---workspace) above. Explicit `se
 cd C:\Repo\StarGate-SDD
 $ws = "C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace"
 
-npm run cli -- setup --yes --quick --clients vscode,claude-code --force `
+# Reliable (npm does not eat --workspace):
+node dist/adapters/cli/main.js setup --yes --quick --clients vscode,claude-code --force `
   --target C:\Repo\alora-plus `
   --workspace $ws
+
+# Also OK: npm run setup -- --workspace $ws ...  (script bypasses `npm run cli --`)
+# Avoid: npm run cli -- setup --workspace $ws   (npm swallows --workspace)
 # Optional: --also-target-mcp (legacy dual-write under alora-plus — avoid)
 # Optional: --no-workspace-mcp (target-only MCP)
 # Optional: --no-seed-defaults / --force-defaults
@@ -383,14 +396,32 @@ Next: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
 
 ### Clean retry
 
+**Does not delete the StarGate-SDD source checkout.** Close VS Code/Cursor (or pass `-StopMcpProcesses`) so `index.sqlite` is not locked. Does not remove the VS Code StarGate extension (VSIX) — uninstall that separately if needed.
+
+**Canonical multi-root (Alora ticket) wipe** — preferred when MCP lives on the ticket and indexes live under companions:
+
+```powershell
+cd C:\Repo\StarGate-SDD
+# Dry-run first:
+.\tools\fresh-start.ps1 -WorkspacePath C:\Repo\workspaces\ALORAMVC-XXXX\ALORAMVC-XXXX.code-workspace
+# Real wipe (stop MCP node holding locks; clear global MCP + active-context):
+.\tools\fresh-start.ps1 -WorkspacePath C:\Repo\workspaces\ALORAMVC-XXXX\ALORAMVC-XXXX.code-workspace `
+  -Force -StopMcpProcesses -RemoveGlobal -RemoveActiveContext
+```
+
+`fresh-start` runs `uninstall.ps1` against the **ticket** MCP home (cleans ticket `.mcp.json` / `.vscode\mcp.json`), then wipes `<root>\.StarGate-SDD` under every discovered index root.
+
+**Single-target uninstall** (one repo / MCP home path):
+
 ```powershell
 cd C:\Repo\StarGate-SDD
 .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf
 .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -Force
-# Fuller: -RemoveGlobal -RemoveNpxCache -Force
+# Fuller: -RemoveGlobal -RemoveNpxCache -RemoveActiveContext -Force
+# -RemoveActiveContext deletes %USERPROFILE%\.stargate\ (active-context.json); -RemoveGlobal covers ~/.stargate-sdd + user MCP
 ```
 
-Does not delete the StarGate checkout. Then §3–§4 again. Wrapper: [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1).
+Then §3–§4 again (prefer `node dist/adapters/cli/main.js setup|bootstrap …` so npm does not swallow `--workspace`). Wrapper: [`uninstall-clean-slate.ps1`](./uninstall-clean-slate.ps1).
 
 ---
 

@@ -7,6 +7,8 @@ import {
   buildStickyExtrasFromRows,
   collectPathsByBasename,
   detectAloraDbLayout,
+  formatIndexNowPlan,
+  formatTemplateSummary,
   isForbiddenPlusMountPath,
   runAloraProductTemplateFlow,
   shouldOfferAloraTemplate,
@@ -260,6 +262,67 @@ describe('buildIndexNowUnits / sticky helpers', () => {
       'text',
       'db',
     ]);
+  });
+
+  it('notes alora-plus-ui as code+text without a ui specialist', () => {
+    const rows: ResolvedTemplatePath[] = [
+      {
+        key: 'alora-plus',
+        path: 'C:/Repo/alora-plus',
+        fromDisk: true,
+        sticky: true,
+        enabled: true,
+        optional: false,
+      },
+      {
+        key: 'alora-plus-ui',
+        path: 'C:/Repo/alora-plus-ui',
+        fromDisk: true,
+        sticky: true,
+        enabled: true,
+        optional: false,
+      },
+    ];
+    const units = buildIndexNowUnits({
+      templateId: 'alora-product-v1',
+      usedTemplate: true,
+      primaryPath: 'C:/Repo/alora-plus',
+      stickyExtras: buildStickyExtrasFromRows(rows, { enabled: false }),
+      includeDb: false,
+      mounts: { enabled: false },
+      indexNow: true,
+      autoIndex: 'ask',
+      watchEnabled: true,
+      connectAnother: { enabled: false },
+      rows,
+    });
+    const ui = units.find((u) => u.key === 'alora-plus-ui');
+    expect(ui?.specialistIds).toBeUndefined();
+    expect(ui?.note).toMatch(/code\+text/i);
+    expect(ui?.note).toMatch(/no dedicated ui specialist/i);
+
+    const plan = formatIndexNowPlan(units).join('\n');
+    expect(plan).toMatch(/alora-plus-ui.*code\+text/i);
+    expect(plan).not.toMatch(/specialistIds:\s*ui\b/);
+  });
+});
+
+describe('formatTemplateSummary', () => {
+  it('mentions VS Code + Claude Code defaults and ui code+text note', () => {
+    const lines = formatTemplateSummary([
+      {
+        key: 'alora-plus',
+        path: 'C:/Repo/alora-plus',
+        fromDisk: true,
+        sticky: true,
+        enabled: true,
+        optional: false,
+      },
+    ]);
+    const text = lines.join('\n');
+    expect(text).toMatch(/VS Code \+ Claude Code/i);
+    expect(text).toMatch(/alora-plus-ui indexes as code\+text/i);
+    expect(text).toMatch(/no dedicated ui specialist/i);
   });
 });
 

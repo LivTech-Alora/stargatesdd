@@ -44,6 +44,7 @@
     "start": "node dist/adapters/mcp/server.js",
     "dev": "tsx src/adapters/mcp/server.ts",
     "cli": "node dist/adapters/cli/main.js",
+    "setup": "node dist/adapters/cli/main.js setup",
     "pack:smoke": "node ./scripts/pack-smoke.mjs",
     "prepublishOnly": "npm run build && npm test && npm run pack:smoke"
   },

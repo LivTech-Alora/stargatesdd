@@ -465,20 +465,30 @@ export function resolveSetupClients(
   return [...args.clients].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
 }
 
-/** `--quick` default: VS Code only when detected, else first detected client. */
-export function quickDefaultClients(detected: McpClientId[]): McpClientId[] {
+/**
+ * `--quick` default clients.
+ * Alora / template path prefers vscode+claude-code (bootstrap alignment).
+ * Generic path: VS Code only when detected, else first detected client.
+ */
+export function quickDefaultClients(
+  detected: McpClientId[],
+  opts: { preferClaudeCode?: boolean } = {},
+): McpClientId[] {
+  if (opts.preferClaudeCode) {
+    return ['vscode', 'claude-code'];
+  }
   if (detected.includes('vscode')) {
     return ['vscode'];
   }
   return detected.length > 0 ? [detected[0]!] : ['vscode'];
 }
 
-/** Interactive wizard default when VS Code and Cursor are both detected. */
-export function wizardDefaultClients(detected: McpClientId[]): McpClientId[] {
-  if (detected.includes('vscode') && detected.includes('cursor')) {
-    return ['vscode'];
-  }
-  return [...detected];
+/**
+ * Interactive wizard default — VS Code + Claude Code (bootstrap alignment).
+ * Detection is a suggestion only; cursor-only machines still get this default.
+ */
+export function wizardDefaultClients(_detected?: McpClientId[]): McpClientId[] {
+  return ['vscode', 'claude-code'];
 }
 
 function sortClients(ids: McpClientId[]): McpClientId[] {
@@ -486,7 +496,18 @@ function sortClients(ids: McpClientId[]): McpClientId[] {
   return [...ids].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
 }
 
-function parseClientSelection(raw: string, allowed: McpClientId[]): McpClientId[] {
+/**
+ * Parse comma-separated client ids. Any `ALL_MCP_CLIENT_IDS` value is allowed
+ * (detection is not a gate). Soft-warns via `log` when a pick was not detected.
+ */
+export function parseClientSelection(
+  raw: string,
+  opts: {
+    detected?: McpClientId[];
+    log?: (message: string) => void;
+    target?: string;
+  } = {},
+): McpClientId[] {
   const ids = raw
     .split(',')
     .map((part) => part.trim())
@@ -494,13 +515,23 @@ function parseClientSelection(raw: string, allowed: McpClientId[]): McpClientId[
   if (ids.length === 0) {
     throw new SetupError('Select at least one MCP client.');
   }
-  const allowedSet = new Set(allowed);
+  const detected = new Set(opts.detected ?? []);
+  const log = opts.log;
+  const target = opts.target ?? '.';
   for (const id of ids) {
     if (!isMcpClientId(id)) {
       throw new SetupError(`Unknown MCP client: ${id}. Use cursor, vscode, or claude-code.`);
     }
-    if (!allowedSet.has(id)) {
-      throw new SetupError(`Client not available for this setup: ${id}.`);
+    if (log && !detected.has(id)) {
+      const configHint =
+        id === 'claude-code'
+          ? projectMcpConfigPath(target, 'claude-code')
+          : id === 'vscode'
+            ? projectMcpConfigPath(target, 'vscode')
+            : projectMcpConfigPath(target, 'cursor');
+      log(
+        `Note: ${id} was not detected on this machine — will create project MCP config (${configHint}).`,
+      );
     }
   }
   return sortClients(ids as McpClientId[]);
@@ -513,6 +544,11 @@ function validateGlobalClient(client: McpClientId): void {
       `Global registration is not supported for ${client}. Omit --global or choose a different client.`,
     );
   }
+}
+
+/** Whether a client can be written with `--global`. */
+export function clientSupportsGlobal(client: McpClientId): boolean {
+  return MCP_CLIENT_DESCRIPTORS[client].supportsGlobal;
 }
 
 function describeWriteTarget(client: McpClientId, target: string, global: boolean, deps: InitDeps): string {
@@ -559,26 +595,42 @@ async function resolveInteractiveClients(
   args: SetupArgs,
   detected: McpClientId[],
   deps: SetupDeps,
+  opts: { preferClaudeCode?: boolean } = {},
 ): Promise<McpClientId[]> {
+  const log = deps.log ?? console.log;
   if (args.clients !== 'detected') {
     return resolveSetupClients(args, deps);
   }
   if (args.quick) {
-    return quickDefaultClients(detected);
+    return quickDefaultClients(detected, { preferClaudeCode: opts.preferClaudeCode });
   }
   const isTTY = deps.isTTY?.() ?? process.stdin.isTTY;
   if (!isTTY || args.yes) {
-    return detected;
+    // Non-interactive without explicit --clients: Alora prefers vscode+claude-code.
+    if (opts.preferClaudeCode) {
+      return ['vscode', 'claude-code'];
+    }
+    return detected.length > 0 ? detected : ['vscode', 'claude-code'];
   }
   const defaults = wizardDefaultClients(detected);
   const ask = deps.ask ?? defaultAsk;
+  const detectedLabel = detected.length > 0 ? detected.join(', ') : '(none)';
   const answer = await ask(
-    `Detected MCP clients: ${detected.join(', ')}\nClients to configure [${defaults.join(',')}]: `,
+    `Detected MCP clients: ${detectedLabel}\n` +
+      `Clients to configure (comma-separated: vscode,claude-code,cursor — detection is only a suggestion) [${defaults.join(',')}]: `,
   );
-  return parseClientSelection(answer.trim() || defaults.join(','), detected);
+  return parseClientSelection(answer.trim() || defaults.join(','), {
+    detected,
+    log,
+    target: args.target,
+  });
 }
 
-async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promise<boolean> {
+async function resolveInteractiveScope(
+  args: SetupArgs,
+  selected: McpClientId[],
+  deps: SetupDeps,
+): Promise<boolean> {
   if (args.global) {
     return true;
   }
@@ -590,9 +642,11 @@ async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promis
     return false;
   }
   const ask = deps.ask ?? defaultAsk;
-  const answer = await ask(
-    'Registration scope — [p]roject or [g]lobal? Prefer [g] for always-on MCP + active-context activate (ADR-0041). [p]: ',
-  );
+  const hasClaude = selected.includes('claude-code');
+  const prompt = hasClaude
+    ? 'Registration scope — [p]roject or [g]lobal? Claude Code needs project `.mcp.json` on the ticket folder — prefer [p]. [p]: '
+    : 'Registration scope — [p]roject or [g]lobal? Prefer [p] for ticket MCP; [g] for always-on MCP + active-context activate (ADR-0041). [p]: ';
+  const answer = await ask(prompt);
   const choice = answer.trim().toLowerCase();
   if (!choice || choice.startsWith('p')) {
     return false;
@@ -601,6 +655,33 @@ async function resolveInteractiveScope(args: SetupArgs, deps: SetupDeps): Promis
     return true;
   }
   throw new SetupError('Invalid scope. Enter p for project or g for global.');
+}
+
+/**
+ * When scope is global but some clients lack supportsGlobal (claude-code),
+ * keep those on project and write the rest globally — do not abort setup.
+ */
+export function resolvePerClientGlobal(
+  selected: McpClientId[],
+  global: boolean,
+  log: (message: string) => void = console.log,
+): Map<McpClientId, boolean> {
+  const out = new Map<McpClientId, boolean>();
+  if (!global) {
+    for (const c of selected) out.set(c, false);
+    return out;
+  }
+  const projectOnly = selected.filter((c) => !clientSupportsGlobal(c));
+  if (projectOnly.length > 0) {
+    log(
+      `Note: ${projectOnly.join(', ')} does not support --global — writing project MCP (ticket .mcp.json); ` +
+        `other clients use user-profile global as requested.`,
+    );
+  }
+  for (const c of selected) {
+    out.set(c, clientSupportsGlobal(c));
+  }
+  return out;
 }
 
 function buildInitArgv(
@@ -799,18 +880,19 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   }
 
   const detected = resolveSetupClients({ clients: 'detected', target: args.target }, deps);
-  const selected = await resolveInteractiveClients(args, detected, deps);
-  const global = await resolveInteractiveScope(args, deps);
+  const preferClaudeCode = Boolean(templateSelection?.usedTemplate || offerTemplate);
+  const selected = await resolveInteractiveClients(args, detected, deps, { preferClaudeCode });
+  const wantGlobal = await resolveInteractiveScope(args, selected, deps);
 
   if (selected.length === 0) {
     throw new SetupError('No MCP clients selected.');
   }
 
-  for (const client of selected) {
-    if (global) {
-      validateGlobalClient(client);
-    }
-  }
+  // Soft-split: claude-code stays project when operator asked for global.
+  const perClientGlobal = resolvePerClientGlobal(selected, wantGlobal, log);
+  const anyGlobal = [...perClientGlobal.values()].some(Boolean);
+  const anyProject = [...perClientGlobal.values()].some((g) => !g);
+  const mixedScope = wantGlobal && anyGlobal && anyProject;
 
   const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
   const companions =
@@ -827,7 +909,11 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         );
   const codeProfile =
     args.codeProfile ?? resolveCodeProfileForTarget(args.target);
-  const scopeLabel = global ? 'user-profile (--global)' : 'project';
+  const scopeLabel = mixedScope
+    ? 'mixed (global for vscode/cursor; project for claude-code)'
+    : wantGlobal && anyGlobal
+      ? 'user-profile (--global)'
+      : 'project';
   if (!offerTemplate || !templateSelection) {
     log('StarGate-SDD setup');
   }
@@ -855,36 +941,42 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       ? '  gitignore-exclude: off (--no-gitignore-exclude)'
       : '  gitignore-exclude: on — simple root .gitignore dirs → text-exclude.json',
   );
-  log(`  auto-index: ${args.autoIndex} → ${global ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
+  // Auto-index: workspace when any project client; user when fully global.
+  const autoIndexScope: 'workspace' | 'user' = anyProject || !wantGlobal ? 'workspace' : 'user';
+  log(`  auto-index: ${args.autoIndex} → ${autoIndexScope === 'user' ? 'user ~/.stargate-sdd/config.json' : 'workspace .stargate-sdd.json'}`);
   if (templateSelection) {
     log(`  include-db: ${templateSelection.includeDb ? 'yes' : 'no'}`);
     log(`  index-now: ${templateSelection.indexNow ? 'yes' : 'no'}`);
     log(`  mounts: ${templateSelection.mounts.enabled ? 'yes' : 'no'}`);
   }
-  const mcpWriteRoots = global
-    ? [args.target]
-    : resolveMcpConfigWriteRoots({
-        workspaceFile: args.workspaceFile,
-        target: args.target,
-        noWorkspaceMcp: args.noWorkspaceMcp,
-        alsoTargetMcp: args.alsoTargetMcp,
-      });
-  const workspaceMcpRoot = global
-    ? undefined
-    : resolveWorkspaceMcpWriteRoot({
-        workspaceFile: args.workspaceFile,
-        target: args.target,
-        noWorkspaceMcp: args.noWorkspaceMcp,
-      });
-  if (workspaceMcpRoot && args.alsoTargetMcp) {
-    log(`  MCP home: ${workspaceMcpRoot} (ticket) + ${args.target} (--also-target-mcp)`);
-  } else if (workspaceMcpRoot) {
-    log(`  MCP home (ticket folder): ${workspaceMcpRoot}`);
-  } else if (args.workspaceFile && !global && args.noWorkspaceMcp) {
-    log('  MCP home: --target only (--no-workspace-mcp)');
+  // Project MCP write roots (ticket home) — used for non-global clients.
+  const mcpWriteRoots = resolveMcpConfigWriteRoots({
+    workspaceFile: args.workspaceFile,
+    target: args.target,
+    noWorkspaceMcp: args.noWorkspaceMcp,
+    alsoTargetMcp: args.alsoTargetMcp,
+  });
+  const workspaceMcpRoot = resolveWorkspaceMcpWriteRoot({
+    workspaceFile: args.workspaceFile,
+    target: args.target,
+    noWorkspaceMcp: args.noWorkspaceMcp,
+  });
+  if (anyProject) {
+    if (workspaceMcpRoot && args.alsoTargetMcp) {
+      log(`  MCP home: ${workspaceMcpRoot} (ticket) + ${args.target} (--also-target-mcp)`);
+    } else if (workspaceMcpRoot) {
+      log(`  MCP home (ticket folder): ${workspaceMcpRoot}`);
+    } else if (args.workspaceFile && args.noWorkspaceMcp) {
+      log('  MCP home: --target only (--no-workspace-mcp)');
+    }
   }
   log('  planned writes:');
   for (const client of selected) {
+    const clientGlobal = perClientGlobal.get(client) === true;
+    if (clientGlobal) {
+      log(`    - ${client}: ${describeWriteTarget(client, args.target, true, deps)} (global)`);
+      continue;
+    }
     for (const root of mcpWriteRoots) {
       const label =
         workspaceMcpRoot && samePathLabel(root, workspaceMcpRoot)
@@ -892,10 +984,6 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
           : workspaceMcpRoot && samePathLabel(root, args.target)
             ? ' (--also-target-mcp)'
             : '';
-      if (global) {
-        log(`    - ${client}: ${describeWriteTarget(client, args.target, global, deps)}`);
-        break;
-      }
       log(`    - ${client}: ${projectMcpConfigPath(root, client)}${label}`);
     }
   }
@@ -919,12 +1007,13 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   };
 
   for (const client of selected) {
+    const clientGlobal = perClientGlobal.get(client) === true;
     if (isInitMcpClient(client)) {
-      const initArgv = buildInitArgv(client, argsWithProfile, global);
+      const initArgv = buildInitArgv(client, argsWithProfile, clientGlobal);
       const filePath = await runInitFn(initArgv, deps);
       written.push(filePath);
       // When tests stub runInitFn, materialize MCP homes (real runInit already writes).
-      if (deps.runInitFn && !global) {
+      if (deps.runInitFn && !clientGlobal) {
         for (const configRoot of mcpWriteRoots) {
           const materialized = writeProjectMcpConfig(
             {
@@ -951,7 +1040,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       continue;
     }
 
-    if (global) {
+    if (clientGlobal) {
       validateGlobalClient(client);
     }
 
@@ -980,7 +1069,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
 
   const policyPath = (deps.persistAutoIndex ?? defaultPersistAutoIndex)(
     args.autoIndex,
-    global ? 'user' : 'workspace',
+    autoIndexScope,
     args.target,
   );
   log(`Wrote auto-index policy (${args.autoIndex}): ${policyPath}`);

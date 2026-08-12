@@ -249,17 +249,18 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 - **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
 - **MCP home** = ticket folder only (sticky extras **or** global MCP + active-context). Claude **hooks** ≠ MCP registration.
+- **Clean reinstall (multi-root):** `tools/fresh-start.ps1 -WorkspacePath <ticket.code-workspace> -Force -StopMcpProcesses -RemoveGlobal -RemoveActiveContext` (does **not** delete StarGate checkout; see install-from-scratch §8 Clean retry). Prefer `node dist/adapters/cli/main.js setup|bootstrap …` after pull so npm does not swallow `--workspace`.
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Manual testing checklist (ADR-0048 — before closeout)
 
 1. **TTY setup (Alora):** From StarGate checkout, with a real ticket `.code-workspace` that lists `alora-plus` + companions:
-   `npm run cli -- setup --workspace <ticket.code-workspace> --target <alora-plus> --local` (or `--source` / pack path). Confirm Screens B–I: no epic row; remap/exclude works; Include db; mounts; index-now default N; auto-index ask; VS Code + Claude Code first.
+   `node dist/adapters/cli/main.js setup --workspace <ticket.code-workspace> --target <alora-plus> --local` (or `--source` / pack path). **Do not** use `npm run cli -- setup --workspace …` — npm swallows `--workspace`; use `node dist/…` or `npm run setup -- --workspace …`. Confirm Screens B–I: no epic row; remap/exclude works; Include db; mounts; index-now default N; auto-index ask; VS Code + Claude Code first (detection is suggestion only).
 2. **`--yes` non-interactive:**  
-   `npm run cli -- setup --yes --quick --force --clients vscode,claude-code --workspace <ws> --target <alora-plus> --local --include-db --no-index-now`  
+   `node dist/adapters/cli/main.js setup --yes --quick --force --clients vscode,claude-code --workspace <ws> --target <alora-plus> --local --include-db --no-index-now`  
    Confirm sticky extras = default companions (classic not sticky unless `--classic-sticky`); mounts written when classic BP/DL exist; no silent index without `--index-now`.
 3. **Bootstrap thin wrapper:**  
-   `npm run cli -- bootstrap --workspace <ws> --local [--include-db] [--no-mounts]`  
+   `node dist/adapters/cli/main.js bootstrap --workspace <ws> --local [--include-db] [--no-mounts]`  
    VERIFY OK; ticket MCP home; `STARGATE_CODE_PROFILE=alora`; ticket not in EXTRA_ROOTS.
 4. **Optional APIs / Connect another:** `--enable-optional webservice2 --connect-repo <path>` only sticky when path exists.
 5. **Escape hatch:** `--no-alora-template` or Screen B “n” → generic ADR-0018 setup.

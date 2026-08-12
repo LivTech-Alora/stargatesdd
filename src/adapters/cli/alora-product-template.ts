@@ -386,10 +386,12 @@ export function formatTemplateSummary(rows: ResolvedTemplatePath[]): string[] {
     '            alora-ai-orchestrator-api, oasiscalculator',
     '            + Connect another repo…',
     '  Mounts:   AloraBP + AloraDL under alora-plus',
-    '  Clients:  VS Code + Claude Code',
+    '  Clients:  VS Code + Claude Code (default; detection is only a suggestion)',
+    '  UI note:  alora-plus-ui indexes as code+text (no dedicated ui specialist yet)',
     '',
     '  Paths may be placeholders — remap what differs on this machine.',
     '  Epic/ticket folder is NOT remapped here (bootstrap/--workspace MCP home).',
+    '  Exclude a companion from sticky extras with "-" on the remap screen.',
   ];
   return lines;
 }
@@ -473,6 +475,14 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): AloraInde
       });
       continue;
     }
+    if (row.key === 'alora-plus-ui') {
+      units.push({
+        path: row.path,
+        key: row.key,
+        note: 'code+text (no dedicated ui specialist — omit specialistIds)',
+      });
+      continue;
+    }
     units.push({ path: row.path, key: row.key });
   }
 
@@ -488,9 +498,14 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): AloraInde
 export function formatIndexNowPlan(units: AloraIndexNowUnit[]): string[] {
   const lines = ['Index now?', '', '  Units to index:'];
   for (const u of units) {
-    const specs = u.specialistIds
-      ? `specialistIds: ${u.specialistIds.join(',')}`
-      : 'specialistIds: (default = code+text via omit)';
+    let specs: string;
+    if (u.specialistIds?.length) {
+      specs = `specialistIds: ${u.specialistIds.join(',')}`;
+    } else if (u.key === 'alora-plus-ui') {
+      specs = 'specialistIds: code+text (default omit; no ui specialist)';
+    } else {
+      specs = 'specialistIds: (default = code+text via omit)';
+    }
     const profile = u.codeProfile ? `  profile=${u.codeProfile}` : '';
     lines.push(`    - ${u.key.padEnd(28)} ${specs}${profile}`);
     if (u.note) lines.push(`      ${u.note}`);
@@ -576,7 +591,11 @@ async function remapInteractive(
 
     const req = row.key === ALORA_PRIMARY_KEY ? '  required' : '';
     const stickyHint =
-      row.key === 'aloraclassic' ? '  (sticky? default N — prefer mounts)' : '';
+      row.key === 'aloraclassic'
+        ? '  (sticky? default N — prefer mounts)'
+        : row.key === 'alora-plus-ui'
+          ? '  (code+text; "-" = exclude companion — no ui specialist)'
+          : '';
     const pathAns = await ask(
       `  ${String(n).padStart(2)}. ${row.key.padEnd(30)} [${displayPath(row)}]${req}${stickyHint}: `,
     );
@@ -782,12 +801,14 @@ export async function runAloraProductTemplateFlow(
       log('');
       log('Specialists');
       log('  alora-plus: code profile=alora (auto); text ON (default path)');
-      const def = detected ? 'Y' : 'N';
+      log(
+        '  alora-plus-ui: indexed as code+text (no dedicated ui specialist yet — exclude companion with "-" on remap)',
+      );
+      log('  aloradatabase: Include db adds specialistIds code,text,db on index (needed for SQL search)');
       const ans = await ask(
         `  aloradatabase: Include db specialist? [${detected ? 'Y/n' : 'y/N'}] `,
       );
       includeDb = parseYesNo(ans, detected);
-      void def;
     }
   }
 

@@ -29,15 +29,18 @@
   - Never deletes a StarGate-SDD source checkout; only its `.StarGate-SDD`
     index dir if that path appears in the root list.
   - Paths must resolve to an absolute path (drive letter or UNC).
+  - Does NOT uninstall the VS Code StarGate extension (VSIX).
 
   NEXT STEPS (after a real wipe with -Force)
   Follow docs/guides/install-from-scratch.md:
     cd <StarGate-SDD checkout>
     npm ci
     npm run build
-    npm run cli -- doctor
-    npm run cli -- bootstrap --workspace <path-to.code-workspace>
+    node dist/adapters/cli/main.js doctor
+    node dist/adapters/cli/main.js setup --workspace <path-to.code-workspace> --target <alora-plus> --local
+    # or: node dist/adapters/cli/main.js bootstrap --workspace <path-to.code-workspace>
   Then Reload Window, new chat, discover -> index -> search smoke.
+  Prefer node dist/... over npm run cli -- ... when passing --workspace (npm owns that flag).
 
 .PARAMETER WorkspacePath
   Path to a VS Code/Cursor `.code-workspace` file. Folder entries are resolved
@@ -69,6 +72,9 @@
 
 .PARAMETER RemoveNpxCache
   Forwarded to uninstall.ps1.
+
+.PARAMETER RemoveActiveContext
+  Forwarded to uninstall.ps1 (removes %USERPROFILE%\.stargate active-context pointer).
 
 .PARAMETER StopMcpProcesses
   Stop node processes whose command line looks like StarGate MCP
@@ -109,6 +115,7 @@ param(
   [bool]$WipePolicyFile = $true,
   [switch]$RemoveGlobal,
   [switch]$RemoveNpxCache,
+  [switch]$RemoveActiveContext,
   [switch]$StopMcpProcesses,
   [switch]$WhatIf,
   [switch]$Force
@@ -655,6 +662,7 @@ if ($mcpHome) {
   }
   if ($RemoveGlobal) { $uninstallArgs['RemoveGlobal'] = $true }
   if ($RemoveNpxCache) { $uninstallArgs['RemoveNpxCache'] = $true }
+  if ($RemoveActiveContext) { $uninstallArgs['RemoveActiveContext'] = $true }
 
   Write-Info "Invoking uninstall.ps1 -TargetRepo `"$mcpHome`" ..."
   try {

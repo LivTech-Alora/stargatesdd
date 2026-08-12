@@ -4,8 +4,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeWorkspaceRootEnv } from '../../src/adapters/cli/init.js';
 import {
+  parseClientSelection,
   parseSetupArgs,
   quickDefaultClients,
+  resolvePerClientGlobal,
   resolveSetupClients,
   runSetup,
   SetupError,
@@ -186,15 +188,64 @@ describe('resolveSetupClients', () => {
 });
 
 describe('client defaults', () => {
-  it('quick mode prefers vscode when detected', () => {
+  it('quick mode prefers vscode when detected (generic path)', () => {
     expect(quickDefaultClients(['cursor', 'vscode'])).toEqual(['vscode']);
     expect(quickDefaultClients(['cursor'])).toEqual(['cursor']);
     expect(quickDefaultClients([])).toEqual(['vscode']);
   });
 
-  it('wizard defaults to vscode only when vscode and cursor are detected', () => {
-    expect(wizardDefaultClients(['vscode', 'cursor'])).toEqual(['vscode']);
-    expect(wizardDefaultClients(['cursor', 'claude-code'])).toEqual(['cursor', 'claude-code']);
+  it('quick mode prefers vscode+claude-code on Alora path', () => {
+    expect(quickDefaultClients(['cursor', 'vscode'], { preferClaudeCode: true })).toEqual([
+      'vscode',
+      'claude-code',
+    ]);
+    expect(quickDefaultClients([], { preferClaudeCode: true })).toEqual(['vscode', 'claude-code']);
+  });
+
+  it('wizard defaults to vscode+claude-code (bootstrap alignment)', () => {
+    expect(wizardDefaultClients(['vscode', 'cursor'])).toEqual(['vscode', 'claude-code']);
+    expect(wizardDefaultClients(['cursor', 'claude-code'])).toEqual(['vscode', 'claude-code']);
+    expect(wizardDefaultClients([])).toEqual(['vscode', 'claude-code']);
+  });
+});
+
+describe('parseClientSelection', () => {
+  it('allows any ALL_MCP_CLIENT_IDS value (detection is not a gate)', () => {
+    const logs: string[] = [];
+    expect(
+      parseClientSelection('claude-code,vscode', {
+        detected: ['vscode'],
+        log: (m) => logs.push(m),
+        target: 'C:/Repo/ticket',
+      }),
+    ).toEqual(['vscode', 'claude-code']);
+    expect(logs.some((l) => /claude-code was not detected/i.test(l))).toBe(true);
+  });
+
+  it('does not throw when selecting claude-code when not detected', () => {
+    expect(() =>
+      parseClientSelection('claude-code', { detected: ['vscode', 'cursor'] }),
+    ).not.toThrow();
+  });
+
+  it('rejects unknown client ids', () => {
+    expect(() => parseClientSelection('copilot', { detected: [] })).toThrow(/Unknown MCP client/i);
+  });
+});
+
+describe('resolvePerClientGlobal', () => {
+  it('keeps claude-code on project when global requested (soft split)', () => {
+    const logs: string[] = [];
+    const map = resolvePerClientGlobal(['vscode', 'claude-code'], true, (m) => logs.push(m));
+    expect(map.get('vscode')).toBe(true);
+    expect(map.get('claude-code')).toBe(false);
+    expect(logs.some((l) => /does not support --global/i.test(l))).toBe(true);
+  });
+
+  it('all project when global false', () => {
+    const map = resolvePerClientGlobal(['vscode', 'claude-code'], false);
+    expect(map.get('vscode')).toBe(false);
+    expect(map.get('claude-code')).toBe(false);
   });
 });
 
@@ -497,16 +548,79 @@ describe('runSetup', () => {
     );
   });
 
-  it('rejects claude-code global registration', async () => {
+  it('soft-splits claude-code to project when --global is set with vscode', async () => {
     const target = makeTempDir();
-    await expect(
-      runSetup(['--yes', '--global', '--clients', 'claude-code', '--target', target], {
+    const logs: string[] = [];
+    const runInitFn = vi.fn(async () => 'vscode:user-profile (code --add-mcp)');
+
+    const written = await runSetup(
+      ['--yes', '--global', '--clients', 'vscode,claude-code', '--target', target, '--force', '--npx'],
+      {
         isTTY: () => false,
-        log: () => undefined,
+        log: (m) => logs.push(m),
+        runInitFn,
+        persistAutoIndex: persistUnderTarget(target),
+      },
+    );
+
+    expect(runInitFn).toHaveBeenCalledWith(
+      expect.arrayContaining(['--global', '--client', 'vscode']),
+      expect.any(Object),
+    );
+    expect(written).toContain(path.join(target, '.mcp.json'));
+    expect(logs.some((l) => /does not support --global/i.test(l))).toBe(true);
+    expect(logs.some((l) => /mixed \(global for vscode\/cursor; project for claude-code\)/i.test(l))).toBe(
+      true,
+    );
+  });
+
+  it('writes claude-code to project (no abort) when --global --clients claude-code alone', async () => {
+    const target = makeTempDir();
+    const logs: string[] = [];
+
+    const written = await runSetup(
+      ['--yes', '--global', '--clients', 'claude-code', '--target', target, '--force', '--npx'],
+      {
+        isTTY: () => false,
+        log: (m) => logs.push(m),
         runInitFn: vi.fn(),
         persistAutoIndex: persistUnderTarget(target),
-      }),
-    ).rejects.toBeInstanceOf(SetupError);
+      },
+    );
+
+    expect(written).toContain(path.join(target, '.mcp.json'));
+    expect(logs.some((l) => /does not support --global/i.test(l))).toBe(true);
+    expect(fs.existsSync(path.join(target, '.mcp.json'))).toBe(true);
+  });
+
+  it('allows interactive selection of claude-code when not detected', async () => {
+    const target = makeTempDir();
+    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
+    const logs: string[] = [];
+    const prompts: string[] = [];
+    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+
+    await runSetup(['--target', target, '--force', '--npx'], {
+      isTTY: () => true,
+      ask: async (prompt) => {
+        prompts.push(prompt);
+        if (/Clients to configure/i.test(prompt)) return 'claude-code';
+        if (/Registration scope/i.test(prompt)) return 'p';
+        return '';
+      },
+      confirm: async () => true,
+      log: (m) => logs.push(m),
+      runInitFn,
+      persistAutoIndex: persistUnderTarget(target),
+      // Detect vscode only — claude-code not detected
+      existsSync: (p) => p === path.join(target, '.vscode') || fs.existsSync(p),
+      hasCodeCli: () => true,
+    });
+
+    expect(prompts.some((p) => /detection is only a suggestion/i.test(p))).toBe(true);
+    expect(prompts.some((p) => /Claude Code needs project/i.test(p))).toBe(true);
+    expect(logs.some((l) => /claude-code was not detected/i.test(l))).toBe(true);
+    expect(fs.existsSync(path.join(target, '.mcp.json'))).toBe(true);
   });
 
   it('supports multi-client global setup for vscode and cursor', async () => {
@@ -549,25 +663,32 @@ describe('runSetup', () => {
     expect(fs.existsSync(path.join(target, '.vscode', 'mcp.json'))).toBe(false);
   });
 
-  it('uses wizard default clients when interactive prompt accepts defaults', async () => {
+  it('uses wizard default clients (vscode+claude-code) when interactive prompt accepts defaults', async () => {
     const target = makeTempDir();
     fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
     fs.mkdirSync(path.join(target, '.cursor'), { recursive: true });
     const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+    const prompts: string[] = [];
 
-    await runSetup(['--target', target], {
+    await runSetup(['--target', target, '--force', '--npx'], {
       isTTY: () => true,
-      ask: async () => '',
+      ask: async (prompt) => {
+        prompts.push(prompt);
+        // Accept defaults for clients + scope
+        return '';
+      },
       confirm: async () => true,
       log: () => undefined,
       runInitFn,
       persistAutoIndex: persistUnderTarget(target),
     });
 
+    expect(prompts.some((p) => /\[vscode,claude-code\]/i.test(p))).toBe(true);
     expect(runInitFn).toHaveBeenCalledWith(
-      ['--yes', '--client', 'vscode', '--target', target],
+      expect.arrayContaining(['--client', 'vscode']),
       expect.any(Object),
     );
+    expect(fs.existsSync(path.join(target, '.mcp.json'))).toBe(true);
   });
 
   it('persists --auto-index missing-text to workspace policy file', async () => {

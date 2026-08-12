@@ -11,11 +11,16 @@
   - Optional global Cursor `%USERPROFILE%\.cursor\mcp.json` and VS Code `%APPDATA%\Code\User\mcp.json`
     (plus timestamped `.bak.*` backups from `init --global`)
   - Optional user config dir `%USERPROFILE%\.stargate-sdd\`
+  - Optional active-context dir `%USERPROFILE%\.stargate\` (`active-context.json`, ADR-0041) via -RemoveActiveContext
   - Optional `STARGATE_*` user/machine environment variables (including STARGATE_WORKSPACE_ROOT)
   - Optional npm/npx cache + `npm uninstall -g stargate-sdd` / unlink hints
 
   Only the `stargate-sdd` MCP server entry is removed from JSON configs; other MCP servers are kept.
   Does NOT delete the StarGate-SDD source checkout itself.
+  Does NOT uninstall the VS Code StarGate extension (VSIX) - remove that separately if needed.
+
+  FILE LOCKS: close VS Code/Cursor (or stop StarGate MCP) before wiping indexes, or use
+  tools/fresh-start.ps1 -StopMcpProcesses for multi-root Alora tickets.
 
 .PARAMETER TargetRepo
   Indexed / MCP-wired repository root to clean (NOT the StarGate tool checkout unless you intend that).
@@ -26,6 +31,10 @@
 
 .PARAMETER RemoveNpxCache
   Also attempt to purge npm/npx cache folders related to `stargate-sdd` and uninstall/unlink the global package if present.
+
+.PARAMETER RemoveActiveContext
+  Also remove `%USERPROFILE%\.stargate\` (active-context.json pointer used by global MCP / `stargate-sdd use`).
+  Distinct from `~/.stargate-sdd` (RemoveGlobal). Safe for clean re-setup; recreate via setup/use/verify.
 
 .PARAMETER WhatIf
   Preview actions without making changes.
@@ -42,6 +51,10 @@
   .\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -RemoveNpxCache -Force
 
 .EXAMPLE
+  # Ticket MCP home + wipe active-context pointer (checkout kept)
+  .\tools\uninstall.ps1 -TargetRepo C:\Repo\workspaces\ALORAMVC-XXXX -RemoveGlobal -RemoveActiveContext -Force
+
+.EXAMPLE
   .\node_modules\stargate-sdd\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -Force
 #>
 [CmdletBinding()]
@@ -49,6 +62,7 @@ param(
   [string]$TargetRepo = (Get-Location).Path,
   [switch]$RemoveGlobal,
   [switch]$RemoveNpxCache,
+  [switch]$RemoveActiveContext,
   [switch]$WhatIf,
   [switch]$Force
 )
@@ -538,6 +552,7 @@ Write-Info 'StarGate-SDD clean-slate uninstall'
 Write-Info "Target repo: $TargetRepo"
 Write-Info "RemoveGlobal: $RemoveGlobal"
 Write-Info "RemoveNpxCache: $RemoveNpxCache"
+Write-Info "RemoveActiveContext: $RemoveActiveContext"
 Write-Info "WhatIf: $WhatIf"
 Write-Info ''
 
@@ -571,7 +586,12 @@ Write-Info '  - Clear STARGATE_* machine environment variables (if set; may requ
 if ($RemoveNpxCache) {
   Write-Info '  - Purge npm/npx cache entries for stargate-sdd (and global uninstall/unlink if present)'
 }
+if ($RemoveActiveContext) {
+  Write-Info "  - Remove active-context dir: $(Join-Path $env:USERPROFILE '.stargate')"
+}
 Write-Info '  - Does NOT delete the StarGate-SDD source checkout'
+Write-Info '  - Does NOT uninstall the VS Code StarGate extension (VSIX)'
+Write-Info '  - Tip: close VS Code/Cursor or use fresh-start.ps1 -StopMcpProcesses if index.sqlite is locked'
 Write-Info ''
 
 if (-not (Confirm-DestructiveRun)) {
@@ -617,6 +637,11 @@ foreach ($varName in $StargateEnvVars) {
 
 if ($RemoveNpxCache) {
   Remove-StargateNpxCache
+}
+
+if ($RemoveActiveContext) {
+  $activeContextDir = Join-Path $env:USERPROFILE '.stargate'
+  Remove-PathSafe -Path $activeContextDir -Description 'StarGate active-context directory (~/.stargate)'
 }
 
 Write-Info ''
