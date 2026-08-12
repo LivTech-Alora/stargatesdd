@@ -268,7 +268,8 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 ### Needs user OK (optional follow-ups)
 
 - **ADR-0048 manual test PASS** → then CLOSEOUT (archive ADR, CONTINUITY, doc-keeper). **Do not archive until user confirms.**
-- Optional Environment panel / Dump smoke (ADR-0045).
+- **ADR-0049** Environment panel indexing management (0.3.0): exclude dump + CLI mutate (`use` / `index` / `exclude` / setup prefill). Smoke VSIX on remote; close ADR after dogfood.
+- Optional Environment panel / Dump smoke (ADR-0045 baseline still valid).
 - Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
 - Optional plus **on-box** reindex after enricher upgrades. G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / Claude O4–O8 remain DEFER.
 

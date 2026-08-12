@@ -1,6 +1,6 @@
 # StarGate Status (VS Code extension)
 
-Local-only operator aid for **StarGate-SDD**: honest config / doctor / active-context **traffic light**, **StarGate Environment** webview, **Dump Environment**, **Copy Environment Report**, Command Palette tool catalog, and **StarGate: Run Doctor**.
+Local-only operator aid for **StarGate-SDD**: honest config / doctor / active-context **traffic light**, **StarGate Environment** webview (read-only dump + **CLI-backed indexing management**), **Dump Environment**, **Copy Environment Report**, Command Palette tool catalog, and **StarGate: Run Doctor**.
 
 - **Not** published to the marketplace — install from a local `.vsix` only.
 - Does **not** claim “MCP Running in Claude Code.”
@@ -8,14 +8,15 @@ Local-only operator aid for **StarGate-SDD**: honest config / doctor / active-co
 - Tool commands show description + copy-paste MCP examples (they do **not** call Claude’s MCP session).
 - Metrics are honest: **No telemetry yet** when `telemetry.sqlite` is absent; optional token figures are **estimate only** (`resultBytes/4`).
 - Panel shape is correct even when Status CLI / telemetry show `n/a` or `0` — those usually mean **better-sqlite3 ABI mismatch** (rebuild with the Node that spawns the CLI), not empty product metrics.
+- **Panel is not a second SoT:** durable writes go through StarGate CLI (`use`, `index`, `exclude`, `setup`) or by opening known JSON files (`mounts.json`, `text-exclude.json`).
 
-Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044 baseline; **ADR-0045** Environment panel).
+Owned under StarGate-SDD: `extensions/vscode-stargate-status/` (ADR-0044 / **0045**; indexing management **ADR-0049**).
 
 ## Versioning (single SoT)
 
 Bump **`package.json` → `version`** before packaging (patch for fixes, minor for features). That string is the only version source; `npm run package` names the VSIX from it (`artifacts/stargate-status-<version>.vsix`). VS Code accepts an update when the new VSIX has a **higher** version than the installed one.
 
-Current: **0.2.3**.
+Current: **0.3.0**.
 
 ## Status bar (traffic light)
 
@@ -29,44 +30,60 @@ Three emoji balls with the **active** severity lit and the others dimmed (`🟢�
 
 Hover shows registration paths, doctor first line, active-context `primaryRoot` age, and home path — never “MCP Running.”
 
-**Click** opens a QuickPick with **Open Environment Panel**, **Dump Environment**, and **Copy Environment Report** near the top, then Doctor, Refresh, Show Tools, and the six MCP tools.
+**Click** opens a QuickPick with Environment / Dump / Copy, then indexing management actions, then Doctor / Refresh / Tools.
 
 ## Environment panel
 
 Command **`StarGate: Open Environment Panel`** opens a webview with:
 
-- **Copy report** button (top) — copies a Markdown-ish plain-text twin of the panel (at-a-glance / MCP / active-context / doctor / index / metrics / tools) via `vscode.env.clipboard`
+- **Copy report** — Markdown-ish plain-text twin (includes exclude dump)
+- **Manage indexing** buttons — Refresh, Add/Remove companion, Index selected unit(s), Open product setup, Manage mounts / excludes, Classic mounts-first
 - Explained at-a-glance config (home, traffic, MCP hits, doctor)
-- Active-context (epic, primary, extras, activatedAt, source) + optional raw JSON fold
-- Index / `status` fields when CLI is cheap (`fileCount`, `artifactCount`, `lexicalReady`)
-- Collapsible accordion for the six MCP tools (from `tools-catalog.ts`)
+- Active-context + satellite **mounts** callout + optional raw JSON fold
+- Index / `status` with **PRIMARY / EXTRA / EPIC** badges, **MOUNT** boxes, and **indexing excludes** (built-ins, `text-exclude.json`, mount `excludePathPrefixes`)
+- Legend: no global shared index; MCP global registration ≠ which roots are active
+- Collapsible accordion for the six MCP tools
 - Honest metrics from `telemetry.sqlite` / `report search` when present
 
-Palette **`StarGate: Copy Environment Report`** does the same copy without opening the panel.
+### Indexing management (ADR-0049)
+
+| Action | How |
+|--------|-----|
+| Add companion | Folder picker → `stargate-sdd use --epic … --primary … --extra-roots …` |
+| Remove companion | QuickPick extras → same `use` rewrite |
+| Index selected unit(s) | Multi-select + confirm modal → `stargate-sdd index <path>` streamed to Output **StarGate** |
+| Open / run product setup | Terminal prefilled with `npm run cli -- setup --workspace … --yes --mounts --no-index-now` (not auto-run) |
+| Manage mounts | Open `mounts.json` / prefill setup `--mounts` / reindex primary (no arbitrary mounts writer in panel) |
+| Manage excludes | `stargate-sdd exclude list\|add\|remove` or open `text-exclude.json` + optional reindex |
+| Classic | Prefer mounts; sticky classic companion is an advanced toggle |
+
+**Guard:** never suggest mounting `aloradatabase/dbo` under plus.
 
 ## Dump Environment
 
-Command **`StarGate: Dump Environment`** concatenates home, MCP hits, active-context JSON, doctor, status JSON (or error), and telemetry path/aggregates into Output channel **StarGate**.
+Command **`StarGate: Dump Environment`** concatenates home, MCP hits, active-context JSON, doctor, status JSON (or error), index excludes, and telemetry into Output channel **StarGate**.
 
 ## Commands (Command Palette → category **StarGate**)
 
 | Command | Role |
 |---------|------|
-| `StarGate: Open Environment Panel` | Webview — explained config + tools + honest metrics (+ Copy report) |
+| `StarGate: Open Environment Panel` | Webview — explained config + manage indexing + metrics |
 | `StarGate: Dump Environment` | Full dump → Output **StarGate** |
 | `StarGate: Copy Environment Report` | Plain-text panel summary → clipboard |
+| `StarGate: Add Companion` | CLI `use` with extra root |
+| `StarGate: Remove Companion` | CLI `use` without that extra |
+| `StarGate: Index Selected Unit(s)` | Confirm → CLI `index` |
+| `StarGate: Open / Run Product Setup` | Prefill setup terminal |
+| `StarGate: Manage Mounts` | Open / setup mounts / reindex |
+| `StarGate: Manage Excludes` | CLI `exclude` |
+| `StarGate: Classic Mounts-First…` | Mounts preferred; sticky advanced |
 | `StarGate: Run Doctor` | Spawns CLI doctor; streams to Output **StarGate** |
 | `StarGate: Refresh Status` | Re-run health probes (also refreshes open panel) |
 | `StarGate: Show Menu` | Same QuickPick as status-bar click |
 | `StarGate: Show Tools` | QuickPick of the six operator MCP tools |
-| `StarGate: Tool: Discover` | Help + MCP example (`stargate_discover`); optional Run via CLI |
-| `StarGate: Tool: Index` | Help + MCP example (`stargate_index`) |
-| `StarGate: Tool: Search` | Help + MCP example (`stargate_search`) |
-| `StarGate: Tool: Grep` | Help + MCP example (`stargate_grep`) |
-| `StarGate: Tool: Neighbors` | Help + MCP example (`stargate_neighbors`) |
-| `StarGate: Tool: Status` | Help + MCP example (`stargate_status`); optional Run via CLI |
+| `StarGate: Tool: *` | Help + MCP example for each of the six tools |
 
-Lean descriptions live in `src/tools-catalog.ts` (static copy of operator tools from StarGate MCP definitions).
+Lean tool descriptions live in `src/tools-catalog.ts`.
 
 ## CLI resolution
 
@@ -100,41 +117,37 @@ code .
 # F5 → Run Extension
 ```
 
-Ensure the main StarGate package is built (`cd C:\Repo\StarGate-SDD; npm run build`) so Doctor / status / report can resolve the CLI.
+Ensure the main StarGate package is built (`cd C:\Repo\StarGate-SDD; npm run build`) so Doctor / status / report / exclude / use can resolve the CLI.
 
 ## Local install / upgrade
 
 ```powershell
 cd C:\Repo\StarGate-SDD
 git pull origin develop
+npm run build
 cd extensions\vscode-stargate-status
 npm install
 npm run compile
 npm run package
-code --install-extension .\artifacts\stargate-status-0.2.3.vsix
+code --install-extension .\artifacts\stargate-status-0.3.0.vsix
 # Then: Developer: Reload Window
 # Cursor IDE (if using Cursor CLI instead of Code):
-# cursor --install-extension .\artifacts\stargate-status-0.2.3.vsix
+# cursor --install-extension .\artifacts\stargate-status-0.3.0.vsix
 ```
 
-Replace `0.2.2` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
+Replace `0.3.0` if you bump again. `out/` and `artifacts/` are gitignored — generate the VSIX on demand.
 
 **Reinstall / upgrade:** bump `package.json` version → `npm run compile` → `npm run package` → `code --install-extension …\stargate-status-x.y.z.vsix`. Installing a new VSIX overwrites the previous build; VS Code may require a window reload.
 
 Publisher id is private placeholder `stargate-local` (vsce pack only — **no** marketplace publish).
 
-## Known improvements (backlog — not in 0.2.x)
+## Known limits
 
-Recorded so they are not forgotten; do **not** implement as a drive-by:
-
-- Auto-refresh Environment panel on interval / workspace change
-- Faster telemetry SQL path (avoid slow `report search` when ABI-ok)
-- Richer aggregates in honest metrics
-- Claude Code deep-link / open-related helpers (still no “MCP Running” claim)
-- Webview polish: in-panel Refresh + Dump buttons next to Copy report
-- Doctor / status TTL cache to cut CLI spawn cost
-- Multi-root picker when several workspace folders / active-context extras exist
+- Product setup is **terminal-prefill**, not an in-panel interactive TTY (ADR-0048 remains CLI).
+- Arbitrary mount graph editing is **open mounts.json + reindex** (or `setup --mounts`); panel does not invent a mounts writer.
+- Built-in exclude segments are mirrored in the extension (SoT comment → `src/domain/text-exclude-config.ts`); keep in sync when core changes.
+- Auto-refresh panel on interval / workspace change still backlog.
 
 ## Non-goals
 
-Marketplace publish, Restart MCP, Claude session detection, messIA / answer / embeddings, skills-graph, sales dashboards / fake token KPIs as primary metrics.
+Marketplace publish, Restart MCP, Claude session detection, messIA / answer / embeddings, skills-graph, sales dashboards / fake token KPIs as primary metrics, new MCP tools.

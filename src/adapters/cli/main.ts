@@ -11,6 +11,7 @@ import { ReportHookError, runReportHook } from './report-hook.js';
 import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
 import { runBootstrap, BootstrapError } from './bootstrap.js';
+import { ExcludeError, runExclude } from './exclude.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
 import { runUse, UseError } from './use.js';
@@ -75,6 +76,21 @@ async function main(): Promise<void> {
       runUse(rest);
     } catch (e) {
       if (e instanceof UseError) {
+        if (e.message) {
+          console.error(e.message);
+        }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'exclude') {
+    try {
+      runExclude(rest);
+    } catch (e) {
+      if (e instanceof ExcludeError) {
         if (e.message) {
           console.error(e.message);
         }
@@ -302,7 +318,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|init|bootstrap|setup|use|activate|doctor|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|init|bootstrap|setup|use|activate|exclude|doctor|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server
   init           Write MCP config (Cursor project .cursor/mcp.json by default)
                    --yes  --force  --global  --client cursor|vscode
@@ -349,6 +365,10 @@ async function main(): Promise<void> {
                    --epic <path> --primary <path> [--extra-roots <csv>]
                    [--code-profile alora] [--source <label>]  |  --show
                    --coach [--cwd <path>] [--auto]  (ADR-0046 epic suggest / opt-in write)
+  exclude        Manage per-repo text-exclude.json (list|add|remove) — not builtins
+                   list [--repo <path>]
+                   add <prefix> [--repo <path>]
+                   remove <prefix> [--repo <path>]
   doctor         Check Node version, dist layout, better-sqlite3 load
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable

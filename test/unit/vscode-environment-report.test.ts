@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  annotateIndexUnits,
   candidateRoots,
   formatExtraRootsCsv,
   formatIndexTotalsLine,
@@ -96,6 +97,67 @@ describe('parseStatusRepos', () => {
     expect(units[0]!.fileCount).toBeUndefined();
     expect(units[0]!.artifactCount).toBeUndefined();
   });
+
+  it('parses satellite mounts on a parent unit', () => {
+    const units = parseStatusRepos(
+      {
+        repos: [
+          {
+            path: 'C:/Repo/alora-plus',
+            fileCount: 10,
+            artifactCount: 20,
+            lexicalReady: true,
+            mounts: [
+              { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
+              { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
+            ],
+          },
+        ],
+      },
+      ['C:/Repo/alora-plus'],
+    );
+    const plus = units[0]!;
+    expect(plus.mounts).toEqual([
+      { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
+      { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
+    ]);
+  });
+});
+
+describe('annotateIndexUnits', () => {
+  it('tags primary/extra/epic and sorts primary first', () => {
+    const units = annotateIndexUnits(
+      [
+        {
+          root: 'C:/Repo/aloradatabase',
+          indexSqlite: 'x',
+          present: true,
+        },
+        {
+          root: 'C:/Repo/alora-plus',
+          indexSqlite: 'y',
+          present: true,
+          mounts: [{ id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' }],
+        },
+        {
+          root: 'C:/Repo/workspaces/EPIC',
+          indexSqlite: 'z',
+          present: true,
+        },
+      ],
+      {
+        primaryRoot: 'C:/Repo/alora-plus',
+        extraRoots: ['C:/Repo/aloradatabase', 'C:/Repo/alora-central-documentation'],
+        epicRoot: 'C:/Repo/workspaces/EPIC',
+        workspaceFolders: [],
+      },
+    );
+    expect(units[0]!.roles).toContain('primary');
+    expect(units[0]!.inActiveContext).toBe(true);
+    expect(units[0]!.mounts?.[0]?.id).toBe('AloraBP');
+    expect(units.find((u) => u.root.includes('aloradatabase'))?.roles).toContain('extra');
+    expect(units.find((u) => u.root.includes('EPIC'))?.roles).toContain('epic');
+  });
 });
 
 describe('index totals', () => {
@@ -144,7 +206,17 @@ describe('buildPlainTextReport totals', () => {
       doctorFull: 'ok',
       home: 'C:/Repo/StarGate-SDD',
       cliNode: null,
-      activeContext: null,
+      activeContext: {
+        path: 'C:/Users/x/.stargate/active-context.json',
+        epicRoot: 'C:/Repo/workspaces/EPIC',
+        primaryRoot: 'C:/Repo/alora-plus',
+        extraRoots: ['C:/Repo/aloradatabase', 'C:/Repo/alora-central-documentation'],
+        activatedAt: '2026-08-09T00:00:00.000Z',
+        source: 'verify-stargate',
+        codeProfile: 'alora',
+        ageLabel: '3d ago',
+        raw: null,
+      },
       indexUnits: [
         {
           root: 'C:/Repo/alora-plus',
@@ -153,11 +225,19 @@ describe('buildPlainTextReport totals', () => {
           fileCount: 10,
           artifactCount: 20,
           lexicalReady: true,
+          roles: ['primary'],
+          inActiveContext: true,
+          mounts: [
+            { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
+            { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
+          ],
         },
         {
           root: 'C:/Repo/aloradatabase',
           indexSqlite: 'C:/Repo/aloradatabase/.StarGate-SDD/index.sqlite',
           present: true,
+          roles: ['extra'],
+          inActiveContext: true,
         },
       ],
       statusJson: null,
@@ -170,6 +250,10 @@ describe('buildPlainTextReport totals', () => {
 
     const report = buildPlainTextReport(snap);
     expect(report).toContain('Totals: 10 files, 20 artifacts across 1/2 roots with status');
+    expect(report).toContain('[PRIMARY]');
+    expect(report).toContain('MOUNT `AloraBP`');
+    expect(report).toContain('alora-central-documentation');
+    expect(report).toContain('no global shared index');
     expect(report.match(/alora-plus/g)?.length).toBeGreaterThanOrEqual(1);
   });
 });

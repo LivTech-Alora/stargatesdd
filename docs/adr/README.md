@@ -9,6 +9,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | ADR | Status | Summary |
 |-----|--------|---------|
 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending (sole NOW)** | Interactive Alora **product default template** CLI TTY menu: CORE + companions + optional connect (no epic row) → remap → db prompt → mounts → index-now / attach; extend bootstrap/setup; VS Code + Claude Code first; mockup design-only |
+| [0049](./0049-environment-panel-indexing-management.md) | **Pending (panel carve-out)** | Environment panel indexing management: exclude dump + CLI-backed mutate (use/index/exclude/setup); extends 0045; no new MCP tools |
 
 **Deferred (not Pending NOW):**
 

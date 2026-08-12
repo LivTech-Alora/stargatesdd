@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ToolCatalogEntry } from './tools-catalog';
 import { OPERATOR_TOOLS } from './tools-catalog';
+import { enrichIndexUnitsWithExcludes, formatUnitExcludesPlain } from './excludes-report';
 
 export const MCP_SERVER_KEY = 'stargate-sdd';
 export const CLI_TIMEOUT_MS = 25_000;
@@ -40,6 +41,16 @@ export type ActiveContextView = {
   raw: Record<string, unknown> | null;
 };
 
+/** Why this root appears in the Environment index list. */
+export type IndexUnitRole = 'primary' | 'extra' | 'epic' | 'workspace' | 'other';
+
+export type MountView = {
+  id: string;
+  path: string;
+  /** From mounts.json / status when present (relative to mount root). */
+  excludePathPrefixes?: string[];
+};
+
 export type IndexUnitView = {
   root: string;
   indexSqlite: string;
@@ -47,6 +58,14 @@ export type IndexUnitView = {
   fileCount?: number;
   artifactCount?: number;
   lexicalReady?: boolean;
+  /** Roles relative to active-context + VS Code workspace folders. */
+  roles?: IndexUnitRole[];
+  /** True when this root is primary, epic, or an active-context extra. */
+  inActiveContext?: boolean;
+  /** Parent-owned satellite mounts (same sqlite as this unit). */
+  mounts?: MountView[];
+  /** Built-ins + text-exclude.json + mounts.json excludes (read-only dump). */
+  excludes?: import('./excludes-report').UnitExcludesView;
 };
 
 export type TelemetryView =
@@ -636,6 +655,36 @@ async function runDoctorQuiet(home: string | null): Promise<{ ok: boolean; detai
   };
 }
 
+function parseMountsField(raw: unknown): MountView[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return undefined;
+  }
+  const mounts: MountView[] = [];
+  for (const m of raw) {
+    if (!m || typeof m !== 'object') {
+      continue;
+    }
+    const row = m as Record<string, unknown>;
+    const id = typeof row.id === 'string' ? row.id.trim() : '';
+    const mountPath = typeof row.path === 'string' ? row.path.trim() : '';
+    if (!id || !mountPath) {
+      continue;
+    }
+    const excludePathPrefixes = Array.isArray(row.excludePathPrefixes)
+      ? row.excludePathPrefixes
+          .filter((x): x is string => typeof x === 'string')
+          .map((p) => p.replace(/\\/g, '/'))
+          .filter(Boolean)
+      : undefined;
+    mounts.push({
+      id,
+      path: mountPath.replace(/\\/g, '/'),
+      ...(excludePathPrefixes?.length ? { excludePathPrefixes } : {}),
+    });
+  }
+  return mounts.length ? mounts : undefined;
+}
+
 export function parseStatusRepos(
   statusJson: unknown,
   fallbackRoots: string[],
@@ -667,6 +716,7 @@ export function parseStatusRepos(
         const key = normalizeRootKey(resolved);
         const sqlite = indexPathFor(resolved);
         const prev = byRoot.get(key);
+        const mounts = parseMountsField(row.mounts) ?? prev?.mounts;
         byRoot.set(key, {
           root: prev?.root ?? resolved,
           indexSqlite: sqlite,
@@ -676,12 +726,72 @@ export function parseStatusRepos(
             typeof row.artifactCount === 'number' ? row.artifactCount : prev?.artifactCount,
           lexicalReady:
             typeof row.lexicalReady === 'boolean' ? row.lexicalReady : prev?.lexicalReady,
+          ...(mounts ? { mounts } : {}),
         });
       }
     }
   }
 
   return [...byRoot.values()];
+}
+
+const ROLE_SORT: Record<IndexUnitRole, number> = {
+  primary: 0,
+  extra: 1,
+  epic: 2,
+  workspace: 3,
+  other: 4,
+};
+
+/**
+ * Tag index units with active-context / workspace roles and sort primary → extras → epic.
+ * Does not invent membership: roles come only from active-context + workspace folders.
+ */
+export function annotateIndexUnits(
+  units: IndexUnitView[],
+  opts: {
+    primaryRoot?: string;
+    extraRoots?: string[];
+    epicRoot?: string;
+    workspaceFolders?: string[];
+  },
+): IndexUnitView[] {
+  const primaryKey = opts.primaryRoot ? normalizeRootKey(opts.primaryRoot) : null;
+  const epicKey = opts.epicRoot ? normalizeRootKey(opts.epicRoot) : null;
+  const extraKeys = new Set((opts.extraRoots ?? []).map(normalizeRootKey));
+  const workspaceKeys = new Set((opts.workspaceFolders ?? []).map(normalizeRootKey));
+
+  const annotated = units.map((u) => {
+    const key = normalizeRootKey(u.root);
+    const roles: IndexUnitRole[] = [];
+    if (primaryKey && key === primaryKey) {
+      roles.push('primary');
+    }
+    if (extraKeys.has(key)) {
+      roles.push('extra');
+    }
+    if (epicKey && key === epicKey) {
+      roles.push('epic');
+    }
+    if (workspaceKeys.has(key) && !roles.includes('primary') && !roles.includes('extra') && !roles.includes('epic')) {
+      roles.push('workspace');
+    }
+    if (roles.length === 0) {
+      roles.push('other');
+    }
+    const inActiveContext = roles.some((r) => r === 'primary' || r === 'extra' || r === 'epic');
+    return { ...u, roles, inActiveContext };
+  });
+
+  annotated.sort((a, b) => {
+    const ra = Math.min(...(a.roles ?? ['other']).map((r) => ROLE_SORT[r]));
+    const rb = Math.min(...(b.roles ?? ['other']).map((r) => ROLE_SORT[r]));
+    if (ra !== rb) {
+      return ra - rb;
+    }
+    return a.root.localeCompare(b.root);
+  });
+  return annotated;
 }
 
 function findTelemetryDb(roots: string[]): { path: string } | { missing: string[] } {
@@ -858,7 +968,14 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
     statusError = (statusCap.stderr || `status exit ${statusCap.code}`).trim().slice(0, 240);
   }
 
-  const indexUnits = parseStatusRepos(statusJson, roots);
+  const indexUnits = enrichIndexUnitsWithExcludes(
+    annotateIndexUnits(parseStatusRepos(statusJson, roots), {
+      primaryRoot: activeContext?.primaryRoot,
+      extraRoots: activeContext?.extraRoots,
+      epicRoot: activeContext?.epicRoot,
+      workspaceFolders,
+    }),
+  );
   const indexReady =
     indexUnits.length === 0 ? null : indexUnits.some((u) => u.present || u.lexicalReady === true);
 
@@ -978,6 +1095,17 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
         `  index: ${u.indexSqlite} (${u.present ? 'present' : 'missing'})`,
         `  fileCount=${u.fileCount ?? 'n/a'} artifactCount=${u.artifactCount ?? 'n/a'} lexicalReady=${u.lexicalReady ?? 'n/a'}`,
       );
+      if (u.mounts?.length) {
+        for (const m of u.mounts) {
+          const excl = m.excludePathPrefixes?.length
+            ? ` excludes=[${m.excludePathPrefixes.join(', ')}]`
+            : '';
+          lines.push(`  mount ${m.id}: ${m.path}${excl}`);
+        }
+      }
+      for (const exclLine of formatUnitExcludesPlain(u)) {
+        lines.push(exclLine);
+      }
     }
     lines.push(formatIndexTotalsLine(snap.indexUnits));
   }

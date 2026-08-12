@@ -16,6 +16,15 @@ import {
 } from './environment';
 import { buildPlainTextReport, renderEnvironmentHtml } from './environment-panel';
 import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog';
+import {
+  addCompanionViaCli,
+  indexSelectedUnitsViaCli,
+  manageExcludesViaCli,
+  manageMountsHonest,
+  openProductSetupTerminal,
+  removeCompanionViaCli,
+  toggleClassicStickyHint,
+} from './manage-actions';
 
 const REFRESH_MS = 45_000;
 
@@ -56,6 +65,37 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('stargate.openEnvironment', () => openEnvironmentPanel()),
     vscode.commands.registerCommand('stargate.dumpEnvironment', () => dumpEnvironment()),
     vscode.commands.registerCommand('stargate.copyEnvironmentReport', () => copyEnvironmentReport()),
+    vscode.commands.registerCommand('stargate.addCompanion', () => runManage(() => addCompanionViaCli(output))),
+    vscode.commands.registerCommand('stargate.removeCompanion', () =>
+      runManage(() => removeCompanionViaCli(output)),
+    ),
+    vscode.commands.registerCommand('stargate.indexSelectedUnits', () =>
+      runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        return indexSelectedUnitsViaCli(output, snap);
+      }),
+    ),
+    vscode.commands.registerCommand('stargate.openProductSetup', () => openProductSetupTerminal()),
+    vscode.commands.registerCommand('stargate.manageMounts', () =>
+      runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageMountsHonest(output, snap);
+        return true;
+      }),
+    ),
+    vscode.commands.registerCommand('stargate.manageExcludes', () =>
+      runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageExcludesViaCli(output, snap);
+        return true;
+      }),
+    ),
+    vscode.commands.registerCommand('stargate.classicSticky', () =>
+      runManage(async () => {
+        await toggleClassicStickyHint(output);
+        return true;
+      }),
+    ),
     vscode.commands.registerCommand('stargate.tool.discover', () => showToolHelp('stargate_discover')),
     vscode.commands.registerCommand('stargate.tool.index', () => showToolHelp('stargate_index')),
     vscode.commands.registerCommand('stargate.tool.search', () => showToolHelp('stargate_search')),
@@ -74,6 +114,14 @@ export function deactivate(): void {
   if (refreshTimer) {
     clearInterval(refreshTimer);
     refreshTimer = undefined;
+  }
+}
+
+async function runManage(fn: () => Promise<boolean | void>): Promise<void> {
+  try {
+    await fn();
+  } finally {
+    await refreshHealth();
   }
 }
 
@@ -177,7 +225,21 @@ function buildHover(snap: HealthSnapshot): string {
 }
 
 type MenuPick = vscode.QuickPickItem & {
-  action: 'environment' | 'dump' | 'copy' | 'doctor' | 'refresh' | 'tools' | 'tool';
+  action:
+    | 'environment'
+    | 'dump'
+    | 'copy'
+    | 'doctor'
+    | 'refresh'
+    | 'tools'
+    | 'tool'
+    | 'addCompanion'
+    | 'removeCompanion'
+    | 'indexUnits'
+    | 'openSetup'
+    | 'manageMounts'
+    | 'manageExcludes'
+    | 'classicSticky';
   toolId?: string;
 };
 
@@ -185,7 +247,7 @@ async function showStarGateMenu(): Promise<void> {
   const items: MenuPick[] = [
     {
       label: '$(window) Open Environment Panel',
-      description: 'Explained config + tools + honest metrics',
+      description: 'Explained config + manage indexing + honest metrics',
       action: 'environment',
     },
     {
@@ -198,6 +260,43 @@ async function showStarGateMenu(): Promise<void> {
       description: 'Plain-text panel summary → clipboard',
       action: 'copy',
     },
+    { label: '', kind: vscode.QuickPickItemKind.Separator, action: 'refresh' },
+    {
+      label: '$(add) Add companion',
+      description: 'stargate-sdd use with updated extras',
+      action: 'addCompanion',
+    },
+    {
+      label: '$(remove) Remove companion',
+      description: 'Drop extra root via use CLI',
+      action: 'removeCompanion',
+    },
+    {
+      label: '$(database) Index selected unit(s)',
+      description: 'Confirm → spawn index (Output StarGate)',
+      action: 'indexUnits',
+    },
+    {
+      label: '$(terminal) Open / run product setup',
+      description: 'Prefill setup --yes in terminal',
+      action: 'openSetup',
+    },
+    {
+      label: '$(folder) Manage mounts',
+      description: 'Open mounts.json / setup --mounts / reindex',
+      action: 'manageMounts',
+    },
+    {
+      label: '$(exclude) Manage excludes',
+      description: 'exclude list|add|remove CLI',
+      action: 'manageExcludes',
+    },
+    {
+      label: '$(symbol-misc) Classic mounts-first…',
+      description: 'Prefer mounts; sticky classic is advanced',
+      action: 'classicSticky',
+    },
+    { label: '', kind: vscode.QuickPickItemKind.Separator, action: 'doctor' },
     {
       label: '$(heart) Run Doctor',
       description: 'CLI doctor → Output',
@@ -227,7 +326,7 @@ async function showStarGateMenu(): Promise<void> {
 
   const picked = await vscode.window.showQuickPick(items, {
     title: 'StarGate',
-    placeHolder: 'Environment, Doctor, tools, or refresh',
+    placeHolder: 'Environment, manage indexing, Doctor, tools',
     matchOnDescription: true,
     matchOnDetail: true,
   });
@@ -244,6 +343,41 @@ async function showStarGateMenu(): Promise<void> {
     case 'copy':
       await copyEnvironmentReport();
       break;
+    case 'addCompanion':
+      await runManage(() => addCompanionViaCli(output));
+      break;
+    case 'removeCompanion':
+      await runManage(() => removeCompanionViaCli(output));
+      break;
+    case 'indexUnits':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        return indexSelectedUnitsViaCli(output, snap);
+      });
+      break;
+    case 'openSetup':
+      await openProductSetupTerminal();
+      break;
+    case 'manageMounts':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageMountsHonest(output, snap);
+        return true;
+      });
+      break;
+    case 'manageExcludes':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageExcludesViaCli(output, snap);
+        return true;
+      });
+      break;
+    case 'classicSticky':
+      await runManage(async () => {
+        await toggleClassicStickyHint(output);
+        return true;
+      });
+      break;
     case 'doctor':
       await runDoctorCommand();
       break;
@@ -257,6 +391,54 @@ async function showStarGateMenu(): Promise<void> {
       if (picked.toolId) {
         await showToolHelp(picked.toolId);
       }
+      break;
+  }
+}
+
+async function handlePanelMessage(msg: { type?: string }): Promise<void> {
+  switch (msg?.type) {
+    case 'copyReport':
+      await copyEnvironmentReport(false);
+      break;
+    case 'refresh':
+      await refreshHealth();
+      break;
+    case 'addCompanion':
+      await runManage(() => addCompanionViaCli(output));
+      break;
+    case 'removeCompanion':
+      await runManage(() => removeCompanionViaCli(output));
+      break;
+    case 'indexUnits':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        return indexSelectedUnitsViaCli(output, snap);
+      });
+      break;
+    case 'openSetup':
+      await openProductSetupTerminal();
+      break;
+    case 'manageMounts':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageMountsHonest(output, snap);
+        return true;
+      });
+      break;
+    case 'manageExcludes':
+      await runManage(async () => {
+        const snap = await ensureEnvironment(true);
+        await manageExcludesViaCli(output, snap);
+        return true;
+      });
+      break;
+    case 'classicSticky':
+      await runManage(async () => {
+        await toggleClassicStickyHint(output);
+        return true;
+      });
+      break;
+    default:
       break;
   }
 }
@@ -277,9 +459,7 @@ async function openEnvironmentPanel(): Promise<void> {
   );
   environmentPanel.webview.html = renderEnvironmentHtml(snap);
   environmentPanel.webview.onDidReceiveMessage((msg: { type?: string }) => {
-    if (msg?.type === 'copyReport') {
-      void copyEnvironmentReport(false);
-    }
+    void handlePanelMessage(msg);
   });
   environmentPanel.onDidDispose(() => {
     environmentPanel = undefined;
