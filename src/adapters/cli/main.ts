@@ -340,6 +340,7 @@ async function main(): Promise<void> {
                    --mounts|--no-mounts  --classic-sticky
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
                    --alora-template|--no-alora-template  --no-watch
+                   --purge-duplicate-mcp|--no-purge-duplicate-mcp
   setup          Interactive MCP onboarding (VS Code-first; Alora product template when
                    alora-plus detected — ADR-0048 Screens A–I; delegates to init)
                    --yes  --force  --quick  --global
@@ -357,10 +358,12 @@ async function main(): Promise<void> {
                    --mounts|--no-mounts  --classic-sticky
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
                    --no-watch
+                   --purge-duplicate-mcp|--no-purge-duplicate-mcp
                    (default: seed known Alora text-exclude when workspace/extra-roots;
                     merge simple root .gitignore dirs into text-exclude.json;
                     with --workspace writes project MCP into the ticket folder only;
-                    template remap never includes epic folder; db opt-in; no silent index)
+                    template remap never includes epic folder; db opt-in; no silent index;
+                    Alora/--workspace setup purges duplicate stargate-sdd MCP by default)
   use|activate   Write/show machine-local active workspace context (ADR-0041)
                    --epic <path> --primary <path> [--extra-roots <csv>]
                    [--code-profile alora] [--source <label>]  |  --show

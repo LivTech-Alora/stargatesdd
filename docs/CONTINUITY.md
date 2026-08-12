@@ -249,6 +249,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 - **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
 - **MCP home** = ticket folder only (sticky extras **or** global MCP + active-context). Claude **hooks** ≠ MCP registration.
+- **Setup purge duplicates:** Alora/`--workspace` interactive defaults **Y** for stripping leftover `stargate-sdd` outside ticket (+ chosen global); flags `--purge-duplicate-mcp` / `--no-purge-duplicate-mcp`.
 - **Clean reinstall (multi-root):** `tools/fresh-start.ps1 -WorkspacePath <ticket.code-workspace> -Force -StopMcpProcesses -RemoveGlobal -RemoveActiveContext` (does **not** delete StarGate checkout; see install-from-scratch §8 Clean retry). Prefer `node dist/adapters/cli/main.js setup|bootstrap …` after pull so npm does not swallow `--workspace`.
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 

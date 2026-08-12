@@ -55,6 +55,8 @@ export type BootstrapArgs = {
   connectRepo?: string;
   connectLabel?: string;
   watchEnabled?: boolean;
+  /** Pass-through: purge duplicate stargate-sdd MCP outside keep set. */
+  purgeDuplicateMcp?: boolean;
 };
 
 export type BootstrapDeps = SetupDeps &
@@ -102,6 +104,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   let connectRepo: string | undefined;
   let connectLabel: string | undefined;
   let watchEnabled: boolean | undefined;
+  let purgeDuplicateMcp: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -221,6 +224,14 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
       watchEnabled = false;
       continue;
     }
+    if (arg === '--purge-duplicate-mcp') {
+      purgeDuplicateMcp = true;
+      continue;
+    }
+    if (arg === '--no-purge-duplicate-mcp') {
+      purgeDuplicateMcp = false;
+      continue;
+    }
     if (arg === '--enable-optional') {
       const value = argv[++i];
       if (!value || value.startsWith('-')) {
@@ -310,6 +321,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
     connectRepo: connectRepo ? path.resolve(cwd, connectRepo) : undefined,
     connectLabel,
     watchEnabled,
+    purgeDuplicateMcp,
   };
 }
 
@@ -435,6 +447,11 @@ export function buildSetupArgvFromBootstrap(args: BootstrapArgs, target: string)
   }
   if (args.watchEnabled === false) {
     argv.push('--no-watch');
+  }
+  if (args.purgeDuplicateMcp === true) {
+    argv.push('--purge-duplicate-mcp');
+  } else if (args.purgeDuplicateMcp === false) {
+    argv.push('--no-purge-duplicate-mcp');
   }
   return argv;
 }

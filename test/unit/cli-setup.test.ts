@@ -76,6 +76,7 @@ describe('parseSetupArgs', () => {
       connectRepo: undefined,
       connectLabel: undefined,
       watchEnabled: undefined,
+      purgeDuplicateMcp: undefined,
     });
   });
 
@@ -184,6 +185,72 @@ describe('resolveSetupClients', () => {
       'cursor',
       'claude-code',
     ]);
+  });
+});
+
+describe('runSetup purge-duplicate-mcp', () => {
+  it('purges duplicate stargate-sdd from companion while keeping ticket MCP home', async () => {
+    const home = makeTempDir();
+    const ticket = path.join(home, 'ticket');
+    const plus = path.join(home, 'alora-plus');
+    fs.mkdirSync(path.join(ticket, '.vscode'), { recursive: true });
+    fs.mkdirSync(path.join(plus, '.vscode'), { recursive: true });
+    const ws = path.join(ticket, 't.code-workspace');
+    fs.writeFileSync(ws, JSON.stringify({ folders: [{ path: '.' }, { path: '../alora-plus' }] }), 'utf8');
+
+    const entry = { command: 'node', args: ['x'] };
+    fs.writeFileSync(
+      path.join(plus, '.vscode', 'mcp.json'),
+      JSON.stringify({ servers: { 'stargate-sdd': entry, other: { command: 'z' } } }),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(plus, 'mcp.json'),
+      JSON.stringify({ mcpServers: { 'stargate-sdd': entry } }),
+      'utf8',
+    );
+
+    const runInitFn = vi.fn(async () => path.join(ticket, '.vscode', 'mcp.json'));
+    const logs: string[] = [];
+
+    await runSetup(
+      [
+        '--yes',
+        '--quick',
+        '--force',
+        '--npx',
+        '--no-alora-template',
+        '--purge-duplicate-mcp',
+        '--clients',
+        'vscode,claude-code',
+        '--workspace',
+        ws,
+        '--target',
+        plus,
+      ],
+      {
+        isTTY: () => false,
+        log: (m) => logs.push(m),
+        runInitFn,
+        persistAutoIndex: persistUnderTarget(plus),
+      },
+    );
+
+    expect(fs.existsSync(path.join(plus, 'mcp.json'))).toBe(false);
+    const plusDoc = JSON.parse(fs.readFileSync(path.join(plus, '.vscode', 'mcp.json'), 'utf8')) as {
+      servers: Record<string, unknown>;
+    };
+    expect(plusDoc.servers['stargate-sdd']).toBeUndefined();
+    expect(plusDoc.servers.other).toEqual({ command: 'z' });
+    expect(logs.some((l) => /purge-duplicate-mcp: yes/i.test(l))).toBe(true);
+  });
+});
+
+describe('purge-duplicate-mcp flags', () => {
+  it('parses --purge-duplicate-mcp / --no-purge-duplicate-mcp', () => {
+    expect(parseSetupArgs(['--yes', '--purge-duplicate-mcp']).purgeDuplicateMcp).toBe(true);
+    expect(parseSetupArgs(['--yes', '--no-purge-duplicate-mcp']).purgeDuplicateMcp).toBe(false);
+    expect(parseSetupArgs(['--yes']).purgeDuplicateMcp).toBeUndefined();
   });
 });
 

@@ -21,6 +21,15 @@ import {
 } from './alora-product-template.js';
 import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
 import {
+  buildMcpKeepPaths,
+  collectDuplicateMcpScanPaths,
+  defaultDuplicateMcpScanRoots,
+  defaultPurgeDuplicateMcpForSetup,
+  mcpFileHasStargate,
+  normalizeMcpPath,
+  purgeDuplicateMcpRegistrations,
+} from './purge-duplicate-mcp.js';
+import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
 } from './detect-extra-roots.js';
@@ -30,6 +39,7 @@ import {
   describeServerEntryMode,
   isInitMcpClient,
   mcpConfigPath,
+  resolveLocalPackageRoot,
   resolveMcpConfigWriteRoots,
   resolveWorkspaceMcpWriteRoot,
   runInit,
@@ -115,6 +125,11 @@ export type SetupArgs = {
   connectLabel?: string;
   /** Non-interactive watcher preference note (default on; disable via STARGATE_WATCH=0). */
   watchEnabled?: boolean;
+  /**
+   * Purge duplicate `stargate-sdd` MCP registrations outside the keep set
+   * (ticket project MCP + chosen globals). Undefined = auto (Alora/workspace default on).
+   */
+  purgeDuplicateMcp?: boolean;
 };
 
 export class SetupError extends Error {
@@ -205,6 +220,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let connectRepo: string | undefined;
   let connectLabel: string | undefined;
   let watchEnabled: boolean | undefined;
+  let purgeDuplicateMcp: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -246,6 +262,14 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     }
     if (arg === '--also-target-mcp') {
       alsoTargetMcp = true;
+      continue;
+    }
+    if (arg === '--purge-duplicate-mcp') {
+      purgeDuplicateMcp = true;
+      continue;
+    }
+    if (arg === '--no-purge-duplicate-mcp') {
+      purgeDuplicateMcp = false;
       continue;
     }
     if (arg === '--alora-template') {
@@ -445,6 +469,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     connectRepo: connectRepo ? path.resolve(cwd, connectRepo) : undefined,
     connectLabel,
     watchEnabled,
+    purgeDuplicateMcp,
   };
 }
 
@@ -988,11 +1013,93 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     }
   }
 
+  const keepMcpPaths = buildMcpKeepPaths({
+    mcpWriteRoots,
+    selectedClients: selected,
+    perClientGlobal,
+    deps,
+  });
+  const scanRoots = defaultDuplicateMcpScanRoots({
+    target: args.target,
+    workspaceFile: args.workspaceFile,
+    companions,
+    packageRoot: resolveLocalPackageRoot(deps),
+    deps,
+  });
+  const candidates = collectDuplicateMcpScanPaths(
+    {
+      scanRoots,
+      keepPaths: keepMcpPaths,
+      scanGlobals: true,
+    },
+    deps,
+  );
+  const keepKeys = new Set(keepMcpPaths.map(normalizeMcpPath));
+  const duplicateHits = candidates.filter(
+    (p) => !keepKeys.has(normalizeMcpPath(p)) && mcpFileHasStargate(p, deps),
+  );
+  const usingAloraTemplate = Boolean(templateSelection?.usedTemplate);
+  let doPurge = args.purgeDuplicateMcp;
+  if (doPurge === undefined) {
+    const auto = defaultPurgeDuplicateMcpForSetup({
+      workspaceFile: args.workspaceFile,
+      aloraTemplate: args.aloraTemplate,
+      usingAloraTemplate,
+    });
+    if (args.yes) {
+      doPurge = auto;
+    } else if (duplicateHits.length === 0) {
+      doPurge = false;
+    } else {
+      const ask = deps.ask ?? defaultAsk;
+      const def = auto ? 'Y/n' : 'y/N';
+      const ans = await ask(
+        `Purge duplicate stargate-sdd MCP registrations outside ticket/global keep set? [${def}] `,
+      );
+      const trimmed = ans.trim().toLowerCase();
+      if (trimmed === '') {
+        doPurge = auto;
+      } else {
+        doPurge = trimmed === 'y' || trimmed === 'yes';
+      }
+    }
+  }
+  log(
+    doPurge
+      ? '  purge-duplicate-mcp: yes (strip stargate-sdd outside keep set; other MCP servers kept)'
+      : '  purge-duplicate-mcp: no',
+  );
+  if (doPurge) {
+    log('  keep MCP paths:');
+    for (const p of keepMcpPaths) {
+      log(`    - ${p}`);
+    }
+  }
+
   if (!args.yes) {
     const confirm = deps.confirm ?? defaultConfirm;
     const ok = await confirm('Apply this setup?');
     if (!ok) {
       throw new SetupError('Aborted; MCP config was not modified.', 0);
+    }
+  }
+
+  if (doPurge) {
+    const report = purgeDuplicateMcpRegistrations(
+      {
+        scanRoots,
+        keepPaths: keepMcpPaths,
+        scanGlobals: true,
+      },
+      { ...deps, log },
+    );
+    const n = report.cleaned.length + report.deleted.length;
+    if (n === 0) {
+      log('  purge-duplicate-mcp: no duplicate stargate-sdd entries found outside keep set');
+    } else {
+      log(
+        `  purge-duplicate-mcp: cleaned ${report.cleaned.length}, deleted ${report.deleted.length}, failed ${report.failed.length}`,
+      );
     }
   }
 

@@ -139,6 +139,8 @@ npm run cli -- setup --yes --quick --clients vscode,claude-code --target C:\Repo
 
 Writes `<target>\.vscode\mcp.json` (`servers`) and `<target>\.mcp.json` (`mcpServers`). Reload Window; trust project MCP.
 
+> **Purge duplicate MCP (setup):** Interactive Alora/`--workspace` setup asks `Purge duplicate stargate-sdd MCP registrations?` (**default Y**). Non-interactive: `--purge-duplicate-mcp` / `--no-purge-duplicate-mcp` (default **on** when `--workspace` or Alora template). Keeps the ticket MCP home (`.mcp.json` + `.vscode/mcp.json`) and any chosen globals; strips `stargate-sdd` from companions, StarGate checkout, undotted `mcp.json`, and Cursor leftovers (unless Cursor is selected). Other MCP servers are preserved. Aligns with `tools/uninstall.ps1` strip behavior.
+
 > **npm `--workspace` footgun:** `npm run cli -- setup --workspace …` is **swallowed by npm** (npm owns `--workspace`). Use one of:
 > ```powershell
 > node dist/adapters/cli/main.js setup --workspace C:\Repo\workspaces\ALORAMVC-XXXX\ALORAMVC-XXXX.code-workspace --target C:\Repo\alora-plus --local
