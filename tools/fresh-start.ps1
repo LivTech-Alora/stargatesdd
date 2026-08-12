@@ -314,6 +314,83 @@ function Get-McpEnvRoots {
   return $result
 }
 
+function Strip-Jsonc {
+  <#
+  .SYNOPSIS
+    Strip // line and /* */ block comments outside strings (JSONC).
+  .NOTES
+    Mirrors src/domain/code-workspace.ts stripJsonc so .code-workspace files with
+    VS Code comments parse under ConvertFrom-Json. Covered by
+    test/unit/code-workspace.test.ts (no Pester harness in this repo).
+    Preserves // inside string values (paths, URLs).
+  #>
+  param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$InputText)
+
+  $sb = New-Object System.Text.StringBuilder
+  $i = 0
+  $len = $InputText.Length
+  $inString = $false
+  $stringQuote = [char]0
+  $escape = $false
+
+  while ($i -lt $len) {
+    $ch = $InputText[$i]
+    $next = if (($i + 1) -lt $len) { $InputText[$i + 1] } else { [char]0 }
+
+    if ($inString) {
+      [void]$sb.Append($ch)
+      if ($escape) {
+        $escape = $false
+      }
+      elseif ($ch -eq [char]'\') {
+        $escape = $true
+      }
+      elseif ($ch -eq $stringQuote) {
+        $inString = $false
+        $stringQuote = [char]0
+      }
+      $i++
+      continue
+    }
+
+    if ($ch -eq [char]'"' -or $ch -eq [char]"'") {
+      $inString = $true
+      $stringQuote = $ch
+      [void]$sb.Append($ch)
+      $i++
+      continue
+    }
+
+    if ($ch -eq [char]'/' -and $next -eq [char]'/') {
+      $i += 2
+      while ($i -lt $len -and $InputText[$i] -ne [char]"`n" -and $InputText[$i] -ne [char]"`r") {
+        $i++
+      }
+      continue
+    }
+
+    if ($ch -eq [char]'/' -and $next -eq [char]'*') {
+      $i += 2
+      while (
+        $i -lt $len -and -not (
+          $InputText[$i] -eq [char]'*' -and
+          ($i + 1) -lt $len -and
+          $InputText[$i + 1] -eq [char]'/'
+        )
+      ) {
+        $i++
+      }
+      $i += 2
+      continue
+    }
+
+    [void]$sb.Append($ch)
+    $i++
+  }
+
+  return $sb.ToString()
+}
+
 function Get-WorkspaceFolderRoots {
   param([Parameter(Mandatory = $true)][string]$CodeWorkspacePath)
 
@@ -322,7 +399,14 @@ function Get-WorkspaceFolderRoots {
   if ($raw.Length -gt 0 -and [int][char]$raw[0] -eq 0xFEFF) {
     $raw = $raw.Substring(1)
   }
-  $doc = $raw | ConvertFrom-Json
+  # VS Code .code-workspace is JSONC (// and /* */ comments). ConvertFrom-Json is strict JSON.
+  $raw = Strip-Jsonc -InputText $raw
+  try {
+    $doc = $raw | ConvertFrom-Json
+  }
+  catch {
+    throw "Invalid .code-workspace JSON after stripping comments: $CodeWorkspacePath. $($_.Exception.Message)"
+  }
   $folders = [System.Collections.Generic.List[object]]::new()
   if ($doc.folders) {
     foreach ($folder in $doc.folders) {
