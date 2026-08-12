@@ -224,7 +224,12 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 **Deferred:** [0047](./adr/0047-database-specialist-alora-daily-readiness.md) (`db` daily readiness) → improvements backlog **P1** (not a competing NOW ADR). Menu may still offer Include db + index.
 
-**Closed recently:** 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** [0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (operator index progress / cheap-first / `--concurrency`), 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+
+### Index operator UX (ADR-0050 — tip)
+
+- CLI: `npm run cli -- index <path>` prints stderr progress (TTY braille spinner when `--concurrency` is 1). Specialists run **text → code → db**.
+- Cross-root: `--concurrency N` (default 1, max 3). Setup Index-now defaults to 2 when ≥2 units and prints an OK/fail summary.
 
 ### Batch execute later (ordered)
 
@@ -395,9 +400,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0046 Implemented/Archived**. Sole Pending NOW: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** — **Phases 0–5 implemented** (EXECUTE 2026-08-10 re-verified Phase 1 + related suites **81** passed); **ADR still Pending (not archived)** awaiting manual testing. Core: `src/adapters/cli/alora-product-template.ts` (+ `setup.ts` / `bootstrap.ts` / `alora-defaults.ts`). **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred → improvements (does not block). Uncommitted tree may still hold 0048 sources — commit only when user asks.
+1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** Implemented/Archived (index progress / cheap-first / concurrency). Sole Pending NOW: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** — **Phases 0–5 implemented**; **ADR still Pending** awaiting manual testing. Core: `src/adapters/cli/alora-product-template.ts` (+ `setup.ts` / `bootstrap.ts` / `alora-defaults.ts`). **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred → improvements. **[0049](./adr/0049-environment-panel-indexing-management.md)** panel carve-out Pending (code in-tree).
 
-2. **Session objective** — Operator **manual test** of ADR-0048 (checklist in CONTINUITY “Manual testing checklist”). After PASS: adr-orchestrator **CLOSEOUT** only (Status Implemented → `docs/Archive/adr/`, CONTINUITY, doc-keeper). Do **not** close before user sign-off. No further Phase 1–5 coding expected unless manual test finds a defect.
+2. **Session objective** — Operator **manual test** of ADR-0048 (checklist in CONTINUITY). After PASS: CLOSEOUT 0048. Optional dogfood of ADR-0050 (`index` stderr progress / `--concurrency`).
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **0048 manual sign-off** (blocking closeout).

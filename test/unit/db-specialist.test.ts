@@ -111,7 +111,7 @@ describe('defaultIndexSpecialistIds opt-in db', () => {
         { id: 'db', score: 99, reasons: ['sql'] },
       ],
     };
-    expect(defaultIndexSpecialistIds(repo)).toEqual(['code', 'text']);
+    expect(defaultIndexSpecialistIds(repo)).toEqual(['text', 'code']);
   });
 });
 

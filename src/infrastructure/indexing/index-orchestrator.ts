@@ -20,6 +20,7 @@ import {
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import type { IndexProgressReport } from './progress-log.js';
+import { orderSpecialistsCheapFirst } from '../discovery/repo-discovery.js';
 import {
   hashContent,
   isIgnoredDir,
@@ -97,9 +98,11 @@ export class IndexOrchestrator {
     },
   ): Promise<IndexProgress> {
     const specialistMap = new Map(this.specialists.map((s) => [s.id, s]));
-    const ids = options.specialistIds?.length
+    const rawIds = options.specialistIds?.length
       ? options.specialistIds
       : this.specialists.map((s) => s.id);
+    // ADR-0050: text before code/db so lexical search is usable sooner within a unit.
+    const ids = orderSpecialistsCheapFirst(rawIds);
     const onProgress = options.onProgress;
 
     const job = beginIndexJob(root, {

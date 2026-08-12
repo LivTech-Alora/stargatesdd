@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
-import { createThrottledProgressReporter } from '../../infrastructure/indexing/progress-log.js';
+import { clampIndexConcurrency } from '../../infrastructure/indexing/concurrency.js';
+import { createIndexProgressUi } from '../../infrastructure/indexing/progress-log.js';
 import { startMcpServer } from '../mcp/server.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
@@ -142,33 +143,58 @@ async function main(): Promise<void> {
             .filter(Boolean);
         }
       }
+      let concurrencyRaw: number | undefined;
+      const concurrencyEq = rest.find((a) => a.startsWith('--concurrency='));
+      if (concurrencyEq) {
+        concurrencyRaw = Number(concurrencyEq.slice('--concurrency='.length));
+      } else {
+        const cIdx = rest.indexOf('--concurrency');
+        if (cIdx >= 0 && rest[cIdx + 1] && !rest[cIdx + 1]!.startsWith('-')) {
+          concurrencyRaw = Number(rest[cIdx + 1]);
+        }
+      }
+      const concurrency = clampIndexConcurrency(concurrencyRaw);
       const skip = new Set([
         '--resume',
         '--full',
         '--repair-targets',
         '--specialistIds',
+        '--concurrency',
         ...(specialistIdsEq ? [specialistIdsEq] : []),
         ...(specialistIds && !specialistIdsEq
           ? [rest[rest.indexOf('--specialistIds') + 1]!]
           : []),
+        ...(concurrencyEq ? [concurrencyEq] : []),
+        ...(concurrencyRaw != null && !concurrencyEq
+          ? [rest[rest.indexOf('--concurrency') + 1]!]
+          : []),
       ]);
       const repo = rest.find((a) => !a.startsWith('-') && !skip.has(a));
-      const onProgress = createThrottledProgressReporter((line) => console.error(line));
-      const results = resume
-        ? await ctx.index.resumeInterrupted(ws, {
-            ...(repo ? { repos: [repo] } : {}),
-            extraRoots: config.extraRoots,
-            onProgress,
-          })
-        : await ctx.index.execute(ws, {
-            ...(repo ? { repos: [repo] } : {}),
-            ...(full ? { full: true } : {}),
-            ...(repairTargets ? { repairTargets: true } : {}),
-            ...(specialistIds?.length ? { specialistIds } : {}),
-            extraRoots: config.extraRoots,
-            onProgress,
-          });
-      console.log(JSON.stringify(results, null, 2));
+      // ADR-0050: TTY spinner for single-root; newlines when parallel to avoid `\r` fights.
+      const progressUi = createIndexProgressUi({
+        overwrite: concurrency === 1 && Boolean(process.stderr.isTTY),
+      });
+      try {
+        const results = resume
+          ? await ctx.index.resumeInterrupted(ws, {
+              ...(repo ? { repos: [repo] } : {}),
+              extraRoots: config.extraRoots,
+              onProgress: progressUi.onProgress,
+              concurrency,
+            })
+          : await ctx.index.execute(ws, {
+              ...(repo ? { repos: [repo] } : {}),
+              ...(full ? { full: true } : {}),
+              ...(repairTargets ? { repairTargets: true } : {}),
+              ...(specialistIds?.length ? { specialistIds } : {}),
+              extraRoots: config.extraRoots,
+              onProgress: progressUi.onProgress,
+              concurrency,
+            });
+        console.log(JSON.stringify(results, null, 2));
+      } finally {
+        progressUi.stop();
+      }
       break;
     }
     case 'search': {
@@ -378,7 +404,8 @@ async function main(): Promise<void> {
   discover       List repository candidates
   index [path]   Index workspace or one repo (--full = all files; --repair-targets = edge target backfill;
                    --resume = interrupted jobs only; --specialistIds code,text,db = opt-in list, ADR-0035)
-                   Progress lines go to stderr while indexing.
+                   --concurrency N = cross-root pool (default 1, max 3; ADR-0050)
+                   Progress / heartbeat on stderr (TTY spinner when concurrency=1).
   search         Lexical smoke search (JSON) — --query|--specialist|--repo|--limit|--mode
   status         Index / provider status (--brief = ≤500 char Claude SessionStart text)
   list [path]    List indexed content (default: file_state paths)

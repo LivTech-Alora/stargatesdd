@@ -117,6 +117,8 @@ npm run cli -- tools --all     # include unlisted (e.g. stargate_answer)
 npm run cli -- discover
 npm run cli -- status
 npm run cli -- index C:\Repos\MyRepo
+npm run cli -- index C:\Repos\MyRepo --concurrency 2   # cross-root pool (default 1, max 3)
+# stderr shows live progress / heartbeat (TTY spinner when concurrency=1; specialists run text→code→db)
 npm run cli -- search --specialist code --query MySymbol --repo C:\Repos\MyRepo
 ```
 
@@ -290,6 +292,7 @@ One SQLite per unit: `<repo>/.StarGate-SDD/index.sqlite`
 ```powershell
 $env:STARGATE_CODE_PROFILE = "alora"   # when targeting alora-plus
 npm run cli -- index C:\Repo\alora-plus --full
+# Progress on stderr; optional --concurrency 2 when indexing multiple roots
 ```
 
 MCP: `stargate_index` with `resumeEmbeddings: false`.

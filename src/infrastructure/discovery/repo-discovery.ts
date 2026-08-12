@@ -267,9 +267,34 @@ export function activeSpecialists(
 }
 
 /**
+ * Cheap-first specialist order within a unit (ADR-0050): lean lexical `text` before
+ * heavier `code` enrichers and opt-in `db`. Unknown ids keep relative input order at end.
+ */
+export function orderSpecialistsCheapFirst(
+  ids: readonly string[],
+): SpecialistId[] {
+  const preferred: SpecialistId[] = ['text', 'code', 'db'];
+  const seen = new Set<string>();
+  const out: SpecialistId[] = [];
+  for (const id of preferred) {
+    if (ids.includes(id) && !seen.has(id)) {
+      out.push(id);
+      seen.add(id);
+    }
+  }
+  for (const id of ids) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id as SpecialistId);
+  }
+  return out;
+}
+
+/**
  * Default specialists for `stargate_index` when `specialistIds` is omitted (ADR-0016 Phase 4).
  * Always includes `text` (grep corpus); adds `code` when discovery score meets the threshold.
  * `db` stays opt-in (ADR-0035) — pass specialistIds including `db` explicitly.
+ * Order is cheap-first (ADR-0050): text before code.
  */
 export function defaultIndexSpecialistIds(
   repo: RepoDescriptor,
@@ -278,5 +303,7 @@ export function defaultIndexSpecialistIds(
   const ids = new Set<SpecialistId>(activeSpecialists(repo, threshold));
   ids.add('text');
   ids.delete('db');
-  return (['code', 'text'] as SpecialistId[]).filter((id) => ids.has(id));
+  return orderSpecialistsCheapFirst(
+    (['text', 'code'] as SpecialistId[]).filter((id) => ids.has(id)),
+  );
 }

@@ -65,7 +65,7 @@ describe('defaultIndexSpecialistIds (ADR-0016 Phase 4)', () => {
     writeFile(path.join(root, 'README.md'), '# app');
 
     const repo = discovery().discover(root)[0]!;
-    expect(defaultIndexSpecialistIds(repo)).toEqual(['code', 'text']);
+    expect(defaultIndexSpecialistIds(repo)).toEqual(['text', 'code']);
   });
 
   it('still forces text when only code scores above threshold', () => {
@@ -80,7 +80,7 @@ describe('defaultIndexSpecialistIds (ADR-0016 Phase 4)', () => {
     const repo = discovery().discover(root)[0]!;
     const textScore = repo.specialists.find((s) => s.id === 'text')?.score ?? 0;
     expect(textScore).toBeLessThan(10);
-    expect(defaultIndexSpecialistIds(repo)).toEqual(['code', 'text']);
+    expect(defaultIndexSpecialistIds(repo)).toEqual(['text', 'code']);
   });
 });
 

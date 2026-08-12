@@ -21,6 +21,14 @@ import {
 } from './alora-product-template.js';
 import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
 import {
+  clampIndexConcurrency,
+  defaultIndexNowConcurrency,
+  mapPool,
+} from '../../infrastructure/indexing/concurrency.js';
+import { createIndexProgressUi } from '../../infrastructure/indexing/progress-log.js';
+import { loadConfig } from '../../domain/config.js';
+import { createStarGateContext } from '../../infrastructure/composition.js';
+import {
   buildMcpKeepPaths,
   collectDuplicateMcpScanPaths,
   defaultDuplicateMcpScanRoots,
@@ -33,8 +41,6 @@ import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
 } from './detect-extra-roots.js';
-import { createStarGateContext } from '../../infrastructure/composition.js';
-import { loadConfig } from '../../domain/config.js';
 import {
   describeServerEntryMode,
   isInitMcpClient,
@@ -142,6 +148,14 @@ export class SetupError extends Error {
   }
 }
 
+export type IndexNowUnitResult = {
+  path: string;
+  key: string;
+  ok: boolean;
+  error?: string;
+  durationMs: number;
+};
+
 export type SetupDeps = InitDeps &
   DetectClientsDeps & {
     isTTY?: () => boolean;
@@ -153,8 +167,10 @@ export type SetupDeps = InitDeps &
       scope: 'workspace' | 'user',
       target: string,
     ) => string;
-    /** ADR-0048 index-now runner (injectable for tests). */
-    runIndexNow?: (units: AloraIndexNowUnit[]) => Promise<void>;
+    /** ADR-0048 / ADR-0050 index-now runner (injectable for tests). */
+    runIndexNow?: (
+      units: AloraIndexNowUnit[],
+    ) => Promise<void | IndexNowUnitResult[]>;
   };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -790,26 +806,103 @@ export function printSetupNextSteps(
   log('  Product template: docs/design/alora-epic-default-template.md');
 }
 
-async function defaultRunIndexNow(units: AloraIndexNowUnit[]): Promise<void> {
-  const config = loadConfig();
-  const ctx = createStarGateContext(config);
-  for (const unit of units) {
-    const prevProfile = process.env.STARGATE_CODE_PROFILE;
-    try {
-      if (unit.codeProfile) {
-        process.env.STARGATE_CODE_PROFILE = unit.codeProfile;
+/**
+ * Setup Index-now runner (ADR-0050): progress heartbeat, cheap-first via orchestrator,
+ * cross-root concurrency (default 2 when ≥2 units), per-unit OK/fail summary.
+ *
+ * Each unit builds its own StarGate context under a short env lock so
+ * `STARGATE_CODE_PROFILE` does not race across parallel roots.
+ */
+export async function defaultRunIndexNow(
+  units: AloraIndexNowUnit[],
+  opts: {
+    concurrency?: number;
+    log?: (message: string) => void;
+  } = {},
+): Promise<IndexNowUnitResult[]> {
+  const log = opts.log ?? console.log;
+  const concurrency = clampIndexConcurrency(
+    opts.concurrency ?? defaultIndexNowConcurrency(units.length),
+  );
+  const progressUi = createIndexProgressUi({
+    overwrite: concurrency === 1 && Boolean(process.stderr.isTTY),
+  });
+
+  /** Serialize only loadConfig / composition (env profile); index runs outside the lock. */
+  let envTail: Promise<void> = Promise.resolve();
+  function withCodeProfileEnv<T>(
+    codeProfile: string | undefined,
+    fn: () => T,
+  ): Promise<T> {
+    const run = envTail.then(() => {
+      if (!codeProfile) return fn();
+      const prev = process.env.STARGATE_CODE_PROFILE;
+      try {
+        process.env.STARGATE_CODE_PROFILE = codeProfile;
+        return fn();
+      } finally {
+        if (prev === undefined) delete process.env.STARGATE_CODE_PROFILE;
+        else process.env.STARGATE_CODE_PROFILE = prev;
       }
+    });
+    envTail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  const results = await mapPool(units, concurrency, async (unit) => {
+    const started = Date.now();
+    try {
+      const ctx = await withCodeProfileEnv(unit.codeProfile, () =>
+        createStarGateContext(loadConfig()),
+      );
+      console.error(
+        `[StarGate index] unit=${unit.key} path=${unit.path.replace(/\\/g, '/')} start`,
+      );
       await ctx.index.execute(unit.path, {
         repos: [unit.path],
         ...(unit.specialistIds?.length ? { specialistIds: unit.specialistIds } : {}),
+        onProgress: progressUi.onProgress,
+        concurrency: 1,
       });
-    } finally {
-      if (unit.codeProfile) {
-        if (prevProfile === undefined) delete process.env.STARGATE_CODE_PROFILE;
-        else process.env.STARGATE_CODE_PROFILE = prevProfile;
-      }
+      const durationMs = Date.now() - started;
+      console.error(`[StarGate index] unit=${unit.key} OK (${durationMs}ms)`);
+      return {
+        path: unit.path,
+        key: unit.key,
+        ok: true,
+        durationMs,
+      } satisfies IndexNowUnitResult;
+    } catch (e) {
+      const durationMs = Date.now() - started;
+      const error = e instanceof Error ? e.message : String(e);
+      console.error(`[StarGate index] unit=${unit.key} FAIL — ${error}`);
+      return {
+        path: unit.path,
+        key: unit.key,
+        ok: false,
+        error,
+        durationMs,
+      } satisfies IndexNowUnitResult;
+    }
+  });
+
+  progressUi.stop();
+
+  log('');
+  log(`Index now summary (concurrency=${concurrency}):`);
+  for (const r of results) {
+    if (r.ok) {
+      log(`  OK   ${r.key}  ${r.path.replace(/\\/g, '/')}  (${r.durationMs}ms)`);
+    } else {
+      log(
+        `  FAIL ${r.key}  ${r.path.replace(/\\/g, '/')}  — ${r.error ?? 'unknown'} (${r.durationMs}ms)`,
+      );
     }
   }
+  return results;
 }
 
 function printAloraTemplateDoneSummary(
@@ -1216,12 +1309,31 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
 
   if (templateSelection?.indexNow) {
     const units = buildIndexNowUnits(templateSelection);
+    const concurrency = defaultIndexNowConcurrency(units.length);
     log('');
-    log('Index now — running sequential index…');
+    log(
+      `Index now — running index (concurrency=${concurrency}; cheap-first specialists; stderr progress)…`,
+    );
     const runIndex = deps.runIndexNow ?? defaultRunIndexNow;
     try {
-      await runIndex(units);
-      log('Index now — completed (per-unit failures are logged above if any).');
+      const results = await runIndex(units);
+      const failed =
+        Array.isArray(results) && results.length
+          ? results.filter((r) => !r.ok)
+          : [];
+      if (failed.length) {
+        log(
+          `Index now — finished with ${failed.length} failure(s); MCP config was still saved.`,
+        );
+        log('Pasteable retry commands:');
+        for (const line of formatPasteableIndexCommands(
+          units.filter((u) => failed.some((f) => f.key === u.key || f.path === u.path)),
+        )) {
+          log(line);
+        }
+      } else {
+        log('Index now — completed.');
+      }
     } catch (e) {
       log(
         `Index now — failed (${e instanceof Error ? e.message : String(e)}); MCP config was still saved.`,
