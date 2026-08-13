@@ -16,7 +16,8 @@ import { ExcludeError, runExclude } from './exclude.js';
 import { runSetup, SetupError } from './setup.js';
 import { runTools } from './tools.js';
 import { runUse, UseError } from './use.js';
-import { buildLeanBriefing } from '../../application/lean-briefing.js';
+import { buildLeanBriefing, LEAN_BRIEFING_MAX_CHARS } from '../../application/lean-briefing.js';
+import { coachActiveContext } from '../../application/active-context-coach.js';
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -211,6 +212,7 @@ async function main(): Promise<void> {
     }
     case 'status': {
       const brief = rest.includes('--brief') || rest.includes('-b');
+      const withCoach = rest.includes('--with-coach');
       const status = await ctx.status.execute(ws, config.extraRoots);
       if (brief) {
         let doctorOk: boolean | null = null;
@@ -219,7 +221,21 @@ async function main(): Promise<void> {
         } catch {
           doctorOk = null;
         }
-        process.stdout.write(buildLeanBriefing({ status, doctorOk }));
+        let text = buildLeanBriefing({ status, doctorOk });
+        if (withCoach) {
+          const coach = coachActiveContext(ws);
+          if (coach.detected && !coach.alreadyActive && coach.suggestedCommand) {
+            const extra = ` Activate: ${coach.suggestedCommand}`;
+            const room = LEAN_BRIEFING_MAX_CHARS - text.length;
+            if (room > 40) {
+              text = `${text}${extra.slice(0, Math.max(0, room - 1))}`;
+            }
+          }
+          if (text.length > LEAN_BRIEFING_MAX_CHARS) {
+            text = `${text.slice(0, LEAN_BRIEFING_MAX_CHARS - 1)}…`;
+          }
+        }
+        process.stdout.write(text);
         process.stdout.write('\n');
       } else {
         console.log(JSON.stringify(status, null, 2));
@@ -367,6 +383,7 @@ async function main(): Promise<void> {
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
                    --alora-template|--no-alora-template  --no-watch
                    --purge-duplicate-mcp|--no-purge-duplicate-mcp
+                   --hooks|--no-hooks  (Claude lifecycle hooks; off unless --hooks)
   setup          Interactive MCP onboarding (VS Code-first; Alora product template when
                    alora-plus detected — ADR-0048 Screens A–I; delegates to init)
                    --yes  --force  --quick  --global
@@ -385,6 +402,8 @@ async function main(): Promise<void> {
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
                    --no-watch
                    --purge-duplicate-mcp|--no-purge-duplicate-mcp
+                   --hooks|--no-hooks  (Claude Code lifecycle hooks → ~/.claude/settings.json;
+                    interactive default Y when claude-code selected; --yes off unless --hooks)
                    (default: seed known Alora text-exclude when workspace/extra-roots;
                     merge simple root .gitignore dirs into text-exclude.json;
                     with --workspace writes project MCP into the ticket folder only;
@@ -407,7 +426,8 @@ async function main(): Promise<void> {
                    --concurrency N = cross-root pool (default 1, max 3; ADR-0050)
                    Progress / heartbeat on stderr (TTY spinner when concurrency=1).
   search         Lexical smoke search (JSON) — --query|--specialist|--repo|--limit|--mode
-  status         Index / provider status (--brief = ≤500 char Claude SessionStart text)
+  status         Index / provider status (--brief = ≤500 char Claude SessionStart text;
+                   --with-coach appends activate hint in the same process — ADR-0051)
   list [path]    List indexed content (default: file_state paths)
                    --kind files|artifacts|text  --limit N  --offset N  --prefix <path>  --json
   workspace plan List .code-workspace units + effective auto-index policy (no writes)

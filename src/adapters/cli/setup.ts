@@ -64,6 +64,12 @@ import {
   type InitMcpClientId,
   type McpClientId,
 } from './mcp-clients.js';
+import {
+  ClaudeHooksSetupError,
+  installClaudeCodeHooks,
+  resolveHooksPackageHome,
+  userClaudeSettingsPath,
+} from './claude-hooks-setup.js';
 
 export type SetupClientsMode = 'detected' | 'all' | McpClientId[];
 
@@ -136,6 +142,12 @@ export type SetupArgs = {
    * (ticket project MCP + chosen globals). Undefined = auto (Alora/workspace default on).
    */
   purgeDuplicateMcp?: boolean;
+  /**
+   * Opt-in Claude Code lifecycle hooks merge into ~/.claude/settings.json (ADR-0051).
+   * Undefined = interactive prompt (default Y) when clients include claude-code;
+   * `--yes`/bootstrap leave hooks off unless `--hooks`.
+   */
+  hooks?: boolean;
 };
 
 export class SetupError extends Error {
@@ -171,6 +183,10 @@ export type SetupDeps = InitDeps &
     runIndexNow?: (
       units: AloraIndexNowUnit[],
     ) => Promise<void | IndexNowUnitResult[]>;
+    /** ADR-0051 hooks install (injectable for tests). */
+    installHooksFn?: typeof installClaudeCodeHooks;
+    /** Override Claude user settings path (tests). */
+    claudeSettingsPath?: string;
   };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -237,11 +253,20 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let connectLabel: string | undefined;
   let watchEnabled: boolean | undefined;
   let purgeDuplicateMcp: boolean | undefined;
+  let hooks: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--yes' || arg === '-y') {
       yes = true;
+      continue;
+    }
+    if (arg === '--hooks') {
+      hooks = true;
+      continue;
+    }
+    if (arg === '--no-hooks') {
+      hooks = false;
       continue;
     }
     if (arg === '--force') {
@@ -486,6 +511,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     connectLabel,
     watchEnabled,
     purgeDuplicateMcp,
+    hooks,
   };
 }
 
@@ -767,6 +793,29 @@ function buildInitArgv(
   return argv;
 }
 
+/**
+ * Decide whether to install Claude Code lifecycle hooks (ADR-0051).
+ * Interactive default Y when clients include claude-code; --yes leaves off unless --hooks.
+ */
+export async function resolveInstallHooks(
+  args: SetupArgs,
+  selected: McpClientId[],
+  deps: SetupDeps,
+): Promise<boolean> {
+  if (!selected.includes('claude-code')) {
+    return false;
+  }
+  if (args.hooks === true) return true;
+  if (args.hooks === false) return false;
+  if (args.yes) return false;
+
+  const ask = deps.ask ?? defaultAsk;
+  const ans = await ask('Install Claude Code lifecycle hooks? [Y/n] ');
+  const trimmed = ans.trim().toLowerCase();
+  if (trimmed === '') return true;
+  return trimmed === 'y' || trimmed === 'yes';
+}
+
 /** Print exact next commands after a successful setup (ops UX). */
 export function printSetupNextSteps(
   args: SetupArgs,
@@ -802,6 +851,7 @@ export function printSetupNextSteps(
   }
   log('  4. Smoke: npm run cli -- search --specialist code --query YourSymbol --repo <path-from-discover>');
   log('  Operator tools: discover, index, search, grep, neighbors, status (npm run cli -- tools)');
+  log('  Claude hooks (opt-in): docs/guides/claude-code-hooks.md — setup prompts when clients include claude-code');
   log('  Mounts guide: docs/guides/satellite-mounts.md');
   log('  Product template: docs/design/alora-epic-default-template.md');
 }
@@ -1169,6 +1219,15 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     }
   }
 
+  const doHooks = await resolveInstallHooks(args, selected, deps);
+  log(
+    doHooks
+      ? `  claude-hooks: yes → ${userClaudeSettingsPath().replace(/\\/g, '/')} (lifecycle; not MCP)`
+      : selected.includes('claude-code')
+        ? '  claude-hooks: no (pass --hooks to merge SessionStart/cwd/PostToolUse into ~/.claude/settings.json)'
+        : '  claude-hooks: skipped (claude-code not in clients)',
+  );
+
   if (!args.yes) {
     const confirm = deps.confirm ?? defaultConfirm;
     const ok = await confirm('Apply this setup?');
@@ -1296,6 +1355,35 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       if (r.file && (r.action === 'seeded' || r.action === 'merged')) {
         written.push(r.file);
       }
+    }
+  }
+
+  if (doHooks) {
+    try {
+      const packageHome = resolveHooksPackageHome({
+        explicitHome: args.source,
+        env: deps.env ?? process.env,
+        resolveLocalPackageRoot: () => resolveLocalPackageRoot(deps),
+      });
+      const installFn = deps.installHooksFn ?? installClaudeCodeHooks;
+      const hooksPath = installFn({
+        packageHome,
+        settingsPath: deps.claudeSettingsPath,
+        deps: {
+          existsSync: deps.existsSync,
+          readFileSync: deps.readFileSync,
+          writeFileSync: deps.writeFileSync,
+          mkdirSync: deps.mkdirSync,
+          homedir: deps.homedir,
+          log,
+        },
+      });
+      written.push(hooksPath);
+    } catch (e) {
+      if (e instanceof ClaudeHooksSetupError) {
+        throw new SetupError(e.message, e.exitCode);
+      }
+      throw e;
     }
   }
 

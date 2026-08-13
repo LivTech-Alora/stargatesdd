@@ -52,6 +52,12 @@ describe('claude-code hook scripts (ADR-0046)', () => {
     expect(probe.status, probe.stderr).toBe(0);
     expect(fs.existsSync(path.join(probe.stdout.trim(), 'package.json'))).toBe(true);
   });
+
+  it('lib.mjs source has no machine-local StarGate-SDD absolute', () => {
+    const src = fs.readFileSync(path.join(HOOK_SCRIPTS_DIR, 'lib.mjs'), 'utf8');
+    expect(src).not.toMatch(/C:\/Repo\/StarGate-SDD/);
+    expect(src).not.toMatch(/C:\/Repo\/stargatesdd/);
+  });
 });
 
 describe('lean briefing (ADR-0046 O1)', () => {

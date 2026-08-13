@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Resolve stargate-sdd CLI entry (ADR-0046).
- * Prefer STARGATE_SDD_HOME → common checkout paths → PATH `stargate-sdd`.
+ * Resolve stargate-sdd CLI entry (ADR-0046 / ADR-0051).
+ * Prefer STARGATE_SDD_HOME → package root from this adapter path → PATH `stargate-sdd`.
+ * No machine-local absolute checkout probes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,12 +18,7 @@ export function packageRootFromAdapter() {
 
 export function resolveCliInvocation(env = process.env) {
   const home = env.STARGATE_SDD_HOME?.trim();
-  const candidates = [
-    home,
-    packageRootFromAdapter(),
-    'C:/Repo/StarGate-SDD',
-    'C:/Repo/stargatesdd',
-  ].filter(Boolean);
+  const candidates = [home, packageRootFromAdapter()].filter(Boolean);
 
   for (const root of candidates) {
     const mainJs = path.join(root, 'dist', 'adapters', 'cli', 'main.js');
@@ -68,4 +64,13 @@ export async function readStdinJson() {
 
 export function emitHookJson(obj) {
   process.stdout.write(JSON.stringify(obj));
+}
+
+/** Derive telemetry ok from Claude hook event name / explicit flags. */
+export function deriveHookOk(input) {
+  if (!input || typeof input !== 'object') return true;
+  if (input.ok === false || input.success === false) return false;
+  const event = typeof input.hook_event_name === 'string' ? input.hook_event_name : '';
+  if (event === 'PostToolUseFailure' || /failure/i.test(event)) return false;
+  return true;
 }

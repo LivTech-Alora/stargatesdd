@@ -57,6 +57,8 @@ export type BootstrapArgs = {
   watchEnabled?: boolean;
   /** Pass-through: purge duplicate stargate-sdd MCP outside keep set. */
   purgeDuplicateMcp?: boolean;
+  /** Pass-through: opt-in Claude Code hooks (ADR-0051). Off unless `--hooks`. */
+  hooks?: boolean;
 };
 
 export type BootstrapDeps = SetupDeps &
@@ -105,6 +107,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
   let connectLabel: string | undefined;
   let watchEnabled: boolean | undefined;
   let purgeDuplicateMcp: boolean | undefined;
+  let hooks: boolean | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -232,6 +235,14 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
       purgeDuplicateMcp = false;
       continue;
     }
+    if (arg === '--hooks') {
+      hooks = true;
+      continue;
+    }
+    if (arg === '--no-hooks') {
+      hooks = false;
+      continue;
+    }
     if (arg === '--enable-optional') {
       const value = argv[++i];
       if (!value || value.startsWith('-')) {
@@ -322,6 +333,7 @@ export function parseBootstrapArgs(argv: string[], cwd: string = process.cwd()):
     connectLabel,
     watchEnabled,
     purgeDuplicateMcp,
+    hooks,
   };
 }
 
@@ -452,6 +464,11 @@ export function buildSetupArgvFromBootstrap(args: BootstrapArgs, target: string)
     argv.push('--purge-duplicate-mcp');
   } else if (args.purgeDuplicateMcp === false) {
     argv.push('--no-purge-duplicate-mcp');
+  }
+  if (args.hooks === true) {
+    argv.push('--hooks');
+  } else if (args.hooks === false) {
+    argv.push('--no-hooks');
   }
   return argv;
 }

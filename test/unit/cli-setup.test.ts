@@ -77,6 +77,7 @@ describe('parseSetupArgs', () => {
       connectLabel: undefined,
       watchEnabled: undefined,
       purgeDuplicateMcp: undefined,
+      hooks: undefined,
     });
   });
 
@@ -145,6 +146,12 @@ describe('parseSetupArgs', () => {
 
   it('honors --no-gitignore-exclude', () => {
     expect(parseSetupArgs(['--no-gitignore-exclude'], cwd).gitignoreExclude).toBe(false);
+  });
+
+  it('parses --hooks and --no-hooks', () => {
+    expect(parseSetupArgs(['--hooks'], cwd).hooks).toBe(true);
+    expect(parseSetupArgs(['--no-hooks'], cwd).hooks).toBe(false);
+    expect(parseSetupArgs([], cwd).hooks).toBeUndefined();
   });
 
   it('auto-sets codeProfile alora when target basename is alora-plus', () => {

@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * Claude Code PostToolUse / PostToolUseFailure telemetry (ADR-0046 O3).
+ * Claude Code PostToolUse / PostToolUseFailure telemetry (ADR-0046 O3 / ADR-0051).
  * Async matcher mcp__stargate-sdd__.* — records sanitized correlation only.
+ * Failure events must record ok:false (derive from hook_event_name).
  */
-import { emitHookJson, readStdinJson, runCli } from './lib.mjs';
+import { deriveHookOk, emitHookJson, readStdinJson, runCli } from './lib.mjs';
 
 async function main() {
   const input = await readStdinJson();
-  const raw = JSON.stringify(input);
+  const ok = deriveHookOk(input);
+  const payload = { ...input, ok };
 
   const result = runCli(['report', 'hook', '--stdin'], {
-    input: raw,
+    input: JSON.stringify(payload),
     timeoutMs: 10_000,
   });
 

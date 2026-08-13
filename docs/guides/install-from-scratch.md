@@ -39,6 +39,8 @@ node dist/adapters/cli/main.js bootstrap --workspace C:\Repo\workspaces\ALORAMVC
 2. Start a **new chat** (old sessions keep stale tools).
 3. `npm run cli -- tools` — then in chat ask for `stargate_discover`.
 
+**Tip (Claude hooks):** When clients include `claude-code`, interactive `setup` asks `Install Claude Code lifecycle hooks? [Y/n]` (default Y). Non-interactive/`bootstrap` leave hooks **off** unless `--hooks`. Hooks ≠ MCP — see [`claude-code-hooks.md`](./claude-code-hooks.md).
+
 ### IDE workspace ≠ StarGate roots ≠ MCP home
 
 | Concept | What it is |

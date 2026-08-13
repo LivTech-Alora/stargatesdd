@@ -174,7 +174,9 @@ export function parseHookStdin(
   const ok =
     parsed.ok === false ||
     parsed.success === false ||
-    parsed.hook_event_name === 'PostToolUseFailure'
+    parsed.hook_event_name === 'PostToolUseFailure' ||
+    (typeof parsed.hook_event_name === 'string' &&
+      /failure/i.test(parsed.hook_event_name))
       ? false
       : base.ok !== false;
 
