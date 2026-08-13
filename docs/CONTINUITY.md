@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -198,7 +198,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 | `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment; default `embeddings.enabled=false`) |
 
-| `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `fuse` / `fuseSpecialists` RRF merge (ADR-0039); optional `detail: "lean"\|"full"` |
+| `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; identifier queries get a secondary hop-1 graph boost (ADR-0052); optional `fuse` / `fuseSpecialists` RRF merge (ADR-0039); optional `detail: "lean"\|"full"` |
 
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
 
@@ -224,7 +224,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 **Deferred:** [0047](./adr/0047-database-specialist-alora-daily-readiness.md) (`db` daily readiness) → improvements backlog **P1** (not a competing NOW ADR). Menu may still offer Include db + index.
 
-**Closed recently:** [0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (operator index progress / cheap-first / `--concurrency`), 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Closed recently:** [0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md) (graph-assisted lexical ranking + class-seed inbound), [0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md), [0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (operator index progress / cheap-first / `--concurrency`), 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
 
 ### Index operator UX (ADR-0050 — tip)
 
@@ -250,7 +250,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### NOW — next session / operator
 
-- **Class-seed inbound (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers of those interfaces. Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER; experiment B (search ranking join) still later. See [`design/roslyn-lexical-ranking-opportunity.md`](./design/roslyn-lexical-ranking-opportunity.md).
+- **ADR-0052 Implemented (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers. Identifier-like `stargate_search` applies a secondary hop-1 graph boost (re-rank + capped expansion). Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
 - **ADR-0048 implementation ready for manual test (2026-08-10):** Phases 0–5 coded; ADR **not** closed. Run TTY `setup` and `--yes`/`bootstrap` checklist below before CLOSEOUT.
 - **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
@@ -322,6 +322,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### Done (recent product / dogfood)
 
+- **ADR-0052 Implemented and Archived** (2026-08-13) — Graph-assisted lexical ranking + class-seed inbound neighbors; no Roslyn; six MCP tools unchanged. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
 - **ADR-0051 Implemented and Archived** (2026-08-12) — Opt-in Claude Code hooks in `setup`/`bootstrap` (`--hooks` / `--no-hooks`; interactive default Y); idempotent `~/.claude/settings.json` merge; lib.mjs path hardcodes removed; PostToolUseFailure → `ok:false`; dual-writer doc; SessionStart single `status --brief --with-coach`; O4–O12 still deferred.
 - **ADR-0046 dogfood PASS** (2026-08-08) — O1 SessionStart OK (after `11ad7a4` plain-JS fix), O2 cwd coach OK, O3 telemetry OK (`host:claude-code` in epic `telemetry.sqlite`). Guide refreshed: disable = remove hooks; opt-in merge; `report hook` writes to Claude cwd.
 - **ADR-0046 Implemented and Archived** (2026-08-07) — Claude Code lifecycle adapter O1–O3: `adapters/claude-code/` hooks + `status --brief` / `use --coach` / `report hook`; research O4–O12 archived; no new MCP tools; messIA/answer/embeddings stay DEFER.
@@ -402,7 +403,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** + **[0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md)** Implemented/Archived (opt-in Claude hooks in setup). Sole Pending NOW: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** — **Phases 0–5 implemented**; **ADR still Pending** awaiting manual testing. Core: `src/adapters/cli/alora-product-template.ts` (+ `setup.ts` / `bootstrap.ts` / `alora-defaults.ts`). **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred → improvements. **[0049](./adr/0049-environment-panel-indexing-management.md)** panel carve-out Pending (code in-tree).
+1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** + **[0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md)** + **[0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md)** Implemented/Archived (identifier hop-1 ranking + class-seed inbound). Sole Pending NOW: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** — **Phases 0–5 implemented**; **ADR still Pending** awaiting manual testing. Core: `src/adapters/cli/alora-product-template.ts` (+ `setup.ts` / `bootstrap.ts` / `alora-defaults.ts`). **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred → improvements. **[0049](./adr/0049-environment-panel-indexing-management.md)** panel carve-out Pending (code in-tree).
 
 2. **Session objective** — Operator **manual test** of ADR-0048 (checklist in CONTINUITY). After PASS: CLOSEOUT 0048. Optional dogfood: `setup --hooks` / SessionStart briefing + Environment panel epic telemetry.
 
@@ -490,7 +491,7 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed) **or** global MCP + `/cmd-verify-stargate` active-context activate. Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **0048 only** (0047 Deferred). Next work: **manual test** ADR-0048 (checklist above) then CLOSEOUT — not more Phase coding unless defects found. Handoff: [`design/handoff-implement-adr-0048.md`](./design/handoff-implement-adr-0048.md).
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **0048 only** (0047 Deferred; **0052 closed**). Next work: **manual test** ADR-0048 (checklist above) then CLOSEOUT — not more Phase coding unless defects found. Handoff: [`design/handoff-implement-adr-0048.md`](./design/handoff-implement-adr-0048.md).
 
 
 
