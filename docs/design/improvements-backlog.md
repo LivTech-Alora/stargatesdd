@@ -76,6 +76,7 @@ Not day-based sleep (**REJECT**). Optional pause after N minutes with no session
 | Full **UI specialist** | Wrong grain vs lexical `code`/`text`; no product-cut pressure |
 | **html/css** as first-class specialist surface | User park; profile enable is P3 only |
 | **Plus graph dogfood campaign** | Separate quality pass; not setup menu |
+| **Roslyn compiler signals for C# ranking** | DEFER — see [`roslyn-lexical-ranking-opportunity.md`](./roslyn-lexical-ranking-opportunity.md); measure existing-edge ranking first |
 | **Text noise tuning** | Search-quality backlog; not menu |
 | **setup/db hygiene post-hook** (old framing) | Superseded by ADR-0048 menu |
 | Proc→table / uses-table edges | Known dogfood gap; only if P1 daily readiness exit fails |
@@ -95,6 +96,7 @@ Not day-based sleep (**REJECT**). Optional pause after N minutes with no session
 | New MCP tools for setup / index policy | Extend CLI `setup` / ADR-0019 |
 | messIA / embeddings / `stargate_answer` re-enable | DEFER product cut |
 | Codegraph tool aliases | REJECT |
+| Cherry-pick Roslyn compiler source into StarGate | REJECT — NuGet public APIs or nothing; see roslyn opportunity note |
 
 ---
 

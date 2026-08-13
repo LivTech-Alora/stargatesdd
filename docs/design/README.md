@@ -11,5 +11,6 @@ Living design notes for StarGate-SDD. When a note is fully superseded, move it t
 | [Alora epic default template](./alora-epic-default-template.md) | Live — ADR-0048 Phase 0 default config shape (confirm/remap UX) |
 | [Alora setup menu mockup](./mockups/alora-setup-menu-mockup.html) | Visual — interactive epic template UI (core + companions + index) |
 | [Improvements backlog](./improvements-backlog.md) | Live — P1–P3 / parked drafts (db daily readiness, hbs, css, enrichers, hints) |
+| [Roslyn vs lexical ranking](./roslyn-lexical-ranking-opportunity.md) | Live — study only; Architect DEFER; measure existing-graph ranking (B) before any compiler sidecar |
 
 Archived research (not SoT): [`../Archive/20260731-database-specialist-research.md`](../Archive/20260731-database-specialist-research.md) — superseded by ADR-0035 / 0036. Historical baseline: [`../Archive/architecture-start-point-research.md`](../Archive/architecture-start-point-research.md).
