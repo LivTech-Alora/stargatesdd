@@ -1,10 +1,10 @@
 # Roslyn vs lexical ranking — opportunity analysis
 
-**Status:** Live design note. Neighbors class-seed inbound + lean empty-array fix is **NOW** (no new ADR). Roslyn remains study-only.
+**Status:** Live design note. Neighbors class-seed inbound, lean empty-array, and identifier hop-1 ranking join (experiment B) shipped under ADR-0052. Roslyn remains study-only.
 
-**Architect: DEFER — Roslyn.** Product cut is lexical + graph; unique compiler-identity increment still needs a .NET sidecar. Reverse-implements from existing edges closes the class-seed inbound gap without that sidecar. Do not open a Roslyn ADR until experiment B is measured.
+**Architect: DEFER — Roslyn.** Product cut is lexical + graph. Experiment B (identifier hop-1 ranking join) shipped as [ADR-0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md). Do not open a Roslyn ADR; class-seed inbound and ranking both use existing SQLite edges.
 
-**Architect: NOW — hop-1 inbound seed expansion + lean `neighbors: []`.** Live operator bug: `stargate_neighbors` on a concrete C# class (`ReportRepository`) with `direction: "in"` returned count 0 / lean `{"ok":true}` because DI `depends-on` targets `I*` interfaces. Query-time expansion via outbound `implements` uses edges we already store. Experiment B (ranking join) remains a **separate later step**.
+**Architect: NOW (shipped) — hop-1 inbound seed expansion + identifier ranking join + lean `neighbors: []`.** Live operator bug: `stargate_neighbors` on a concrete C# class (`ReportRepository`) with `direction: "in"` returned count 0 / lean `{"ok":true}` because DI `depends-on` targets `I*` interfaces. Query-time expansion via outbound `implements` uses edges we already store. Identifier-like `stargate_search` now applies a secondary hop-1 boost (re-rank + capped expansion).
 
 **SoT:** StarGate `src/` (this worktree). Roslyn repo `C:\Repo\roslyn` is a candidate library, not a search engine. Alora `C:\Repo\alora-plus` is the primary C# corpus (spot-check only; not modified).
 
@@ -252,9 +252,7 @@ Existing MCP lexical search + existing goldens (`docs/guides/search-quality-manu
 
 ### Experiment B — structural weighting on **existing** data (no Roslyn)
 
-**Separate from the neighbors class-seed fix.** Ranking still does not join the graph. B is the only experiment cheap enough to be NOW-shaped **if** the user later asks to implement ranking — it is still **not** an ADR in this note.
-
-Idea: after FTS candidate fetch, join `artifacts.type` and hop-1 `edges` (implements / depends-on / interface-binding / exact-name neighbors). Bounded multipliers. Identifier-shaped queries only. Lexical score remains the base.
+**Separate from the neighbors class-seed fix; shipped as ADR-0052.** After FTS candidate fetch, join hop-1 `edges` (implements / depends-on / interface-binding / calls re-rank). Bounded additive bonus. Identifier-shaped queries only. Lexical score remains the base.
 
 **Success (all required):**
 
@@ -338,6 +336,5 @@ Pending product NOW work (e.g. ADR-0048 in live docs) should not be blocked by t
 ## 11. Suggested next step (no Roslyn ADR)
 
 1. Keep this note as the decision record.
-2. **Done (NOW, this branch):** hop-1 inbound implements expansion + lean empty `neighbors`. Motivating case: `ReportRepository` class seed. Roslyn still DEFER.
-3. If the user wants a ranking experiment: implement **only B** behind existing `applyCodeLexicalRanking` / `lexicalSearch`, measure A vs B on alora-plus goldens, apply kill-criteria.
-4. Do **not** scaffold a .NET sidecar, do **not** add NuGet to StarGate, do **not** open an ADR for Roslyn unless B is killed for name-collision reasons **and** Alora workspace load is shown to work.
+2. **Done (ADR-0052):** hop-1 inbound implements expansion + lean empty `neighbors` + identifier hop-1 ranking join (experiment B). Motivating case: `ReportRepository` class seed. Roslyn still DEFER.
+3. Do **not** scaffold a .NET sidecar, do **not** add NuGet to StarGate, do **not** open an ADR for Roslyn unless a later name-collision golden shows B is insufficient **and** Alora workspace load is shown to work.

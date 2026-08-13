@@ -8,6 +8,14 @@ import {
 } from '../../domain/db-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import { isIdentifierLikeQuery } from '../../domain/identifier-query.js';
+import {
+  applyGraphNeighborBoost,
+  GRAPH_EXPANSION_BASE_SCORE,
+  GRAPH_EXPANSION_CAP,
+  GRAPH_EXPANSION_RELATIONS,
+  graphRelationWeight,
+} from '../../domain/graph-lexical-boost.js';
 import type { NeighborHit, SearchHit, SpecialistId } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
@@ -15,6 +23,7 @@ import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { blobToVector, cosineSimilarity, resolveRepoPath, toPosix } from '../utils.js';
 import { fuseRankings } from './fusion.js';
+import { queryHop1RankingNeighbors } from './hop1-ranking-neighbors.js';
 import { unionInboundViaImplements } from './inbound-implements-expansion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
@@ -455,6 +464,13 @@ export class SqliteRetrievalEngine {
           byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
         }
       }
+      if (isCode && isIdentifierLikeQuery(query)) {
+        try {
+          this.applyIdentifierGraphRanking(db, query, byId, root, textExcludePrefixes);
+        } catch {
+          // Keep lexical hits if graph join fails.
+        }
+      }
       const hits = [...byId.values()];
       if (isCode || isDb) {
         hits.sort((a, b) => b.score - a.score);
@@ -561,6 +577,94 @@ export class SqliteRetrievalEngine {
       return 0;
     } finally {
       db.close();
+    }
+  }
+
+  /**
+   * Secondary hop-1 graph boost for identifier-like code queries (ADR-0052).
+   * Re-ranks hits already in the FTS/exact-name set; optionally injects up to
+   * GRAPH_EXPANSION_CAP missing depends-on/implements neighbors.
+   */
+  private applyIdentifierGraphRanking(
+    db: Database.Database,
+    query: string,
+    byId: Map<number, SearchHit>,
+    root: string,
+    textExcludePrefixes: readonly string[],
+  ): void {
+    const needle = query.trim().toLowerCase();
+    const seedIds = [...byId.entries()]
+      .filter(([, hit]) => hit.name.toLowerCase() === needle)
+      .map(([id]) => id);
+    if (seedIds.length === 0) return;
+
+    const seedSet = new Set(seedIds);
+    const best = new Map<number, { relation: string; direction: 'in' | 'out' }>();
+    for (const seedId of seedIds) {
+      for (const neighbor of queryHop1RankingNeighbors(db, seedId)) {
+        if (seedSet.has(neighbor.artifactId)) continue;
+        const prev = best.get(neighbor.artifactId);
+        if (
+          !prev ||
+          graphRelationWeight(neighbor.relation) > graphRelationWeight(prev.relation)
+        ) {
+          best.set(neighbor.artifactId, {
+            relation: neighbor.relation,
+            direction: neighbor.direction,
+          });
+        }
+      }
+    }
+    if (best.size === 0) return;
+
+    for (const [id, edge] of best) {
+      const existing = byId.get(id);
+      if (!existing) continue;
+      existing.score = applyGraphNeighborBoost(existing.score, edge.relation);
+      existing.metadata = {
+        ...existing.metadata,
+        graphBoost: edge.relation,
+        graphDirection: edge.direction,
+      };
+    }
+
+    const missing = [...best.entries()].filter(
+      ([id, edge]) => !byId.has(id) && GRAPH_EXPANSION_RELATIONS.has(edge.relation),
+    );
+    missing.sort(
+      (a, b) => graphRelationWeight(b[1].relation) - graphRelationWeight(a[1].relation),
+    );
+    const toFetch = missing.slice(0, GRAPH_EXPANSION_CAP).map(([id]) => id);
+    if (toFetch.length === 0) return;
+
+    const placeholders = toFetch.map(() => '?').join(', ');
+    const rows = db
+      .prepare(
+        `SELECT id, name, type, path, source FROM artifacts WHERE id IN (${placeholders}) AND source = 'code'`,
+      )
+      .all(...toFetch) as Array<{
+      id: number;
+      name: string;
+      type: string;
+      path: string;
+      source: string;
+    }>;
+    for (const row of rows) {
+      if (byId.has(row.id)) continue;
+      const edge = best.get(row.id);
+      if (!edge) continue;
+      let score = applyGraphNeighborBoost(GRAPH_EXPANSION_BASE_SCORE, edge.relation);
+      score = applyCodeLexicalRanking(row.path, query, score, textExcludePrefixes, {
+        name: row.name,
+        type: row.type,
+      });
+      byId.set(row.id, {
+        ...this.toHit(root, row, score, 'graph-neighbor'),
+        metadata: {
+          graphBoost: edge.relation,
+          graphDirection: edge.direction,
+        },
+      });
     }
   }
 
