@@ -15,6 +15,7 @@ import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { blobToVector, cosineSimilarity, resolveRepoPath, toPosix } from '../utils.js';
 import { fuseRankings } from './fusion.js';
+import { unionInboundViaImplements } from './inbound-implements-expansion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
 
@@ -125,7 +126,7 @@ export class SqliteRetrievalEngine {
           );
         }
         if (direction === 'in') {
-          return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+          return this.queryInboundNeighborsExpanded(db, artifactId, id, limit, options.relation);
         }
         const outLimit = Math.ceil(limit / 2);
         const inLimit = Math.max(limit - outLimit, 0);
@@ -133,7 +134,13 @@ export class SqliteRetrievalEngine {
           this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation),
           companions,
         );
-        const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+        const inbound = this.queryInboundNeighborsExpanded(
+          db,
+          artifactId,
+          id,
+          inLimit,
+          options.relation,
+        );
         return [...out, ...inbound].slice(0, limit);
       }
 
@@ -190,6 +197,7 @@ export class SqliteRetrievalEngine {
   /**
    * Multi-hop BFS. Only expands nodes with a resolved neighbor id.
    * Hop-1 inbound dangling-name matches are not used as expansion seeds.
+   * Implements seed expansion runs only for the original seed (not later hops).
    */
   private bfsNeighbors(
     db: Database.Database,
@@ -209,10 +217,19 @@ export class SqliteRetrievalEngine {
       for (const nodeId of frontier) {
         if (results.length >= limit) break;
         const remaining = limit - results.length;
+        const expandSeed = dir === 'in' && nodeId === seedId;
         const edges =
           dir === 'out'
             ? this.queryOutboundNeighbors(db, seedArtifactId, nodeId, remaining, relation)
-            : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
+            : expandSeed
+              ? this.queryInboundNeighborsExpanded(
+                  db,
+                  seedArtifactId,
+                  nodeId,
+                  remaining,
+                  relation,
+                )
+              : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
 
         for (const edge of edges) {
           if (results.length >= limit) break;
@@ -264,6 +281,23 @@ export class SqliteRetrievalEngine {
       path: r.path ?? undefined,
       direction: 'out' as const,
     }));
+  }
+
+  /**
+   * Hop-1 inbound with implements seed expansion (class → I* → DI callers).
+   * Does not change hops>1 walk except at the original seed. See inbound-implements-expansion.ts.
+   */
+  private queryInboundNeighborsExpanded(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
+    const direct = this.queryInboundNeighbors(db, artifactId, id, limit, relation);
+    return unionInboundViaImplements(db, id, limit, relation, direct, (ifaceId, remaining) =>
+      this.queryInboundNeighbors(db, artifactId, ifaceId, remaining, relation),
+    );
   }
 
   /**

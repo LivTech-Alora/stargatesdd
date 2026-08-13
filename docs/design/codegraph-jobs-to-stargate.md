@@ -10,7 +10,7 @@ Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Pr
 |--------------------------------------|---------------|-------|
 | where-is / symbol locate | `stargate_search` (`specialist: code` \| `text` \| `db`) | `db` opt-in at index (ADR-0035); optional `stargate_grep` for raw FTS |
 | callees / outbound relations | `stargate_neighbors` `direction: "out"` (default) | Edges where the artifact is the source |
-| callers / inbound relations | `stargate_neighbors` `direction: "in"` | Prefer interfaces for DI/service callers; uses `target_id` plus dangling `target_name` fallback |
+| callers / inbound relations | `stargate_neighbors` `direction: "in"` | Hop-1 inbound on a class unions inbound of interfaces it `implements` (DI `depends-on` targets `I*`). Interface seeds unchanged. Uses `target_id` plus dangling `target_name` fallback. |
 | both directions | `stargate_neighbors` `direction: "both"` | Out then in; shared `limit` |
 | how-does-X / explore multi-hop | `stargate_neighbors` + `hops` (1–3) | **[ADR-0028](../Archive/adr/0028-explore-lite-multi-hop-neighbors.md)** Implemented |
 | impact / blast radius | `stargate_neighbors` multi-hop `in` | Same ADR-0028 (bounded; not whole-repo) |

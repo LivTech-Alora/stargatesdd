@@ -135,6 +135,100 @@ describe('neighbors direction out/in/both (ADR-0026)', () => {
     expect(implOut[0]!.targetId).toBe(String(iface.id));
     expect(implOut[0]!.direction).toBe('out');
 
+    const implIn = await retrieval.neighbors(repo, String(implRow.id), { direction: 'in' });
+    expect(implIn.map((n) => n.targetName)).toContain('ReportController');
+    expect(implIn.every((n) => n.direction === 'in')).toBe(true);
+    expect(implIn.every((n) => n.targetName !== 'DocService')).toBe(true);
+
+    store.close(repo);
+  });
+
+  it('inbound on implementing class includes DI callers via implements expansion', async () => {
+    const store = new SqliteArtifactStore();
+    const repo = tempDir('stargate-neighbors-class-in-');
+    store.open(repo);
+
+    store.writeBatch(repo, {
+      artifacts: [
+        art('IRepo', 'Data/Abstract/IRepo.cs', 'interface', 'h-irepo'),
+        art('Repo', 'Data/Repo.cs', 'class', 'h-repo'),
+        art('Svc', 'Services/Svc.cs', 'class', 'h-svc'),
+      ],
+      edges: [
+        edge('Data/Repo.cs', 'Repo', 'IRepo', 'implements'),
+        edge('Services/Svc.cs', 'Svc', 'IRepo', 'depends-on'),
+      ],
+    });
+
+    const retrieval = makeRetrieval(store);
+    const db = new Database(indexDbPath(repo), { readonly: true });
+    const iface = db.prepare(`SELECT id FROM artifacts WHERE name = 'IRepo'`).get() as {
+      id: number;
+    };
+    const impl = db.prepare(`SELECT id FROM artifacts WHERE name = 'Repo'`).get() as {
+      id: number;
+    };
+    const svc = db.prepare(`SELECT id FROM artifacts WHERE name = 'Svc'`).get() as { id: number };
+    db.close();
+
+    const ifaceIn = await retrieval.neighbors(repo, String(iface.id), { direction: 'in' });
+    expect(ifaceIn.map((n) => n.targetName).sort()).toEqual(['Repo', 'Svc']);
+
+    const classIn = await retrieval.neighbors(repo, String(impl.id), { direction: 'in' });
+    expect(classIn.map((n) => n.targetName)).toContain('Svc');
+    expect(classIn.map((n) => n.targetId)).toContain(String(svc.id));
+    expect(classIn.every((n) => n.sourceId === String(impl.id))).toBe(true);
+    expect(classIn.every((n) => n.targetName !== 'Repo')).toBe(true);
+
+    const classInDepends = await retrieval.neighbors(repo, String(impl.id), {
+      direction: 'in',
+      relation: 'depends-on',
+    });
+    expect(classInDepends.map((n) => n.targetName)).toEqual(['Svc']);
+    expect(classInDepends.every((n) => n.relation === 'depends-on')).toBe(true);
+
+    const classInCalls = await retrieval.neighbors(repo, String(impl.id), {
+      direction: 'in',
+      relation: 'calls',
+    });
+    expect(classInCalls).toEqual([]);
+
+    const classInHops2 = await retrieval.neighbors(repo, String(impl.id), {
+      direction: 'in',
+      hops: 2,
+      limit: 10,
+    });
+    expect(classInHops2.map((n) => n.targetName)).toContain('Svc');
+    const svcHop1 = classInHops2.find((n) => n.targetName === 'Svc');
+    expect(svcHop1?.hop).toBe(1);
+
+    store.close(repo);
+  });
+
+  it('inbound without implements edges stays direct (polyglot)', async () => {
+    const store = new SqliteArtifactStore();
+    const repo = tempDir('stargate-neighbors-no-impl-');
+    store.open(repo);
+
+    store.writeBatch(repo, {
+      artifacts: [
+        art('helper', 'lib/helper.js', 'function', 'h-fn'),
+        art('caller', 'lib/caller.js', 'function', 'h-call'),
+      ],
+      edges: [edge('lib/caller.js', 'caller', 'helper', 'calls')],
+    });
+
+    const retrieval = makeRetrieval(store);
+    const db = new Database(indexDbPath(repo), { readonly: true });
+    const helper = db.prepare(`SELECT id FROM artifacts WHERE name = 'helper'`).get() as {
+      id: number;
+    };
+    db.close();
+
+    const inbound = await retrieval.neighbors(repo, String(helper.id), { direction: 'in' });
+    expect(inbound.map((n) => n.targetName)).toEqual(['caller']);
+    expect(inbound[0]!.relation).toBe('calls');
+
     store.close(repo);
   });
 

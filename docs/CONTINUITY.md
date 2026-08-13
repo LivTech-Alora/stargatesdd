@@ -250,6 +250,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### NOW — next session / operator
 
+- **Class-seed inbound (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers of those interfaces. Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER; experiment B (search ranking join) still later. See [`design/roslyn-lexical-ranking-opportunity.md`](./design/roslyn-lexical-ranking-opportunity.md).
 - **ADR-0048 implementation ready for manual test (2026-08-10):** Phases 0–5 coded; ADR **not** closed. Run TTY `setup` and `--yes`/`bootstrap` checklist below before CLOSEOUT.
 - **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.

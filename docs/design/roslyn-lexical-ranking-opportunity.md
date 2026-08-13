@@ -1,8 +1,10 @@
 # Roslyn vs lexical ranking — opportunity analysis
 
-**Status:** Live design note (study only). Not an ADR. No ranking code, no MCP tools, no product-cut reopen.
+**Status:** Live design note. Neighbors class-seed inbound + lean empty-array fix is **NOW** (no new ADR). Roslyn remains study-only.
 
-**Architect: DEFER — product cut is lexical + graph; existing tree-sitter + ADR-0026 edges already cover most proposed C# signals; unique compiler-identity increment is real but needs a new .NET sidecar and unmeasured cheaper ranking using the graph we already store. Do not open a Roslyn ADR until experiment B is measured.**
+**Architect: DEFER — Roslyn.** Product cut is lexical + graph; unique compiler-identity increment still needs a .NET sidecar. Reverse-implements from existing edges closes the class-seed inbound gap without that sidecar. Do not open a Roslyn ADR until experiment B is measured.
+
+**Architect: NOW — hop-1 inbound seed expansion + lean `neighbors: []`.** Live operator bug: `stargate_neighbors` on a concrete C# class (`ReportRepository`) with `direction: "in"` returned count 0 / lean `{"ok":true}` because DI `depends-on` targets `I*` interfaces. Query-time expansion via outbound `implements` uses edges we already store. Experiment B (ranking join) remains a **separate later step**.
 
 **SoT:** StarGate `src/` (this worktree). Roslyn repo `C:\Repo\roslyn` is a candidate library, not a search engine. Alora `C:\Repo\alora-plus` is the primary C# corpus (spot-check only; not modified).
 
@@ -20,15 +22,20 @@
 
 ## 1. Executive recommendation
 
-**DEFER.** Do not implement Roslyn. Do not open a Roslyn ADR now.
+**Roslyn: DEFER.** Do not implement Roslyn. Do not open a Roslyn ADR now.
+
+**Neighbors class-seed inbound: NOW (shipped in this branch).** The previous study said DEFER Roslyn because the graph already has edges. That was incomplete: **search does not join the graph**, AND **inbound on a concrete class is empty by graph shape**. Live alora-plus (152k artifacts): `stargate_neighbors` on `ReportRepository` (artifact 7819) with `direction: "in"` returned lean `{"ok":true}` — count 0. Same empty inbound on artifact 68559. ADR-0026 smoke used `IDocumentTypeService`; tests seeded `IDocService`. Interface seeds passed; the class-seed operator case failed.
+
+Fix (no Roslyn, no new edges, no hops rewrite): hop-1 inbound expands the seed through outbound `implements` to those interface artifacts, unions their inbound with the class's direct inbound, and the lean mapper keeps `neighbors: []` / `count: 0`. JS/SQL seeds with no `implements` edges are unchanged.
 
 Decision filter: *Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM / no messIA)?*
 
-- **Yes, in principle** for C# name-collision / overload identity on neighbors and (maybe) ranking.
-- **Not NOW:** the smallest change that could change a decision does **not** need Roslyn. Search today never joins the graph we already index. Measuring that (experiment B) extends existing ranking; Roslyn would add a second runtime (Node indexer + .NET compiler host) — a new subsystem, which KISS forbids without a closed ADR and explicit approval.
-- **Not REJECT:** compiler identity (`ISymbol.OriginalDefinition`, overload-accurate callers, implementations without the `I`-prefix heuristic) is a real increment over name-based edges. It is not zero. It is also not 80%+ of what the hypothesis claimed.
+- **Yes, NOW** for class-seed inbound neighbors (existing edges).
+- **Yes, in principle** for C# name-collision / overload identity — **not NOW** (Roslyn sidecar).
+- **Not NOW for ranking:** search today still never joins the graph (experiment B). That remains a separate later step; this neighbors fix does not implement B.
+- **Not REJECT:** compiler identity is still a real increment over name-based edges. It is not required to answer “who injects this class?”
 
-**Bias applied:** DEFER unless a cheap, isolated, measurable win exists. The cheap win is **structural re-ranking on existing SQLite artifacts/edges**. Roslyn is the later increment if B plateaus.
+**Bias applied:** DEFER Roslyn unless a cheap, isolated, measurable win exists. The class-seed inbound gap was that cheap win on the **neighbors** path. The remaining cheap ranking win is still **structural re-ranking on existing SQLite artifacts/edges** (experiment B).
 
 ---
 
@@ -76,7 +83,7 @@ Schema (`src/infrastructure/sqlite/schema.sql`):
 - `edges` — `source_id`, nullable `target_id`, `target_name`, `relation`.
 - FTS5 content=artifacts. Embeddings table exists (DEFER; unused on MCP search).
 
-Target resolution (`src/infrastructure/sqlite/artifact-store.ts` `resolveUnambiguousArtifactId`): one name → one id; else one preferred structural type (`class|interface|struct|enum|record|binding`); else **dangling `target_name`**. Inbound neighbors already match `target_id` **or** dangling name (`queryInboundNeighbors`). Multi-hop (ADR-0028) expands resolved ids only, hops 1–3.
+Target resolution (`src/infrastructure/sqlite/artifact-store.ts` `resolveUnambiguousArtifactId`): one name → one id; else one preferred structural type (`class|interface|struct|enum|record|binding`); else **dangling `target_name`**. Inbound neighbors match `target_id` **or** dangling name (`queryInboundNeighbors`). **Hop-1 inbound also expands the original seed** through outbound `implements` (typically class → `I*`) and unions inbound of those interfaces — DI callers of the interface answer “who depends on this class?” without `FindImplementations`. Expansion is skipped when `relation` is filtered to anything other than unset / `depends-on` (do not mix DI into a `calls`-only query). Multi-hop (ADR-0028) still expands resolved ids only, hops 1–3; implements expansion runs only at the original seed, not at later BFS hops.
 
 Tree-sitter relations: `extends`, `implements`, `calls`.
 
@@ -164,7 +171,7 @@ Of the hypothesis’s proposed ranking/graph signals (declarations, heritage, ca
 | DI depends-on | Yes (ctor `I*`) | Non-`I` abstractions, generic `IOptions<T>`-style names |
 | Interface → impl | Partial (Ninject Bind/To + name resolve) | All implementers, not just Ninject files |
 | MVC endpoints / SQL / EF / JS actions | Yes (enrichers) | **None — do not replace** |
-| Query-time ranking using graph | **No** | N/A — fixable **without** Roslyn |
+| Query-time ranking using graph | **No** (experiment B still later) | N/A — ranking join is **not** this neighbors fix |
 
 **Plain statement:** tree-sitter + lexical + ADR-0026 already cover **on the order of 80% of the named relation types** the hypothesis wanted from Roslyn. The remaining ~20% is **identity quality** (fewer dangling `target_id`s, fewer false `calls` to `ToString`/`Save`/`Get`), not a new kind of retrieval.
 
@@ -245,7 +252,7 @@ Existing MCP lexical search + existing goldens (`docs/guides/search-quality-manu
 
 ### Experiment B — structural weighting on **existing** data (no Roslyn)
 
-**This is the only experiment that is cheap enough to be NOW-shaped if the user later asks to implement something.** It is still **not** recommended as an ADR in this note — it is the measurement that decides whether Roslyn is even interesting.
+**Separate from the neighbors class-seed fix.** Ranking still does not join the graph. B is the only experiment cheap enough to be NOW-shaped **if** the user later asks to implement ranking — it is still **not** an ADR in this note.
 
 Idea: after FTS candidate fetch, join `artifacts.type` and hop-1 `edges` (implements / depends-on / interface-binding / exact-name neighbors). Bounded multipliers. Identifier-shaped queries only. Lexical score remains the base.
 
@@ -305,8 +312,9 @@ C must be an **adapter** (narrow signal provider). Not scattered `if (roslyn)` i
 
 | Option | Architect | Why |
 |--------|-----------|-----|
-| Ranking join on existing edges (B) | **DEFER as ADR**; **smallest measurement** if quality work is scheduled | Extends current search; no subsystem; may capture most of the hypothesis |
-| Roslyn NuGet sidecar into existing SQLite (C) | **DEFER** | Unique ~20% identity; new .NET host; Alora MSBuild unknown; violates “NOW only if PoC extends existing ranking/graph without a new subsystem” |
+| Hop-1 inbound implements expansion + lean empty neighbors | **NOW** (this branch; extends `stargate_neighbors`, no new ADR) | Live class-seed inbound was empty by DI graph shape; uses existing edges |
+| Ranking join on existing edges (B) | **DEFER as ADR**; **smallest measurement** if quality work is scheduled | Extends current search; no subsystem; separate from the neighbors fix |
+| Roslyn NuGet sidecar into existing SQLite (C) | **DEFER** | Unique ~20% identity; new .NET host; Alora MSBuild unknown; class-seed inbound no longer needs FindImplementations |
 | Cherry-pick roslyn source | **REJECT** | Size/build/update; NuGet already exposes the APIs |
 | Query-time Roslyn / new MCP / vector hybrid | **REJECT** | Product cut + latency + spaghetti |
 | Replace tree-sitter with Roslyn parser | **REJECT** | Polyglot + incomplete code + cost |
@@ -327,8 +335,9 @@ Pending product NOW work (e.g. ADR-0048 in live docs) should not be blocked by t
 
 ---
 
-## 11. Suggested next step (no ADR unless B is scheduled)
+## 11. Suggested next step (no Roslyn ADR)
 
 1. Keep this note as the decision record.
-2. If the user wants a ranking experiment: implement **only B** behind existing `applyCodeLexicalRanking` / `lexicalSearch`, measure A vs B on alora-plus goldens, apply kill-criteria.
-3. Do **not** scaffold a .NET sidecar, do **not** add NuGet to StarGate, do **not** open an ADR for Roslyn unless B is killed for name-collision reasons **and** Alora workspace load is shown to work.
+2. **Done (NOW, this branch):** hop-1 inbound implements expansion + lean empty `neighbors`. Motivating case: `ReportRepository` class seed. Roslyn still DEFER.
+3. If the user wants a ranking experiment: implement **only B** behind existing `applyCodeLexicalRanking` / `lexicalSearch`, measure A vs B on alora-plus goldens, apply kill-criteria.
+4. Do **not** scaffold a .NET sidecar, do **not** add NuGet to StarGate, do **not** open an ADR for Roslyn unless B is killed for name-collision reasons **and** Alora workspace load is shown to work.
