@@ -200,6 +200,15 @@ node dist/adapters/cli/main.js setup --yes --quick --clients vscode,claude-code 
 # Optional: --include-workspace-dir (put ticket "." in EXTRA_ROOTS — usually wrong)
 ```
 
+**ADR-0048 flags** (non-interactive / `--yes` / bootstrap — add to the `node dist/…` examples above):
+
+| Flag | Meaning |
+|------|---------|
+| `--include-db` / `--no-db` | Opt in/out `db` on aloradatabase index-now |
+| `--index-now` / `--no-index-now` | Run index after setup (default **off** for `--yes`) |
+| `--no-alora-template` | Escape hatch → generic setup (skip Alora product template) |
+| `--hooks` | Opt in Claude Code lifecycle hooks (`--yes`/bootstrap leave hooks **off** otherwise) |
+
 | Location | Files | Role |
 |----------|--------|------|
 | Ticket folder (dirname of `$ws`) | `.vscode\mcp.json`, `.mcp.json` | **MCP home** (default with `--workspace`) |
@@ -289,6 +298,8 @@ Full human sign-off: [`zero-to-operator-test.md`](./zero-to-operator-test.md).
 
 One SQLite per unit: `<repo>/.StarGate-SDD/index.sqlite`
 
+**ADR-0050 tip:** Setup **Index-now** defaults to `--concurrency 2` when ≥2 units (cross-root pool; max 3) and prints an OK/fail summary. Manual CLI: `npm run cli -- index <path> --concurrency 2`.
+
 ### 5.1 Default (`code` + `text`)
 
 ```powershell
@@ -345,6 +356,8 @@ Write to `C:/Repo/alora-plus/.StarGate-SDD/mounts.json`, then index the parent. 
 | `aloradatabase` | `Alora Databases/Scripts`, `Alora Databases/Snapshots`, dictionary/WebGlobal Scripts |
 | `aloraclassic` | `Alora`, `Deploy` |
 | `alora-plus` / docs / ui / ticket `.` | none (plus uses `STARGATE_CODE_PROFILE=alora`) |
+
+**ADR-0043:** setup/bootstrap also merges simple root `.gitignore` directory prefixes into `text-exclude.json` (additive; on by default). Opt out with `--no-gitignore-exclude`. Full walk-time `.gitignore` parser stays DEFER.
 
 Re-index after editing excludes.
 
@@ -416,7 +429,7 @@ cd C:\Repo\StarGate-SDD
   -Force -StopMcpProcesses -RemoveGlobal -RemoveActiveContext
 ```
 
-`fresh-start` runs `uninstall.ps1` against the **ticket** MCP home (cleans ticket `.mcp.json` / `.vscode\mcp.json`), then wipes `<root>\.StarGate-SDD` under every discovered index root.
+`fresh-start` runs `uninstall.ps1` against the **ticket** MCP home (cleans ticket `.mcp.json` / `.vscode\mcp.json`), then wipes `<root>\.StarGate-SDD` under every discovered index root. VS Code `.code-workspace` is **JSONC** (`//` / `/* */` comments); `fresh-start.ps1` strips comments before parse — do not hand-feed the file to strict `ConvertFrom-Json` without that step.
 
 **Single-target uninstall** (one repo / MCP home path):
 
@@ -444,6 +457,7 @@ Open the Alora multi-root ticket workspace (folders: ".", docs, aloradatabase, a
 
 - Smoke / sign-off: [`zero-to-operator-test.md`](./zero-to-operator-test.md)
 - Next-session Alora probes: [`next-session-alora-manual-checks.md`](./next-session-alora-manual-checks.md)
+- Claude Code hooks: [`claude-code-hooks.md`](./claude-code-hooks.md)
 - Session handoff: [`../CONTINUITY.md`](../CONTINUITY.md)
 - Package overview: [`../../README.md`](../../README.md)
 - Mounts: [`satellite-mounts.md`](./satellite-mounts.md), [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md)
