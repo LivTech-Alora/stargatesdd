@@ -10,6 +10,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending (setup NOW)** | Interactive Alora **product default template** CLI TTY menu: CORE + companions + optional connect (no epic row) → remap → db prompt → mounts → index-now / attach; extend bootstrap/setup; VS Code + Claude Code first; mockup design-only |
 | [0049](./0049-environment-panel-indexing-management.md) | **Pending (panel carve-out)** | Environment panel indexing management: exclude dump + CLI-backed mutate (use/index/exclude/setup); extends 0045; no new MCP tools |
+| [0053](./0053-discovery-configuration-single-source-of-truth.md) | **Pending (config SoT)** | `discovery.json` contract as single source of truth: StarGate consumes declared units instead of inferring product topology; one writer per derived artifact (`.mcp.json` / `mounts.json` / policy / active context); global MCP carries no topology; precedence documented + test-enforced. Reshapes 0048 |
 
 **Deferred (not Pending NOW):**
 
@@ -19,13 +20,16 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Portfolio note (2026-08-13):** Closed [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) — graph-assisted lexical ranking + class-seed inbound (existing SQLite edges; Roslyn DEFER). Setup menu [0048](./0048-interactive-alora-product-setup-index-policies.md) remains Pending (manual test). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings rows below stay **DEFER**.
 
+**Portfolio note (2026-08-15):** Opened [0053](./0053-discovery-configuration-single-source-of-truth.md) — configuration SoT. Evidence: the epic index-unit map is restated in six places with no declared precedence; `.mcp.json` and `mounts.json` each have two writers (StarGate CLI + template PowerShell); Alora product topology is compiled into `src/adapters/cli/alora-product-template.ts`; global VS Code MCP pins one epic's `STARGATE_EXTRA_ROOTS` for every workspace. **Sequencing:** 0053 reshapes [0048](./0048-interactive-alora-product-setup-index-policies.md), which is code-complete (all phases `[x]`) and Pending only on operator manual sign-off. 0053 Phase 3 is therefore a **refactor of landed code** — sign off and archive 0048 against current behavior first, then swap its hardcoded table for the contract with the TTY screens unchanged. Phase 6 is a cross-repo handoff to the ALORAPLUS MVC5 template repo (generator), not work in this repo.
+
 **Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) (graph-assisted lexical ranking + class-seed inbound neighbors), [0051](../Archive/adr/0051-opt-in-claude-code-hooks-setup.md) (opt-in Claude Code hooks in setup), [0050](../Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (index progress / cheap-first / concurrency), [0046](../Archive/adr/0046-claude-code-lifecycle-adapter.md), [0045](../Archive/adr/0045-vscode-environment-panel.md), [0044](../Archive/adr/0044-vscode-status-extension.md), [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Batch execute later (ordered)
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phase 0 UX locked → Phase 1+ CLI TTY (product template; no epic row) → remap → specialists → index-now → attach → watcher → mounts. REJECT day-watcher-sleep + dump-all + HTML runtime |
+| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phase 0 UX locked → Phase 1+ CLI TTY (product template; no epic row) → remap → specialists → index-now → attach → watcher → mounts. REJECT day-watcher-sleep + dump-all + HTML runtime. **Sequencing vs 0053 unresolved** |
+| 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off (Phase 3 only) | Phase 1–2 contract + consumer (no behavior change without a contract) → Phase 3 single writer (`setup --from-discovery-config`; removes hardcoded Alora table) → Phase 4–5 global-MCP hygiene + staleness hash → Phase 6 cross-repo generator handoff |
 
 **Out of batch (do not schedule as NOW ADR):** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise; optional ops without ADR unless user opens one. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
 
