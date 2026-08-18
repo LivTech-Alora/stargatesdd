@@ -25,12 +25,8 @@ import type {
   ResolvedTemplatePath,
 } from './alora-product-template.js';
 
-export type DiscoverySetupDeps = InitDeps & {
-  existsSync?: (p: string) => boolean;
-  mkdirSync?: (p: string, opts?: { recursive?: boolean }) => void;
-  writeFileSync?: (p: string, data: string, encoding: BufferEncoding) => void;
-  readFileSync?: (p: string, encoding: BufferEncoding) => string;
-};
+/** Same FS hooks as `init` so `setup` can pass `SetupDeps` through. */
+export type DiscoverySetupDeps = InitDeps;
 
 function pathKey(p: string): string {
   return path.resolve(p).replace(/\\/g, '/').toLowerCase();

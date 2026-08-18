@@ -209,10 +209,11 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
  * MCP / tool paths that are not already declared are dropped (validation only).
  */
 function resolveFromDiscoveryContract(input: RootResolutionInput): RootResolutionResult {
-  const config = input.discovery!.status === 'resolved' ? input.discovery.config : undefined;
-  if (!config) {
+  const discovery = input.discovery;
+  if (discovery?.status !== 'resolved') {
     throw new Error('resolveFromDiscoveryContract requires a resolved discovery config');
   }
+  const config = discovery.config;
   const seen = new Set<string>();
   const units: IndexUnitDescriptor[] = [];
   for (const unit of config.units) {
