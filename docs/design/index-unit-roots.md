@@ -10,6 +10,10 @@ One IDE workspace folder (or explicit root) maps to one SQLite index at `<unit>/
 
 ## Resolution order
 
+**When `discovery.json` resolves (ADR-0053):** that contract **is** the unit set. MCP roots / tool args do not add undeclared winners. Env is an ops escape hatch. See [`../guides/configuration-precedence.md`](../guides/configuration-precedence.md).
+
+**When no contract:** the table below is unchanged (`resolveIndexUnitRoots` + sticky env/active merge).
+
 | Priority | Source | When used |
 |----------|--------|-----------|
 | 1 | MCP `roots/list` (`file://` URIs) | Client advertises roots capability and returns a non-empty list |

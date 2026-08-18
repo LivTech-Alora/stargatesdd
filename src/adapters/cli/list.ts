@@ -178,11 +178,17 @@ export function runCliList(
   ctx: StarGateContext,
   workspaceRoot: string,
   extraRoots: string[] = [],
-  deps: { log?: (msg: string) => void; error?: (msg: string) => void } = {},
+  deps: {
+    log?: (msg: string) => void;
+    error?: (msg: string) => void;
+    skipNestedGit?: boolean;
+  } = {},
 ): ListResult {
   const log = deps.log ?? ((m) => console.log(m));
   const args = parseCliListArgs(argv);
-  const discovered = ctx.discover.execute(workspaceRoot, extraRoots);
+  const discovered = ctx.discover.execute(workspaceRoot, extraRoots, {
+    skipNestedGit: deps.skipNestedGit,
+  });
   const resolved = resolveListRepoPath(discovered, args.repoPath);
   if (!resolved.ok) {
     throw new CliListError(resolved.message);

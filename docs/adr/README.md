@@ -6,11 +6,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
-| ADR | Status | Summary |
-|-----|--------|---------|
-| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending (setup NOW)** | Interactive Alora **product default template** CLI TTY menu: CORE + companions + optional connect (no epic row) → remap → db prompt → mounts → index-now / attach; extend bootstrap/setup; VS Code + Claude Code first; mockup design-only |
-| [0049](./0049-environment-panel-indexing-management.md) | **Pending (panel carve-out)** | Environment panel indexing management: exclude dump + CLI-backed mutate (use/index/exclude/setup); extends 0045; no new MCP tools |
-| [0053](./0053-discovery-configuration-single-source-of-truth.md) | **Pending (config SoT)** | `discovery.json` contract as single source of truth: StarGate consumes declared units instead of inferring product topology; one writer per derived artifact (`.mcp.json` / `mounts.json` / policy / active context); global MCP carries no topology; precedence documented + test-enforced. Reshapes 0048 |
+| ADR | Status | Remaining |
+|-----|--------|-----------|
+| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending — operator test** | Alora product-template TTY `setup` / `--yes` / `bootstrap`. Phases 0–5 `[x]`. Do **not** archive until manual checklist PASS. |
+| [0053](./0053-discovery-configuration-single-source-of-truth.md) | **Pending — blocked on 0048** | `discovery.json` is the unit set when present. Phases 1/2/4/5/6 `[x]`. Phase 3 = 0048 sign-off. Twin: template ADR-024. Table stays fallback. Do **not** archive. |
+| [0049](./0049-environment-panel-indexing-management.md) | **Pending — VSIX smoke** | Environment panel indexing management (0.3.0) in-tree. Close after remote VSIX + panel smoke. |
+| [0054](./0054-operator-mcp-contract.md) | **Pending — EXECUTE 1–3** | Six-tool MCP: when-not-to-use, title + four hints, errors name next tool. No 7th tool. Phase 4 parked. Independent of 0048. |
+| [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | **Pending — EXECUTE 1–3** | Fat-file skeleton snippet + neighbors `pathString` on hops≥2. MarkItDown DEFER. Phase 4 parked. Independent of 0048. |
 
 **Deferred (not Pending NOW):**
 
@@ -18,28 +20,29 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0047](./0047-database-specialist-alora-daily-readiness.md) | Deferred → improvements | `db` daily readiness (catalog export, recipe, goldens) — draft in [`../design/improvements-backlog.md`](../design/improvements-backlog.md) P1; menu may still offer Include db |
 
-**Portfolio note (2026-08-13):** Closed [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) — graph-assisted lexical ranking + class-seed inbound (existing SQLite edges; Roslyn DEFER). Setup menu [0048](./0048-interactive-alora-product-setup-index-policies.md) remains Pending (manual test). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings rows below stay **DEFER**.
+**Current portfolio (2026-08-18):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present; Alora table fallback when absent; `setup --from-discovery-config`; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings stay **DEFER**.
 
-**Portfolio note (2026-08-15):** Opened [0053](./0053-discovery-configuration-single-source-of-truth.md) — configuration SoT. Evidence: the epic index-unit map is restated in six places with no declared precedence; `.mcp.json` and `mounts.json` each have two writers (StarGate CLI + template PowerShell); Alora product topology is compiled into `src/adapters/cli/alora-product-template.ts`; global VS Code MCP pins one epic's `STARGATE_EXTRA_ROOTS` for every workspace. **Sequencing:** 0053 reshapes [0048](./0048-interactive-alora-product-setup-index-policies.md), which is code-complete (all phases `[x]`) and Pending only on operator manual sign-off. 0053 Phase 3 is therefore a **refactor of landed code** — sign off and archive 0048 against current behavior first, then swap its hardcoded table for the contract with the TTY screens unchanged. Phase 6 is a cross-repo handoff to the ALORAPLUS MVC5 template repo (generator), not work in this repo.
+**Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
-**Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) (graph-assisted lexical ranking + class-seed inbound neighbors), [0051](../Archive/adr/0051-opt-in-claude-code-hooks-setup.md) (opt-in Claude Code hooks in setup), [0050](../Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (index progress / cheap-first / concurrency), [0046](../Archive/adr/0046-claude-code-lifecycle-adapter.md), [0045](../Archive/adr/0045-vscode-environment-panel.md), [0044](../Archive/adr/0044-vscode-status-extension.md), [0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md), [0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md), [0041](../Archive/adr/0041-global-mcp-active-workspace-context.md), [0040](../Archive/adr/0040-fs-watcher-auto-reindex.md), [0039](../Archive/adr/0039-lexical-text-code-result-fusion.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
-
-## Batch execute later (ordered)
+## Operator / execute order
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phase 0 UX locked → Phase 1+ CLI TTY (product template; no epic row) → remap → specialists → index-now → attach → watcher → mounts. REJECT day-watcher-sleep + dump-all + HTML runtime. **Sequencing vs 0053 unresolved** |
-| 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off (Phase 3 only) | Phase 1–2 contract + consumer (no behavior change without a contract) → Phase 3 single writer (`setup --from-discovery-config`; removes hardcoded Alora table) → Phase 4–5 global-MCP hygiene + staleness hash → Phase 6 cross-repo generator handoff |
+| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phases 0–5 coded. **Manual test then CLOSEOUT.** Checklist in [`../CONTINUITY.md`](../CONTINUITY.md). |
+| 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off = Phase 3 | Phases 1/2/4/5/6 `[x]`. Archive only after Phase 3. Twin: template ADR-024. |
+| — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
+| — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
+| — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 
-**Out of batch (do not schedule as NOW ADR):** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise; optional ops without ADR unless user opens one. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
+**Out of queue:** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
 
 ## Next-cut order (recommended)
 
-1. **ADR-0048** Phase 1+ via **adr-orchestrator** — Phase 0 UX locked; implement CLI TTY template flow ([`alora-epic-default-template.md`](../design/alora-epic-default-template.md), mockup design-only). Handoff: [`../design/handoff-implement-adr-0048.md`](../design/handoff-implement-adr-0048.md).
-2. **ADR-0048** Phase 1–2 — template load / path remap + specialist/index-now.
-3. **ADR-0048** Phase 3–5 — attach policy, watcher roots, mounts.
-4. **Improvements P1** (optional after/beside; not blocking) — db daily readiness + discover/doctor sqlproj hint — see [`../design/improvements-backlog.md`](../design/improvements-backlog.md).
-5. Optional: Environment panel / fuse / activate smokes (0044–0046 follow-ons).
+1. **ADR-0048 operator manual test** — TTY `setup`, `--yes`, `bootstrap` (checklist in [`../CONTINUITY.md`](../CONTINUITY.md)). Then CLOSEOUT.
+2. **ADR-0053 Phase 3** — closes with 0048 sign-off; then archive 0053. Do not reopen schema/precedence.
+3. **ADR-0049** — remote VSIX + Environment panel smoke, then archive.
+4. Independent (not blocked): **ADR-0054** Phases 1–3, **ADR-0055** Phases 1–3. Phase 4 on both parked.
+5. Optional later: improvements P1 (db daily readiness + sqlproj hint).
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

@@ -155,6 +155,7 @@ describe('resolveToolRoots active context + loud fail (ADR-0041)', () => {
         extraRoots: [path.resolve('C:/Repo/aloradatabase')],
         activatedAt: '2026-08-06T00:00:00.000Z',
       },
+      skipDiscoveryRead: true,
     });
 
     expect(result.resolution.resolutionTier).toBe('active_context');
@@ -171,6 +172,7 @@ describe('resolveToolRoots active context + loud fail (ADR-0041)', () => {
         cache,
         cwd: 'C:/cwd',
         activeContext: null,
+        skipDiscoveryRead: true,
         requireActiveContextOrRoots: true,
       }),
     ).toThrow(NoActiveContextError);
@@ -180,6 +182,7 @@ describe('resolveToolRoots active context + loud fail (ADR-0041)', () => {
         cache,
         cwd: 'C:/cwd',
         activeContext: null,
+        skipDiscoveryRead: true,
         requireActiveContextOrRoots: true,
       });
     } catch (e) {
@@ -196,6 +199,7 @@ describe('resolveToolRoots active context + loud fail (ADR-0041)', () => {
       cache,
       cwd: 'C:/cli-cwd',
       activeContext: null,
+        skipDiscoveryRead: true,
       requireActiveContextOrRoots: false,
     });
     expect(result.resolution.resolutionTier).toBe('cwd');

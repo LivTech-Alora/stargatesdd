@@ -3,9 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { MCP_SERVER_KEY, readMcpJson } from './init.js';
+import { MCP_SERVER_KEY, readMcpJson, type McpJson } from './init.js';
 import { projectMcpConfigPath, serversBagKey, type McpClientId } from './mcp-clients.js';
 import { userVscodeMcpPath } from './vscode-global.js';
+import {
+  DISCOVERY_HASH_ENV,
+  listedGlobalTopologyEnvKeys,
+  loadDiscoveryConfig,
+} from '../../domain/discovery-config.js';
 
 export type DoctorCheck = {
   id: string;
@@ -67,7 +72,23 @@ type McpRegistrationHit = {
   scope: 'project' | 'global';
   client: McpClientId;
   path: string;
+  env?: Record<string, string>;
 };
+
+function readStargateEnv(doc: McpJson, client: McpClientId): Record<string, string> | undefined {
+  const key = serversBagKey(client);
+  const bag = doc[key];
+  if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return undefined;
+  const raw = (bag as Record<string, unknown>)[MCP_SERVER_KEY];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const env = (raw as { env?: unknown }).env;
+  if (!env || typeof env !== 'object' || Array.isArray(env)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 function findStargateMcpRegistrations(
   workspaceRoot: string,
@@ -104,7 +125,12 @@ function findStargateMcpRegistrations(
       !Array.isArray(bag) &&
       (bag as Record<string, unknown>)[MCP_SERVER_KEY] !== undefined
     ) {
-      hits.push({ scope, client, path: filePath });
+      hits.push({
+        scope,
+        client,
+        path: filePath,
+        env: doc ? readStargateEnv(doc, client) : undefined,
+      });
     }
   };
 
@@ -192,6 +218,41 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
         : `No stargate-sdd MCP registration found for ${workspaceRoot}. Run: stargate-sdd setup --yes --quick (or init --yes --client vscode)${unreadableNote}`,
     },
   ];
+
+  const globalTopologyHits = mcpHits.filter(
+    (h) => h.scope === 'global' && listedGlobalTopologyEnvKeys(h.env).length > 0,
+  );
+  checks.push({
+    id: 'global-topology-env',
+    ok: globalTopologyHits.length === 0,
+    detail:
+      globalTopologyHits.length === 0
+        ? 'Global MCP has no topology env (STARGATE_EXTRA_ROOTS / STARGATE_CODE_PROFILE / STARGATE_WORKSPACE_ROOT)'
+        : `Global MCP still pins topology env (deprecated as primary path; ADR-0053). Re-run: stargate-sdd setup --yes --global --force. Hits: ${globalTopologyHits
+            .map((h) => `${h.client} (${listedGlobalTopologyEnvKeys(h.env).join(', ')})`)
+            .join('; ')}`,
+  });
+
+  const discovery = loadDiscoveryConfig({
+    env: deps.env ?? process.env,
+    cwd: workspaceRoot,
+  });
+  if (discovery.status === 'resolved') {
+    const expected = discovery.config.inputHash;
+    const projectStamps = mcpHits
+      .filter((h) => h.scope === 'project')
+      .map((h) => h.env?.[DISCOVERY_HASH_ENV]?.trim())
+      .filter((v): v is string => Boolean(v));
+    const hashOk =
+      projectStamps.length > 0 && projectStamps.every((stamp) => stamp === expected);
+    checks.push({
+      id: 'discovery-hash',
+      ok: hashOk,
+      detail: hashOk
+        ? `discovery.json inputHash matches derived MCP stamp (${expected})`
+        : `discovery.json inputHash does not match derived MCP stamp — regenerate (stargate-sdd setup --from-discovery-config). Expected ${expected}`,
+    });
+  }
 
   const ok = checks.every((c) => c.ok);
   log(`stargate-sdd doctor: ${ok ? 'OK' : 'ISSUES FOUND'}`);

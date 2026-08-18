@@ -5,6 +5,10 @@ import {
   type ActiveContext,
 } from '../../domain/active-context.js';
 import {
+  loadDiscoveryConfig,
+  type DiscoveryConfigLoadResult,
+} from '../../domain/discovery-config.js';
+import {
   resolveIndexUnitRoots,
   type RootResolutionInput,
   type RootResolutionResult,
@@ -26,6 +30,8 @@ export type ResolvedToolRoots = {
   resolution: RootResolutionResult;
   /** Present when the active-context file was read (even if a higher tier won). */
   activeContext?: ActiveContext | null;
+  /** ADR-0053: skip nested `.git` expansion when the contract supplied the unit set. */
+  skipNestedGit: boolean;
 };
 
 /**
@@ -55,6 +61,12 @@ export function resolveToolRoots(input: {
   requireActiveContextOrRoots?: boolean;
   /** Override active-context file path (tests). */
   activeContextPath?: string;
+  /** Injected discovery result (tests). When omitted, loads via ADR-0053 lookup. */
+  discovery?: DiscoveryConfigLoadResult;
+  /** Skip disk discovery lookup when true and `discovery` was not passed. */
+  skipDiscoveryRead?: boolean;
+  /** Override process.env for discovery lookup (tests). */
+  env?: NodeJS.ProcessEnv;
 }): ResolvedToolRoots {
   const tool = input.tool ?? {};
   const activeContext =
@@ -63,6 +75,17 @@ export function resolveToolRoots(input: {
       : input.skipActiveContextRead
         ? null
         : readActiveContext(input.activeContextPath ?? resolveActiveContextPath());
+
+  const discovery: DiscoveryConfigLoadResult =
+    input.discovery ??
+    (input.skipDiscoveryRead
+      ? { status: 'absent' }
+      : loadDiscoveryConfig({
+          env: input.env ?? process.env,
+          cwd: input.cwd,
+          activeContextPath: input.activeContextPath,
+          readActiveContext: () => activeContext,
+        }));
 
   const resolutionInput: RootResolutionInput = {
     mcpRootUris: input.cache.getUris(),
@@ -74,6 +97,7 @@ export function resolveToolRoots(input: {
     activeContextPrimary: activeContext?.primaryRoot,
     activeContextExtraRoots: activeContext?.extraRoots,
     cwd: input.cwd,
+    discovery,
   };
   const resolution = resolveIndexUnitRoots(resolutionInput);
 
@@ -90,6 +114,7 @@ export function resolveToolRoots(input: {
     unitPaths,
     resolution,
     activeContext,
+    skipNestedGit: Boolean(resolution.discoveryResolved),
   };
 }
 

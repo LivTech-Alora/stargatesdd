@@ -19,6 +19,8 @@ export interface SearchRequest {
   workspaceRoot: string;
   /** Additional index-unit roots (ADR-0016 MCP / tool extraRoots). */
   extraRoots?: string[];
+  /** ADR-0053: skip nested `.git` expansion when the contract is the unit set. */
+  skipNestedGit?: boolean;
   query: string;
   /** Required unless fuse / fuseSpecialists is set (ADR-0039). */
   specialist?: SpecialistId;
@@ -50,7 +52,9 @@ export class SearchUseCase {
 
   async execute(req: SearchRequest): Promise<SearchResponse | RepoRequiredError> {
     const start = Date.now();
-    const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots);
+    const discovered = this.discovery.discover(req.workspaceRoot, req.extraRoots, {
+      skipNestedGit: req.skipNestedGit,
+    });
     const resolved = resolveSearchRepo(discovered, req.repo);
     if (!resolved.ok) return resolved;
 

@@ -1,6 +1,10 @@
 import path from 'node:path';
+import {
+  loadDiscoveryConfig,
+  type DiscoveryConfigLoadResult,
+} from './discovery-config.js';
 
-/** How an index-unit path entered the resolved candidate set (ADR-0016 / ADR-0041). */
+/** How an index-unit path entered the resolved candidate set (ADR-0016 / ADR-0041 / ADR-0053). */
 export type IndexUnitSource =
   | 'mcp_root'
   | 'tool_workspace'
@@ -10,7 +14,8 @@ export type IndexUnitSource =
   | 'env_extra_root'
   | 'active_context'
   | 'cwd'
-  | 'nested_git';
+  | 'nested_git'
+  | 'discovery_config';
 
 /** One workspace folder that may own `<path>/.StarGate-SDD/index.sqlite`. */
 export interface IndexUnitDescriptor {
@@ -35,15 +40,28 @@ export interface RootResolutionInput {
   cwd?: string;
   /** Converts MCP `file://` URIs to absolute paths (injected for tests). */
   uriToPath?: (uri: string) => string;
+  /**
+   * ADR-0053: when `status === 'resolved'`, the contract **is** the unit set.
+   * Omit or `{ status: 'absent' }` keeps ADR-0016 / ADR-0041 behavior.
+   */
+  discovery?: DiscoveryConfigLoadResult;
 }
 
-export type RootResolutionTier = 'mcp_roots' | 'tool' | 'env' | 'active_context' | 'cwd';
+export type RootResolutionTier =
+  | 'mcp_roots'
+  | 'tool'
+  | 'env'
+  | 'active_context'
+  | 'cwd'
+  | 'discovery_config';
 
 export interface RootResolutionResult {
   units: IndexUnitDescriptor[];
   resolutionTier: RootResolutionTier;
   /** True when MCP roots were absent/empty and a lower tier supplied candidates. */
   mcpRootsFallback: boolean;
+  /** True when `discovery.json` supplied the unit set (ADR-0053). */
+  discoveryResolved?: boolean;
 }
 
 function defaultUriToPath(uri: string): string {
@@ -87,9 +105,17 @@ function addUnit(
  * tiers so companion (and Alora primary) repos stay visible when the IDE only
  * advertises the ticket folder via `roots/list`.
  *
- * Nested `.git` expansion is a secondary heuristic applied in discovery (Phase 3), not here.
+ * When `discovery.json` resolves (ADR-0053): contract units win. MCP roots / tool
+ * args are extra candidates or validation (they must not add undeclared winners).
+ * Env (`STARGATE_WORKSPACE_ROOT` / `STARGATE_EXTRA_ROOTS`) remains an ops hatch.
+ *
+ * Nested `.git` expansion is a secondary heuristic applied in discovery, not here.
  */
 export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutionResult {
+  if (input.discovery?.status === 'resolved') {
+    return resolveFromDiscoveryContract(input);
+  }
+
   const uriToPath = input.uriToPath ?? defaultUriToPath;
   const seen = new Set<string>();
   const units: IndexUnitDescriptor[] = [];
@@ -178,6 +204,35 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
   };
 }
 
+/**
+ * Contract present: declared units in file order. Env extras may append (ops hatch).
+ * MCP / tool paths that are not already declared are dropped (validation only).
+ */
+function resolveFromDiscoveryContract(input: RootResolutionInput): RootResolutionResult {
+  const config = input.discovery!.status === 'resolved' ? input.discovery.config : undefined;
+  if (!config) {
+    throw new Error('resolveFromDiscoveryContract requires a resolved discovery config');
+  }
+  const seen = new Set<string>();
+  const units: IndexUnitDescriptor[] = [];
+  for (const unit of config.units) {
+    addUnit(seen, units, unit.path, 'discovery_config');
+  }
+  if (input.envWorkspaceRoot) {
+    addUnit(seen, units, input.envWorkspaceRoot, 'env_workspace');
+  }
+  for (const extra of input.envExtraRoots ?? []) {
+    addUnit(seen, units, extra, 'env_extra_root');
+  }
+  const mcpUris = input.mcpRootUris ?? [];
+  return {
+    units,
+    resolutionTier: 'discovery_config',
+    mcpRootsFallback: mcpUris.length === 0,
+    discoveryResolved: true,
+  };
+}
+
 /** Merge active-context primary + extras into a higher tier (deduped). */
 function mergeActiveContextUnits(
   seen: Set<string>,
@@ -194,4 +249,25 @@ function mergeActiveContextUnits(
 
 function sortUnits(units: IndexUnitDescriptor[]): IndexUnitDescriptor[] {
   return [...units].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * CLI / ops helper: env + cwd + optional injected discovery (ADR-0053).
+ * When a contract resolves, it is the unit set; otherwise today's env → cwd chain.
+ */
+export function resolveDiscoverRoots(opts: {
+  envWorkspaceRoot?: string;
+  envExtraRoots?: string[];
+  cwd?: string;
+  discovery?: DiscoveryConfigLoadResult;
+  env?: NodeJS.ProcessEnv;
+} = {}): RootResolutionResult {
+  const discovery =
+    opts.discovery ?? loadDiscoveryConfig({ env: opts.env, cwd: opts.cwd });
+  return resolveIndexUnitRoots({
+    envWorkspaceRoot: opts.envWorkspaceRoot,
+    envExtraRoots: opts.envExtraRoots,
+    cwd: opts.cwd,
+    discovery,
+  });
 }

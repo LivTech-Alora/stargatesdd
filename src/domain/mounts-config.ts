@@ -31,6 +31,8 @@ export const MountsConfigSchema = z.object({
   walkRoots: z.array(WalkRootSchema).default([]),
   /** Global exclude prefixes applied to each mount's relative path. */
   excludePathPrefixes: z.array(z.string()).optional(),
+  /** ADR-0053: discovery.json inputHash this file was generated from. */
+  sourceHash: z.string().optional(),
 });
 
 export type MountsConfigFile = z.infer<typeof MountsConfigSchema>;

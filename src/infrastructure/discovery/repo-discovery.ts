@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RepoDescriptor, SpecialistId } from '../../domain/types.js';
-import type { RepoDiscovery, Specialist, SpecialistDetectContext } from '../../domain/ports.js';
+import type {
+  DiscoverOptions,
+  RepoDiscovery,
+  Specialist,
+  SpecialistDetectContext,
+} from '../../domain/ports.js';
 import { indexDbPath, manifestPath } from '../../domain/config.js';
 import {
   collectClaimedMountPaths,
@@ -43,10 +48,15 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
    * Discover index units from resolved roots (ADR-0016 Phase 3).
    *
    * Candidate set = workspaceRoot + extraRoots (MCP/tool-supplied). Nested `.git`
-   * expansion is secondary: only when there is a single parent root (no extraRoots)
-   * and only for clones not already in the candidate set.
+   * expansion is secondary: only when there is a single parent root (no extraRoots),
+   * the caller did not pass `skipNestedGit`, and only for clones not already in the
+   * candidate set. Contract-resolved discovery always sets `skipNestedGit`.
    */
-  discover(workspaceRoot: string, extraRoots: string[] = []): RepoDescriptor[] {
+  discover(
+    workspaceRoot: string,
+    extraRoots: string[] = [],
+    options: DiscoverOptions = {},
+  ): RepoDescriptor[] {
     const roots = new Map<string, string>(); // lowercased key → absolute path
     const addRoot = (raw: string) => {
       const abs = resolveRepoPath(raw);
@@ -62,7 +72,7 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
 
     // Secondary heuristic: expand nested clones under a single parent only.
     // Multi-root (MCP roots / tool extraRoots) already lists intended units.
-    if (extraRoots.length === 0) {
+    if (extraRoots.length === 0 && !options.skipNestedGit) {
       this.findGitRepos(ws, roots);
     }
 

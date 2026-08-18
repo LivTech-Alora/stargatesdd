@@ -372,9 +372,19 @@ export interface TelemetrySink {
 
 
 
+export type DiscoverOptions = {
+
+  /** ADR-0053: skip nested `.git` expansion when `discovery.json` is the unit set. */
+
+  skipNestedGit?: boolean;
+
+};
+
+
+
 export interface RepoDiscovery {
 
-  discover(workspaceRoot: string, extraRoots?: string[]): RepoDescriptor[];
+  discover(workspaceRoot: string, extraRoots?: string[], options?: DiscoverOptions): RepoDescriptor[];
 
 }
 

@@ -40,22 +40,25 @@ function normalizePrefix(prefix: string): string {
   return posix;
 }
 
-function readExistingPrefixes(
+function readExistingExclude(
   filePath: string,
   deps: Required<
     Pick<SeedGitignoreExcludeDeps, 'existsSync' | 'readFileSync'>
   >,
-): string[] {
-  if (!deps.existsSync(filePath)) return [];
+): { prefixes: string[]; sourceHash?: string } {
+  if (!deps.existsSync(filePath)) return { prefixes: [] };
   try {
     const raw = JSON.parse(
       deps.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''),
     ) as unknown;
     const parsed = TextExcludeConfigSchema.safeParse(raw);
-    if (!parsed.success) return [];
-    return parsed.data.pathPrefixes.map(normalizePrefix).filter(Boolean);
+    if (!parsed.success) return { prefixes: [] };
+    return {
+      prefixes: parsed.data.pathPrefixes.map(normalizePrefix).filter(Boolean),
+      sourceHash: parsed.data.sourceHash,
+    };
   } catch {
-    return [];
+    return { prefixes: [] };
   }
 }
 
@@ -106,7 +109,8 @@ export function seedGitignoreExcludesForRoots(
 
     const filePath = textExcludeConfigPath(root).replace(/\//g, path.sep);
     const indexDir = path.join(root, INDEX_DIR);
-    const existing = readExistingPrefixes(filePath, { existsSync, readFileSync });
+    const existingFile = readExistingExclude(filePath, { existsSync, readFileSync });
+    const existing = existingFile.prefixes;
     const seen = new Set(existing.map((p) => p.toLowerCase()));
     const added: string[] = [];
     for (const p of fromGit) {
@@ -130,7 +134,11 @@ export function seedGitignoreExcludesForRoots(
     }
 
     const merged = [...existing, ...added];
-    const body = `${JSON.stringify({ pathPrefixes: merged }, null, 2)}\n`;
+    const payload: { pathPrefixes: string[]; sourceHash?: string } = {
+      pathPrefixes: merged,
+    };
+    if (existingFile.sourceHash) payload.sourceHash = existingFile.sourceHash;
+    const body = `${JSON.stringify(payload, null, 2)}\n`;
     const fileExisted = existsSync(filePath);
     writeFileSync(filePath, body, 'utf8');
     const action: SeedGitignoreExcludeAction = fileExisted ? 'merged' : 'seeded';

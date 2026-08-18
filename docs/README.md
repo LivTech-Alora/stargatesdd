@@ -37,5 +37,5 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 - npm publish checklist (DEFER): [`guides/publish-npm.md`](./guides/publish-npm.md)
 - Deferred messIA stub: [`messia-api-contract.md`](./messia-api-contract.md)
 - Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (closed through **0036**)
-- Pending ADRs: [`adr/`](./adr/) (**0048** sole NOW; 0047 Deferred → [`design/improvements-backlog.md`](./design/improvements-backlog.md); see [`adr/README.md`](./adr/README.md))
+- Pending ADRs: [`adr/`](./adr/) (**0048** operator test; **0053** blocked on that sign-off; **0049** VSIX smoke; **0054**/**0055** independent EXECUTE; 0047 Deferred → [`design/improvements-backlog.md`](./design/improvements-backlog.md); see [`adr/README.md`](./adr/README.md))
 - Design / improvements: [`design/`](./design/) (incl. [`improvements-backlog.md`](./design/improvements-backlog.md))

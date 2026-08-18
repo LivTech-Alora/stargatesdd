@@ -2,7 +2,7 @@
 
 **Status:** Pending
 **Date:** 2026-08-09
-**Architect: NOW — sole Pending ADR: CLI TTY Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping.**
+**Architect: NOW — operator-test gate for Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping. Sign-off here is also ADR-0053 Phase 3.**
 
 ## Objective
 
@@ -34,7 +34,7 @@ Ship an interactive **Alora product template setup menu** on `setup` (and thin `
   - Mockup (design only): [`docs/design/mockups/alora-setup-menu-mockup.html`](../design/mockups/alora-setup-menu-mockup.html)
   - Screens A–I below (TTY contract)
 - Research + critique: [`docs/design/alora-db-and-interactive-setup-research.md`](../design/alora-db-and-interactive-setup-research.md) (grayed-only-plus+db framing **superseded** by this ADR’s template-default approach).
-- **Sole Pending NOW ADR.** Implement via **adr-orchestrator** EXECUTE (Phase 1+).
+- **Operator-test gate (NOW).** Phases 0–5 are coded. Do not archive until manual checklist PASS. ADR-0053 Phase 3 is this same sign-off.
 
 ## Decision
 
@@ -349,7 +349,7 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0048 still **Pending** (not archived). Phases 0–5 implemented in code. EXECUTE 2026-08-10 re-verified Phase 1 exit criteria + related suites (81 passed). Manual operator testing **not** done yet. Do **not** close/archive until user signs off.
-2. **Session objective** — Operator manual test of TTY `setup` + `--yes`/`bootstrap` Alora template flows (checklist in CONTINUITY). After PASS: adr-orchestrator CLOSEOUT (Status Implemented → Archive, CONTINUITY refresh, doc-keeper).
+1. **Starting state** — ADR-0048 still **Pending** (not archived). Phases 0–5 implemented. Manual operator testing **not** done. ADR-0053 code is in-tree (table fallback without `discovery.json`). Do **not** close/archive until user signs off.
+2. **Session objective** — Operator manual test of TTY `setup` + `--yes`/`bootstrap` (checklist in CONTINUITY). After PASS: CLOSEOUT 0048, then 0053 Phase 3.
 3. **Core pending** / **Open questions** / **Nice-to-have** — core resolved; remaining open = optional specialist persistence file (nice-to-have / improvements).
-4. **Exit criteria** — Manual checklist PASS; then close ADR-0048; six MCP tools unchanged; no HTML MCP UI; no epic row in template screens.
+4. **Exit criteria** — Manual checklist PASS; close ADR-0048; six MCP tools unchanged; no HTML MCP UI; no epic row in template screens.

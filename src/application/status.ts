@@ -39,8 +39,12 @@ export class StatusUseCase {
     private telemetry: TelemetrySink,
   ) {}
 
-  async execute(workspaceRoot: string, extraRoots: string[] = []): Promise<StatusReport> {
-    const repos = this.discovery.discover(workspaceRoot, extraRoots);
+  async execute(
+    workspaceRoot: string,
+    extraRoots: string[] = [],
+    options: { skipNestedGit?: boolean } = {},
+  ): Promise<StatusReport> {
+    const repos = this.discovery.discover(workspaceRoot, extraRoots, options);
     const repoStatuses = repos.map((r) => {
       reconcileInterruptedJob(r.path);
       const job = readIndexJob(r.path);

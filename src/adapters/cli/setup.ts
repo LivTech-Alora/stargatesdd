@@ -1,3 +1,4 @@
+import os from 'node:os';
 import readline from 'node:readline';
 import path from 'node:path';
 import {
@@ -45,6 +46,7 @@ import {
   describeServerEntryMode,
   isInitMcpClient,
   mcpConfigPath,
+  readMcpJson,
   resolveLocalPackageRoot,
   resolveMcpConfigWriteRoots,
   resolveWorkspaceMcpWriteRoot,
@@ -52,14 +54,30 @@ import {
   writeProjectMcpConfig,
   writeProjectMcpConfigs,
   type InitDeps,
+  MCP_SERVER_KEY,
 } from './init.js';
 import { hasCodeCliSync, userVscodeMcpPath } from './vscode-global.js';
+import {
+  listedGlobalTopologyEnvKeys,
+  loadDiscoveryConfig,
+  type DiscoveryConfig,
+} from '../../domain/discovery-config.js';
+import {
+  codeProfileFromDiscovery,
+  discoveryDerivedArtifactsMatchHash,
+  extraRootsFromDiscovery,
+  seedDiscoveryExcludePrefixes,
+  selectionFromDiscoveryConfig,
+  writeDiscoveryMountsJson,
+} from './discovery-setup.js';
 import {
   ALL_MCP_CLIENT_IDS,
   detectClients,
   isMcpClientId,
   MCP_CLIENT_DESCRIPTORS,
   projectMcpConfigPath,
+  serversBagKey,
+  userCursorMcpPath,
   type DetectClientsDeps,
   type InitMcpClientId,
   type McpClientId,
@@ -148,6 +166,14 @@ export type SetupArgs = {
    * `--yes`/bootstrap leave hooks off unless `--hooks`.
    */
   hooks?: boolean;
+  /**
+   * Require a resolved `discovery.json` (ADR-0053). Error if the contract is absent.
+   * When a contract resolves (with or without this flag), setup reads it and does
+   * not consult the Alora hardcoded table.
+   */
+  fromDiscoveryConfig?: boolean;
+  /** Stamp written onto project MCP env when a contract resolved. */
+  discoveryHash?: string;
 };
 
 export class SetupError extends Error {
@@ -254,9 +280,14 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
   let watchEnabled: boolean | undefined;
   let purgeDuplicateMcp: boolean | undefined;
   let hooks: boolean | undefined;
+  let fromDiscoveryConfig = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === '--from-discovery-config') {
+      fromDiscoveryConfig = true;
+      continue;
+    }
     if (arg === '--yes' || arg === '-y') {
       yes = true;
       continue;
@@ -512,6 +543,7 @@ export function parseSetupArgs(argv: string[], cwd: string = process.cwd()): Set
     watchEnabled,
     purgeDuplicateMcp,
     hooks,
+    fromDiscoveryConfig: fromDiscoveryConfig || undefined,
   };
 }
 
@@ -790,6 +822,9 @@ function buildInitArgv(
   if (args.alsoTargetMcp) {
     argv.push('--also-target-mcp');
   }
+  if (args.discoveryHash) {
+    argv.push('--discovery-hash', args.discoveryHash);
+  }
   return argv;
 }
 
@@ -980,9 +1015,47 @@ function printAloraTemplateDoneSummary(
   log(`  writes: ${written.length} path(s)`);
 }
 
+function readMcpEntryEnv(
+  filePath: string,
+  client: McpClientId,
+  deps: SetupDeps,
+): Record<string, string> | undefined {
+  const doc = readMcpJson(filePath, deps);
+  if (!doc) return undefined;
+  const bag = doc[serversBagKey(client)];
+  if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return undefined;
+  const entry = (bag as Record<string, unknown>)[MCP_SERVER_KEY];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined;
+  const env = (entry as { env?: Record<string, string> }).env;
+  return env && typeof env === 'object' ? env : undefined;
+}
+
+/** ADR-0053 §4: warn when leftover topology env is pinned on a global MCP registration. */
+export function warnGlobalTopologyEnv(
+  log: (message: string) => void,
+  deps: SetupDeps = {},
+): void {
+  const homedir = deps.homedir ?? os.homedir;
+  const targets: Array<{ client: McpClientId; path: string }> = [
+    { client: 'vscode', path: userVscodeMcpPath(deps) },
+    { client: 'cursor', path: userCursorMcpPath(homedir()) },
+  ];
+  for (const t of targets) {
+    const env = readMcpEntryEnv(t.path, t.client, deps);
+    const keys = listedGlobalTopologyEnvKeys(env);
+    if (keys.length === 0) continue;
+    log(
+      `Warning: global ${t.client} MCP at ${t.path.replace(/\\/g, '/')} still has topology env (${keys.join(', ')}). ` +
+        'Global registration must not carry STARGATE_EXTRA_ROOTS / STARGATE_CODE_PROFILE / STARGATE_WORKSPACE_ROOT (ADR-0053). ' +
+        'Re-run setup --global --force to strip leftover topology.',
+    );
+  }
+}
+
 /**
  * Interactive onboarding wizard — detects clients, confirms scope, delegates writes to `init`.
- * When Alora product template applies (ADR-0048), runs TTY Screens B–I (or `--yes` equivalents).
+ * When a `discovery.json` contract resolves (ADR-0053), it is the unit set and the Alora
+ * hardcoded table is not consulted. Otherwise ADR-0048 template flow stays the fallback.
  */
 export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
   const log = deps.log ?? console.log;
@@ -996,11 +1069,48 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   }
 
   let templateSelection: AloraTemplateSelection | undefined;
-  const offerTemplate = shouldOfferAloraTemplate({
-    target: args.target,
-    workspaceFile: args.workspaceFile,
-    force: args.aloraTemplate,
+  let discoveryConfig: DiscoveryConfig | undefined;
+  const discoveryLoad = loadDiscoveryConfig({
+    env: deps.env ?? process.env,
+    cwd: args.target,
   });
+  if (args.fromDiscoveryConfig && discoveryLoad.status !== 'resolved') {
+    throw new SetupError(
+      'setup --from-discovery-config requires a resolved discovery.json (STARGATE_DISCOVERY_CONFIG, active-context epicRoot, or cwd/parents).',
+    );
+  }
+  if (discoveryLoad.status === 'resolved') {
+    discoveryConfig = discoveryLoad.config;
+    log('StarGate-SDD setup — discovery.json contract (ADR-0053)');
+    templateSelection = selectionFromDiscoveryConfig(discoveryConfig, {
+      target: args.target,
+      includeDb: args.includeDb,
+      indexNow: args.indexNow,
+      autoIndex: args.autoIndex,
+      watchEnabled: args.watchEnabled,
+    });
+    const profile =
+      codeProfileFromDiscovery(discoveryConfig, templateSelection.primaryPath) ??
+      args.codeProfile;
+    args = {
+      ...args,
+      target: templateSelection.primaryPath,
+      extraRoots: extraRootsFromDiscovery(discoveryConfig, templateSelection.primaryPath),
+      codeProfile: profile,
+      discoveryHash: discoveryConfig.inputHash,
+      seedDefaults:
+        args.seedDefaults !== false &&
+        (templateSelection.stickyExtras.length > 0 || Boolean(args.workspaceFile)),
+    };
+  }
+
+  const offerTemplate =
+    !discoveryConfig &&
+    shouldOfferAloraTemplate({
+      target: args.target,
+      workspaceFile: args.workspaceFile,
+      force: args.aloraTemplate,
+    });
 
   if (offerTemplate) {
     log('StarGate-SDD setup — Alora product template (ADR-0048)');
@@ -1062,6 +1172,13 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   const anyProject = [...perClientGlobal.values()].some((g) => !g);
   const mixedScope = wantGlobal && anyGlobal && anyProject;
 
+  if (anyGlobal) {
+    log(
+      '  global MCP: command/args + ops toggles only (no STARGATE_EXTRA_ROOTS / STARGATE_CODE_PROFILE / STARGATE_WORKSPACE_ROOT)',
+    );
+    warnGlobalTopologyEnv(log, deps);
+  }
+
   const mode = describeServerEntryMode(args.source, { local: args.local, npx: args.npx }, deps);
   const companions =
     templateSelection?.usedTemplate
@@ -1082,7 +1199,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     : wantGlobal && anyGlobal
       ? 'user-profile (--global)'
       : 'project';
-  if (!offerTemplate || !templateSelection) {
+  if (!discoveryConfig && (!offerTemplate || !templateSelection)) {
     log('StarGate-SDD setup');
   }
   log(`  target: ${args.target}`);
@@ -1096,6 +1213,9 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   }
   if (codeProfile) {
     log(`  STARGATE_CODE_PROFILE: ${codeProfile}`);
+  }
+  if (args.discoveryHash) {
+    log(`  STARGATE_DISCOVERY_HASH: ${args.discoveryHash}`);
   }
   if (args.seedDefaults) {
     log(
@@ -1258,13 +1378,28 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   const runInitFn = deps.runInitFn ?? runInit;
   const written: string[] = [];
 
+  const projectClients = selected.filter((c) => perClientGlobal.get(c) !== true);
+  const skipDerived =
+    Boolean(discoveryConfig) &&
+    !args.force &&
+    discoveryDerivedArtifactsMatchHash(discoveryConfig!, {
+      mcpWriteRoots,
+      clients: projectClients.length > 0 ? projectClients : selected,
+      deps,
+    });
+  if (skipDerived) {
+    log('  discovery.json unchanged — skipping MCP / mounts / exclude writes (no-op)');
+  }
+
   // Ensure init/delegation sees the resolved profile (auto alora for alora-plus).
   const argsWithProfile: SetupArgs = {
     ...args,
     codeProfile,
     extraRoots: companions.length > 0 ? companions : args.extraRoots,
+    discoveryHash: args.discoveryHash,
   };
 
+  if (!skipDerived) {
   for (const client of selected) {
     const clientGlobal = perClientGlobal.get(client) === true;
     if (isInitMcpClient(client)) {
@@ -1287,6 +1422,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
               workspaceFile: args.workspaceFile,
               includeWorkspaceDir: args.includeWorkspaceDir,
               codeProfile,
+              discoveryHash: args.discoveryHash,
             },
             deps,
           );
@@ -1315,6 +1451,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
         workspaceFile: args.workspaceFile,
         includeWorkspaceDir: args.includeWorkspaceDir,
         codeProfile,
+        discoveryHash: args.discoveryHash,
         noWorkspaceMcp: args.noWorkspaceMcp,
         alsoTargetMcp: args.alsoTargetMcp,
       },
@@ -1324,6 +1461,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       log(`Wrote ${filePath}`);
       written.push(filePath);
     }
+  }
   }
 
   const policyPath = (deps.persistAutoIndex ?? defaultPersistAutoIndex)(
@@ -1337,7 +1475,18 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   // Target + companions only (ticket "." already excluded from companions).
   const seedRoots = [args.target, ...companions];
 
-  if (args.seedDefaults) {
+  if (!skipDerived && discoveryConfig) {
+    const seeded = seedDiscoveryExcludePrefixes(
+      discoveryConfig,
+      { force: args.forceDefaults, log },
+      deps,
+    );
+    for (const r of seeded) {
+      if (r.file && r.action === 'seeded') {
+        written.push(r.file);
+      }
+    }
+  } else if (!skipDerived && args.seedDefaults) {
     const seeded = seedAloraDefaultsForRoots(seedRoots, {
       force: args.forceDefaults,
       log,
@@ -1349,7 +1498,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     }
   }
 
-  if (args.gitignoreExclude !== false) {
+  if (!skipDerived && args.gitignoreExclude !== false) {
     const fromGit = seedGitignoreExcludesForRoots(seedRoots, { log });
     for (const r of fromGit) {
       if (r.file && (r.action === 'seeded' || r.action === 'merged')) {
@@ -1387,7 +1536,13 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     }
   }
 
-  if (templateSelection?.mounts.enabled) {
+  if (!skipDerived && discoveryConfig) {
+    const mountsFiles = writeDiscoveryMountsJson(discoveryConfig, deps);
+    for (const mountsFile of mountsFiles) {
+      log(`Wrote mounts: ${mountsFile.replace(/\\/g, '/')}`);
+      written.push(mountsFile);
+    }
+  } else if (!skipDerived && templateSelection?.mounts.enabled) {
     const mountsFile = writeAloraClassicMountsJson(args.target, templateSelection.mounts);
     if (mountsFile) {
       log(`Wrote mounts: ${mountsFile.replace(/\\/g, '/')}`);

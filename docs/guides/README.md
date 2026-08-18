@@ -7,6 +7,7 @@ Guides for running and configuring StarGate-SDD.
 | Guide | Role |
 |-------|------|
 | **[`install-from-scratch.md`](./install-from-scratch.md)** | **Canonical** from-scratch install, MCP wiring, indexing, verification |
+| [`configuration-precedence.md`](./configuration-precedence.md) | `discovery.json` contract vs Alora-table fallback (ADR-0053) |
 | [`zero-to-operator-test.md`](./zero-to-operator-test.md) | Smoke / human sign-off after install |
 | [`satellite-mounts.md`](./satellite-mounts.md) | Parent `mounts.json` / `extraWalkRoots` (ADR-0032) |
 | [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) | Mounts + neighbors smoke (ADR-0032–0034) |

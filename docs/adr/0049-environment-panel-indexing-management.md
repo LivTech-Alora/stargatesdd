@@ -37,3 +37,10 @@ New MCP tools; marketplace; Restart MCP; HTML setup runtime inside MCP; rewritin
 
 - ADR-0044 / 0045 (status + Environment panel baseline)
 - ADR-0048 (TTY product setup — panel prefers terminal prefill, not HTML wizard)
+
+## Next-session prompt
+
+1. **Starting state** — ADR-0049 Pending. Phases 1–3 code in `extensions/vscode-stargate-status/` + CLI `exclude`. Status stays Pending until operator VSIX smoke.
+2. **Session objective** — Remote VSIX install + Environment panel smoke (exclude dump, CLI mutate, setup prefill). Independent of 0048 TTY sign-off.
+3. **Core pending** / **Open questions** / **Nice-to-have** — smoke confirmation only; no new MCP tools.
+4. **Exit criteria** — Operator smoke PASS → archive 0049; six MCP tools unchanged.

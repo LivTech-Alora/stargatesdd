@@ -130,3 +130,57 @@ describe('resolveIndexUnitRoots (ADR-0016 Phase 1)', () => {
     expect(result.units[0]!.path).toBe(path.resolve('C:/Repo/alora-plus'));
   });
 });
+
+describe('resolveIndexUnitRoots (ADR-0053 discovery contract)', () => {
+  const HASH =
+    'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+  function resolved(units: Array<{ id: string; path: string }>) {
+    return {
+      status: 'resolved' as const,
+      source: 'env' as const,
+      path: 'C:/epic/.StarGate-SDD/discovery.json',
+      config: {
+        schemaVersion: 1 as const,
+        inputHash: HASH,
+        units: units.map((u) => ({
+          id: u.id,
+          path: u.path,
+          specialists: ['code', 'text'] as Array<'code' | 'text'>,
+        })),
+      },
+    };
+  }
+
+  it('uses contract units and ignores undeclared MCP / tool winners', () => {
+    const result = resolveIndexUnitRoots({
+      discovery: resolved([
+        { id: 'alora-plus', path: 'C:/Repo/alora-plus' },
+        { id: 'aloradatabase', path: 'C:/Repo/aloradatabase' },
+      ]),
+      mcpRootUris: ['file:///C:/Repo/alora-plus', 'file:///C:/undeclared/ticket'],
+      toolExtraRoots: ['C:/also/undeclared'],
+      uriToPath: (uri) => uri.slice('file://'.length),
+    });
+
+    expect(result.resolutionTier).toBe('discovery_config');
+    expect(result.discoveryResolved).toBe(true);
+    expect(result.units.map((u) => u.source)).toEqual(['discovery_config', 'discovery_config']);
+    expect(result.units.map((u) => path.basename(u.path))).toEqual([
+      'alora-plus',
+      'aloradatabase',
+    ]);
+  });
+
+  it('allows env extra roots as an ops hatch without replacing declared paths', () => {
+    const result = resolveIndexUnitRoots({
+      discovery: resolved([{ id: 'alora-plus', path: 'C:/Repo/alora-plus' }]),
+      envExtraRoots: ['C:/Repo/hotfix', 'C:/Repo/alora-plus'],
+    });
+
+    expect(result.units).toHaveLength(2);
+    expect(result.units[0]!.source).toBe('discovery_config');
+    expect(result.units[1]!.source).toBe('env_extra_root');
+    expect(path.basename(result.units[1]!.path)).toBe('hotfix');
+  });
+});

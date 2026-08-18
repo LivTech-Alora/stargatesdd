@@ -4,6 +4,8 @@ import { textExcludeConfigPath } from './config.js';
 
 export const TextExcludeConfigSchema = z.object({
   pathPrefixes: z.array(z.string()),
+  /** ADR-0053: discovery.json inputHash this seed was generated from. */
+  sourceHash: z.string().optional(),
 });
 
 export type TextExcludeConfig = z.infer<typeof TextExcludeConfigSchema>;

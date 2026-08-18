@@ -62,6 +62,16 @@ Do **not** dual-write MCP into `alora-plus` when using `--workspace` (legacy opt
 
 Advanced / non-Alora: [§4](#4-init--mcp-wiring).
 
+### `discovery.json` (ADR-0053)
+
+When `<epic>/.StarGate-SDD/discovery.json` exists, it **is** the index-unit set — no Alora basename matching. Generate it from the Alora template (`configure-stargate.ps1 -Action generate-discovery` / Step 1 `-InstallMcp`), then:
+
+```powershell
+node dist/adapters/cli/main.js setup --yes --from-discovery-config --local --clients vscode,claude-code --workspace <ticket.code-workspace> --target <alora-plus>
+```
+
+Lookup: `STARGATE_DISCOVERY_CONFIG` → active-context `epicRoot` → cwd/parents. Global MCP must not carry `STARGATE_EXTRA_ROOTS` / `STARGATE_CODE_PROFILE` / `STARGATE_WORKSPACE_ROOT`. Without a contract, the bootstrap table above is unchanged. Full matrix: [`configuration-precedence.md`](./configuration-precedence.md).
+
 ---
 
 ## 1. Prerequisites

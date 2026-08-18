@@ -146,11 +146,13 @@ export async function runCliSearch(
   ctx: StarGateContext,
   workspaceRoot: string,
   extraRoots: string[] = [],
+  options: { skipNestedGit?: boolean } = {},
 ): Promise<void> {
   const args = parseCliSearchArgs(argv);
   const result = await ctx.search.execute({
     workspaceRoot,
     extraRoots,
+    skipNestedGit: options.skipNestedGit,
     query: args.query,
     specialist: args.specialist,
     fuse: args.fuse,

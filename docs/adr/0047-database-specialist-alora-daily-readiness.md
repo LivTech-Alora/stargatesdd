@@ -33,7 +33,7 @@ Owned by improvements backlog. Open questions (export language; hermetic vs live
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0047 Deferred; **sole Pending NOW = ADR-0048** (Phase 0 locked; implement via adr-orchestrator).
-2. **Session objective** — Do **not** execute 0047 unless user promotes it; prefer 0048 Phase 1+ CLI TTY setup. Catalog export / goldens stay improvements and **do not block** 0048.
+1. **Starting state** — ADR-0047 Deferred. Live NOW queue is 0048 operator test / 0053 Phase 3, plus independent 0054/0055.
+2. **Session objective** — Do **not** execute 0047 unless user promotes it. Catalog export / goldens stay improvements and **do not block** 0048.
 3. **Core pending** — None on this ADR while Deferred.
 4. **Exit criteria** — N/A until promoted.

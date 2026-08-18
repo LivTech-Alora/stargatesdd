@@ -217,6 +217,18 @@ describe('buildServerEntry', () => {
     expect(entry.env).toBeUndefined();
   });
 
+  it('omits EXTRA_ROOTS and CODE_PROFILE on global entries even when provided', () => {
+    const target = path.resolve('/repos/my-app');
+    const entry = buildServerEntry(target, undefined, { existsSync: () => false }, {
+      global: true,
+      npx: true,
+      extraRoots: ['C:/Repo/alora-plus'],
+      codeProfile: 'alora',
+      discoveryHash: 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    });
+    expect(entry.env).toBeUndefined();
+  });
+
   it('writes STARGATE_EXTRA_ROOTS CSV when companions are provided', () => {
     const target = path.resolve('/repos/my-app');
     const entry = buildServerEntry(target, undefined, { existsSync: () => false }, {
@@ -292,14 +304,40 @@ describe('mergeServerEntryEnv', () => {
     });
   });
 
-  it('strips WORKSPACE_ROOT for global merges', () => {
+  it('strips WORKSPACE_ROOT and EXTRA_ROOTS for global merges', () => {
     const merged = mergeServerEntryEnv(
       { command: 'npx', args: ['-y', 'stargate-sdd'], env: { STARGATE_WORKSPACE_ROOT: '/x' } },
       { command: 'npx', args: ['-y', 'stargate-sdd'], env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/a' } },
       { global: true },
     );
+    expect(merged.env).toBeUndefined();
+  });
+
+  it('strips topology env (EXTRA_ROOTS / CODE_PROFILE / DISCOVERY_HASH) for global merges', () => {
+    const merged = mergeServerEntryEnv(
+      {
+        command: 'npx',
+        args: ['-y', 'stargate-sdd'],
+        env: {
+          STARGATE_WORKSPACE_ROOT: '/x',
+          STARGATE_EXTRA_ROOTS: 'C:/Repo/a',
+          STARGATE_CODE_PROFILE: 'alora',
+          STARGATE_DISCOVERY_HASH: 'sha256:abc',
+          STARGATE_WATCH: '1',
+        },
+      },
+      {
+        command: 'npx',
+        args: ['-y', 'stargate-sdd'],
+        env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/a', STARGATE_CODE_PROFILE: 'alora' },
+      },
+      { global: true },
+    );
     expect(merged.env?.STARGATE_WORKSPACE_ROOT).toBeUndefined();
-    expect(merged.env?.STARGATE_EXTRA_ROOTS).toBe('C:/Repo/a');
+    expect(merged.env?.STARGATE_EXTRA_ROOTS).toBeUndefined();
+    expect(merged.env?.STARGATE_CODE_PROFILE).toBeUndefined();
+    expect(merged.env?.STARGATE_DISCOVERY_HASH).toBeUndefined();
+    expect(merged.env?.STARGATE_WATCH).toBe('1');
   });
 });
 

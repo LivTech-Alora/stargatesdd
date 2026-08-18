@@ -11,6 +11,7 @@ import {
   resolveSetupClients,
   runSetup,
   SetupError,
+  warnGlobalTopologyEnv,
   wizardDefaultClients,
 } from '../../src/adapters/cli/setup.js';
 import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
@@ -78,6 +79,7 @@ describe('parseSetupArgs', () => {
       watchEnabled: undefined,
       purgeDuplicateMcp: undefined,
       hooks: undefined,
+      fromDiscoveryConfig: undefined,
     });
   });
 
@@ -144,6 +146,10 @@ describe('parseSetupArgs', () => {
     expect(parseSetupArgs(['--seed-defaults'], cwd).seedDefaults).toBe(true);
   });
 
+  it('parses --from-discovery-config', () => {
+    expect(parseSetupArgs(['--from-discovery-config'], cwd).fromDiscoveryConfig).toBe(true);
+  });
+
   it('honors --no-gitignore-exclude', () => {
     expect(parseSetupArgs(['--no-gitignore-exclude'], cwd).gitignoreExclude).toBe(false);
   });
@@ -167,6 +173,34 @@ describe('parseSetupArgs', () => {
   it('rejects unknown clients and auto-index values', () => {
     expect(() => parseSetupArgs(['--clients', 'copilot'], cwd)).toThrow(/Unknown MCP client/i);
     expect(() => parseSetupArgs(['--auto-index', 'always'], cwd)).toThrow(/Unknown --auto-index/i);
+  });
+});
+
+describe('warnGlobalTopologyEnv', () => {
+  it('warns when leftover EXTRA_ROOTS is pinned on global VS Code MCP', () => {
+    const fakeHome = makeTempDir();
+    const vscodeDir = path.join(fakeHome, 'AppData', 'Roaming', 'Code', 'User');
+    fs.mkdirSync(vscodeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(vscodeDir, 'mcp.json'),
+      JSON.stringify({
+        servers: {
+          'stargate-sdd': {
+            command: 'npx',
+            args: ['-y', 'stargate-sdd'],
+            env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/alora-plus', STARGATE_CODE_PROFILE: 'alora' },
+          },
+        },
+      }),
+      'utf8',
+    );
+    const logs: string[] = [];
+    warnGlobalTopologyEnv((m) => logs.push(m), {
+      homedir: () => fakeHome,
+      env: { APPDATA: path.join(fakeHome, 'AppData', 'Roaming') },
+    });
+    expect(logs.some((l) => /still has topology env/i.test(l))).toBe(true);
+    expect(logs.some((l) => /STARGATE_EXTRA_ROOTS/.test(l))).toBe(true);
   });
 });
 
@@ -782,5 +816,156 @@ describe('runSetup', () => {
     const policyFile = workspaceConfigPath(target);
     expect(written).toContain(policyFile);
     expect(JSON.parse(fs.readFileSync(policyFile, 'utf8')).autoIndex).toBe('missing-text');
+  });
+
+  it('errors when --from-discovery-config is set but no contract resolves', async () => {
+    const target = makeTempDir();
+    const fakeHome = makeTempDir();
+    await expect(
+      runSetup(['--yes', '--from-discovery-config', '--clients', 'claude-code', '--target', target], {
+        isTTY: () => false,
+        log: () => undefined,
+        homedir: () => fakeHome,
+        env: { APPDATA: path.join(fakeHome, 'AppData', 'Roaming') },
+        persistAutoIndex: persistUnderTarget(target),
+      }),
+    ).rejects.toThrow(/requires a resolved discovery\.json/i);
+  });
+
+  it('derives MCP env, mounts, exclude seeds, and preserves atlassian from discovery.json', async () => {
+    const root = makeTempDir();
+    const fakeHome = makeTempDir();
+    const plus = path.join(root, 'alora-plus');
+    const db = path.join(root, 'aloradatabase');
+    const docs = path.join(root, 'custom-docs');
+    const classicBp = path.join(root, 'classic', 'AloraBP');
+    for (const dir of [plus, db, docs, classicBp]) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const hash = 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const discoveryPath = path.join(root, 'discovery.json');
+    fs.writeFileSync(
+      discoveryPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        inputHash: hash,
+        units: [
+          {
+            id: 'alora-plus',
+            path: plus.replace(/\\/g, '/'),
+            specialists: ['code', 'text'],
+            codeProfile: 'alora',
+            mounts: [
+              {
+                id: 'AloraBP',
+                path: classicBp.replace(/\\/g, '/'),
+                excludePathPrefixes: ['Deploy', 'Alora'],
+              },
+            ],
+          },
+          {
+            id: 'aloradatabase',
+            path: db.replace(/\\/g, '/'),
+            specialists: ['code', 'text', 'db'],
+            excludePathPrefixes: ['Alora Databases/Scripts'],
+          },
+          {
+            id: 'custom-docs',
+            path: docs.replace(/\\/g, '/'),
+            specialists: ['text'],
+          },
+        ],
+      }),
+      'utf8',
+    );
+    const mcpPath = path.join(plus, '.mcp.json');
+    fs.writeFileSync(
+      mcpPath,
+      JSON.stringify({
+        mcpServers: {
+          atlassian: { command: 'npx', args: ['-y', 'mcp-atlassian'] },
+        },
+      }),
+      'utf8',
+    );
+
+    const env: NodeJS.ProcessEnv = {
+      APPDATA: path.join(fakeHome, 'AppData', 'Roaming'),
+      STARGATE_DISCOVERY_CONFIG: discoveryPath,
+    };
+
+    const written = await runSetup(
+      [
+        '--yes',
+        '--from-discovery-config',
+        '--clients',
+        'claude-code',
+        '--target',
+        plus,
+        '--npx',
+        '--no-gitignore-exclude',
+      ],
+      {
+        isTTY: () => false,
+        log: () => undefined,
+        homedir: () => fakeHome,
+        env,
+        persistAutoIndex: persistUnderTarget(plus),
+      },
+    );
+
+    const doc = JSON.parse(fs.readFileSync(mcpPath, 'utf8')) as {
+      mcpServers: Record<string, { env?: Record<string, string>; command?: string }>;
+    };
+    expect(doc.mcpServers.atlassian.command).toBe('npx');
+    expect(doc.mcpServers['stargate-sdd'].env?.STARGATE_DISCOVERY_HASH).toBe(hash);
+    expect(doc.mcpServers['stargate-sdd'].env?.STARGATE_CODE_PROFILE).toBe('alora');
+    expect(doc.mcpServers['stargate-sdd'].env?.STARGATE_EXTRA_ROOTS).toContain(
+      db.replace(/\\/g, '/'),
+    );
+    expect(doc.mcpServers['stargate-sdd'].env?.STARGATE_EXTRA_ROOTS).toContain(
+      docs.replace(/\\/g, '/'),
+    );
+
+    const mountsFile = path.join(plus, '.StarGate-SDD', 'mounts.json');
+    expect(fs.existsSync(mountsFile)).toBe(true);
+    const mounts = JSON.parse(fs.readFileSync(mountsFile, 'utf8')) as {
+      sourceHash: string;
+      walkRoots: Array<{ id: string }>;
+    };
+    expect(mounts.sourceHash).toBe(hash);
+    expect(mounts.walkRoots.map((m) => m.id)).toEqual(['AloraBP']);
+
+    const excludeFile = path.join(db, '.StarGate-SDD', 'text-exclude.json');
+    expect(fs.existsSync(excludeFile)).toBe(true);
+    const exclude = JSON.parse(fs.readFileSync(excludeFile, 'utf8')) as {
+      sourceHash: string;
+      pathPrefixes: string[];
+    };
+    expect(exclude.sourceHash).toBe(hash);
+    expect(exclude.pathPrefixes).toContain('Alora Databases/Scripts');
+    expect(written.some((p) => p.replace(/\\/g, '/').endsWith('mounts.json'))).toBe(true);
+
+    const logs: string[] = [];
+    await runSetup(
+      [
+        '--yes',
+        '--from-discovery-config',
+        '--clients',
+        'claude-code',
+        '--target',
+        plus,
+        '--npx',
+        '--no-gitignore-exclude',
+      ],
+      {
+        isTTY: () => false,
+        log: (m) => logs.push(m),
+        homedir: () => fakeHome,
+        env,
+        persistAutoIndex: persistUnderTarget(plus),
+      },
+    );
+    expect(logs.some((l) => /unchanged contract|skipping MCP/i.test(l))).toBe(true);
   });
 });

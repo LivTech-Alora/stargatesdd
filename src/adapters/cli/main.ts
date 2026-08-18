@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
+import { resolveDiscoverRoots } from '../../domain/index-unit.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { clampIndexConcurrency } from '../../infrastructure/indexing/concurrency.js';
 import { createIndexProgressUi } from '../../infrastructure/indexing/progress-log.js';
@@ -116,11 +117,25 @@ async function main(): Promise<void> {
 
   const config = loadConfig();
   const ctx = createStarGateContext(config);
-  const ws = config.workspaceRoot ?? process.cwd();
+  const discoveryRoots = resolveDiscoverRoots({
+    envWorkspaceRoot: config.workspaceRoot,
+    envExtraRoots: config.extraRoots,
+    cwd: process.cwd(),
+  });
+  const contractResolved = Boolean(discoveryRoots.discoveryResolved);
+  const unitPaths = discoveryRoots.units.map((u) => u.path);
+  // Absent contract: keep today's CLI fallback (workspace env ?? cwd + env extras).
+  const ws = contractResolved
+    ? (unitPaths[0] ?? process.cwd())
+    : (config.workspaceRoot ?? process.cwd());
+  const extraRoots = contractResolved ? unitPaths.slice(1) : config.extraRoots;
+  const skipNestedGit = contractResolved;
 
   switch (cmd) {
     case 'discover': {
-      console.log(JSON.stringify(ctx.discover.execute(ws, config.extraRoots), null, 2));
+      console.log(
+        JSON.stringify(ctx.discover.execute(ws, extraRoots, { skipNestedGit }), null, 2),
+      );
       break;
     }
     case 'index': {
@@ -179,7 +194,8 @@ async function main(): Promise<void> {
         const results = resume
           ? await ctx.index.resumeInterrupted(ws, {
               ...(repo ? { repos: [repo] } : {}),
-              extraRoots: config.extraRoots,
+              extraRoots,
+              skipNestedGit,
               onProgress: progressUi.onProgress,
               concurrency,
             })
@@ -188,7 +204,8 @@ async function main(): Promise<void> {
               ...(full ? { full: true } : {}),
               ...(repairTargets ? { repairTargets: true } : {}),
               ...(specialistIds?.length ? { specialistIds } : {}),
-              extraRoots: config.extraRoots,
+              extraRoots,
+              skipNestedGit,
               onProgress: progressUi.onProgress,
               concurrency,
             });
@@ -200,7 +217,7 @@ async function main(): Promise<void> {
     }
     case 'search': {
       try {
-        await runCliSearch(rest, ctx, ws, config.extraRoots);
+        await runCliSearch(rest, ctx, ws, extraRoots, { skipNestedGit });
       } catch (e) {
         if (e instanceof CliSearchError) {
           console.error(e.message);
@@ -213,7 +230,7 @@ async function main(): Promise<void> {
     case 'status': {
       const brief = rest.includes('--brief') || rest.includes('-b');
       const withCoach = rest.includes('--with-coach');
-      const status = await ctx.status.execute(ws, config.extraRoots);
+      const status = await ctx.status.execute(ws, extraRoots, { skipNestedGit });
       if (brief) {
         let doctorOk: boolean | null = null;
         try {
@@ -244,7 +261,7 @@ async function main(): Promise<void> {
     }
     case 'list': {
       try {
-        runCliList(rest, ctx, ws, config.extraRoots);
+        runCliList(rest, ctx, ws, extraRoots, { skipNestedGit });
       } catch (e) {
         if (e instanceof CliListError) {
           console.error(e.message);
@@ -404,6 +421,7 @@ async function main(): Promise<void> {
                    --purge-duplicate-mcp|--no-purge-duplicate-mcp
                    --hooks|--no-hooks  (Claude Code lifecycle hooks → ~/.claude/settings.json;
                     interactive default Y when claude-code selected; --yes off unless --hooks)
+                   --from-discovery-config  (require discovery.json; error if absent)
                    (default: seed known Alora text-exclude when workspace/extra-roots;
                     merge simple root .gitignore dirs into text-exclude.json;
                     with --workspace writes project MCP into the ticket folder only;

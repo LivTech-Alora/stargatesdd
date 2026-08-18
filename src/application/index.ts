@@ -34,9 +34,16 @@ export class IndexUseCase {
        * Each root has its own sqlite — safe across units.
        */
       concurrency?: number;
+      /** ADR-0053: skip nested `.git` expansion when the contract is the unit set. */
+      skipNestedGit?: boolean;
     } = {},
   ): Promise<IndexProgress[]> {
-    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
+    const discoverOpts = { skipNestedGit: options.skipNestedGit };
+    const discovered = this.discovery.discover(
+      workspaceRoot,
+      options.extraRoots ?? [],
+      discoverOpts,
+    );
     const repos = options.repos?.length
       ? options.repos
       : discovered.map((r) => r.path);
@@ -66,7 +73,7 @@ export class IndexUseCase {
       let specialistIds = options.specialistIds as SpecialistId[] | undefined;
       if (!specialistIds?.length) {
         const key = resolveRepoPath(repo).toLowerCase();
-        const desc = byPath.get(key) ?? this.discovery.discover(repo)[0];
+        const desc = byPath.get(key) ?? this.discovery.discover(repo, [], discoverOpts)[0];
         specialistIds = desc ? defaultIndexSpecialistIds(desc) : ['text'];
       }
       work.push({ repo, specialistIds });
@@ -95,9 +102,12 @@ export class IndexUseCase {
       extraRoots?: string[];
       onProgress?: (report: IndexProgressReport) => void;
       concurrency?: number;
+      skipNestedGit?: boolean;
     } = {},
   ): Promise<IndexProgress[]> {
-    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
+    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? [], {
+      skipNestedGit: options.skipNestedGit,
+    });
     const filter = options.repos?.length
       ? new Set(options.repos.map((r) => resolveRepoPath(r).toLowerCase()))
       : null;

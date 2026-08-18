@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { stripJsonc } from '../../domain/code-workspace.js';
 import { formatExtraRootsCsv, parseExtraRootsEnv } from '../../domain/extra-roots-env.js';
 import {
+  DISCOVERY_HASH_ENV,
+  stripGlobalTopologyEnv,
+} from '../../domain/discovery-config.js';
+import {
   resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
 } from './detect-extra-roots.js';
@@ -44,6 +48,8 @@ export type InitArgs = {
   includeWorkspaceDir?: boolean;
   /** Explicit `STARGATE_CODE_PROFILE` (auto `alora` when target is `alora-plus`). */
   codeProfile?: string;
+  /** ADR-0053: stamp discovery.json `inputHash` on project MCP env. */
+  discoveryHash?: string;
   /**
    * With `--workspace`: skip ticket MCP writes and write to `--target` only.
    * Default is ticket-only when `--workspace` is set.
@@ -112,6 +118,7 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
   let includeWorkspaceDir = false;
   let codeProfile: string | undefined;
   let codeProfileSet = false;
+  let discoveryHash: string | undefined;
   let noWorkspaceMcp = false;
   let alsoTargetMcp = false;
 
@@ -193,6 +200,14 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       codeProfileSet = true;
       continue;
     }
+    if (arg === '--discovery-hash') {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) {
+        throw new InitError('Missing value after --discovery-hash (sha256:<64 hex>).');
+      }
+      discoveryHash = value;
+      continue;
+    }
     if (arg === '--local') {
       local = true;
       continue;
@@ -237,6 +252,7 @@ export function parseInitArgs(argv: string[], cwd: string = process.cwd()): Init
       resolvedTarget,
       codeProfileSet ? codeProfile : undefined,
     ),
+    discoveryHash,
     noWorkspaceMcp: noWorkspaceMcp || undefined,
     alsoTargetMcp: alsoTargetMcp || undefined,
   };
@@ -316,6 +332,8 @@ export type BuildServerEntryOptions = {
   extraRoots?: string[];
   /** Written as `STARGATE_CODE_PROFILE` when set. */
   codeProfile?: string;
+  /** ADR-0053: stamp `inputHash` onto project MCP env (never global). */
+  discoveryHash?: string;
 };
 
 /** Package root from this module (src/ or dist/ adapters/cli → ../../..). */
@@ -400,12 +418,15 @@ export function buildServerEntry(
   const env: Record<string, string> = {};
   if (!opts.global) {
     env.STARGATE_WORKSPACE_ROOT = normalizeWorkspaceRootEnv(target);
-  }
-  if (opts.extraRoots && opts.extraRoots.length > 0) {
-    env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
-  }
-  if (opts.codeProfile) {
-    env.STARGATE_CODE_PROFILE = opts.codeProfile;
+    if (opts.extraRoots && opts.extraRoots.length > 0) {
+      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
+    }
+    if (opts.codeProfile) {
+      env.STARGATE_CODE_PROFILE = opts.codeProfile;
+    }
+    if (opts.discoveryHash) {
+      env[DISCOVERY_HASH_ENV] = opts.discoveryHash;
+    }
   }
 
   const sourceRoot = resolveSourceRoot(source, opts, deps);
@@ -433,7 +454,8 @@ export function buildServerEntry(
 
 /**
  * Merge env when replacing an existing `stargate-sdd` entry: keep unrelated keys,
- * overlay new STARGATE_* values, strip WORKSPACE_ROOT for global registrations.
+ * overlay new STARGATE_* values, strip topology env for global registrations
+ * (ADR-0053 §4: command/args + ops toggles only).
  */
 export function mergeServerEntryEnv(
   previous: McpServerEntry | undefined,
@@ -445,9 +467,9 @@ export function mergeServerEntryEnv(
       ? { ...previous.env }
       : {};
   const nextEnv = next.env ?? {};
-  const env: Record<string, string> = { ...prevEnv, ...nextEnv };
+  let env: Record<string, string> = { ...prevEnv, ...nextEnv };
   if (opts.global) {
-    delete env.STARGATE_WORKSPACE_ROOT;
+    env = stripGlobalTopologyEnv(env);
   }
   const keys = Object.keys(env);
   if (keys.length === 0) {
@@ -646,6 +668,7 @@ export function writeProjectMcpConfig(
     workspaceFile?: string;
     includeWorkspaceDir?: boolean;
     codeProfile?: string;
+    discoveryHash?: string;
   },
   deps: InitDeps = {},
 ): string {
@@ -666,6 +689,7 @@ export function writeProjectMcpConfig(
     npx: opts.npx,
     extraRoots: companions,
     codeProfile,
+    discoveryHash: opts.discoveryHash,
   });
   const writeRoot = opts.configRoot ?? opts.target;
   const filePath = projectMcpConfigPath(writeRoot, opts.client);
@@ -693,6 +717,7 @@ export function writeProjectMcpConfigs(
     workspaceFile?: string;
     includeWorkspaceDir?: boolean;
     codeProfile?: string;
+    discoveryHash?: string;
     noWorkspaceMcp?: boolean;
     alsoTargetMcp?: boolean;
   },
@@ -784,6 +809,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     npx: args.npx,
     extraRoots: companions,
     codeProfile,
+    discoveryHash: args.discoveryHash,
   };
   const built = buildServerEntry(args.target, args.source, deps, entryOpts);
   const writeRoots = args.global

@@ -14,7 +14,8 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       true,
     );
 
-    const result = resolveToolRoots({ cache, cwd: 'C:/ignored', activeContext: null });
+    const result = resolveToolRoots({ cache, cwd: 'C:/ignored', activeContext: null,
+      skipDiscoveryRead: true });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
     expect(result.resolution.mcpRootsFallback).toBe(false);
@@ -35,6 +36,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       tool: { workspaceRoot: 'C:/tool/ws', extraRoots: ['C:/tool/extra'] },
       envWorkspaceRoot: 'C:/env',
       activeContext: null,
+      skipDiscoveryRead: true,
     });
 
     expect(result.resolution.resolutionTier).toBe('tool');
@@ -51,11 +53,13 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       envWorkspaceRoot: 'C:/env/root',
       cwd: 'C:/cwd',
       activeContext: null,
+      skipDiscoveryRead: true,
     });
     expect(env.resolution.resolutionTier).toBe('env');
     expect(env.workspaceRoot).toBe(path.resolve('C:/env/root'));
 
-    const cwd = resolveToolRoots({ cache, cwd: 'C:/cwd', activeContext: null });
+    const cwd = resolveToolRoots({ cache, cwd: 'C:/cwd', activeContext: null,
+      skipDiscoveryRead: true });
     expect(cwd.resolution.resolutionTier).toBe('cwd');
     expect(cwd.workspaceRoot).toBe(path.resolve('C:/cwd'));
   });
@@ -70,6 +74,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
         extraRoots: ['C:/ws/alora-plus', 'C:/ws/docs'],
       },
       activeContext: null,
+      skipDiscoveryRead: true,
     });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
@@ -84,6 +89,7 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       cache,
       envExtraRoots: ['C:/Repo/alora-plus'],
       activeContext: null,
+      skipDiscoveryRead: true,
     });
 
     expect(result.resolution.resolutionTier).toBe('mcp_roots');
@@ -95,5 +101,38 @@ describe('resolveToolRoots (ADR-0016 Phase 2)', () => {
       'env_extra_root',
       'mcp_root',
     ]);
+  });
+});
+
+describe('resolveToolRoots (ADR-0053 discovery contract)', () => {
+  it('returns contract units and skipNestedGit when discovery is resolved', () => {
+    const cache = new McpRootsCache();
+    cache.applyList([{ uri: 'file:///C:/ticket' }], true);
+
+    const result = resolveToolRoots({
+      cache,
+      activeContext: null,
+      discovery: {
+        status: 'resolved',
+        source: 'env',
+        path: 'C:/epic/.StarGate-SDD/discovery.json',
+        config: {
+          schemaVersion: 1,
+          inputHash:
+            'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+          units: [
+            {
+              id: 'alora-plus',
+              path: 'C:/Repo/alora-plus',
+              specialists: ['code', 'text'],
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.resolution.resolutionTier).toBe('discovery_config');
+    expect(result.skipNestedGit).toBe(true);
+    expect(result.unitPaths).toEqual([path.resolve('C:/Repo/alora-plus')]);
   });
 });

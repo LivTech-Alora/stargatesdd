@@ -171,7 +171,9 @@ export async function startMcpServer(): Promise<void> {
           });
           structured = {
             ok: true,
-            repos: ctx.discover.execute(roots.workspaceRoot, roots.extraRoots),
+            repos: ctx.discover.execute(roots.workspaceRoot, roots.extraRoots, {
+              skipNestedGit: roots.skipNestedGit,
+            }),
             rootResolution: {
               tier: roots.resolution.resolutionTier,
               mcpRootsFallback: roots.resolution.mcpRootsFallback,
@@ -186,11 +188,13 @@ export async function startMcpServer(): Promise<void> {
             workspaceRoot: a.workspaceRoot,
             repos: a.repos,
           });
-          // When MCP roots supplied multiple units and caller omitted repos, index those units.
+          // When MCP roots or a discovery contract supplied multiple units and
+          // caller omitted repos, index those units.
           const indexRepos =
             a.repos?.length
               ? a.repos
-              : roots.resolution.resolutionTier === 'mcp_roots'
+              : roots.resolution.resolutionTier === 'mcp_roots' ||
+                  roots.resolution.resolutionTier === 'discovery_config'
                 ? roots.unitPaths
                 : undefined;
           const onProgress = createThrottledProgressReporter((line) =>
@@ -202,6 +206,7 @@ export async function startMcpServer(): Promise<void> {
               ...a,
               repos: indexRepos,
               extraRoots: roots.extraRoots,
+              skipNestedGit: roots.skipNestedGit,
               onProgress,
             }),
           };
@@ -214,6 +219,7 @@ export async function startMcpServer(): Promise<void> {
           structured = await ctx.search.execute({
             workspaceRoot: roots.workspaceRoot,
             extraRoots: roots.extraRoots,
+            skipNestedGit: roots.skipNestedGit,
             query: a.query,
             specialist: a.specialist,
             fuse: a.fuse,
@@ -239,7 +245,9 @@ export async function startMcpServer(): Promise<void> {
           const repos =
             a.repos ??
             ctx.discover
-              .execute(roots.workspaceRoot, roots.extraRoots)
+              .execute(roots.workspaceRoot, roots.extraRoots, {
+                skipNestedGit: roots.skipNestedGit,
+              })
               .filter((r) => r.hasIndex)
               .map((r) => r.path);
           // Raw grep — never translate (skipGrep / applyTo search only)
@@ -253,7 +261,9 @@ export async function startMcpServer(): Promise<void> {
           if (!companionRepos?.length) {
             const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
             companionRepos = ctx.discover
-              .execute(roots.workspaceRoot, roots.extraRoots)
+              .execute(roots.workspaceRoot, roots.extraRoots, {
+                skipNestedGit: roots.skipNestedGit,
+              })
               .filter((r) => r.hasIndex)
               .map((r) => r.path)
               .filter((p) => p.toLowerCase() !== a.repoPath.toLowerCase());
@@ -267,7 +277,9 @@ export async function startMcpServer(): Promise<void> {
         case 'stargate_status': {
           const a = StatusArgs.parse(args);
           const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
-          structured = await ctx.status.execute(roots.workspaceRoot, roots.extraRoots);
+          structured = await ctx.status.execute(roots.workspaceRoot, roots.extraRoots, {
+            skipNestedGit: roots.skipNestedGit,
+          });
           break;
         }
         case 'stargate_answer': {
@@ -342,6 +354,7 @@ export async function startMcpServer(): Promise<void> {
           await ctx.index.execute(roots.workspaceRoot, {
             repos,
             extraRoots: roots.extraRoots,
+            skipNestedGit: roots.skipNestedGit,
             full: false,
             resumeEmbeddings: false,
             onProgress,

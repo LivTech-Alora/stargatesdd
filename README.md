@@ -180,6 +180,8 @@ Sticky companion repos (no per-call `extraRoots`): `setup` / `init` write `STARG
 
 CSV example: `"C:/Repo/alora-plus,C:/Repo/other"`. Paths merge with MCP roots and optional tool `extraRoots` (see [`docs/design/index-unit-roots.md`](./docs/design/index-unit-roots.md)).
 
+When `<epic>/.StarGate-SDD/discovery.json` is present, that file **is** the unit set (ADR-0053). `setup --from-discovery-config` derives the `stargate-sdd` MCP block, mounts, and exclude seeds. Without it, the Alora table / `.code-workspace` companion detection above is unchanged. Precedence: [`docs/guides/configuration-precedence.md`](./docs/guides/configuration-precedence.md). VS Code + Claude Code first (project `.mcp.json`); Cursor secondary.
+
 ```powershell
 # Auto-detect companions from StarGate-SDD.code-workspace (alora-plus):
 npm run cli -- setup --yes --quick --clients claude-code --force

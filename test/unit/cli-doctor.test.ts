@@ -14,12 +14,14 @@ function makeTempDir(): string {
 
 /** Isolate Windows APPDATA so doctor does not see the operator's real VS Code mcp.json. */
 function isolatedEnv(fakeHome: string): NodeJS.ProcessEnv {
-  return {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     APPDATA: path.join(fakeHome, 'AppData', 'Roaming'),
     HOME: fakeHome,
     USERPROFILE: fakeHome,
   };
+  delete env.STARGATE_DISCOVERY_CONFIG;
+  return env;
 }
 
 afterEach(() => {
@@ -176,5 +178,105 @@ describe('runDoctor', () => {
     });
     expect(found.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(true);
     expect(found.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/project\/vscode/i);
+  });
+
+  it('fails global-topology-env when user-profile MCP pins EXTRA_ROOTS', () => {
+    const root = makeTempDir();
+    const fakeHome = makeTempDir();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
+    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
+    const vscodeDir = path.join(fakeHome, 'AppData', 'Roaming', 'Code', 'User');
+    fs.mkdirSync(vscodeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(vscodeDir, 'mcp.json'),
+      JSON.stringify({
+        servers: {
+          'stargate-sdd': {
+            command: 'npx',
+            args: ['-y', 'stargate-sdd'],
+            env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/alora-plus' },
+          },
+        },
+      }),
+      'utf8',
+    );
+
+    const report = runDoctor({
+      nodeVersion: '22.1.0',
+      enginesNode: '>=20',
+      packageRoot: root,
+      workspaceRoot: root,
+      homedir: () => fakeHome,
+      env: isolatedEnv(fakeHome),
+      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+      log: () => undefined,
+    });
+
+    expect(report.ok).toBe(false);
+    expect(report.checks.find((c) => c.id === 'global-topology-env')?.ok).toBe(false);
+    expect(report.checks.find((c) => c.id === 'global-topology-env')?.detail).toMatch(
+      /STARGATE_EXTRA_ROOTS/,
+    );
+  });
+
+  it('fails discovery-hash when contract stamp does not match project MCP', () => {
+    const root = makeTempDir();
+    const fakeHome = makeTempDir();
+    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
+    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
+    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
+    fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.vscode', 'mcp.json'),
+      JSON.stringify({
+        servers: {
+          'stargate-sdd': {
+            command: 'npx',
+            args: ['-y', 'stargate-sdd'],
+            env: {
+              STARGATE_DISCOVERY_HASH:
+                'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            },
+          },
+        },
+      }),
+      'utf8',
+    );
+    const hash = 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const discoveryPath = path.join(root, '.StarGate-SDD', 'discovery.json');
+    fs.mkdirSync(path.dirname(discoveryPath), { recursive: true });
+    fs.writeFileSync(
+      discoveryPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        inputHash: hash,
+        units: [
+          {
+            id: 'alora-plus',
+            path: path.resolve(root).replace(/\\/g, '/'),
+            specialists: ['code', 'text'],
+          },
+        ],
+      }),
+      'utf8',
+    );
+
+    const env = isolatedEnv(fakeHome);
+    env.STARGATE_DISCOVERY_CONFIG = discoveryPath;
+
+    const report = runDoctor({
+      nodeVersion: '22.1.0',
+      enginesNode: '>=20',
+      packageRoot: root,
+      workspaceRoot: root,
+      homedir: () => fakeHome,
+      env,
+      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+      log: () => undefined,
+    });
+
+    expect(report.checks.find((c) => c.id === 'discovery-hash')?.ok).toBe(false);
+    expect(report.checks.find((c) => c.id === 'discovery-hash')?.detail).toMatch(/regenerate/i);
   });
 });

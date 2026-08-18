@@ -3,15 +3,6 @@
     {
       "name": "StarGate-SDD",
       "path": "."
-    },
-    {
-      "path": "../workspaces/ALORAPLUS-MVC5-Template-Claude-V2"
-    },
-    {
-      "path": "../workspaces/ALORAMVC-35629"
-    },
-    {
-      "path": "../alora-plus"
     }
   ],
   "settings": {
