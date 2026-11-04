@@ -14,24 +14,6 @@ export const ALORA_PRODUCT_TEMPLATE_ID = 'alora-product-v1';
 
 export const ALORA_PRIMARY_KEY = 'alora-plus';
 
-/** Default sticky companions (classic prefer-mounts — sticky optional). */
-export const ALORA_DEFAULT_COMPANION_KEYS = [
-  'aloradatabase',
-  'alora-plus-ui',
-  'alora-central-documentation',
-  'aloraclassic',
-] as const;
-
-export const ALORA_OPTIONAL_API_KEYS = [
-  'webservice2',
-  'alora-gateway',
-  'alora-ai-orchestrator-api',
-  'oasiscalculator',
-] as const;
-
-export type AloraDefaultCompanionKey = (typeof ALORA_DEFAULT_COMPANION_KEYS)[number];
-export type AloraOptionalApiKey = (typeof ALORA_OPTIONAL_API_KEYS)[number];
-
 export type AloraTemplateCompanionRole = {
   key: string;
   pathPlaceholder: string;

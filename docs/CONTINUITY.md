@@ -14,7 +14,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 |------|-------|
 
-| Path | `C:\Repo\StarGate-SDD` |
+| Path | `<repos>\StarGate-SDD` |
 
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 
@@ -142,7 +142,7 @@ Closed through [0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md) (opt
 
 # Tool checkout (keep separate from the MCP client workspace under test)
 
-cd C:\Tools\StarGate-SDD
+cd <tools>\StarGate-SDD
 
 npm ci
 
@@ -340,7 +340,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 - **ADR-0039 Implemented and Archived** (2026-08-03) — opt-in RRF lexical fusion on `stargate_search` (`fuse` / `fuseSpecialists`); CLI `--fuse`; dogfood F1–F7 PASS; six MCP tools unchanged. Core: `src/domain/rrf-fusion.ts`. Harness: `goldens-fusion.json`, `dump-fusion-baseline.mjs`, `compare-fusion.mjs`.
 - **Dogfood ALORAMVC-37165 Medical Record Lite CLOSED** (2026-08-02) — 2/2 slices PASS; product cut worked; no ADR. Slice 1: AllDocuments→SummaryRepository→`PRC_GET_ALLDOCSSUMMARY` (`calls-sql-strong`); neighbors C# good; SP→table empty + short-name `repo_unknown` + grep multi-word noise = known non-blocking. Slice 2: PatientChart Index deps + certPeriod JS→`AllDocuments.GetByAdmission` (`calls-action`) + AllDocumentsViewModel single producer. Note: [`../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md`](../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md)
 - **Client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02, VS Code + Claude Code) — discover mounts; `ReportRepository` #7852; `GenerateClaim_AloraPlus` #151151 `mount/AloraBP/…`; neighbors via C# #50703 (VB leaf `out` empty by design); db `RPT_VISIT_NOTE_STATUS` #533. Note: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md)
-- Remote prep via `R:\` (robocopy SoT → `R:\stargatesdd`; mounts.json; MCP sticky extras; **no live index over SMB** — copy warm index / on-box script). Note: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md)
+- Remote prep via `<remote-drive>\` (robocopy SoT → `<remote-drive>\stargatesdd`; mounts.json; MCP sticky extras; **no live index over SMB** — copy warm index / on-box script). Note: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md)
 - ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837; **~20** mount `calls-sql*` edges
 - ADR-0037 Implemented and Archived — Alora SQL API-first strong + `RPT_` allowlist; weak-body skips `SP_`
 - ADR-0032–0034 Implemented and Archived — mounts + cross-mount neighbors + goldens/regression
@@ -415,7 +415,7 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **0048 manual sign-off** (blocks 0048 archive and 0053 Phase 3).
    - Without `discovery.json`: git toplevel of the cwd (ADR-0057). With contract: it is the unit set; `stargate-sdd init` derives mounts / excludes from it.
-   - **Ops:** never live-index SQLite over SMB/`R:\`; absolute repo paths; MCP entries carry no env (ADR-0057).
+   - **Ops:** never live-index SQLite over SMB/`<remote-drive>\`; absolute repo paths; MCP entries carry no env (ADR-0057).
    - **DEFER / REJECT:** messIA/embeddings/answer; Cursor-first; new MCP tools; ADR-0047 catalog/goldens.
 
 4. **Exit criteria** — Manual checklist PASS → CLOSEOUT ADR-0048 then 0053 Phase 3; six MCP tools unchanged; CONTINUITY + phase-closure. Do not archive 0053 until Phase 3 is done.
@@ -423,10 +423,10 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 ### Regression recipe (mounts + plus)
 
 ```powershell
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 npm test
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo <repos>/alora-plus
 node tools/search-quality/runs/adr-0034-neighbors-regression.mjs
 ```
 
@@ -504,19 +504,19 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 ```powershell
 
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 
 
 
-npm run cli -- index C:\Repo\alora-plus --full
+npm run cli -- index <repos>\alora-plus --full
 
 # Or repair dangling targets without full reparse:
 
-# node tools/search-quality/runs/adr-0026-backfill-targets.cjs C:\Repo\alora-plus\.StarGate-SDD\index.sqlite
+# node tools/search-quality/runs/adr-0026-backfill-targets.cjs <repos>\alora-plus\.StarGate-SDD\index.sqlite
 
 ```
 
 
 
-Incremental index is cheap after ADR-0030 (warm ~seconds). Edge repair without dirty code: `npm run cli -- index C:\Repo\alora-plus --repair-targets`. Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
+Incremental index is cheap after ADR-0030 (warm ~seconds). Edge repair without dirty code: `npm run cli -- index <repos>\alora-plus --repair-targets`. Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 

@@ -12,7 +12,7 @@ Make classic VB.NET (AloraBP / AloraDL via parent `mounts.json`) first-class for
 - Clean-slate install + alora-plus (~149k artifacts, `STARGATE_CODE_PROFILE=alora`) already deliver good C# code/neighbors.
 - Classic is **VB.NET** and must be **mounted** into the plus parent DB (ADR-0032/0033), not a text-only companion for BP/DL satellites.
 - Today: profile `alora` includes `vbnet`; custom regex parser `parseVbnet` exists; Alora enricher passes are **C#-centric** — `runSqlPass` returns early unless `languageId === 'csharp'` (no VB SQL call-sites). MVC5 / EF / Ninject remain C#-only by design.
-- Preferred operator path: `alora-plus/.StarGate-SDD/mounts.json` → `AloraBP` / `AloraDL` under `C:/Repo/aloraclassic` (or machine-local classic root); index **parent** with `STARGATE_CODE_PROFILE=alora`.
+- Preferred operator path: `alora-plus/.StarGate-SDD/mounts.json` → `AloraBP` / `AloraDL` under `<repos>/aloraclassic` (or machine-local classic root); index **parent** with `STARGATE_CODE_PROFILE=alora`.
 - User **explicitly** reprioritized VB out of DEFER for the lexical + graph product cut.
 
 ## Decision
@@ -21,7 +21,7 @@ Make classic VB.NET (AloraBP / AloraDL via parent `mounts.json`) first-class for
 
 1. **Keep one workstream** — VB parser gaps + Alora SQL (and minimal strong-call) enricher coverage for `vbnet` + operator mount bootstrap docs in one ADR.
 2. **Extend existing surface** — improve `parseVbnet` only where measured gaps hurt lexical/graph; extend Alora SQL pass (or a thin VB body path inside the same pass) to emit `calls-sql-strong` / `calls-sql` under the same confidence rules as ADR-0037 (API-first + `PRC_`/`FN_`/`RPT_`; skip weak-body `SP_`). Prefer reuse of shared confidence helpers over a parallel enricher id.
-3. **Operator path** — document and smoke that classic BP/DL are mounted by default in Alora workspace bootstrap guidance (`install-from-scratch`, `smoke-vscode-claude-code-mounts`, `satellite-mounts`); example `mounts.json` paths under `C:/Repo/aloraclassic` (machine-local; not a StarGate core default).
+3. **Operator path** — document and smoke that classic BP/DL are mounted by default in Alora workspace bootstrap guidance (`install-from-scratch`, `smoke-vscode-claude-code-mounts`, `satellite-mounts`); example `mounts.json` paths under `<repos>/aloraclassic` (machine-local; not a StarGate core default).
 4. **Verification** — unit fixtures for VB SQL sites; mount goldens / smoke include at least one VB lexical hit and one neighbors probe (plus↔VB and/or VB→SQL name). Regression recipe remains parent index + goldens.
 
 ## Non-goals
@@ -39,7 +39,7 @@ Make classic VB.NET (AloraBP / AloraDL via parent `mounts.json`) first-class for
 - [x] **Phase 1 — Measure gaps** — On a mounted AloraBP sample (or fixture clones): list symbol types from `parseVbnet`; confirm `runSqlPass` skips `vbnet`; note 2–3 real VB SQL / call patterns (e.g. `ExecuteNonQuery`, `SqlCommand`, string SP/`RPT_`/`PRC_` literals). Write a short evidence note under `tools/search-quality/runs/` (English). No product code change required unless a trivial probe script helps.
 - [x] **Phase 2 — VB parser (smallest fix)** — **Skipped** — Phase 1 showed `parseVbnet` already sufficient (class/method/function + `calls` + body ranges; goldens M1–M3 names present).
 - [x] **Phase 3 — Alora SQL + VB call-sites** — Extended `runSqlPass` for `vbnet` with regex API-first (`extractSqlApiSitesFromText`) + shared weak body path (ADR-0037 confidence). Fixture `alora-sql.vb` + unit tests. Optional VB `calls` enricher skipped (parser already emits `calls`).
-- [x] **Phase 4 — Operator docs + goldens/smoke** — Updated install §5.3, satellite-mounts, smoke-vscode-claude-code-mounts, code-enrichers. Docs-only mounts bootstrap (`C:/Repo/aloraclassic` examples). Mount goldens M1–M4; smoke Step D2 for VB SQL.
+- [x] **Phase 4 — Operator docs + goldens/smoke** — Updated install §5.3, satellite-mounts, smoke-vscode-claude-code-mounts, code-enrichers. Docs-only mounts bootstrap (`<repos>/aloraclassic` examples). Mount goldens M1–M4; smoke Step D2 for VB SQL.
 - [x] **Phase 5 — Closeout** — `npm test` green (379); archive this ADR; refresh `docs/adr/README.md` + `docs/CONTINUITY.md`. Commit/push only if user asks.
 
 ## Exit criteria
@@ -47,7 +47,7 @@ Make classic VB.NET (AloraBP / AloraDL via parent `mounts.json`) first-class for
 - `vbnet` files under parent mounts produce usable class/method (or function) symbols for lexical search (`mount/AloraBP/…` paths).
 - Alora profile indexing emits SQL edges from representative VB call-sites with the same confidence contract as C# (ADR-0037).
 - Focused unit tests cover VB SQL (and any parser fixes); `npm test` green.
-- Operator guides describe classic BP/DL mounts + profile `alora` as the default Alora path (example paths `C:/Repo/aloraclassic/...`).
+- Operator guides describe classic BP/DL mounts + profile `alora` as the default Alora path (example paths `<repos>/aloraclassic/...`).
 - Smoke/goldens: at least one VB mount lexical hit; at least one neighbors probe involving a mounted VB artifact (ids may drift — trust names/paths).
 
 ## Pending decisions and gaps

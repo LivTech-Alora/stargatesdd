@@ -95,7 +95,7 @@ Mount demo paths (for new probes):
 
 1. `node .cursor/skills/adr-orchestrator/scripts/validate-adr.js 0034`
 2. `npm test`
-3. `node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus`
+3. `node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus`
 4. Mount goldens after 0032/0033 index
 5. Neighbors manual/scripted demo for GenerateClaimForDS pair
 

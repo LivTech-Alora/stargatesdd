@@ -5,8 +5,8 @@ Paste into a new Claude Code (or Cursor) chat on the Alora multi-root workspace.
 ```text
 ## Context
 StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP entry, no env).
-Workspace: C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
-Index units come from C:\Repo\workspaces\ALORAMVC-37165\.StarGate-SDD\discovery.json (written by stargate-sdd init --workspace):
+Workspace: <repos>\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
+Index units come from <repos>\workspaces\ALORAMVC-37165\.StarGate-SDD\discovery.json (written by stargate-sdd init --workspace):
 alora-plus (primary, codeProfile alora), aloradatabase, alora-central-documentation, alora-plus-ui, aloraclassic (text).
 Product cut: lexical + neighbors. Do NOT reopen messIA / stargate_answer / embeddings.
 

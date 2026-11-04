@@ -45,6 +45,6 @@ All ADR scope is complete. External plugin loading remains deferred without a pe
 ## Next-session prompt
 
 1. **Starting state** — ADR-0014 is implemented; pass-oriented Alora enrichment, typed relations, the in-repository registry example, focused tests, and the live guide are present.
-2. **Session objective** — Execute pending ADR-0015 against `C:\Repo\alora-plus`.
+2. **Session objective** — Execute pending ADR-0015 against `<repos>\alora-plus`.
 3. **Core pending** / **Open questions** / **Nice-to-have** — Core: lexical index and relation validation. Open: observed precision defects only. Nice-to-have: deferred evidence metadata.
 4. **Exit criteria** — ADR-0015 test ladder is recorded, regressions are fixed with focused tests, and repository documentation is refreshed.

@@ -15,7 +15,7 @@ Capture a repeatable **before** baseline and an **after** run (index/ranking cha
 
 | Role | Example | Notes |
 |------|---------|--------|
-| Workspace under test | `C:\Repos\MyWorkspace` or a single repo root | Telemetry DB lives here |
+| Workspace under test | `<repos>\MyWorkspace` or a single repo root | Telemetry DB lives here |
 | Telemetry DB | `<workspace>/.StarGate-SDD/telemetry.sqlite` | Workspace-scoped (ADR-0006) |
 | Per-repo index | `<repo>/.StarGate-SDD/index.sqlite` | Not the report source |
 | Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo path prefixes; hard-skip text + code index (ADR-0022 / ADR-0029); see [install-from-scratch](./install-from-scratch.md#52-path-excludes) |
@@ -48,7 +48,7 @@ Example MCP args:
 {
   "query": "<golden query text>",
   "specialist": "code",
-  "repo": "C:/Repos/MyRepo",
+  "repo": "<repos>/MyRepo",
   "mode": "lexical",
   "limit": 10,
   "runLabel": "before",
@@ -67,7 +67,7 @@ Example MCP args:
 ```powershell
 node tools/search-quality/run-goldens.mjs --run-label before
 # Alora-plus baseline:
-node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
+node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
 ```
 
 Flags: `--goldens <path>` (alternate golden file), `--repo <path>` (override `contract.repo`).
@@ -78,8 +78,8 @@ Flags: `--goldens <path>` (alternate golden file), `--repo <path>` (override `co
 ## CLI report (Phase 1)
 
 ```powershell
-stargate-sdd report search --format json --workspace C:\Repos\MyWorkspace --mode lexical --run-label before --limit 100
-stargate-sdd report search --format md --workspace C:\Repos\MyWorkspace --mode lexical --specialist code --limit 50
+stargate-sdd report search --format json --workspace <repos>\MyWorkspace --mode lexical --run-label before --limit 100
+stargate-sdd report search --format md --workspace <repos>\MyWorkspace --mode lexical --specialist code --limit 50
 ```
 
 Flags: `--format json|md`, `--workspace`, `--since <iso>`, `--mode`, `--specialist`, `--run-label`, `--limit`.
@@ -142,7 +142,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 Requires `sqlite3` on PATH. Adjust the DB path.
 
 ```powershell
-$Tel = "C:\Repos\MyWorkspace\.StarGate-SDD\telemetry.sqlite"
+$Tel = "<repos>\MyWorkspace\.StarGate-SDD\telemetry.sqlite"
 sqlite3 $Tel ".schema events"
 ```
 

@@ -16,8 +16,8 @@ Satellite mounts smoke (ADR-0032–0034): [`smoke-vscode-claude-code-mounts.md`]
 
 | Role | Example | Open in client? |
 |------|---------|-----------------|
-| Target under test | `C:\Repos\MyRepo` or a ticket `.code-workspace` | Yes — roots come from what is open |
-| StarGate developer checkout (if any) | `C:\Repo\StarGate-SDD` | Prefer closed while validating a target |
+| Target under test | `<repos>\MyRepo` or a ticket `.code-workspace` | Yes — roots come from what is open |
+| StarGate developer checkout (if any) | `<repos>\StarGate-SDD` | Prefer closed while validating a target |
 
 ---
 
@@ -86,9 +86,9 @@ With MCP Running and `STARGATE_WATCH` unset (default on): edit a file under an i
 Optional maintenance when MCP roots are unavailable:
 
 ```powershell
-stargate-sdd workspace plan C:\Repos\MyWorkspace.code-workspace
-stargate-sdd workspace sync --yes C:\Repos\MyWorkspace.code-workspace
-stargate-sdd workspace enable missing-text C:\Repos\MyWorkspace
+stargate-sdd workspace plan <repos>\MyWorkspace.code-workspace
+stargate-sdd workspace sync --yes <repos>\MyWorkspace.code-workspace
+stargate-sdd workspace enable missing-text <repos>\MyWorkspace
 ```
 
 ---
@@ -112,14 +112,14 @@ Full reset: close MCP clients, then `stargate-sdd uninstall --yes --indexes` fro
 ## alora-plus quick validation
 
 ```powershell
-cd C:\Repo\alora-plus        # code profile alora is implied by the folder name
-stargate-sdd index C:\Repo\alora-plus
+cd <repos>\alora-plus        # code profile alora is implied by the folder name
+stargate-sdd index <repos>\alora-plus
 stargate-sdd discover
 ```
 
 Then MCP: search a known interface → neighbors `direction: "in"`. Mounts: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
 
-**Never** put dbo / `aloradatabase` in plus `mounts.json`. Index `C:\Repo\aloradatabase` as its own unit with `--specialistIds code,text,db`.
+**Never** put dbo / `aloradatabase` in plus `mounts.json`. Index `<repos>\aloradatabase` as its own unit with `--specialistIds code,text,db`.
 
 ---
 

@@ -18,8 +18,8 @@ Primary validation target: **alora-plus** (code profile `alora`, implied by the 
 ## Operator recipe (alora-plus)
 
 ```powershell
-cd C:\Repo\alora-plus   # roots and code profile come from location
-stargate-sdd index C:\Repo\alora-plus
+cd <repos>\alora-plus   # roots and code profile come from location
+stargate-sdd index <repos>\alora-plus
 # After index: search for a known interface, then neighbors direction=in
 ```
 

@@ -8,7 +8,7 @@ Canonical operator install: one machine install, optional per-repo `init`, index
 
 After install, run the human smoke in [`zero-to-operator-test.md`](./zero-to-operator-test.md). Mounts: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md). Schema: [`satellite-mounts.md`](./satellite-mounts.md).
 
-Examples use PowerShell on Windows. Paths like `C:\Repo\…` are **examples** — substitute your machine.
+Examples use PowerShell on Windows. Paths like `<repos>\…` are **examples** — substitute your machine.
 
 ---
 
@@ -71,8 +71,8 @@ Update: re-run `npx github:LivTech-Alora/stargatesdd setup` (optionally `github:
 ### Developer checkout
 
 ```powershell
-git clone <stargate-remote-url> C:\Repo\StarGate-SDD
-cd C:\Repo\StarGate-SDD
+git clone <stargate-remote-url> <repos>\StarGate-SDD
+cd <repos>\StarGate-SDD
 npm ci
 npm run build
 node dist/adapters/cli/main.js setup --link
@@ -113,7 +113,7 @@ Run inside the repo or epic folder. `init` never writes MCP config and never rew
 ### 4.1 Single repo
 
 ```powershell
-cd C:\Repo\MyRepo
+cd <repos>\MyRepo
 stargate-sdd init --yes
 ```
 
@@ -124,7 +124,7 @@ Seeds text excludes from the root `.gitignore`, writes the workspace auto-index 
 Open the ticket `.code-workspace` in VS Code so its folders are visible. Then, from the ticket folder:
 
 ```powershell
-cd C:\Repo\workspaces\ALORAMVC-37165
+cd <repos>\workspaces\ALORAMVC-37165
 stargate-sdd init --workspace .\ALORAMVC-37165.code-workspace
 ```
 
@@ -184,14 +184,14 @@ While MCP is running, StarGate watches index-unit roots and debounces incrementa
 One SQLite per unit: `<repo>/.StarGate-SDD/index.sqlite`.
 
 ```powershell
-cd C:\Repo\workspaces\ALORAMVC-37165     # roots resolve from here
+cd <repos>\workspaces\ALORAMVC-37165     # roots resolve from here
 stargate-sdd tools                        # six operator tools
 stargate-sdd discover                     # units from discovery.json; hasIndex false until indexed
-stargate-sdd index C:\Repo\alora-plus --full
-stargate-sdd index C:\Repo\aloradatabase --full --specialistIds code,text,db   # opt-in db (ADR-0035)
+stargate-sdd index <repos>\alora-plus --full
+stargate-sdd index <repos>\aloradatabase --full --specialistIds code,text,db   # opt-in db (ADR-0035)
 stargate-sdd index --resume               # interrupted jobs only
 stargate-sdd list --limit 20
-stargate-sdd search --specialist code --query ReportRepository --repo C:\Repo\alora-plus
+stargate-sdd search --specialist code --query ReportRepository --repo <repos>\alora-plus
 ```
 
 - Progress / heartbeat on **stderr**. `--concurrency 2` pools across roots (default 1, max 3; ADR-0050). `init --index-now` defaults to 2 when there are ≥2 units.
@@ -206,13 +206,13 @@ Mounts put classic **VB.NET** satellites (AloraBP / AloraDL) into the **parent**
 ```json
 {
   "walkRoots": [
-    { "id": "AloraBP", "path": "C:/Repo/aloraclassic/AloraBP", "excludePathPrefixes": ["Deploy", "Alora"] },
-    { "id": "AloraDL", "path": "C:/Repo/aloraclassic/AloraDL", "excludePathPrefixes": ["Deploy", "Alora"] }
+    { "id": "AloraBP", "path": "<repos>/aloraclassic/AloraBP", "excludePathPrefixes": ["Deploy", "Alora"] },
+    { "id": "AloraDL", "path": "<repos>/aloraclassic/AloraDL", "excludePathPrefixes": ["Deploy", "Alora"] }
   ]
 }
 ```
 
-Write to `C:/Repo/alora-plus/.StarGate-SDD/mounts.json`, then index the parent. Details: [`satellite-mounts.md`](./satellite-mounts.md). Smoke: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
+Write to `<repos>/alora-plus/.StarGate-SDD/mounts.json`, then index the parent. Details: [`satellite-mounts.md`](./satellite-mounts.md). Smoke: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
 
 ### 5.2 Path excludes
 

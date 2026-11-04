@@ -8,13 +8,13 @@
 
 ## Context
 
-An operator working in a second clone of the same branch (`C:\Repo\ALORAMVC-32865\alora-plus` vs `C:\Repo\alora-plus`) got answers from the **other** clone's SQLite index. Three independent causes, all "stored state beats location":
+An operator working in a second clone of the same branch (`<repos>\ALORAMVC-32865\alora-plus` vs `<repos>\alora-plus`) got answers from the **other** clone's SQLite index. Three independent causes, all "stored state beats location":
 
 1. `~/.stargate/active-context.json` (`stargate-sdd use`, `verify-stargate`) supplied the `epicRoot` used for the `discovery.json` lookup **before** the cwd walk, and the `discovery_config` tier outranks MCP roots. One stale file redirected every workspace.
 2. Each workspace `.mcp.json` pinned an absolute `STARGATE_WORKSPACE_ROOT` / `STARGATE_EXTRA_ROOTS`. Copying a ticket folder or opening a second clone kept the first clone's paths.
 3. `discovery.json` accepted only absolute paths, so a cloned epic folder still pointed at the original checkout.
 
-Install was also per workspace: `setup`/`init`/`bootstrap` wrote one MCP entry per project file (`.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`), each pointing at a developer checkout (`node C:/Repo/stargatesdd/dist/...`) or at `npx -y stargate-sdd`, a package that was never published.
+Install was also per workspace: `setup`/`init`/`bootstrap` wrote one MCP entry per project file (`.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`), each pointing at a developer checkout (`node <repos>/stargatesdd/dist/...`) or at `npx -y stargate-sdd`, a package that was never published.
 
 ## Decision
 

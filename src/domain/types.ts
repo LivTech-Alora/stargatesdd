@@ -169,13 +169,6 @@ export interface SearchResponse {
   embeddingsCoverage?: number;
 }
 
-export interface GrepHit {
-  path: string;
-  line: number;
-  snippet: string;
-  score: number;
-}
-
 export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];

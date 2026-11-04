@@ -8,8 +8,6 @@ export const TextExcludeConfigSchema = z.object({
   sourceHash: z.string().optional(),
 });
 
-export type TextExcludeConfig = z.infer<typeof TextExcludeConfigSchema>;
-
 /**
  * Always-on junk folder names (path segments), applied to text and code collect.
  * Matched case-insensitively anywhere in the repo-relative path (`bin`, `foo/bin/…`,

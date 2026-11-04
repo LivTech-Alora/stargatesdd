@@ -28,7 +28,7 @@ The same fact — the epic's index-unit map — is currently restated in several
 | 1 | `.claude/config.json` → `repos.entries[]` (template repo) | `new-workspace.ps1` / `select-epic-repos.ps1 -Action apply` | yes |
 | 2 | `.claude/repos.json` → `repos[]` (template repo) | `init-epic-config.ps1` (byte-equivalent array to #1) | yes |
 | 3 | `.claude/stargate.local.json` → `pathRemaps` | `configure-stargate.ps1` + `select-epic-repos.ps1` `Set-LocalRemaps` | no |
-| 4 | `.mcp.json` → `env.STARGATE_*` | StarGate CLI **and** `verify-stargate.ps1` `Set-McpStargateEntry` (plus IDE/human) | yes (template ships absolute `C:/Repo/…` paths) |
+| 4 | `.mcp.json` → `env.STARGATE_*` | StarGate CLI **and** `verify-stargate.ps1` `Set-McpStargateEntry` (plus IDE/human) | yes (template ships absolute `<repos>/…` paths) |
 | 5 | `~/.stargate/active-context.json` | `stargate-sdd use` **and** `verify-stargate.ps1` `Write-StarGateActiveContext` (CLI first, JSON fallback) | no |
 | 6 | `src/adapters/cli/alora-product-template.ts` | ADR-0048 product code | yes (**this repo**) |
 
@@ -36,7 +36,7 @@ The same fact — the epic's index-unit map — is currently restated in several
 - **Two mounts writers:** `setup --mounts` (`writeAloraClassicMountsJson`) and `configure-stargate.ps1 -Action write-mounts` (`Write-StarGateAloraPlusMounts`).
 - **Active-context is already a wrap-plus-fallback.** `Write-StarGateActiveContext` calls `stargate-sdd use` when `dist/` exists, then writes JSON itself. That second writer stays admitted until the wrap is exclusive.
 - **Drift detection is the symptom.** `Get-StarGateDriftSignals` (`tools/lib/stargate-local.ps1`) reports `path-missing`, `index-missing` / `index-empty`, `local-config-invalid` (bad/unknown remaps), and `mcp-misaligned`. Only `mcp-misaligned` is replaced by the contract hash. The other signals stay.
-- **Product topology is compiled into StarGate.** `alora-product-template.ts` hardcodes `alora-plus`, `aloradatabase`, `alora-plus-ui`, `alora-central-documentation`, `aloraclassic`, plus optional APIs **not** in the template registry (`webservice2`, `alora-gateway`, `alora-ai-orchestrator-api`, `oasiscalculator`) and machine path placeholders (`C:\Repo\alora-plus`). The template registry already declares the epic units in `repos.json`. The hardcoded table may remain as fallback (Decision §7).
+- **Product topology is compiled into StarGate.** `alora-product-template.ts` hardcodes `alora-plus`, `aloradatabase`, `alora-plus-ui`, `alora-central-documentation`, `aloraclassic`, plus optional APIs **not** in the template registry (`webservice2`, `alora-gateway`, `alora-ai-orchestrator-api`, `oasiscalculator`) and machine path placeholders (`<repos>\alora-plus`). The template registry already declares the epic units in `repos.json`. The hardcoded table may remain as fallback (Decision §7).
 - **Global MCP leaks one epic into every workspace.** A user-profile `Code/User/mcp.json` that pins `STARGATE_EXTRA_ROOTS` / `STARGATE_CODE_PROFILE` follows the operator into unrelated workspaces. Per current `resolveIndexUnitRoots`, `envExtraRoots` merges into **every** tier including `mcp_roots`. Future contract: env is an ops escape hatch; `doctor` deprecates `STARGATE_EXTRA_ROOTS` as a primary path. **Without `discovery.json`, current merge behavior is unchanged.**
 - **Agents inherit the ambiguity.** Template `rule-stargate-first.md` allows resolving `repo` from `stargate_discover` **or** `.claude/repos.json`.
 
@@ -106,7 +106,7 @@ ADR-0048 optional API keys (`webservice2`, `alora-gateway`, `alora-ai-orchestrat
 
 #### Example `discovery.json` (illustrative machine; not committed)
 
-Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic": "C:/Repo/aloraclassic" }` + include-db = true. `inputHash` is a placeholder shape.
+Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic": "<repos>/aloraclassic" }` + include-db = true. `inputHash` is a placeholder shape.
 
 ```json
 {
@@ -115,25 +115,25 @@ Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic":
   "units": [
     {
       "id": "alora-plus",
-      "path": "C:/Repo/alora-plus",
+      "path": "<repos>/alora-plus",
       "specialists": ["code", "text"],
       "codeProfile": "alora",
       "mounts": [
         {
           "id": "AloraBP",
-          "path": "C:/Repo/aloraclassic/AloraBP",
+          "path": "<repos>/aloraclassic/AloraBP",
           "excludePathPrefixes": ["Deploy", "Alora"]
         },
         {
           "id": "AloraDL",
-          "path": "C:/Repo/aloraclassic/AloraDL",
+          "path": "<repos>/aloraclassic/AloraDL",
           "excludePathPrefixes": ["Deploy", "Alora"]
         }
       ]
     },
     {
       "id": "aloradatabase",
-      "path": "C:/Repo/aloradatabase",
+      "path": "<repos>/aloradatabase",
       "specialists": ["code", "text", "db"],
       "excludePathPrefixes": [
         "Alora Databases/Scripts",
@@ -144,12 +144,12 @@ Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic":
     },
     {
       "id": "alora-plus-ui",
-      "path": "C:/Repo/alora-plus-ui",
+      "path": "<repos>/alora-plus-ui",
       "specialists": ["code", "text"]
     },
     {
       "id": "alora-central-documentation",
-      "path": "C:/Repo/alora-central-documentation",
+      "path": "<repos>/alora-central-documentation",
       "specialists": ["text"],
       "optional": true
     }
@@ -259,7 +259,7 @@ Phased rollout (no behavior change until a contract file is present and a later 
 | Test | Assert |
 |------|--------|
 | schema reject-unknown | extra field → loud fail |
-| Windows path canonical | `C:\Repo\alora-plus` and `C:/Repo/alora-plus` normalize to slash `/` absolute |
+| Windows path canonical | `<repos>\alora-plus` and `<repos>/alora-plus` normalize to slash `/` absolute |
 | contract present ⇒ no `nested_git` | `FilesystemRepoDiscovery` does not expand nested `.git` when contract resolved |
 | contract absent ⇒ no regression | existing `index-unit-roots` tests stay green |
 | global `EXTRA_ROOTS` ⇒ doctor warn | user-profile MCP with `STARGATE_EXTRA_ROOTS` is deprecated-as-primary |
@@ -326,7 +326,7 @@ Every executable that writes or calls topology / MCP / mounts / exclude / auto-i
 | `tools/uninstall.ps1` | removes project MCP `stargate-sdd`, optional `~/.stargate/`, `STARGATE_*` env | MCP paths | destructor | **no** | **keep** (ops); not a generator |
 | `tools/fresh-start.ps1` | calls uninstall; re-index | MCP, workspace | destructor + index | **no** | **keep** (ops) |
 | `docs/guides/uninstall-clean-slate.ps1` | uninstall helper | same family | destructor | **no** | **keep** (ops) |
-| `tools/search-quality/runs/remote-index-plus-mounts.ps1` | process env for a dogfood run | hardcoded `C:\Repo\…` | ops/test | **no** | **out of scope** — not an operator setup writer |
+| `tools/search-quality/runs/remote-index-plus-mounts.ps1` | process env for a dogfood run | hardcoded `<repos>\…` | ops/test | **no** | **out of scope** — not an operator setup writer |
 | Tests locking current behavior: `test/unit/index-unit-roots.test.ts`, `alora-product-template.test.ts`, `alora-defaults.test.ts`, `cli-setup.test.ts`, `cli-init.test.ts`, `cli-bootstrap.test.ts`, `repo-discovery.test.ts`, `active-context.test.ts`, `cli-exclude.test.ts`, `gitignore-exclude-seed.test.ts`, `cli-mcp-clients.test.ts`, `purge-duplicate-mcp.test.ts` | none | fixtures | derived (locks) | partial | **keep** green without contract |
 
 ### A.2 Template (`ALORAPLUS-MVC5-Template-Claude-V2`)
@@ -351,7 +351,7 @@ Every executable that writes or calls topology / MCP / mounts / exclude / auto-i
 | `tools/migrate-active-context-mcp.ps1` (calls verify `-Activate`) | active-context via verify | | wrap | **no** | **retire** after rollout |
 | `tools/post-reload-stargate-mcp.ps1` `Remove-ProjectStargateServer` | `.vscode/mcp.json` (strip `stargate-sdd`; **does not** touch epic `.mcp.json`) | active-context (read) | merge (subtractive) | **no** | **retire** after rollout; hygiene only |
 | `.claude/mcp-stargate.fragment.json` | none (seed) | | derived seed | yes | **keep** as seed until wrap |
-| Committed epic `.mcp.json` | artifact with `C:/Repo/StarGate-SDD/…` and `C:/Repo/alora-plus` + companions | | committed seed | yes (#4) | **keep** as clone seed; verify/CLI overwrite `stargate-sdd` |
+| Committed epic `.mcp.json` | artifact with `<repos>/StarGate-SDD/…` and `<repos>/alora-plus` + companions | | committed seed | yes (#4) | **keep** as clone seed; verify/CLI overwrite `stargate-sdd` |
 | `tools/init-epic-config.ps1` | `.claude/repos.json`, `.claude/epic.json` | `.claude/config.json` | topology (shim) | yes (#2) | **keep**; generator input |
 | `tools/new-workspace.ps1` | `.claude/config.json`, `agent-output/.active-feature`; invokes select/init | templates, `-SelectionPath` | topology | yes (#1) | **keep** |
 | `tools/select-epic-repos.ps1` `-Action apply` | `config.json` `repos.entries`; then `init-epic-config.ps1` | selection JSON | topology | **no** | **keep** |

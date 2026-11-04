@@ -28,16 +28,6 @@ import { unionInboundViaImplements } from './inbound-implements-expansion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
 
-/** @deprecated Prefer `applyTextLexicalRanking` from `text-lexical-ranking.ts`. */
-export function adjustTextLexicalScore(
-  path: string,
-  query: string,
-  score: number,
-  textExcludePrefixes: readonly string[] = [],
-): number {
-  return applyTextLexicalRanking(path, query, score, textExcludePrefixes);
-}
-
 export class SqliteRetrievalEngine {
   private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
 
@@ -505,7 +495,7 @@ export class SqliteRetrievalEngine {
       const textExcludePrefixes = loadTextExcludePrefixes(repo);
       const scored = rows.map((r) => ({
         ...r,
-        score: adjustTextLexicalScore(r.path, query, Math.abs(r.rank), textExcludePrefixes),
+        score: applyTextLexicalRanking(r.path, query, Math.abs(r.rank), textExcludePrefixes),
       }));
       scored.sort((a, b) => b.score - a.score);
       return scored.slice(0, limit).map((r, i) => ({

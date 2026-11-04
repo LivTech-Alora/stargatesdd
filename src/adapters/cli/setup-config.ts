@@ -70,16 +70,6 @@ export function defaultSetupConfig(detected: McpClientId[]): SetupConfig {
   };
 }
 
-/** Compact single-line JSON for the copy-prompt command. */
-export function formatSetupConfig(config: SetupConfig): string {
-  return JSON.stringify({
-    clients: config.clients,
-    hooks: config.hooks,
-    autoIndex: config.autoIndex,
-    removeProjectEntries: config.removeProjectEntries,
-  });
-}
-
 /**
  * Copy-prompt fallback text. Self-contained (no imports / closures): the HTML
  * page embeds this function's source so the browser builds the same prompt.

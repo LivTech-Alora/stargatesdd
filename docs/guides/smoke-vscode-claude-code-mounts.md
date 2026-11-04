@@ -27,21 +27,21 @@ After a setup re-run or a `--link` rebuild: **new Claude Code chat** or reload t
 
 ### Mounts config (local dogfood — not a product default)
 
-Optional local file only: `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`. Prefer **docs-only** copy-paste, or let `stargate-sdd init` write it from the Alora template.
+Optional local file only: `<repos>\alora-plus\.StarGate-SDD\mounts.json`. Prefer **docs-only** copy-paste, or let `stargate-sdd init` write it from the Alora template.
 
-Example (prefer `C:/Repo/aloraclassic/…`; adjust if your classic root differs):
+Example (prefer `<repos>/aloraclassic/…`; adjust if your classic root differs):
 
 ```json
 {
   "walkRoots": [
     {
       "id": "AloraBP",
-      "path": "C:/Repo/aloraclassic/AloraBP",
+      "path": "<repos>/aloraclassic/AloraBP",
       "excludePathPrefixes": ["Deploy", "Alora"]
     },
     {
       "id": "AloraDL",
-      "path": "C:/Repo/aloraclassic/AloraDL",
+      "path": "<repos>/aloraclassic/AloraDL",
       "excludePathPrefixes": ["Deploy", "Alora"]
     }
   ]
@@ -50,7 +50,7 @@ Example (prefer `C:/Repo/aloraclassic/…`; adjust if your classic root differs)
 
 - AloraBP / AloraDL are **example satellites**, not StarGate core defaults.
 - Classic trees **Deploy** and **Alora** stay unmounted via `excludePathPrefixes` (and/or by not listing them as walk roots).
-- Indexed satellite paths use `mount/<id>/…` identity inside the **parent** sqlite (`C:\Repo\alora-plus\.StarGate-SDD\index.sqlite`).
+- Indexed satellite paths use `mount/<id>/…` identity inside the **parent** sqlite (`<repos>\alora-plus\.StarGate-SDD\index.sqlite`).
 - Profile **`alora`** indexes mounted `.vb` (lexical + SQL `calls-sql*` edges). Reindex the parent after changing mounts or upgrading StarGate for VB SQL (ADR-0038).
 
 See [`satellite-mounts.md`](./satellite-mounts.md) for mounts vs companion units.
@@ -60,17 +60,17 @@ See [`satellite-mounts.md`](./satellite-mounts.md) for mounts vs companion units
 ## 1. Index the parent (incremental preferred)
 
 ```powershell
-cd C:\Repo\alora-plus
-stargate-sdd index C:\Repo\alora-plus
+cd <repos>\alora-plus
+stargate-sdd index <repos>\alora-plus
 ```
 
-Or via MCP: `stargate_index` with `repo: "C:/Repo/alora-plus"` and `resumeEmbeddings: false`.
+Or via MCP: `stargate_index` with `repo: "<repos>/alora-plus"` and `resumeEmbeddings: false`.
 
 | Signal | Meaning |
 |--------|---------|
 | Incremental / warm | Preferred after ADR-0030 — often seconds when dirty=0 |
 | `--full` / full reindex | **Slow** on alora-plus + mounts — use only when first-time, schema repair, or mounts just added and paths missing |
-| Edge repair without full reparse | `stargate-sdd index C:\Repo\alora-plus --repair-targets` |
+| Edge repair without full reparse | `stargate-sdd index <repos>\alora-plus --repair-targets` |
 
 **Do not** index the satellite path alone while it is listed as a mount — expect skip warn: *mounted as '…' by \<parent\>. Index the parent instead.*
 
@@ -78,7 +78,7 @@ Or via MCP: `stargate_index` with `repo: "C:/Repo/alora-plus"` and `resumeEmbedd
 
 ## 2. Claude Code smoke sequence
 
-Open **VS Code** on `C:\Repo\alora-plus`, trust project MCP, start a **new Claude Code** session. Paste the preamble once, then run steps.
+Open **VS Code** on `<repos>\alora-plus`, trust project MCP, start a **new Claude Code** session. Paste the preamble once, then run steps.
 
 ### Preamble (optional)
 
@@ -86,7 +86,7 @@ Open **VS Code** on `C:\Repo\alora-plus`, trust project MCP, start a **new Claud
 You are running a StarGate mounts smoke (ADR-0032–0034).
 Use stargate_* MCP tools only. Lexical only — mode "lexical" on search.
 resumeEmbeddings: false on index. Do not call stargate_answer.
-When repo is required, use C:/Repo/alora-plus.
+When repo is required, use <repos>/alora-plus.
 Report PASS/FAIL per step with one-line evidence.
 ```
 
@@ -103,7 +103,7 @@ Expect ok and alora-plus as a unit. Mounts (AloraBP / AloraDL) appear as metadat
 ### Step B — Status
 
 ```text
-Call stargate_status for repo C:/Repo/alora-plus (or {}).
+Call stargate_status for repo <repos>/alora-plus (or {}).
 Expect lexical readiness for the parent index (not a separate satellite DB).
 ```
 
@@ -113,10 +113,10 @@ Expect lexical readiness for the parent index (not a separate satellite DB).
 ### Step C — Search (code)
 
 ```text
-1) stargate_search: query "GenerateClaim_AloraPlus", specialist "code", mode "lexical", repo "C:/Repo/alora-plus".
+1) stargate_search: query "GenerateClaim_AloraPlus", specialist "code", mode "lexical", repo "<repos>/alora-plus".
    Expect a hit whose path contains mount/AloraBP/…ClaimGeneration_AloraPlus.vb (or similar).
 
-2) stargate_search: query "GenerateClaimForDS", specialist "code", mode "lexical", repo "C:/Repo/alora-plus".
+2) stargate_search: query "GenerateClaimForDS", specialist "code", mode "lexical", repo "<repos>/alora-plus".
    Expect a plus hit (e.g. AloraClassicService.cs). Note the artifact id for neighbors.
 ```
 
@@ -140,7 +140,7 @@ Optional reverse: neighbors on the VB artifact with direction "in" (or "both").
 ### Step D2 — VB SQL edge (optional after ADR-0038)
 
 ```text
-stargate_search: query "GenECFile" or "PRC_GET_ANSI837", specialist "code", repo "C:/Repo/alora-plus".
+stargate_search: query "GenECFile" or "PRC_GET_ANSI837", specialist "code", repo "<repos>/alora-plus".
 Prefer a hit under mount/AloraBP/ANSI837.vb. Then neighbors out on the GenECFile (or enclosing) artifact —
 expect calls-sql-strong toward PRC_GET_ANSI837 (dangling target_name OK unless aloradatabase companion joined).
 ```
@@ -151,7 +151,7 @@ expect calls-sql-strong toward PRC_GET_ANSI837 (dangling target_name OK unless a
 ### Step E — Text specialist (optional one check)
 
 ```text
-stargate_search: specialist "text", mode "lexical", repo "C:/Repo/alora-plus",
+stargate_search: specialist "text", mode "lexical", repo "<repos>/alora-plus",
 query a distinctive string from a mounted VB or DL file you know is on disk.
 Expect hits from the same parent index (paths may show mount/<id>/…).
 ```
@@ -164,9 +164,9 @@ Expect hits from the same parent index (paths may show mount/<id>/…).
 ## 3. Optional CLI goldens
 
 ```powershell
-cd C:\Repo\StarGate-SDD   # developer checkout (tools/ is not in the app install)
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
+cd <repos>\StarGate-SDD   # developer checkout (tools/ is not in the app install)
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo <repos>/alora-plus
 ```
 
 **PASS:** Plus **18/18**; mounts **4/4** (requires local `mounts.json` + indexed satellites; M4 = VB GenECFile).
@@ -195,10 +195,10 @@ Neighbors regression script lives under `tools/search-quality/runs/` (gitignored
 |---------|-----|
 | Stale tools / old behavior after `npm run build` | Reload VS Code window or **new Claude Code chat** |
 | No alora enrichers / thin C# graph | Repo folder not named `alora-plus` and no discovery `codeProfile: "alora"` — add it in `discovery.json`, then reindex |
-| Mounts missing on discover | Confirm `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`; walk `path` exists; invalid JSON → empty mounts warn in server log |
+| Mounts missing on discover | Confirm `<repos>\alora-plus\.StarGate-SDD\mounts.json`; walk `path` exists; invalid JSON → empty mounts warn in server log |
 | Search finds only plus, never `mount/…` | Index **parent** after mounts.json exists; avoid indexing classic alone |
 | Dual-index / ownership warn | Satellite was indexed as its own unit while claimed by parent — delete stray satellite `.StarGate-SDD` if created by mistake; always index parent |
-| `repo_required` / wrong unit | Pass `repo: "C:/Repo/alora-plus"`; open one folder; check `stargate-sdd status` roots |
+| `repo_required` / wrong unit | Pass `repo: "<repos>/alora-plus"`; open one folder; check `stargate-sdd status` roots |
 | Confusing mounts with companions | Mounts = `mounts.json` / same sqlite. Companions = `discovery.json` units / separate sqlite — see [`satellite-mounts.md`](./satellite-mounts.md) |
 | Artifact ids ≠ evidence doc | Expected after reindex — match by symbol name + `mount/…` path |
 

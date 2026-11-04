@@ -3,9 +3,6 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import { indexDirForRepo, indexJobLockPath, indexJobPath } from './config.js';
 
-/** Durable index job states (ADR-0020 Phase 1). */
-export type IndexJobState = 'running' | 'interrupted' | 'completed' | 'failed';
-
 export const IndexJobRecordSchema = z.object({
   jobId: z.string().min(1),
   state: z.enum(['running', 'interrupted', 'completed', 'failed']),

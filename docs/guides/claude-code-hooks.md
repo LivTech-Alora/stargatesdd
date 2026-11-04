@@ -60,17 +60,17 @@ Do **not** sum both DBs — that double-counts. The VS Code Environment panel re
 ## CLI smoke (without Claude)
 
 ```powershell
-cd C:\Repo\workspaces\ALORAMVC-35629
+cd <repos>\workspaces\ALORAMVC-35629
 
 # O1 briefing text
 stargate-sdd status --brief
 
 # O3 telemetry write (sanitized; not a search/report query)
-'{"session_id":"s1","prompt_id":"p1","tool_name":"mcp__stargate-sdd__stargate_search","tool_input":{"query":"ReportRepository","specialist":"code"},"cwd":"C:/Repo/workspaces/ALORAMVC-35629","hook_event_name":"PostToolUse"}' |
+'{"session_id":"s1","prompt_id":"p1","tool_name":"mcp__stargate-sdd__stargate_search","tool_input":{"query":"ReportRepository","specialist":"code"},"cwd":"<repos>/workspaces/ALORAMVC-35629","hook_event_name":"PostToolUse"}' |
   stargate-sdd report hook --stdin
 
 # Failure must record ok:false
-'{"session_id":"s1","tool_name":"mcp__stargate-sdd__stargate_search","cwd":"C:/Repo/workspaces/ALORAMVC-35629","hook_event_name":"PostToolUseFailure"}' |
+'{"session_id":"s1","tool_name":"mcp__stargate-sdd__stargate_search","cwd":"<repos>/workspaces/ALORAMVC-35629","hook_event_name":"PostToolUseFailure"}' |
   stargate-sdd report hook --stdin
 ```
 

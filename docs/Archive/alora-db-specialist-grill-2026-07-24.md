@@ -23,7 +23,7 @@ Grill was **incomplete** (user answered/explored forks ad hoc). Locked leanings 
 
 ## Alora database repo (filesystem evidence)
 
-Repo: `C:\Repo\aloradatabase` — one solution, **five** `.sqlproj`s:
+Repo: `<repos>\aloradatabase` — one solution, **five** `.sqlproj`s:
 
 1. `Alora Databases\Alora.sqlproj` (main)
 2. `AloraDictionary\…`

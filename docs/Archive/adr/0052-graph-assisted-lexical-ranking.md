@@ -40,7 +40,7 @@ Bonus capped at 10. Expansion base score 10 (still below exact-name 24). Graph S
 - Candidate expansion depth > 1
 - New MCP tools or Codegraph aliases
 - Replacing Tree-sitter
-- Cherry-pick from `C:\Repo\roslyn`
+- Cherry-pick from `<repos>\roslyn`
 - Method-contains callers unless already a clean stored edge (DEFER — G6 / overload identity)
 - Changing the six-tool MCP contract
 

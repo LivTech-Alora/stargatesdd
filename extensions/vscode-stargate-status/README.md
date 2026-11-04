@@ -107,7 +107,7 @@ MCP registration probes (user-level, supported): Claude Code `~/.claude.json` `m
 ## Dev (F5)
 
 ```powershell
-cd C:\Repo\StarGate-SDD\extensions\vscode-stargate-status
+cd <repos>\StarGate-SDD\extensions\vscode-stargate-status
 npm install
 npm run compile   # or: npm run watch
 code .
@@ -119,7 +119,7 @@ Ensure StarGate is installed at user level (`npx github:LivTech-Alora/stargatesd
 ## Local install / upgrade
 
 ```powershell
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 git pull origin develop
 npm run build
 cd extensions\vscode-stargate-status

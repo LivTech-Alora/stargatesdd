@@ -8,7 +8,7 @@
 
 ## Objective
 
-Make **lexical code graph** useful on `C:\Repo\alora-plus` (`STARGATE_CODE_PROFILE=alora`):
+Make **lexical code graph** useful on `<repos>\alora-plus` (`STARGATE_CODE_PROFILE=alora`):
 
 1. Measure current edge / neighbors quality (outbound vs inbound gap).
 2. Improve relation coverage and neighbor queries enough for “before edit” caller/callee style jobs.

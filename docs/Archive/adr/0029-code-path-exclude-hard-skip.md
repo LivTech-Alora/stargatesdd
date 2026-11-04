@@ -55,7 +55,7 @@ Make `<repo>/.StarGate-SDD/text-exclude.json` `pathPrefixes` hard-skip **code** 
 ## Phases
 
 - [x] Phase 1 — Wire `isTextExcludedPath` in `CodeSpecialist.collect`; unit/integration test (skip + purge stay excluded).
-- [x] Phase 2 — Seed `C:\Repo\alora-plus\.StarGate-SDD/text-exclude.json` with grunt prefixes; update operator guide + CONTINUITY.
+- [x] Phase 2 — Seed `<repos>\alora-plus\.StarGate-SDD/text-exclude.json` with grunt prefixes; update operator guide + CONTINUITY.
 - [x] Phase 3 — Closeout: `npm test` green; ADR → Archive; refresh `docs/adr/README.md`.
 
 ## Exit criteria

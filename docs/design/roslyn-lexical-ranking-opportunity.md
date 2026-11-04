@@ -6,7 +6,7 @@
 
 **Architect: NOW (shipped) — hop-1 inbound seed expansion + identifier ranking join + lean `neighbors: []`.** Live operator bug: `stargate_neighbors` on a concrete C# class (`ReportRepository`) with `direction: "in"` returned count 0 / lean `{"ok":true}` because DI `depends-on` targets `I*` interfaces. Query-time expansion via outbound `implements` uses edges we already store. Identifier-like `stargate_search` now applies a secondary hop-1 boost (re-rank + capped expansion).
 
-**SoT:** StarGate `src/` (this worktree). Roslyn repo `C:\Repo\roslyn` is a candidate library, not a search engine. Alora `C:\Repo\alora-plus` is the primary C# corpus (spot-check only; not modified).
+**SoT:** StarGate `src/` (this worktree). Roslyn repo `<repos>\roslyn` is a candidate library, not a search engine. Alora `<repos>\alora-plus` is the primary C# corpus (spot-check only; not modified).
 
 **Hypothesis under test (not assumed true):** Tree-sitter + lexical search + Roslyn compiler-semantic signals → hybrid ranking that improves precision.
 
@@ -125,7 +125,7 @@ Roslyn cannot be “imported” into this process. Any compiler-semantic path is
 
 ## 3. What Roslyn would add (vs duplication)
 
-Inspected as **public APIs / NuGet packages** in `C:\Repo\roslyn` (MIT). Not a fork.
+Inspected as **public APIs / NuGet packages** in `<repos>\roslyn` (MIT). Not a fork.
 
 ### 3.1 Reusable packages (prefer these; do not cherry-pick source)
 
@@ -137,7 +137,7 @@ Inspected as **public APIs / NuGet packages** in `C:\Repo\roslyn` (MIT). Not a f
 | `Microsoft.CodeAnalysis.Workspaces.MSBuild` | `MSBuildWorkspace.OpenSolutionAsync` / `OpenProjectAsync` |
 | `Microsoft.CodeAnalysis.VisualBasic*` | VB only; StarGate already has a custom VB parser — **out of this study’s C# ranking hypothesis** |
 
-**Cherry-pick from `C:\Repo\roslyn` source: REJECT as default.** The repo is the compiler. Size, build, and update cost dwarf any isolatable snippet. License is MIT (`License.txt`) so NuGet reuse is compatible; that is not a reason to vendor compiler internals.
+**Cherry-pick from `<repos>\roslyn` source: REJECT as default.** The repo is the compiler. Size, build, and update cost dwarf any isolatable snippet. License is MIT (`License.txt`) so NuGet reuse is compatible; that is not a reason to vendor compiler internals.
 
 ### 3.2 Candidate APIs → signals
 
@@ -181,7 +181,7 @@ If experiment B (use existing edges in ranking) moves Precision@K, Roslyn’s re
 
 ## 4. Cherry-pick vs NuGet
 
-**Recommendation: NuGet public APIs or nothing. Do not vendor `C:\Repo\roslyn`.**
+**Recommendation: NuGet public APIs or nothing. Do not vendor `<repos>\roslyn`.**
 
 - Cherry-pick: wrong default (monorepo size, MSBuild of the compiler, drift).
 - NuGet: `Microsoft.CodeAnalysis.Workspaces.MSBuild` + `Microsoft.CodeAnalysis.CSharp.Workspaces` in a **throwaway sidecar** if experiment C is ever justified.
@@ -275,7 +275,7 @@ If B fails because inspection shows **name-ambiguous `calls` / dangling `target_
 
 Throwaway .NET sidecar, NuGet only, **offline**. For C# files that bind, write identity keys / higher-confidence `target_id` into **existing** `edges` (or a nullable `compiler_symbol_key` on artifacts). Ranking still experiment B’s join.
 
-**Gate before writing product code:** `MSBuildWorkspace.OpenSolutionAsync` on `C:\Repo\alora-plus\AloraWebApp.sln` (or the project that actually builds) reports load + `SemanticModel.GetDeclaredSymbol` hit-rate on a sample of public types. **Kill C if** workspace diagnostics dominate, packages/External Libraries fail, or bind rate on sample types is poor (treat “poor” as majority of sampled public types unresolved — do not tune a number in lieu of looking at the log).
+**Gate before writing product code:** `MSBuildWorkspace.OpenSolutionAsync` on `<repos>\alora-plus\AloraWebApp.sln` (or the project that actually builds) reports load + `SemanticModel.GetDeclaredSymbol` hit-rate on a sample of public types. **Kill C if** workspace diagnostics dominate, packages/External Libraries fail, or bind rate on sample types is poor (treat “poor” as majority of sampled public types unresolved — do not tune a number in lieu of looking at the log).
 
 **Success vs B:** further MRR/Precision@5 gain on the **name-collision** subset only; index time and size reported; warm incremental cost vs current per-file parse.
 

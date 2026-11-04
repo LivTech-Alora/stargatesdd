@@ -2,7 +2,7 @@
 
 > Superseded in part by ADR-0057 (user-level install, cwd-derived roots): the template flow lives in `stargate-sdd init`; `bootstrap` was removed. See [ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md).
 
-**Repo:** `C:\Repo\StarGate-SDD`  
+**Repo:** `<repos>\StarGate-SDD`  
 **Purpose:** Copy the Spanish “Prompt para pegar” block (or the English body) into a **new chat** to implement ADR-0048.  
 **This file is English SoT for the handoff;** the Spanish block is the user-facing paste text.
 
@@ -11,7 +11,7 @@
 ## Prompt para pegar
 
 ```
-Implementá ADR-0048 en StarGate-SDD (C:\Repo\StarGate-SDD).
+Implementá ADR-0048 en StarGate-SDD (<repos>\StarGate-SDD).
 
 1) Aplicá primero stargate-north-star (.agents/skills/north-star/SKILL.md).
 2) Invocá / seguí adr-orchestrator (.cursor/skills/adr-orchestrator/SKILL.md) en modo EXECUTE — solo ADR-0048.

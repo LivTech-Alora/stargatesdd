@@ -114,14 +114,6 @@ export interface CollectOptions {
 
 
 
-export interface EmbeddingBatch {
-
-  texts: string[];
-
-  kind: 'document' | 'query';
-
-}
-
 
 
 export interface EmbeddingResult {

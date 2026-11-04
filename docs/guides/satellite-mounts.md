@@ -18,8 +18,8 @@ Do not confuse the two. Mounts share one DB and one name-resolved graph with the
 ```json
 {
   "walkRoots": [
-    { "id": "satellite-a", "path": "D:/path/to/satellite-a" },
-    { "id": "satellite-b", "path": "D:/path/to/satellite-b" }
+    { "id": "satellite-a", "path": "<path>/satellite-a" },
+    { "id": "satellite-b", "path": "<path>/satellite-b" }
   ],
   "excludePathPrefixes": ["Deploy", "Alora"]
 }
@@ -46,19 +46,19 @@ While a path is listed as a mount of a parent:
 
 Optional local file (not shipped as a product default):
 
-`C:\Repo\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL under the classic tree. Prefer mounts for BP/DL VB source (not text-only companions). Example classic root `C:/Repo/aloraclassic` (machine-local; some hosts use `D:/…` or `R:/…`):
+`<repos>\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL under the classic tree. Prefer mounts for BP/DL VB source (not text-only companions). Example classic root `<repos>/aloraclassic` (machine-local; some hosts use `D:/…` or `<remote-drive>/…`):
 
 ```json
 {
   "walkRoots": [
     {
       "id": "AloraBP",
-      "path": "C:/Repo/aloraclassic/AloraBP",
+      "path": "<repos>/aloraclassic/AloraBP",
       "excludePathPrefixes": ["Deploy", "Alora"]
     },
     {
       "id": "AloraDL",
-      "path": "C:/Repo/aloraclassic/AloraDL",
+      "path": "<repos>/aloraclassic/AloraDL",
       "excludePathPrefixes": ["Deploy", "Alora"]
     }
   ]
@@ -68,9 +68,9 @@ Optional local file (not shipped as a product default):
 Exclude classic `Deploy` / `Alora` product trees. Never list `aloradatabase`/dbo here.
 
 ```powershell
-cd C:\Repo\alora-plus   # code profile alora is implied by the folder name
+cd <repos>\alora-plus   # code profile alora is implied by the folder name
 # Prefer incremental; use --full only when first-time or mounts just added (slow)
-stargate-sdd index C:\Repo\alora-plus
+stargate-sdd index <repos>\alora-plus
 stargate-sdd discover
 ```
 

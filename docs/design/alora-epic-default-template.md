@@ -15,11 +15,11 @@
 
 | Role | Basename key | Placeholder path (edit/remap) | Sticky companion? | Default specialist stance | Notes |
 |------|--------------|-------------------------------|-------------------|---------------------------|-------|
-| Primary | `alora-plus` | `C:\Repo\alora-plus` | Primary (first `discovery.json` unit) | `code` + `text`; `codeProfile: alora` | Mounts host for BP/DL · **required** |
-| Companion | `aloradatabase` | `C:\Repo\aloradatabase` | **Yes** (checked) | `text` (+ `code` weak/default path); **prompt Include db** | Menu always offers db; never silent-default db for unknown trees |
-| Companion | `alora-plus-ui` | `C:\Repo\alora-plus-ui` | **Yes** (checked) | `code` + `text` | No dedicated UI/html/css specialist (parked) |
-| Companion | `alora-central-documentation` | `C:\Repo\alora-central-documentation` | **Yes** (checked) | `text` (+ weak `code` on default path) | Docs-oriented |
-| Companion | `aloraclassic` | `C:\Repo\aloraclassic` | **Optional sticky** (unchecked sticky; prefer mounts) | Prefer **not** sticky index; use **mounts** | If sticky: `code` + `text`; document mounts-first |
+| Primary | `alora-plus` | `<repos>\alora-plus` | Primary (first `discovery.json` unit) | `code` + `text`; `codeProfile: alora` | Mounts host for BP/DL · **required** |
+| Companion | `aloradatabase` | `<repos>\aloradatabase` | **Yes** (checked) | `text` (+ `code` weak/default path); **prompt Include db** | Menu always offers db; never silent-default db for unknown trees |
+| Companion | `alora-plus-ui` | `<repos>\alora-plus-ui` | **Yes** (checked) | `code` + `text` | No dedicated UI/html/css specialist (parked) |
+| Companion | `alora-central-documentation` | `<repos>\alora-central-documentation` | **Yes** (checked) | `text` (+ weak `code` on default path) | Docs-oriented |
+| Companion | `aloraclassic` | `<repos>\aloraclassic` | **Optional sticky** (unchecked sticky; prefer mounts) | Prefer **not** sticky index; use **mounts** | If sticky: `code` + `text`; document mounts-first |
 | Mount (under plus) | `AloraBP` | `<map from aloraclassic>/…/AloraBP` | Via `mounts.json` | Indexed under plus unit | Never mount dbo / aloradatabase under plus |
 | Mount (under plus) | `AloraDL` | `<map from aloraclassic>/…/AloraDL` | Via `mounts.json` | Indexed under plus unit | Same |
 
@@ -59,35 +59,35 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
   "clients": ["vscode", "claude-code"],
   "primary": {
     "key": "alora-plus",
-    "pathPlaceholder": "C:\\Repo\\alora-plus",
+    "pathPlaceholder": "<repos>\\alora-plus",
     "codeProfile": "alora",
     "specialists": { "code": true, "text": true, "db": false }
   },
   "companions": [
     {
       "key": "aloradatabase",
-      "pathPlaceholder": "C:\\Repo\\aloradatabase",
+      "pathPlaceholder": "<repos>\\aloradatabase",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": true, "text": true, "db": "prompt" }
     },
     {
       "key": "alora-plus-ui",
-      "pathPlaceholder": "C:\\Repo\\alora-plus-ui",
+      "pathPlaceholder": "<repos>\\alora-plus-ui",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": true, "text": true, "db": false }
     },
     {
       "key": "alora-central-documentation",
-      "pathPlaceholder": "C:\\Repo\\alora-central-documentation",
+      "pathPlaceholder": "<repos>\\alora-central-documentation",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": "weak", "text": true, "db": false }
     },
     {
       "key": "aloraclassic",
-      "pathPlaceholder": "C:\\Repo\\aloraclassic",
+      "pathPlaceholder": "<repos>\\aloraclassic",
       "sticky": false,
       "defaultChecked": false,
       "preferMounts": true,
