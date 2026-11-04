@@ -1,5 +1,7 @@
 # Handoff — Implement ADR-0048 (adr-orchestrator)
 
+> Superseded in part by ADR-0057 (user-level install, cwd-derived roots): the template flow lives in `stargate-sdd init`; `bootstrap` was removed. See [ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md).
+
 **Repo:** `C:\Repo\StarGate-SDD`  
 **Purpose:** Copy the Spanish “Prompt para pegar” block (or the English body) into a **new chat** to implement ADR-0048.  
 **This file is English SoT for the handoff;** the Spanish block is the user-facing paste text.
@@ -14,8 +16,8 @@ Implementá ADR-0048 en StarGate-SDD (C:\Repo\StarGate-SDD).
 1) Aplicá primero stargate-north-star (.agents/skills/north-star/SKILL.md).
 2) Invocá / seguí adr-orchestrator (.cursor/skills/adr-orchestrator/SKILL.md) en modo EXECUTE — solo ADR-0048.
 3) SoT UX: docs/adr/0048-interactive-alora-product-setup-index-policies.md + docs/design/alora-epic-default-template.md + docs/design/mockups/alora-setup-menu-mockup.html (mockup = design-only).
-4) Implementá el flujo CLI setup/bootstrap template: TTY + --yes. NO HTML UI en MCP. NO carpeta epic en este paso. CORE alora-plus; companions default; Optional APIs (webservice2, gateway, orchestrator, oasiscalculator); Connect another repo; mounts; index-now; db opt-in por prompt.
-5) VS Code + Claude Code first; no Cursor-first; no new MCP tools; extend bootstrap/setup/alora-defaults (no fork).
+4) Implementá el flujo CLI init template: TTY + --yes. NO HTML UI en MCP. NO carpeta epic en este paso. CORE alora-plus; companions default; Optional APIs (webservice2, gateway, orchestrator, oasiscalculator); Connect another repo; mounts; index-now; db opt-in por prompt.
+5) VS Code + Claude Code first; no Cursor-first; no new MCP tools; extend init/alora-defaults (no fork).
 6) NO implementes ADR-0047 Deferred ni improvements-backlog salvo un slice mínimo exigido por un exit criterion de 0048.
 7) Tests + CONTINUITY closeout según phase-closure / adr-orchestrator. Empezá por Phase 1.
 ```
@@ -48,11 +50,11 @@ Implementá ADR-0048 en StarGate-SDD (C:\Repo\StarGate-SDD).
 
 ### What to implement
 
-- **CLI setup / bootstrap template flow** — interactive **TTY** prompts + **`--yes`** non-interactive equivalents.
+- **CLI `init` template flow** — interactive **TTY** prompts + **`--yes`** non-interactive equivalents.
 - Shape: **CORE** `alora-plus` (required) → **default companions** (database, ui, docs; classic prefer-mounts) → **Optional APIs** unchecked (`webservice2`, `alora-gateway`, `alora-ai-orchestrator-api`, `oasiscalculator`) → **Connect another repo…** → mounts (AloraBP/AloraDL under plus) → **index-now** confirm → attach policy / watcher hygiene per phases.
 - **Include db?** remains an explicit prompt (never silent global `db`).
-- **No epic / ticket folder** row or remap in this UI step (MCP home via `--workspace` / bootstrap elsewhere).
-- Extend existing **`setup` / `bootstrap` / `alora-defaults`** — do not fork a parallel writer.
+- **No epic / ticket folder** row or remap in this UI step (epic folder via `init --workspace`, which holds `discovery.json`).
+- Extend existing **`init` / `alora-defaults`** — do not fork a parallel writer.
 - Client priority: **VS Code + Claude Code first**; Cursor/Copilot secondary only.
 
 ### Explicit non-goals for this session

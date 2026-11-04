@@ -1,39 +1,41 @@
 # Next-session prompt — Alora manual retrieval checks
 
-Paste into a new Cursor / Claude Code chat on the Alora multi-root workspace.
+Paste into a new Claude Code (or Cursor) chat on the Alora multi-root workspace.
 
 ```text
-## Contexto
-Instalación StarGate-SDD ya validada en NBJAVIGALAXY (ticket ALORAMVC-37165).
+## Context
+StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP entry, no env).
 Workspace: C:\Repo\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
-Target: alora-plus. Companions indexados: alora-plus, aloradatabase, alora-central-documentation, alora-plus-ui, aloraclassic (text).
-MCP vive SOLO en la carpeta del ticket (.vscode/mcp.json + .mcp.json) — no dual-write bajo alora-plus.
-Product cut: lexical + neighbors. NO reabrir messIA / stargate_answer / embeddings.
+Index units come from C:\Repo\workspaces\ALORAMVC-37165\.StarGate-SDD\discovery.json (written by stargate-sdd init --workspace):
+alora-plus (primary, codeProfile alora), aloradatabase, alora-central-documentation, alora-plus-ui, aloraclassic (text).
+Product cut: lexical + neighbors. Do NOT reopen messIA / stargate_answer / embeddings.
 
-## Lectura obligatoria (repo StarGate-SDD)
+## Required reading (StarGate-SDD repo)
 1. docs/guides/install-from-scratch.md
 2. docs/CONTINUITY.md
 3. docs/guides/zero-to-operator-test.md
 
-## Objetivo de esta sesión
-Guía / ejecuta checks manuales hands-on (CLI y/o MCP en el IDE). No instalar desde cero salvo que algo esté roto.
+## Goal of this session
+Guide / run hands-on manual checks (CLI and/or MCP in the IDE). Do not reinstall from scratch unless something is broken.
 
-## Checks (en orden)
-1. Si el checkout StarGate está atrasado: git pull + npm ci + npm run build en C:\Repo\StarGate-SDD
-2. CLI (misma shell con env): STARGATE_WORKSPACE_ROOT=C:\Repo\alora-plus, EXTRA_ROOTS=companions, CODE_PROFILE=alora
-   - npm run cli -- tools
-   - npm run cli -- discover  → esperar ~5 units con hasIndex
+## Checks (in order)
+1. If the install is behind: re-run npx github:LivTech-Alora/stargatesdd setup (developer checkout: git pull + npm ci + npm run build, linked with setup --link)
+2. CLI from the ticket folder (roots resolve from location, no env):
+   - stargate-sdd doctor
+   - stargate-sdd status --brief  → expect roots=discovery_config
+   - stargate-sdd tools
+   - stargate-sdd discover  → expect ~5 units with hasIndex
 3. Search db: RPT_VISIT_NOTE_STATUS (specialist db, repo=aloradatabase)
 4. Search code: ReportRepository (specialist code, repo=alora-plus)
-5. Search text: oasis (specialist text, repo=docs / alora-central-documentation)
-6. neighbors sobre un hit id (direction in o out)
-7. list --limit 20 en plus (muestra file_state)
-8. En el IDE (VS Code + Claude Code / Cursor): probe stargate_discover + una search; confirmar 6 tools (sin answer)
-9. Si falta MCP: Reload Window + chat nuevo; confirmar .mcp.json (con punto) en la carpeta del ticket
+5. Search text: oasis (specialist text, repo=alora-central-documentation)
+6. neighbors on a hit id (direction in or out)
+7. list --limit 20 on plus (shows file_state)
+8. In the IDE (VS Code + Claude Code / Cursor): probe stargate_discover + one search; confirm 6 tools (no answer)
+9. If MCP is missing: stargate-sdd doctor, Reload Window + new chat
 
-## Restricciones
-- Pasar repo exacto desde discover — no inventar paths anidados
-- No montar dbo bajo alora-plus
-- No llamar stargate_answer / messIA / embeddings
-- Documentar gaps si algún probe falla; no expandir scope a LLM
+## Constraints
+- Pass the exact repo from discover — never invent nested paths
+- Do not mount dbo under alora-plus
+- Do not call stargate_answer / messIA / embeddings
+- Document gaps if a probe fails; do not expand scope to LLM
 ```

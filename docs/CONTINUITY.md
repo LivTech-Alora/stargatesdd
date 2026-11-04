@@ -20,9 +20,9 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 
-| Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
+| Operator client priority | **VS Code host + Claude Code extension first** — user-level `~/.claude.json` `mcpServers` written by `setup` (ADR-0057); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + global MCP active-context + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + user-level install + cwd-derived roots (ADR-0057) + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -152,15 +152,15 @@ npm test
 
 npm start                    # MCP stdio (same as bare stargate-sdd / stargate-sdd-mcp)
 
-npm run cli -- discover      # ops CLI: discover | index | status | init | setup | doctor
+npm run cli -- discover      # ops CLI: discover | index | status | init | setup | uninstall | doctor
 
-npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
+npm run pack:smoke           # npm pack (same files npx installs) + tools/list from tarball
 
 ```
 
 
 
-Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). Smoke: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
+Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). Smoke: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code). Install is `npx github:LivTech-Alora/stargatesdd setup` ([ADR-0057](./adr/0057-user-level-install-cwd-derived-roots.md)). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 
 
@@ -256,33 +256,32 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### NOW — next session / operator
 
+- **ADR-0057 implemented (2026-11-03):** one install per machine — `npx github:LivTech-Alora/stargatesdd setup` (HTML page: Apply, or Copy prompt for Claude Code; `--yes` / `--config` / `--terminal`; dev `--link`). App in `~/.stargate/app/current`, shims in `~/.stargate/bin`, user-level MCP for Claude Code / VS Code / Cursor **without env**. Roots come from location only: `discovery.json` walked up from the first MCP root / cwd (relative paths) → MCP roots → tool args → git toplevel. Active context, `use`, `bootstrap`, project MCP writes and the `STARGATE_WORKSPACE_ROOT` / `EXTRA_ROOTS` / `CODE_PROFILE` / `DISCOVERY_*` / `SDD_HOME` env are **gone** (no compat). Per repo / epic: `stargate-sdd init`. Remove: `stargate-sdd uninstall --yes`. **Next:** operator smoke on a second machine (two clones of the same branch → two DBs), then archive 0057. Template repo (ADR-024 twin) must drop `verify-stargate` activate / `.mcp.json` writes and call `init`.
+
 - **ADR-0052 Implemented (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers. Identifier-like `stargate_search` applies a secondary hop-1 graph boost (re-rank + capped expansion). Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
-- **ADR-0048 implementation ready for manual test (2026-08-10):** Phases 0–5 coded; ADR **not** closed. Run TTY `setup` and `--yes`/`bootstrap` checklist below before CLOSEOUT.
+- **ADR-0048 implementation ready for manual test (2026-08-10):** Phases 0–5 coded; ADR **not** closed. The template flow now runs under `stargate-sdd init` (ADR-0057). Run the checklist below before CLOSEOUT.
 - **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
-- **MCP home** = ticket folder only (sticky extras **or** global MCP + active-context). Claude **hooks** ≠ MCP registration.
-- **Setup purge duplicates:** Alora/`--workspace` interactive defaults **Y** for stripping leftover `stargate-sdd` outside ticket (+ chosen global); flags `--purge-duplicate-mcp` / `--no-purge-duplicate-mcp`.
-- **Clean reinstall (multi-root):** `tools/fresh-start.ps1 -WorkspacePath <ticket.code-workspace> -Force -StopMcpProcesses -RemoveGlobal -RemoveActiveContext` (does **not** delete StarGate checkout; see install-from-scratch §8 Clean retry). Prefer `node dist/adapters/cli/main.js setup|bootstrap …` after pull so npm does not swallow `--workspace`.
+- **No MCP home per ticket:** one user-level entry; the ticket's companions live in `<ticket>/.StarGate-SDD/discovery.json` (written by `init`). Claude **hooks** ≠ MCP registration.
+- **Clean reinstall:** `stargate-sdd uninstall --yes [--indexes] [--user-config]` from the ticket folder, then `npx github:LivTech-Alora/stargatesdd setup` and `stargate-sdd init --workspace <ticket.code-workspace>`.
 - **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
 
 ### Manual testing checklist (ADR-0048 — before closeout)
 
-1. **TTY setup (Alora):** From StarGate checkout, with a real ticket `.code-workspace` that lists `alora-plus` + companions:
-   `node dist/adapters/cli/main.js setup --workspace <ticket.code-workspace> --target <alora-plus> --local` (or `--source` / pack path). **Do not** use `npm run cli -- setup --workspace …` — npm swallows `--workspace`; use `node dist/…` or `npm run setup -- --workspace …`. Confirm Screens B–I: no epic row; remap/exclude works; Include db; mounts; index-now default N; auto-index ask; VS Code + Claude Code first (detection is suggestion only).
-2. **`--yes` non-interactive:**  
-   `node dist/adapters/cli/main.js setup --yes --quick --force --clients vscode,claude-code --workspace <ws> --target <alora-plus> --local --include-db --no-index-now`  
-   Confirm sticky extras = default companions (classic not sticky unless `--classic-sticky`); mounts written when classic BP/DL exist; no silent index without `--index-now`.
-3. **Bootstrap thin wrapper:**  
-   `node dist/adapters/cli/main.js bootstrap --workspace <ws> --local [--include-db] [--no-mounts]`  
-   VERIFY OK; ticket MCP home; `STARGATE_CODE_PROFILE=alora`; ticket not in EXTRA_ROOTS.
-4. **Optional APIs / Connect another:** `--enable-optional webservice2 --connect-repo <path>` only sticky when path exists.
-5. **Escape hatch:** `--no-alora-template` or Screen B “n” → generic ADR-0018 setup.
-6. **Negative:** Confirm never mounts dbo/aloradatabase under plus; six MCP tools unchanged (`npm run cli -- tools`).
+1. **TTY init (Alora):** inside a real ticket folder whose `.code-workspace` lists `alora-plus` + companions:
+   `stargate-sdd init --workspace <ticket.code-workspace>`. Confirm Screens B–I: no epic row; remap/exclude works; Include db; mounts; index-now default N; auto-index ask. Result: `<ticket>/.StarGate-SDD/discovery.json` with **relative** paths, `codeProfile: alora` on plus.
+2. **`--yes` non-interactive:**
+   `stargate-sdd init --yes --workspace <ws> --include-db --no-index-now`
+   Confirm units = default companions (classic not a unit unless `--classic-sticky`); mounts written when classic BP/DL exist; no silent index without `--index-now`.
+3. **Location check:** open the ticket in VS Code + Claude Code; `stargate_status` → `roots.tier = discovery_config`; open a second clone → its own units / DBs.
+4. **Optional APIs / Connect another:** `--enable-optional webservice2 --connect-repo <path>` only a unit when the path exists.
+5. **Escape hatch:** `--no-alora-template` or Screen B “n” → generic init (companions from `--workspace` / `--extra-roots`).
+6. **Negative:** Confirm never mounts dbo/aloradatabase under plus; six MCP tools unchanged (`stargate-sdd tools`).
 
 ### Needs user OK (optional follow-ups)
 
 - **ADR-0048 manual test PASS** → then CLOSEOUT (archive ADR, CONTINUITY, doc-keeper). **Do not archive until user confirms.**
-- **ADR-0049** Environment panel indexing management (0.3.0): exclude dump + CLI mutate (`use` / `index` / `exclude` / setup prefill). Smoke VSIX on remote; close ADR after dogfood.
+- **ADR-0049** Environment panel indexing management (0.3.0): exclude dump + CLI mutate (`index` / `exclude` / `init` prefill; companions via `discovery.json`). Smoke VSIX on remote; close ADR after dogfood.
 - Optional Environment panel / Dump smoke (ADR-0045 baseline still valid).
 - Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
 - Optional plus **on-box** reindex after enricher upgrades. G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / Claude O4–O8 remain DEFER.
@@ -415,9 +414,9 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
    - **0048 manual sign-off** (blocks 0048 archive and 0053 Phase 3).
-   - Without `discovery.json`: Alora table / current `resolveIndexUnitRoots` unchanged. With contract: it is the unit set; `stargate-sdd setup --from-discovery-config`.
-   - **Ops:** never live-index SQLite over SMB/`R:\`; absolute repo paths; global MCP carries no topology env.
-   - **DEFER / REJECT:** messIA/embeddings/answer; HTML setup runtime; Cursor-first; new MCP tools; ADR-0047 catalog/goldens.
+   - Without `discovery.json`: git toplevel of the cwd (ADR-0057). With contract: it is the unit set; `stargate-sdd init` derives mounts / excludes from it.
+   - **Ops:** never live-index SQLite over SMB/`R:\`; absolute repo paths; MCP entries carry no env (ADR-0057).
+   - **DEFER / REJECT:** messIA/embeddings/answer; Cursor-first; new MCP tools; ADR-0047 catalog/goldens.
 
 4. **Exit criteria** — Manual checklist PASS → CLOSEOUT ADR-0048 then 0053 Phase 3; six MCP tools unchanged; CONTINUITY + phase-closure. Do not archive 0053 until Phase 3 is done.
 
@@ -426,14 +425,12 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 ```powershell
 cd C:\Repo\StarGate-SDD
 npm test
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
 node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
 node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
 node tools/search-quality/runs/adr-0034-neighbors-regression.mjs
 ```
 
-Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Operator smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Distinct from `STARGATE_EXTRA_ROOTS` companion units.
+Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Operator smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Distinct from `discovery.json` companion units.
 
 
 
@@ -495,7 +492,7 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
-4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json`. When `<epic>/.StarGate-SDD/discovery.json` exists it **is** the unit set (`stargate-sdd setup --from-discovery-config`); without it, Alora table + sticky `STARGATE_EXTRA_ROOTS` stay the fallback. Global MCP + `/cmd-verify-stargate` active-context remains valid (global entry must not carry topology env). Cursor secondary. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
+4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code with the user-level entry from `npx github:LivTech-Alora/stargatesdd setup` (no env). Roots come from location (ADR-0057): `<epic>/.StarGate-SDD/discovery.json` found walking up from the opened folder **is** the unit set (`stargate-sdd init` writes it with relative paths); without it, the git repo of the folder. Cursor secondary. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
 5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **0048** operator test (closeout gate), **0053** Phase 3 (same sign-off), **0049** VSIX, **0054**/**0055** independent. Do not archive 0048/0053 until that test PASS.
 
@@ -509,9 +506,7 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 cd C:\Repo\StarGate-SDD
 
-$env:STARGATE_CODE_PROFILE = "alora"
 
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
 
 npm run cli -- index C:\Repo\alora-plus --full
 

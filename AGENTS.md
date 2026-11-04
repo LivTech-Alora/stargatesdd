@@ -10,7 +10,7 @@ Standalone indexing / **lexical** retrieval + code graph package. **Code is SoT.
 6. Pre-commit doc hygiene: [`.cursor/skills/doc-keeper/`](.cursor/skills/doc-keeper/) (invoke **doc-keeper**)
 7. Artifact language guard: [`.cursor/skills/english-only-code/`](.cursor/skills/english-only-code/)
 8. Open clean: `StarGate-SDD.code-workspace` (this folder alone)
-9. **VS Code host + Claude Code extension first:** primary operator path (project `.mcp.json` / `mcpServers`); Cursor and Copilot secondary ([ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](./docs/Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)).
+9. **VS Code host + Claude Code extension first:** primary operator path (user-level `mcpServers` in `~/.claude.json`, installed once per machine by `npx github:LivTech-Alora/stargatesdd setup`; roots derived from location — [ADR-0057](./docs/adr/0057-user-level-install-cwd-derived-roots.md)); Cursor and Copilot secondary ([ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); [ADR-0017](./docs/Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)).
 
 Do not read skills-graph docs or `docs/Archive/` by default. Prefer `stargate_*` MCP tools over Archive re-derivation. Do not add Codegraph aliases or deprecate StarGate names for template compatibility.
 

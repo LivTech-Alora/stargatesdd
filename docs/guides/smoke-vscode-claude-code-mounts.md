@@ -2,11 +2,11 @@
 
 Manual operator smoke for **ADR-0032–0034**: parent `mounts.json` → one sqlite → lexical search + cross-mount neighbors.
 
-**Primary path:** VS Code host + Claude Code extension + project `.mcp.json` (`mcpServers`). Cursor / Copilot are secondary.
+**Primary path:** VS Code host + Claude Code extension with the user-level `stargate-sdd` entry from `stargate-sdd setup`. Cursor / Copilot are secondary.
 
 Related guides (do not duplicate full install):
 
-- Install / MCP registration: [`install-from-scratch.md`](./install-from-scratch.md) · smoke sign-off [`zero-to-operator-test.md`](./zero-to-operator-test.md)
+- Install: [`install-from-scratch.md`](./install-from-scratch.md) · smoke sign-off [`zero-to-operator-test.md`](./zero-to-operator-test.md)
 - Mounts schema / ownership: [`satellite-mounts.md`](./satellite-mounts.md)
 - Regression recipe / evidence notes: [`CONTINUITY.md`](../CONTINUITY.md) (Next-session → Regression recipe)
 
@@ -18,36 +18,16 @@ Lexical smoke needs **neither** Ollama nor messIA. Do not call `stargate_answer`
 
 | Item | Notes |
 |------|--------|
-| Node 20+ | Same `node` for build, CLI, and VS Code / Claude Code |
-| Built StarGate | `cd C:\Repo\StarGate-SDD` → `npm ci` → `npm run build` |
-| Profile | `STARGATE_CODE_PROFILE=alora` (MCP env and/or shell before CLI index) |
-| Workspace root | Open **alora-plus alone** (or set `STARGATE_WORKSPACE_ROOT` to it). Do not open StarGate tool + target in one unclear mix for this smoke |
-| Claude Code | Project `<target>/.mcp.json` with `mcpServers.stargate-sdd` pointing at built `dist/adapters/mcp/server.js` (source dogfood) or `npx -y stargate-sdd` (post-publish) |
+| Node 20+ | The `node` that ran `stargate-sdd setup` is the one MCP uses |
+| Install | `stargate-sdd setup` done; `stargate-sdd doctor` OK |
+| Profile | `alora` is implied by the folder name `alora-plus` (or the discovery unit `codeProfile`) — no env |
+| Workspace root | Open **alora-plus alone**: `stargate-sdd status --brief` from it shows `roots=cwd_git`. Do not open a StarGate checkout + target in one unclear mix for this smoke |
 
-### Example `.mcp.json` (Claude Code on alora-plus)
-
-Place at `C:\Repo\alora-plus\.mcp.json` (forward slashes in JSON):
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "node",
-      "args": ["C:/Repo/StarGate-SDD/dist/adapters/mcp/server.js"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repo/alora-plus",
-        "STARGATE_CODE_PROFILE": "alora"
-      }
-    }
-  }
-}
-```
-
-After any `.mcp.json` or `dist/` rebuild: **new Claude Code chat** or reload the VS Code window so MCP picks up the server.
+After a setup re-run or a `--link` rebuild: **new Claude Code chat** or reload the VS Code window so MCP picks up the server.
 
 ### Mounts config (local dogfood — not a product default)
 
-Optional local file only: `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`. Prefer **docs-only** copy-paste (no setup seed required).
+Optional local file only: `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`. Prefer **docs-only** copy-paste, or let `stargate-sdd init` write it from the Alora template.
 
 Example (prefer `C:/Repo/aloraclassic/…`; adjust if your classic root differs):
 
@@ -73,19 +53,15 @@ Example (prefer `C:/Repo/aloraclassic/…`; adjust if your classic root differs)
 - Indexed satellite paths use `mount/<id>/…` identity inside the **parent** sqlite (`C:\Repo\alora-plus\.StarGate-SDD\index.sqlite`).
 - Profile **`alora`** indexes mounted `.vb` (lexical + SQL `calls-sql*` edges). Reindex the parent after changing mounts or upgrading StarGate for VB SQL (ADR-0038).
 
-See [`satellite-mounts.md`](./satellite-mounts.md) for mounts vs companion `STARGATE_EXTRA_ROOTS`.
+See [`satellite-mounts.md`](./satellite-mounts.md) for mounts vs companion units.
 
 ---
 
 ## 1. Index the parent (incremental preferred)
 
-From StarGate checkout:
-
 ```powershell
-cd C:\Repo\StarGate-SDD
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
-npm run cli -- index C:\Repo\alora-plus
+cd C:\Repo\alora-plus
+stargate-sdd index C:\Repo\alora-plus
 ```
 
 Or via MCP: `stargate_index` with `repo: "C:/Repo/alora-plus"` and `resumeEmbeddings: false`.
@@ -94,7 +70,7 @@ Or via MCP: `stargate_index` with `repo: "C:/Repo/alora-plus"` and `resumeEmbedd
 |--------|---------|
 | Incremental / warm | Preferred after ADR-0030 — often seconds when dirty=0 |
 | `--full` / full reindex | **Slow** on alora-plus + mounts — use only when first-time, schema repair, or mounts just added and paths missing |
-| Edge repair without full reparse | `npm run cli -- index C:\Repo\alora-plus --repair-targets` |
+| Edge repair without full reparse | `stargate-sdd index C:\Repo\alora-plus --repair-targets` |
 
 **Do not** index the satellite path alone while it is listed as a mount — expect skip warn: *mounted as '…' by \<parent\>. Index the parent instead.*
 
@@ -122,7 +98,7 @@ Expect ok and alora-plus as a unit. Mounts (AloraBP / AloraDL) appear as metadat
 ```
 
 **PASS:** Parent listed; mounts metadata present when `mounts.json` is loaded.  
-**FAIL:** No mounts metadata → check file path, JSON, missing walk roots on disk, wrong `STARGATE_WORKSPACE_ROOT`.
+**FAIL:** No mounts metadata → check file path, JSON, missing walk roots on disk, unexpected roots tier (`stargate-sdd status`).
 
 ### Step B — Status
 
@@ -188,9 +164,7 @@ Expect hits from the same parent index (paths may show mount/<id>/…).
 ## 3. Optional CLI goldens
 
 ```powershell
-cd C:\Repo\StarGate-SDD
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+cd C:\Repo\StarGate-SDD   # developer checkout (tools/ is not in the app install)
 node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
 node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
 ```
@@ -220,12 +194,12 @@ Neighbors regression script lives under `tools/search-quality/runs/` (gitignored
 | Symptom | Fix |
 |---------|-----|
 | Stale tools / old behavior after `npm run build` | Reload VS Code window or **new Claude Code chat** |
-| No alora enrichers / thin C# graph | Set `STARGATE_CODE_PROFILE=alora` in `.mcp.json` env **and** shell before CLI index |
+| No alora enrichers / thin C# graph | Repo folder not named `alora-plus` and no discovery `codeProfile: "alora"` — add it in `discovery.json`, then reindex |
 | Mounts missing on discover | Confirm `C:\Repo\alora-plus\.StarGate-SDD\mounts.json`; walk `path` exists; invalid JSON → empty mounts warn in server log |
 | Search finds only plus, never `mount/…` | Index **parent** after mounts.json exists; avoid indexing classic alone |
 | Dual-index / ownership warn | Satellite was indexed as its own unit while claimed by parent — delete stray satellite `.StarGate-SDD` if created by mistake; always index parent |
-| `repo_required` / wrong unit | Pass `repo: "C:/Repo/alora-plus"`; open one folder or set `STARGATE_WORKSPACE_ROOT` |
-| Confusing mounts with companions | Mounts = `mounts.json` / same sqlite. Companions = `STARGATE_EXTRA_ROOTS` / separate units — see [`satellite-mounts.md`](./satellite-mounts.md) |
+| `repo_required` / wrong unit | Pass `repo: "C:/Repo/alora-plus"`; open one folder; check `stargate-sdd status` roots |
+| Confusing mounts with companions | Mounts = `mounts.json` / same sqlite. Companions = `discovery.json` units / separate sqlite — see [`satellite-mounts.md`](./satellite-mounts.md) |
 | Artifact ids ≠ evidence doc | Expected after reindex — match by symbol name + `mount/…` path |
 
 ---

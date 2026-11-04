@@ -13,7 +13,7 @@
 
 ## Resume
 
-- **MCP:** after `connect`, fire-and-forget `resumeInterrupted` for repos under `STARGATE_WORKSPACE_ROOT` / cwd that are `interrupted` (lexical only; `resumeEmbeddings: false`).
+- **MCP:** after `connect`, fire-and-forget `resumeInterrupted` for repos under the resolved roots (ADR-0057; skipped on `no_workspace_root`) that are `interrupted` (lexical only; `resumeEmbeddings: false`).
 - **CLI:** `stargate-sdd index --resume` [path] — same path.
 - **Status:** `stargate_status` / CLI `status` includes `repos[].indexJob` and lexical readiness. Product cut omits `providers`, `embeddingQueue`, and `semanticReady` (no Ollama/messIA health probes). When `indexJob.error` looks like SQLite lock (`database is locked` / `SQLITE_BUSY`), status adds `indexJob.hint` (multi-MCP / close duplicate hosts).
 
@@ -23,7 +23,7 @@ In-process callers for the same repo are queued; a live lock from another proces
 
 ## FS watcher auto-reindex (ADR-0040)
 
-While the **MCP stdio server** is running, StarGate watches resolved index-unit roots (MCP roots, sticky env, and/or active-context units) and, after a debounce, runs **incremental** lexical index (`full: false`). Branch switches / `git checkout` are covered because they change files on disk; dirty detection remains ADR-0030 mtime/size.
+While the **MCP stdio server** is running, StarGate watches resolved index-unit roots (`discovery.json` units, MCP roots, or tool / cwd roots) and, after a debounce, runs **incremental** lexical index (`full: false`). Branch switches / `git checkout` are covered because they change files on disk; dirty detection remains ADR-0030 mtime/size.
 
 | Env | Default | Meaning |
 |-----|---------|---------|
