@@ -1,6 +1,7 @@
 /**
- * ADR-0017 Phase 1: pack the package and confirm bin/MCP entrypoints work
- * from an install of the tarball (no source checkout required for the consumer).
+ * Pack the package (same `files` npx installs from GitHub) and confirm the
+ * bin / MCP entrypoints work from an install of the tarball. ADR-0057: the
+ * server resolves its roots from cwd, so the smoke starts it inside this repo.
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -35,7 +36,9 @@ function runCapture(command, args, opts = {}) {
       cwd: opts.cwd ?? root,
       env: opts.env ?? process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
-      shell: process.platform === 'win32',
+      // npm needs a shell on Windows (npm.cmd); an absolute node path must not go
+      // through one (spaces in "Program Files").
+      shell: opts.shell ?? (process.platform === 'win32' && command === 'npm'),
     });
     let stdout = '';
     let stderr = '';
@@ -56,7 +59,7 @@ async function mcpListTools(command, args) {
   const transport = new StdioClientTransport({
     command,
     args,
-    env: { ...process.env, STARGATE_WORKSPACE_ROOT: root },
+    cwd: root,
     stderr: 'pipe',
   });
   const client = new Client({ name: 'pack-smoke', version: '0' });
@@ -139,6 +142,10 @@ async function main() {
     const cliBin = path.join(consumer, 'node_modules', 'stargate-sdd', 'dist', 'adapters', 'cli', 'main.js');
     if (!fs.existsSync(mcpBin) || !fs.existsSync(cliBin)) {
       throw new Error('packed install missing dist adapters');
+    }
+    const hookScript = path.join(consumer, 'node_modules', 'stargate-sdd', 'adapters', 'claude-code', 'scripts', 'session-start.mjs');
+    if (!fs.existsSync(hookScript)) {
+      throw new Error('packed install missing adapters/claude-code hook scripts');
     }
 
     await mcpListTools(process.execPath, [mcpBin]);

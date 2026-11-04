@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  resolveCodeProfileForTarget,
   resolveCompanionExtraRoots,
   tryFindCodeWorkspaceFile,
 } from '../../src/adapters/cli/detect-extra-roots.js';
@@ -122,14 +121,3 @@ describe('resolveCompanionExtraRoots', () => {
   });
 });
 
-describe('resolveCodeProfileForTarget', () => {
-  it('auto-selects alora for alora-plus target basename', () => {
-    expect(resolveCodeProfileForTarget('C:/Repo/alora-plus')).toBe('alora');
-    expect(resolveCodeProfileForTarget('C:/Repo/other')).toBeUndefined();
-  });
-
-  it('prefers explicit --code-profile', () => {
-    expect(resolveCodeProfileForTarget('C:/Repo/alora-plus', 'custom')).toBe('custom');
-    expect(resolveCodeProfileForTarget('C:/Repo/other', 'alora')).toBe('alora');
-  });
-});

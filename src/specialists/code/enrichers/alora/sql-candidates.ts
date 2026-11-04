@@ -14,11 +14,6 @@ import type { AloraPass } from './pass.js';
 import { findInnermostSymbol, pushEdge } from './pass.js';
 import { ALORA_RELATIONS } from './relations.js';
 
-/** Candidate SQL object names in a C# body (legacy / weak scan). */
-export function sqlCandidates(body: string): string[] {
-  return sqlCandidatesWithConfidence(body).map((c) => c.name);
-}
-
 /** Alora procedures are PRC_[SECTION]_*; functions FN_*; reports RPT_*. */
 const PRC_RE = /^PRC_([A-Z0-9]+)_/;
 const FN_RE = /^FN_/;

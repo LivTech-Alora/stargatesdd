@@ -1,5 +1,5 @@
 {
-  "description": "Mount / satellite lexical + path probes for alora-plus parent index (ADR-0032/0034/0038). Requires mounts.json with AloraBP (and optionally AloraDL) and STARGATE_CODE_PROFILE=alora.",
+  "description": "Mount / satellite lexical + path probes for alora-plus parent index (ADR-0032/0034/0038). Requires mounts.json with AloraBP (and optionally AloraDL) (the alora code profile resolves from the alora-plus folder name or discovery.json).",
   "contract": {
     "mode": "lexical",
     "limit": 10,

@@ -45,7 +45,7 @@
 
 ## Example complex query prompts (for goldens)
 
-Use with `"mode": "lexical"`, explicit `"repo": "C:/Repo/alora-plus"`, and tags from [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md). Adjust `expectedPath` after a baseline run — these are **design starters**, not verified goldens.
+Use with `"mode": "lexical"`, explicit `"repo": "<repos>/alora-plus"`, and tags from [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md). Adjust `expectedPath` after a baseline run — these are **design starters**, not verified goldens.
 
 ### Architecture / layers
 
@@ -120,7 +120,7 @@ Copy [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.js
   "contract": {
     "mode": "lexical",
     "limit": 10,
-    "repo": "C:/Repo/alora-plus"
+    "repo": "<repos>/alora-plus"
   }
 }
 ```
@@ -128,11 +128,11 @@ Copy [`tools/search-quality/goldens.json`](../../tools/search-quality/goldens.js
 Run baseline (requires `tools/search-quality/goldens-alora.json` and an indexed `alora-plus`):
 
 ```powershell
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 $env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
-node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
-stargate-sdd report search --format json --workspace C:\Repo\alora-plus --mode lexical --run-label before
+$env:STARGATE_WORKSPACE_ROOT = "<repos>\alora-plus"
+node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
+stargate-sdd report search --format json --workspace <repos>\alora-plus --mode lexical --run-label before
 ```
 
 Prerequisites: `STARGATE_CODE_PROFILE=alora`, embeddings disabled, `lexicalReady: true` per [ADR-0015](../Archive/adr/0015-alora-plus-code-manual-validation.md). Optional per-repo path exclusions (`text-exclude.json`): [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md) + code hard-skip [ADR-0029](../Archive/adr/0029-code-path-exclude-hard-skip.md) (Grunt bundles: `Scripts/site.js`, etc.).

@@ -1,21 +1,20 @@
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
   loadDiscoveryConfig,
   type DiscoveryConfigLoadResult,
 } from './discovery-config.js';
 
-/** How an index-unit path entered the resolved candidate set (ADR-0016 / ADR-0041 / ADR-0053). */
+/** How an index-unit path entered the resolved candidate set (ADR-0016 / ADR-0053 / ADR-0057). */
 export type IndexUnitSource =
+  | 'discovery_config'
   | 'mcp_root'
   | 'tool_workspace'
   | 'tool_extra_root'
   | 'tool_explicit_repo'
-  | 'env_workspace'
-  | 'env_extra_root'
-  | 'active_context'
+  | 'cwd_git'
   | 'cwd'
-  | 'nested_git'
-  | 'discovery_config';
+  | 'nested_git';
 
 /** One workspace folder that may own `<path>/.StarGate-SDD/index.sqlite`. */
 export interface IndexUnitDescriptor {
@@ -24,47 +23,39 @@ export interface IndexUnitDescriptor {
   source: IndexUnitSource;
 }
 
-/** Inputs for root resolution before discovery describes each unit (ADR-0016 Phase 1). */
+/** Inputs for root resolution before discovery describes each unit. */
 export interface RootResolutionInput {
   /** MCP `roots/list` `file://` URIs. Omit or `[]` when the client lacks roots capability. */
   mcpRootUris?: string[];
   toolWorkspaceRoot?: string;
   toolExtraRoots?: string[];
   toolExplicitRepos?: string[];
-  envWorkspaceRoot?: string;
-  envExtraRoots?: string[];
-  /** ADR-0041: machine-local active epic primary (after env, before cwd). */
-  activeContextPrimary?: string;
-  /** ADR-0041: companion roots from active context. */
-  activeContextExtraRoots?: string[];
   cwd?: string;
   /** Converts MCP `file://` URIs to absolute paths (injected for tests). */
   uriToPath?: (uri: string) => string;
   /**
    * ADR-0053: when `status === 'resolved'`, the contract **is** the unit set.
-   * Omit or `{ status: 'absent' }` keeps ADR-0016 / ADR-0041 behavior.
+   * Callers look it up from {@link resolutionAnchor}.
    */
   discovery?: DiscoveryConfigLoadResult;
+  /** `git rev-parse --show-toplevel` for a directory (injected for tests). */
+  gitToplevel?: (dir: string) => string | undefined;
 }
 
-export type RootResolutionTier =
-  | 'mcp_roots'
-  | 'tool'
-  | 'env'
-  | 'active_context'
-  | 'cwd'
-  | 'discovery_config';
+export type RootResolutionTier = 'discovery_config' | 'mcp_roots' | 'tool' | 'cwd_git' | 'cwd';
 
 export interface RootResolutionResult {
   units: IndexUnitDescriptor[];
   resolutionTier: RootResolutionTier;
-  /** True when MCP roots were absent/empty and a lower tier supplied candidates. */
-  mcpRootsFallback: boolean;
+  /** Directory the resolution started from (discovery walk / git toplevel). */
+  anchor: string;
   /** True when `discovery.json` supplied the unit set (ADR-0053). */
   discoveryResolved?: boolean;
+  /** Path of the `discovery.json` that supplied the unit set. */
+  discoveryPath?: string;
 }
 
-function defaultUriToPath(uri: string): string {
+export function defaultUriToPath(uri: string): string {
   if (!uri.startsWith('file://')) {
     throw new Error(`Not a file URI: ${uri}`);
   }
@@ -76,8 +67,34 @@ function defaultUriToPath(uri: string): string {
   return decodeURIComponent(p);
 }
 
-function normalizeAbsolute(p: string): string {
-  return path.resolve(p);
+const gitToplevelCache = new Map<string, string | undefined>();
+
+/**
+ * `git rev-parse --show-toplevel` from `dir`; undefined outside a work tree.
+ * Memoized per directory (the MCP server asks on every tool call).
+ */
+export function defaultGitToplevel(dir: string): string | undefined {
+  const key = path.resolve(dir).toLowerCase();
+  if (gitToplevelCache.has(key)) return gitToplevelCache.get(key);
+  const result = readGitToplevel(dir);
+  gitToplevelCache.set(key, result);
+  return result;
+}
+
+function readGitToplevel(dir: string): string | undefined {
+  try {
+    const r = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: dir,
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5000,
+    });
+    if (r.status !== 0) return undefined;
+    const out = r.stdout.trim();
+    return out ? path.resolve(out) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function addUnit(
@@ -86,40 +103,60 @@ function addUnit(
   rawPath: string,
   source: IndexUnitSource,
 ): void {
-  const abs = normalizeAbsolute(rawPath);
+  const abs = path.resolve(rawPath);
   const key = abs.toLowerCase();
   if (seen.has(key)) return;
   seen.add(key);
   units.push({ path: abs, source });
 }
 
+function sortUnits(units: IndexUnitDescriptor[]): IndexUnitDescriptor[] {
+  return [...units].sort((a, b) => a.path.localeCompare(b.path));
+}
+
 /**
- * Resolve index-unit candidate paths in ADR-0016 / ADR-0041 order:
- * 1. MCP client roots (`roots/list`) when non-empty
- * 2. Tool args: workspaceRoot, extraRoots, explicit repos
- * 3. Env: STARGATE_WORKSPACE_ROOT (+ STARGATE_EXTRA_ROOTS)
- * 4. Active context: primaryRoot + extraRoots (ADR-0041; primary-first, not re-sorted)
- * 5. process.cwd() — CLI fallback; MCP should refuse via requireActiveContextOrRoots
- *
- * Sticky `envExtraRoots` and active-context primary+extras merge into MCP and tool
- * tiers so companion (and Alora primary) repos stay visible when the IDE only
- * advertises the ticket folder via `roots/list`.
- *
- * When `discovery.json` resolves (ADR-0053): contract units win. MCP roots / tool
- * args are extra candidates or validation (they must not add undeclared winners).
- * Env (`STARGATE_WORKSPACE_ROOT` / `STARGATE_EXTRA_ROOTS`) remains an ops hatch.
+ * Directory the resolution starts from: first MCP root, else tool
+ * `workspaceRoot`, else cwd. The `discovery.json` walk starts here.
+ */
+export function resolutionAnchor(input: RootResolutionInput): string {
+  const uriToPath = input.uriToPath ?? defaultUriToPath;
+  const firstUri = input.mcpRootUris?.[0];
+  if (firstUri) return path.resolve(uriToPath(firstUri));
+  if (input.toolWorkspaceRoot) return path.resolve(input.toolWorkspaceRoot);
+  return path.resolve(input.cwd ?? process.cwd());
+}
+
+/**
+ * Resolve index-unit candidate paths (ADR-0057). Location only — no stored
+ * state, no topology env:
+ * 1. `discovery.json` found by walking up from the anchor (contract = unit set)
+ * 2. MCP client roots (`roots/list`) when non-empty
+ * 3. Tool args: workspaceRoot, extraRoots, explicit repos
+ * 4. Git toplevel of the cwd
+ * 5. The cwd itself (CLI only; the MCP server refuses this tier)
  *
  * Nested `.git` expansion is a secondary heuristic applied in discovery, not here.
  */
 export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutionResult {
-  if (input.discovery?.status === 'resolved') {
-    return resolveFromDiscoveryContract(input);
-  }
-
-  const uriToPath = input.uriToPath ?? defaultUriToPath;
+  const anchor = resolutionAnchor(input);
   const seen = new Set<string>();
   const units: IndexUnitDescriptor[] = [];
 
+  if (input.discovery?.status === 'resolved') {
+    // Declared order is kept (primary first).
+    for (const unit of input.discovery.config.units) {
+      addUnit(seen, units, unit.path, 'discovery_config');
+    }
+    return {
+      units,
+      resolutionTier: 'discovery_config',
+      anchor,
+      discoveryResolved: true,
+      discoveryPath: input.discovery.path,
+    };
+  }
+
+  const uriToPath = input.uriToPath ?? defaultUriToPath;
   const mcpUris = input.mcpRootUris ?? [];
   if (mcpUris.length > 0) {
     for (const uri of mcpUris) {
@@ -128,147 +165,74 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     for (const extra of input.toolExtraRoots ?? []) {
       addUnit(seen, units, extra, 'tool_extra_root');
     }
-    for (const extra of input.envExtraRoots ?? []) {
-      addUnit(seen, units, extra, 'env_extra_root');
-    }
-    mergeActiveContextUnits(seen, units, input);
-    return {
-      units: sortUnits(units),
-      resolutionTier: 'mcp_roots',
-      mcpRootsFallback: false,
-    };
+    return { units: sortUnits(units), resolutionTier: 'mcp_roots', anchor };
   }
 
-  const toolPaths: Array<{ path: string; source: IndexUnitSource }> = [];
   if (input.toolWorkspaceRoot) {
-    toolPaths.push({ path: input.toolWorkspaceRoot, source: 'tool_workspace' });
+    addUnit(seen, units, input.toolWorkspaceRoot, 'tool_workspace');
   }
   for (const extra of input.toolExtraRoots ?? []) {
-    toolPaths.push({ path: extra, source: 'tool_extra_root' });
+    addUnit(seen, units, extra, 'tool_extra_root');
   }
   for (const repo of input.toolExplicitRepos ?? []) {
-    toolPaths.push({ path: repo, source: 'tool_explicit_repo' });
+    addUnit(seen, units, repo, 'tool_explicit_repo');
   }
-  if (toolPaths.length > 0) {
-    for (const entry of toolPaths) {
-      addUnit(seen, units, entry.path, entry.source);
-    }
-    for (const extra of input.envExtraRoots ?? []) {
-      addUnit(seen, units, extra, 'env_extra_root');
-    }
-    mergeActiveContextUnits(seen, units, input);
-    return {
-      units: sortUnits(units),
-      resolutionTier: 'tool',
-      mcpRootsFallback: true,
-    };
+  if (units.length > 0) {
+    return { units: sortUnits(units), resolutionTier: 'tool', anchor };
   }
 
-  const envPaths: Array<{ path: string; source: IndexUnitSource }> = [];
-  if (input.envWorkspaceRoot) {
-    envPaths.push({ path: input.envWorkspaceRoot, source: 'env_workspace' });
+  const cwd = path.resolve(input.cwd ?? process.cwd());
+  const toplevel = (input.gitToplevel ?? defaultGitToplevel)(cwd);
+  if (toplevel) {
+    addUnit(seen, units, toplevel, 'cwd_git');
+    return { units, resolutionTier: 'cwd_git', anchor: cwd };
   }
-  for (const extra of input.envExtraRoots ?? []) {
-    envPaths.push({ path: extra, source: 'env_extra_root' });
-  }
-  if (envPaths.length > 0) {
-    for (const entry of envPaths) {
-      addUnit(seen, units, entry.path, entry.source);
-    }
-    return {
-      units: sortUnits(units),
-      resolutionTier: 'env',
-      mcpRootsFallback: true,
-    };
-  }
-
-  if (input.activeContextPrimary) {
-    addUnit(seen, units, input.activeContextPrimary, 'active_context');
-    for (const extra of input.activeContextExtraRoots ?? []) {
-      addUnit(seen, units, extra, 'active_context');
-    }
-    // Preserve primary-first order (do not alphabetically re-sort).
-    return {
-      units,
-      resolutionTier: 'active_context',
-      mcpRootsFallback: true,
-    };
-  }
-
-  const cwd = input.cwd ?? process.cwd();
   addUnit(seen, units, cwd, 'cwd');
-  return {
-    units: sortUnits(units),
-    resolutionTier: 'cwd',
-    mcpRootsFallback: true,
-  };
+  return { units, resolutionTier: 'cwd', anchor: cwd };
 }
 
 /**
- * Contract present: declared units in file order. Env extras may append (ops hatch).
- * MCP / tool paths that are not already declared are dropped (validation only).
+ * Full resolution with the `discovery.json` walk from the anchor. Used by the
+ * CLI (cwd) and the MCP adapter (MCP roots / tool args / cwd).
  */
-function resolveFromDiscoveryContract(input: RootResolutionInput): RootResolutionResult {
-  const discovery = input.discovery;
-  if (discovery?.status !== 'resolved') {
-    throw new Error('resolveFromDiscoveryContract requires a resolved discovery config');
-  }
-  const config = discovery.config;
-  const seen = new Set<string>();
-  const units: IndexUnitDescriptor[] = [];
-  for (const unit of config.units) {
-    addUnit(seen, units, unit.path, 'discovery_config');
-  }
-  if (input.envWorkspaceRoot) {
-    addUnit(seen, units, input.envWorkspaceRoot, 'env_workspace');
-  }
-  for (const extra of input.envExtraRoots ?? []) {
-    addUnit(seen, units, extra, 'env_extra_root');
-  }
-  const mcpUris = input.mcpRootUris ?? [];
-  return {
-    units,
-    resolutionTier: 'discovery_config',
-    mcpRootsFallback: mcpUris.length === 0,
-    discoveryResolved: true,
-  };
-}
-
-/** Merge active-context primary + extras into a higher tier (deduped). */
-function mergeActiveContextUnits(
-  seen: Set<string>,
-  units: IndexUnitDescriptor[],
-  input: RootResolutionInput,
-): void {
-  if (input.activeContextPrimary) {
-    addUnit(seen, units, input.activeContextPrimary, 'active_context');
-  }
-  for (const extra of input.activeContextExtraRoots ?? []) {
-    addUnit(seen, units, extra, 'active_context');
-  }
-}
-
-function sortUnits(units: IndexUnitDescriptor[]): IndexUnitDescriptor[] {
-  return [...units].sort((a, b) => a.path.localeCompare(b.path));
-}
-
-/**
- * CLI / ops helper: env + cwd + optional injected discovery (ADR-0053).
- * When a contract resolves, it is the unit set; otherwise today's env → cwd chain.
- */
-export function resolveDiscoverRoots(opts: {
-  envWorkspaceRoot?: string;
-  envExtraRoots?: string[];
-  cwd?: string;
-  discovery?: DiscoveryConfigLoadResult;
-  env?: NodeJS.ProcessEnv;
-} = {}): RootResolutionResult {
+export function resolveRootsFromLocation(
+  input: Omit<RootResolutionInput, 'discovery'> & {
+    /** Injected discovery result (tests). When omitted, walks from the anchor. */
+    discovery?: DiscoveryConfigLoadResult;
+  },
+): RootResolutionResult {
   const discovery =
-    opts.discovery ?? loadDiscoveryConfig({ env: opts.env, cwd: opts.cwd });
-  return resolveIndexUnitRoots({
-    envWorkspaceRoot: opts.envWorkspaceRoot,
-    envExtraRoots: opts.envExtraRoots,
-    cwd: opts.cwd,
-    discovery,
-  });
+    input.discovery ?? loadDiscoveryConfig({ cwd: resolutionAnchor(input) });
+  return resolveIndexUnitRoots({ ...input, discovery });
+}
+
+/** One-line human summary of why these roots were chosen. */
+export function describeRootResolution(result: RootResolutionResult): string {
+  const paths = result.units.map((u) => u.path.replace(/\\/g, '/')).join(', ');
+  switch (result.resolutionTier) {
+    case 'discovery_config':
+      return `discovery.json ${result.discoveryPath ?? ''} → ${paths}`.replace('  ', ' ');
+    case 'mcp_roots':
+      return `MCP client roots → ${paths}`;
+    case 'tool':
+      return `tool arguments → ${paths}`;
+    case 'cwd_git':
+      return `git repo of ${result.anchor.replace(/\\/g, '/')} → ${paths}`;
+    case 'cwd':
+      return `current folder (not a git repo) → ${paths}`;
+  }
+}
+
+/**
+ * Folder that owns machine-wide side stores (telemetry, translate cache) for a
+ * process started in `cwd`: the epic of a resolved `discovery.json`, else the
+ * git toplevel, else `cwd` (ADR-0057).
+ */
+export function locationHome(
+  cwd: string = process.cwd(),
+  deps: { gitToplevel?: (dir: string) => string | undefined } = {},
+): string {
+  const discovery = loadDiscoveryConfig({ cwd });
+  if (discovery.status === 'resolved') return path.resolve(discovery.epicRoot);
+  return (deps.gitToplevel ?? defaultGitToplevel)(cwd) ?? path.resolve(cwd);
 }

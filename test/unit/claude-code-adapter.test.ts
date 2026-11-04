@@ -3,7 +3,6 @@ import {
   LEAN_BRIEFING_MAX_CHARS,
   buildLeanBriefing,
 } from '../../src/application/lean-briefing.js';
-import { coachActiveContext } from '../../src/application/active-context-coach.js';
 import {
   HOOK_QUERY_TRUNCATE,
   buildHookTelemetryEvent,
@@ -23,7 +22,6 @@ const HOOK_SCRIPTS_DIR = path.resolve(
 const HOOK_SCRIPTS = [
   'lib.mjs',
   'session-start.mjs',
-  'cwd-coach.mjs',
   'post-tool-telemetry.mjs',
 ];
 
@@ -67,13 +65,7 @@ describe('lean briefing (ADR-0046 O1)', () => {
       status: {
         workspaceRoot: longPrimary,
         repos: [{ path: longPrimary, specialists: [], fileCount: 1, artifactCount: 1, lexicalReady: true }],
-        activeContext: {
-          epicRoot: longPrimary,
-          primaryRoot: longPrimary,
-          extraRootCount: 2,
-          activatedAt: '2026-08-07T00:00:00.000Z',
-          path: 'p',
-        },
+        roots: { tier: 'cwd_git', anchor: longPrimary, reason: `git repo of ${longPrimary}` },
       },
       doctorOk: true,
       tip: 'Tip: discover→search→neighbors',
@@ -89,42 +81,22 @@ describe('lean briefing (ADR-0046 O1)', () => {
   });
 });
 
-describe('active-context coach (ADR-0046 O2)', () => {
-  it('detects epic from .claude/repos.json and suggests use', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-coach-'));
-    const claude = path.join(root, '.claude');
-    fs.mkdirSync(claude);
-    fs.writeFileSync(
-      path.join(claude, 'repos.json'),
-      JSON.stringify({
+describe('lean briefing roots (ADR-0057)', () => {
+  it('reports the root tier and unit count', () => {
+    const text = buildLeanBriefing({
+      status: {
+        workspaceRoot: 'C:/Repo/epic/alora-plus',
         repos: [
-          { id: 'workspace', role: 'governance', path: '.' },
-          { id: 'alora-plus', role: 'code', epicRole: 'code', path: '../alora-plus' },
-          { id: 'aloradatabase', role: 'database', epicRole: 'database', path: '../aloradatabase' },
+          { path: 'C:/Repo/epic/alora-plus', specialists: [], fileCount: 1, artifactCount: 1, lexicalReady: true },
+          { path: 'C:/Repo/epic/aloradatabase', specialists: [], fileCount: 0, artifactCount: 0, lexicalReady: false },
         ],
-      }),
-    );
-    const acPath = path.join(root, 'active-context.json');
-    const result = coachActiveContext(root, {
-      activeContextPath: acPath,
-      io: {
-        existsSync: (p) => fs.existsSync(p),
-        readFileSync: (p) => fs.readFileSync(p, 'utf8'),
+        roots: { tier: 'discovery_config', anchor: 'C:/Repo/epic', reason: 'discovery.json' },
       },
     });
-    expect(result.detected).toBe(true);
-    expect(result.alreadyActive).toBe(false);
-    expect(result.guess?.primaryRoot.toLowerCase()).toContain('alora-plus');
-    expect(result.suggestedCommand).toContain('stargate-sdd use');
-    expect(result.systemMessage).toMatch(/Activate with/i);
-  });
-
-  it('returns not detected without repos.json', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-coach-empty-'));
-    const result = coachActiveContext(root, {
-      activeContextPath: path.join(root, 'missing.json'),
-    });
-    expect(result.detected).toBe(false);
+    expect(text).toContain('primary=C:/Repo/epic/alora-plus');
+    expect(text).toContain('roots=discovery_config');
+    expect(text).toContain('units=2');
+    expect(text).not.toContain('epic=');
   });
 });
 

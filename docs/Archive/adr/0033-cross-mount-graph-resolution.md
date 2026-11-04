@@ -16,8 +16,8 @@ Demo pair:
 
 | Side | Path | Symbol |
 |------|------|--------|
-| Plus | `C:\Repo\alora-plus\AloraWebApp.Services\DataServices\AloraClassicService.cs` | `GenerateClaimForDS` |
-| Classic VB | `D:\Compartida\MisRepos\aloraclassic\AloraBP\ClaimGeneration_AloraPlus.vb` | class `GenerateClaim_AloraPlus`, method `GenerateClaimForDS` |
+| Plus | `<repos>\alora-plus\AloraWebApp.Services\DataServices\AloraClassicService.cs` | `GenerateClaimForDS` |
+| Classic VB | `<repos>\aloraclassic\AloraBP\ClaimGeneration_AloraPlus.vb` | class `GenerateClaim_AloraPlus`, method `GenerateClaimForDS` |
 
 Existing pieces (code SoT): `parseVbnet`, XML `ProjectReference` edges (`parsers/custom/xml.ts`), `backfillUnambiguousTargets`, `stargate_neighbors`. Regression probes: [ADR-0034](./0034-lexical-ranking-refine-and-regression-goldens.md).
 

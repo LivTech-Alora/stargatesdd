@@ -7,7 +7,7 @@
 
 ## Objective
 
-Refine and validate the `code` index for `C:\Repo\alora-plus` with the `alora` profile, lexical retrieval only, and no dependency on `aloradatabase`.
+Refine and validate the `code` index for `<repos>\alora-plus` with the `alora` profile, lexical retrieval only, and no dependency on `aloradatabase`.
 
 ## Context
 
@@ -18,7 +18,7 @@ ADR-0014 introduced pass-oriented Alora enrichment and focused fixtures. A real-
 - Validate from general health checks toward specific Alora relation spot-checks.
 - Set `STARGATE_CODE_PROFILE=alora`.
 - Disable embeddings explicitly and use lexical search only.
-- Keep the index at `C:\Repo\alora-plus\.StarGate-SDD\index.sqlite`.
+- Keep the index at `<repos>\alora-plus\.StarGate-SDD\index.sqlite`.
 - Do not mutate `alora-plus` source for incremental validation unless a safe temporary edit is fully reverted.
 - Absorb only minimal enricher fixes demonstrated by a failing fixture or real-repository spot-check.
 

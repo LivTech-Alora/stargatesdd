@@ -60,9 +60,8 @@ async function main() {
   const limit = goldens.contract.limit ?? 10;
   const mode = goldens.contract.mode ?? 'lexical';
 
-  process.env.STARGATE_WORKSPACE_ROOT = workspaceRoot;
-  const config = loadConfig({ workspaceRoot, embeddings: { enabled: false } });
-  const ctx = createStarGateContext(config);
+  const config = loadConfig({ embeddings: { enabled: false } });
+  const ctx = createStarGateContext(config, { home: workspaceRoot });
 
   const items = [
     ...goldens.text.map((g) => ({ ...g, specialist: 'text' })),

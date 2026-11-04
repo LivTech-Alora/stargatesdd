@@ -39,7 +39,7 @@ User ↔ StarGate-SDD (MCP: discover, index, search, grep, neighbors, status)
 
 **Rule:** If a change mainly improves messIA flow execution, provider routing, or HTTP contract surfaces — it belongs in messIA, not StarGate-SDD. If it improves indexing, MCP install, or specialist search — it belongs here.
 
-Cross-repo contract: [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md). messIA mirror skill: **messia-north-star** at [`.agents/skills/messia-north-star/SKILL.md`](file:///D:/Compartida/MisRepos/MESSIA/.agents/skills/messia-north-star/SKILL.md) ([MESSIA](file:///D:/Compartida/MisRepos/MESSIA)).
+Cross-repo contract: [`docs/messia-api-contract.md`](../../../docs/messia-api-contract.md). messIA mirror skill: **messia-north-star** in the sibling MESSIA repo (`<repos>/MESSIA/.agents/skills/messia-north-star/SKILL.md`).
 
 ## Product cut — NOW (only these matter)
 

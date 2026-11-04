@@ -72,12 +72,9 @@ async function main() {
   };
 
   for (const [repo, queries] of byRepo) {
-    process.env.STARGATE_WORKSPACE_ROOT = repo;
-    if (repo.toLowerCase().includes('alora-plus')) {
-      process.env.STARGATE_CODE_PROFILE = 'alora';
-    }
-    const config = loadConfig({ workspaceRoot: repo, embeddings: { enabled: false } });
-    const ctx = createStarGateContext(config);
+    // ADR-0057: code profile resolves per repo (alora-plus → alora); no env.
+    const config = loadConfig({ embeddings: { enabled: false } });
+    const ctx = createStarGateContext(config, { home: repo });
 
     for (const q of queries) {
       const specialists = q.fuseSpecialists ?? ['code', 'text'];

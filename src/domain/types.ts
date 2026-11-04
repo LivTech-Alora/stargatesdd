@@ -169,34 +169,30 @@ export interface SearchResponse {
   embeddingsCoverage?: number;
 }
 
-export interface GrepHit {
-  path: string;
-  line: number;
-  snippet: string;
-  score: number;
-}
-
 export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];
   /**
-   * ADR-0041: lean summary of machine-local active-context pointer when present.
+   * ADR-0057: which index units were chosen and why (location-derived).
    */
-  activeContext?: {
-    epicRoot: string;
-    primaryRoot: string;
-    extraRootCount: number;
-    codeProfile?: string;
-    activatedAt: string;
-    source?: string;
-    path: string;
-  };
+  roots?: StatusRootResolution;
   /**
    * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
    * Type retained for a future DEFER re-enable.
    */
   providers?: ProviderHealth[];
   telemetry?: TelemetryStatus;
+}
+
+export interface StatusRootResolution {
+  /** `discovery_config` | `mcp_roots` | `tool` | `cwd_git` | `cwd`. */
+  tier: string;
+  /** Directory the resolution started from. */
+  anchor: string;
+  /** `discovery.json` that supplied the unit set, when one resolved. */
+  discoveryPath?: string;
+  /** One-line human explanation. */
+  reason: string;
 }
 
 export interface RepoStatus {

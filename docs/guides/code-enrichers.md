@@ -10,10 +10,17 @@ Enrichers augment the existing code specialist. They do not replace it and do no
 
 ## Enable an enricher
 
-The Alora profile enables its required languages and the `alora` enricher:
+The code profile is resolved **per indexed repo** ([ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md)):
 
-```powershell
-$env:STARGATE_CODE_PROFILE = "alora"
+1. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` (explicit, global) win.
+2. Otherwise the `codeProfile` of the `discovery.json` unit that declares the repo.
+3. Otherwise `alora` when the repo folder is named `alora-plus`.
+4. Otherwise defaults.
+
+The `alora` profile enables its required languages and the `alora` enricher. To set it for a repo with another folder name, declare it in `discovery.json`:
+
+```json
+{ "id": "plus", "path": "../alora-plus-fork", "specialists": ["code", "text"], "codeProfile": "alora" }
 ```
 
 For direct selection, enable both the language and enricher:

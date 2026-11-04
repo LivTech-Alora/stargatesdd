@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Resolve stargate-sdd CLI entry (ADR-0046 / ADR-0051).
- * Prefer STARGATE_SDD_HOME → package root from this adapter path → PATH `stargate-sdd`.
- * No machine-local absolute checkout probes.
+ * Resolve stargate-sdd CLI entry (ADR-0046 / ADR-0051 / ADR-0057).
+ * The package root is derived from this adapter path (the user-level install at
+ * ~/.stargate/app/current, or a linked checkout); PATH `stargate-sdd` otherwise.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,26 +16,23 @@ export function packageRootFromAdapter() {
   return path.resolve(__dirname, '../../..');
 }
 
-export function resolveCliInvocation(env = process.env) {
-  const home = env.STARGATE_SDD_HOME?.trim();
-  const candidates = [home, packageRootFromAdapter()].filter(Boolean);
-
-  for (const root of candidates) {
-    const mainJs = path.join(root, 'dist', 'adapters', 'cli', 'main.js');
-    if (fs.existsSync(mainJs)) {
-      return { command: process.execPath, argsPrefix: [mainJs], home: root };
-    }
+export function resolveCliInvocation() {
+  const root = packageRootFromAdapter();
+  const mainJs = path.join(root, 'dist', 'adapters', 'cli', 'main.js');
+  if (fs.existsSync(mainJs)) {
+    return { command: process.execPath, argsPrefix: [mainJs], home: root };
   }
   return { command: 'stargate-sdd', argsPrefix: [], home: null };
 }
 
 export function runCli(cliArgs, opts = {}) {
-  const inv = resolveCliInvocation(opts.env);
+  const inv = resolveCliInvocation();
   const result = spawnSync(inv.command, [...inv.argsPrefix, ...cliArgs], {
     encoding: 'utf8',
     timeout: opts.timeoutMs ?? 15_000,
     maxBuffer: 2 * 1024 * 1024,
     input: opts.input,
+    cwd: opts.cwd,
     windowsHide: true,
     env: opts.env ?? process.env,
   });

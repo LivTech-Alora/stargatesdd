@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Claude Code SessionStart hook — lean StarGate briefing (ADR-0046 O1 / ADR-0051).
- * Single CLI spawn: status --brief --with-coach (≤500 chars). Aggressive timeout.
+ * Single CLI spawn: status --brief (≤500 chars) from the session cwd — roots are
+ * derived from location (ADR-0057). Aggressive timeout.
  */
 import { emitHookJson, readStdinJson, runCli } from './lib.mjs';
 
@@ -12,10 +13,7 @@ async function main() {
   const eventName = input.hook_event_name || 'SessionStart';
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
 
-  const brief = runCli(['status', '--brief', '--with-coach'], {
-    env: { ...process.env, STARGATE_WORKSPACE_ROOT: cwd },
-    timeoutMs: 5_000,
-  });
+  const brief = runCli(['status', '--brief'], { cwd, timeoutMs: 5_000 });
 
   let text = (brief.stdout || '').trim();
   if (!text || brief.status !== 0) {

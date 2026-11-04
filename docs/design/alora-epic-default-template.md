@@ -1,11 +1,13 @@
 # Alora product default template (setup menu)
 
+> Superseded in part by ADR-0057 (user-level install, cwd-derived roots): [ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md). The template now runs in `stargate-sdd init`; "sticky" companions are units in `<epic>/.StarGate-SDD/discovery.json` (relative paths), not MCP env.
+
 **Status:** Living design note for [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) Phase 0 (**locked UX SoT**).  
 **Not runtime SoT** — trust `src/` when implemented; this defines the **default shape** the interactive **CLI TTY** menu presents first. Mockup: [`mockups/alora-setup-menu-mockup.html`](./mockups/alora-setup-menu-mockup.html) (design only). Implementation handoff: [`handoff-implement-adr-0048.md`](./handoff-implement-adr-0048.md).
 
 **UX principle:** Interactive setup **confirms and remaps** a filled Alora product template — it does **not** invent product shape from an empty catalog each time.
 
-**This setup UI step** = **core + default companions + optional connect**. It does **not** show or remap the epic/ticket folder. Epic MCP home may still be set via `--workspace` / bootstrap elsewhere.
+**This setup UI step** = **core + default companions + optional connect**. It does **not** show or remap the epic/ticket folder. The epic folder comes from `init --workspace` (directory of the `.code-workspace`) and holds `discovery.json`.
 
 ## Shape (matches dogfood companions)
 
@@ -13,17 +15,17 @@
 
 | Role | Basename key | Placeholder path (edit/remap) | Sticky companion? | Default specialist stance | Notes |
 |------|--------------|-------------------------------|-------------------|---------------------------|-------|
-| Primary | `alora-plus` | `C:\Repo\alora-plus` | Primary (`STARGATE_WORKSPACE_ROOT`) | `code` + `text`; `STARGATE_CODE_PROFILE=alora` | Mounts host for BP/DL · **required** |
-| Companion | `aloradatabase` | `C:\Repo\aloradatabase` | **Yes** (checked) | `text` (+ `code` weak/default path); **prompt Include db** | Menu always offers db; never silent-default db for unknown trees |
-| Companion | `alora-plus-ui` | `C:\Repo\alora-plus-ui` | **Yes** (checked) | `code` + `text` | No dedicated UI/html/css specialist (parked) |
-| Companion | `alora-central-documentation` | `C:\Repo\alora-central-documentation` | **Yes** (checked) | `text` (+ weak `code` on default path) | Docs-oriented |
-| Companion | `aloraclassic` | `C:\Repo\aloraclassic` | **Optional sticky** (unchecked sticky; prefer mounts) | Prefer **not** sticky index; use **mounts** | If sticky: `code` + `text`; document mounts-first |
+| Primary | `alora-plus` | `<repos>\alora-plus` | Primary (first `discovery.json` unit) | `code` + `text`; `codeProfile: alora` | Mounts host for BP/DL · **required** |
+| Companion | `aloradatabase` | `<repos>\aloradatabase` | **Yes** (checked) | `text` (+ `code` weak/default path); **prompt Include db** | Menu always offers db; never silent-default db for unknown trees |
+| Companion | `alora-plus-ui` | `<repos>\alora-plus-ui` | **Yes** (checked) | `code` + `text` | No dedicated UI/html/css specialist (parked) |
+| Companion | `alora-central-documentation` | `<repos>\alora-central-documentation` | **Yes** (checked) | `text` (+ weak `code` on default path) | Docs-oriented |
+| Companion | `aloraclassic` | `<repos>\aloraclassic` | **Optional sticky** (unchecked sticky; prefer mounts) | Prefer **not** sticky index; use **mounts** | If sticky: `code` + `text`; document mounts-first |
 | Mount (under plus) | `AloraBP` | `<map from aloraclassic>/…/AloraBP` | Via `mounts.json` | Indexed under plus unit | Never mount dbo / aloradatabase under plus |
 | Mount (under plus) | `AloraDL` | `<map from aloraclassic>/…/AloraDL` | Via `mounts.json` | Indexed under plus unit | Same |
 
 ### Optional companions (unchecked by default)
 
-User can enable under **Optional / More APIs**. When enabled → sticky `STARGATE_EXTRA_ROOTS` + specialist default below.
+User can enable under **Optional / More APIs**. When enabled → `discovery.json` unit + specialist default below.
 
 | Basename key | Role | Sticky when enabled? | Default specialist when enabled |
 |--------------|------|----------------------|---------------------------------|
@@ -34,18 +36,18 @@ User can enable under **Optional / More APIs**. When enabled → sticky `STARGAT
 
 ### Connect another repo…
 
-Generic control: operator picks **path** + optional **label**. When connected → sticky extra root (`STARGATE_EXTRA_ROOTS`). Specialist default: **code + text** (unknown .NET/code). Docs-like → text-only may be offered later; keep Phase 0 simple (code+text).
+Generic control: operator picks **path** + optional **label**. When connected → `discovery.json` unit. Specialist default: **code + text** (unknown .NET/code). Docs-like → text-only may be offered later; keep Phase 0 simple (code+text).
 
 ### Out of this UI step
 
 | Concern | Where it lives |
 |---------|----------------|
-| Epic / ticket folder (`ALORAMVC-*`) as MCP home | `--workspace` / bootstrap / verify — **not** a row in Screens B–C |
-| Sticky epic folder / `--include-workspace-dir` | Bootstrap flags elsewhere — not this template remap screen |
+| Epic / ticket folder (`ALORAMVC-*`) holding `discovery.json` | `init --workspace` — **not** a row in Screens B–C |
+| Epic folder as a unit / `--include-workspace-dir` | `init` flag — not this template remap screen |
 
-**Clients (template default):** VS Code + Claude Code. Cursor / Copilot secondary.
+**Clients:** chosen once per machine by `stargate-sdd setup` (user-level MCP), not by the template.
 
-**REJECT (unchanged):** dumping *every* remote Alora product into every MCP home. The template is **known default companions** + optional opt-in extras — not the whole org catalog.
+**REJECT (unchanged):** dumping *every* remote Alora product into every epic. The template is **known default companions** + optional opt-in extras — not the whole org catalog.
 
 ## Illustrative JSON (implementation seed)
 
@@ -57,35 +59,35 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
   "clients": ["vscode", "claude-code"],
   "primary": {
     "key": "alora-plus",
-    "pathPlaceholder": "C:\\Repo\\alora-plus",
+    "pathPlaceholder": "<repos>\\alora-plus",
     "codeProfile": "alora",
     "specialists": { "code": true, "text": true, "db": false }
   },
   "companions": [
     {
       "key": "aloradatabase",
-      "pathPlaceholder": "C:\\Repo\\aloradatabase",
+      "pathPlaceholder": "<repos>\\aloradatabase",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": true, "text": true, "db": "prompt" }
     },
     {
       "key": "alora-plus-ui",
-      "pathPlaceholder": "C:\\Repo\\alora-plus-ui",
+      "pathPlaceholder": "<repos>\\alora-plus-ui",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": true, "text": true, "db": false }
     },
     {
       "key": "alora-central-documentation",
-      "pathPlaceholder": "C:\\Repo\\alora-central-documentation",
+      "pathPlaceholder": "<repos>\\alora-central-documentation",
       "sticky": true,
       "defaultChecked": true,
       "specialists": { "code": "weak", "text": true, "db": false }
     },
     {
       "key": "aloraclassic",
-      "pathPlaceholder": "C:\\Repo\\aloraclassic",
+      "pathPlaceholder": "<repos>\\aloraclassic",
       "sticky": false,
       "defaultChecked": false,
       "preferMounts": true,
@@ -135,10 +137,9 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
 
 | Existing surface | How the menu extends it |
 |------------------|-------------------------|
-| `bootstrap --workspace` | Prefer inferring primary + companion paths from `.code-workspace` folders; keep ticket MCP-home + `STARGATE_CODE_PROFILE=alora` verify **outside** this UI’s path rows |
-| `setup` + `--extra-roots` / `--workspace` | Write sticky extras from **confirmed template companions** (+ enabled optionals / Connect another) |
+| `init --workspace` / `--extra-roots` | Infer primary + companion paths from `.code-workspace` folders; write `discovery.json` units from **confirmed template companions** (+ enabled optionals / Connect another) |
 | `alora-defaults` (`ALORA_UNIT_DEFAULTS`) | Reuse basename table for recognition + text-exclude seeds; template keys must stay in sync |
-| verify-stargate / `verifyBootstrap` | Same contract: primary = plus, profile = alora, ticket not in extras unless opted elsewhere |
+| Template verify | Calls `stargate-sdd init`; primary = plus, `codeProfile: alora`, ticket not a unit unless opted |
 | `mounts.json` on plus | Screen confirms BP/DL paths; never invent dbo mounts |
 
 ## Specialist activation vs product presence

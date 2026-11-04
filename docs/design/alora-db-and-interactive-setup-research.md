@@ -1,5 +1,7 @@
 # Research — Alora db daily readiness + interactive setup (2026-08-09)
 
+> Superseded in part by ADR-0057 (user-level install, cwd-derived roots): [ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md).
+
 **Status:** Living research / critique. **Sole Pending NOW implementation:** [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) (Alora **epic default template** setup menu — confirm/remap). Former [ADR-0047](../adr/0047-database-specialist-alora-daily-readiness.md) is **Deferred** → [`improvements-backlog.md`](./improvements-backlog.md) P1. Not SoT for runtime — trust `src/`. Template shape: [`alora-epic-default-template.md`](./alora-epic-default-template.md).
 
 **Architect filter:** Menu track improves **operator path** for lexical/graph indexing (no LLM / no messIA). Overbuilt UX (calendar watcher sleep, dump-all-org-products MCP) is **REJECT**. Db catalog export / goldens are **improvements**, not a second NOW ADR.
@@ -41,7 +43,7 @@
 | Catalog drift | Medium | No report — improvements / park. |
 | Proc → table edges | Medium (known) | Dogfood gap — park unless P1 exit fails. |
 | Multi-SSDT units | Low–Medium | Park. |
-| Setup / bootstrap integration | High (ops) | **Owned by ADR-0048 menu.** |
+| Setup / init integration | High (ops) | **Owned by ADR-0048 menu.** |
 | Goldens / regression for db | Medium | Improvements P1. |
 | Docs “daily recipe” | Low | Improvements P1. |
 
@@ -51,16 +53,16 @@
 
 | Capability | Today | Greenfield ask (0048 menu) |
 |------------|-------|------------------------------|
-| MCP client pick + project/global scope | Yes (`setup` TTY) | Keep; VS Code + Claude Code first |
+| MCP client pick | Yes (`setup`; user-level only since ADR-0057) | Keep; VS Code + Claude Code first |
 | Workspace / `--extra-roots` companions | Yes (flags / `.code-workspace`) | **Epic default template** path remap |
 | Alora basename text-exclude seed | Yes (`alora-defaults.ts`) | Keep |
-| Auto `STARGATE_CODE_PROFILE=alora` for plus | Yes | Keep; activate code NOW |
+| Auto code profile `alora` for plus | Yes | Keep; now per repo (folder `alora-plus` or discovery `codeProfile`) |
 | Specialist picker per repo | **No** | Template defaults + **Include db** prompt; companions not grayed-hidden |
 | Mounts.json wizard (BP/DL paths) | **No** | Offer under plus (default recipe) |
 | Index now after setup | **No** | Explicit confirm (sticky template units) |
 | Index when added to workspace | Partial: `off` / `ask` / `missing-text` | Extend carefully; no silent dump-all |
 | FS watcher | Yes while MCP runs; `STARGATE_WATCH=0` | Roots-bound; **REJECT** day-sleep |
-| Bootstrap | One-shot; **does not index** | Thin wrapper → menu / extend setup |
+| Bootstrap | Removed by ADR-0057 | Replaced by `init --workspace` |
 
 ---
 
@@ -90,7 +92,7 @@
 
 ### North-star / KISS alignment
 
-- Prefer extending `setup` / `bootstrap` / ADR-0019 over new MCP tools.
+- Prefer extending `init` / ADR-0019 over new MCP tools.
 - Keep six MCP tools; no Codegraph aliases; no messIA.
 - VS Code + Claude Code first.
 

@@ -2,281 +2,137 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { switchCurrent, appCurrentPath, appRoot } from '../../src/adapters/cli/app-install.js';
 import { runDoctor } from '../../src/adapters/cli/doctor.js';
+import { userClaudeJsonPath } from '../../src/adapters/cli/mcp-clients.js';
+import { runUninstall, UninstallError } from '../../src/adapters/cli/uninstall.js';
+import type { RootResolutionResult } from '../../src/domain/index-unit.js';
 
-const tempDirs: string[] = [];
-
-function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-doctor-'));
-  tempDirs.push(dir);
+const temps: string[] = [];
+function tmp(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(dir);
   return dir;
 }
-
-/** Isolate Windows APPDATA so doctor does not see the operator's real VS Code mcp.json. */
-function isolatedEnv(fakeHome: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    APPDATA: path.join(fakeHome, 'AppData', 'Roaming'),
-    HOME: fakeHome,
-    USERPROFILE: fakeHome,
-  };
-  delete env.STARGATE_DISCOVERY_CONFIG;
-  return env;
-}
-
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('runDoctor', () => {
-  it('passes when Node, dist, better-sqlite3, and MCP config are healthy', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-    fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+function installedHome(): { home: string; server: string } {
+  const home = tmp('sg-doc-home-');
+  const copy = path.join(appRoot(() => home), '1.0.0-abcdef12');
+  const server = path.join(copy, 'dist', 'adapters', 'mcp', 'server.js');
+  fs.mkdirSync(path.dirname(server), { recursive: true });
+  fs.writeFileSync(server, '// stub\n');
+  switchCurrent(appCurrentPath(() => home), copy);
+  return { home, server: path.join(appCurrentPath(() => home), 'dist', 'adapters', 'mcp', 'server.js') };
+}
+
+const gitRoots = (cwd: string): RootResolutionResult => ({
+  units: [{ path: cwd, source: 'cwd_git' }],
+  resolutionTier: 'cwd_git',
+  anchor: cwd,
+});
+
+function baseDeps(home: string, cwd: string) {
+  return {
+    nodeVersion: '22.1.0',
+    enginesNode: '>=20',
+    packageRoot: appCurrentPath(() => home),
+    modulesVersion: '127',
+    cwd,
+    homedir: () => home,
+    env: { APPDATA: path.join(home, 'AppData', 'Roaming') } as NodeJS.ProcessEnv,
+    tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+    resolveRoots: gitRoots,
+    log: () => undefined,
+  };
+}
+
+
+describe('runDoctor (ADR-0057 user install)', () => {
+  it('passes with a user install, an env-free registration, and no legacy entries', () => {
+    const { home, server } = installedHome();
+    const cwd = tmp('sg-doc-cwd-');
     fs.writeFileSync(
-      path.join(root, '.vscode', 'mcp.json'),
-      JSON.stringify({ servers: { 'stargate-sdd': { command: 'npx', args: ['-y', 'stargate-sdd'] } } }),
-      'utf8',
+      userClaudeJsonPath({ homedir: () => home }),
+      JSON.stringify({ mcpServers: { 'stargate-sdd': { type: 'stdio', command: 'node', args: [server] } } }),
     );
-
-    const logs: string[] = [];
-    const report = runDoctor({
-      nodeVersion: '22.1.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      modulesVersion: '127',
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'better-sqlite3 loads in this Node process' }),
-      log: (m) => logs.push(m),
-    });
-
+    const report = runDoctor(baseDeps(home, cwd));
+    expect(report.checks.find((c) => c.id === 'app')?.ok).toBe(true);
+    expect(report.checks.find((c) => c.id === 'mcp-user')?.detail).toContain('Claude Code');
+    expect(report.checks.find((c) => c.id === 'roots')?.detail).toContain('git repo of');
     expect(report.ok).toBe(true);
-    expect(report.checks.every((c) => c.ok)).toBe(true);
-    expect(logs[0]).toMatch(/doctor: OK/);
   });
 
-  it('fails on old Node and missing dist', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const report = runDoctor({
-      nodeVersion: '18.20.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
-      log: () => undefined,
-    });
-
-    expect(report.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'node')?.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'dist')?.ok).toBe(false);
+  it('fails without a registration and points at npx setup', () => {
+    const { home } = installedHome();
+    const report = runDoctor(baseDeps(home, tmp('sg-doc-cwd-')));
+    const check = report.checks.find((c) => c.id === 'mcp-user')!;
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain('npx github:LivTech-Alora/stargatesdd setup');
   });
 
-  it('fails when better-sqlite3 cannot load', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-
-    const report = runDoctor({
-      nodeVersion: '22.0.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({
-        ok: false,
-        detail: 'better-sqlite3 failed to load (NODE_MODULE_VERSION mismatch)',
-      }),
-      log: () => undefined,
-    });
-
-    expect(report.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'better-sqlite3')?.ok).toBe(false);
-  });
-
-  it('skips unparseable global mcp.json without aborting', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-    fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+  it('flags env-pinned registrations and legacy project entries', () => {
+    const { home, server } = installedHome();
+    const cwd = tmp('sg-doc-cwd-');
     fs.writeFileSync(
-      path.join(root, '.vscode', 'mcp.json'),
-      JSON.stringify({ servers: { 'stargate-sdd': { command: 'npx', args: ['-y', 'stargate-sdd'] } } }),
-      'utf8',
-    );
-    const cursorDir = path.join(fakeHome, '.cursor');
-    fs.mkdirSync(cursorDir, { recursive: true });
-    fs.writeFileSync(path.join(cursorDir, 'mcp.json'), '{ not valid json', 'utf8');
-
-    const report = runDoctor({
-      nodeVersion: '22.0.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
-      log: () => undefined,
-    });
-
-    expect(report.ok).toBe(true);
-    expect(report.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(true);
-    expect(report.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/unreadable mcp\.json skipped/i);
-  });
-
-  it('reports missing MCP config and passes when stargate-sdd is registered', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-
-    const missing = runDoctor({
-      nodeVersion: '22.0.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
-      log: () => undefined,
-    });
-    expect(missing.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(false);
-    expect(missing.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/stargate-sdd setup/i);
-
-    const vscodeDir = path.join(root, '.vscode');
-    fs.mkdirSync(vscodeDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(vscodeDir, 'mcp.json'),
-      JSON.stringify({ servers: { 'stargate-sdd': { command: 'npx', args: ['-y', 'stargate-sdd'] } } }),
-      'utf8',
-    );
-
-    const found = runDoctor({
-      nodeVersion: '22.0.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
-      log: () => undefined,
-    });
-    expect(found.checks.find((c) => c.id === 'mcp-config')?.ok).toBe(true);
-    expect(found.checks.find((c) => c.id === 'mcp-config')?.detail).toMatch(/project\/vscode/i);
-  });
-
-  it('fails global-topology-env when user-profile MCP pins EXTRA_ROOTS', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-    const vscodeDir = path.join(fakeHome, 'AppData', 'Roaming', 'Code', 'User');
-    fs.mkdirSync(vscodeDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(vscodeDir, 'mcp.json'),
+      userClaudeJsonPath({ homedir: () => home }),
       JSON.stringify({
-        servers: {
-          'stargate-sdd': {
-            command: 'npx',
-            args: ['-y', 'stargate-sdd'],
-            env: { STARGATE_EXTRA_ROOTS: 'C:/Repo/alora-plus' },
-          },
+        mcpServers: {
+          'stargate-sdd': { command: 'node', args: [server], env: { STARGATE_WORKSPACE_ROOT: 'C:/Repo/alora-plus' } },
         },
       }),
-      'utf8',
     );
-
-    const report = runDoctor({
-      nodeVersion: '22.1.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env: isolatedEnv(fakeHome),
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
-      log: () => undefined,
-    });
-
+    fs.writeFileSync(
+      path.join(cwd, '.mcp.json'),
+      JSON.stringify({ mcpServers: { 'stargate-sdd': { command: 'node', args: ['x'] } } }),
+    );
+    const report = runDoctor(baseDeps(home, cwd));
+    expect(report.checks.find((c) => c.id === 'mcp-user')?.ok).toBe(false);
+    expect(report.checks.find((c) => c.id === 'legacy-project-entries')?.ok).toBe(false);
     expect(report.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'global-topology-env')?.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'global-topology-env')?.detail).toMatch(
-      /STARGATE_EXTRA_ROOTS/,
-    );
+  });
+});
+
+describe('runUninstall', () => {
+  it('requires --yes', () => {
+    expect(() => runUninstall([])).toThrow(UninstallError);
   });
 
-  it('fails discovery-hash when contract stamp does not match project MCP', () => {
-    const root = makeTempDir();
-    const fakeHome = makeTempDir();
-    const serverJs = path.join(root, 'dist', 'adapters', 'mcp', 'server.js');
-    fs.mkdirSync(path.dirname(serverJs), { recursive: true });
-    fs.writeFileSync(serverJs, '// stub\n', 'utf8');
-    fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+  it('removes registrations, hooks, legacy entries, and ~/.stargate', () => {
+    const { home, server } = installedHome();
+    const cwd = tmp('sg-un-cwd-');
+    const claudeJson = userClaudeJsonPath({ homedir: () => home });
     fs.writeFileSync(
-      path.join(root, '.vscode', 'mcp.json'),
-      JSON.stringify({
-        servers: {
-          'stargate-sdd': {
-            command: 'npx',
-            args: ['-y', 'stargate-sdd'],
-            env: {
-              STARGATE_DISCOVERY_HASH:
-                'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-            },
-          },
-        },
-      }),
-      'utf8',
+      claudeJson,
+      JSON.stringify({ numStartups: 3, mcpServers: { 'stargate-sdd': { command: 'node', args: [server] } } }),
     );
-    const hash = 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const discoveryPath = path.join(root, '.StarGate-SDD', 'discovery.json');
-    fs.mkdirSync(path.dirname(discoveryPath), { recursive: true });
     fs.writeFileSync(
-      discoveryPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        inputHash: hash,
-        units: [
-          {
-            id: 'alora-plus',
-            path: path.resolve(root).replace(/\\/g, '/'),
-            specialists: ['code', 'text'],
-          },
-        ],
-      }),
-      'utf8',
+      path.join(cwd, '.mcp.json'),
+      JSON.stringify({ mcpServers: { 'stargate-sdd': { command: 'node', args: ['x'] }, other: { command: 'o', args: [] } } }),
+    );
+    const settings = path.join(home, '.claude', 'settings.json');
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node "x/adapters/claude-code/scripts/session-start.mjs"' }] }] } }),
     );
 
-    const env = isolatedEnv(fakeHome);
-    env.STARGATE_DISCOVERY_CONFIG = discoveryPath;
-
-    const report = runDoctor({
-      nodeVersion: '22.1.0',
-      enginesNode: '>=20',
-      packageRoot: root,
-      workspaceRoot: root,
-      homedir: () => fakeHome,
-      env,
-      tryLoadBetterSqlite3: () => ({ ok: true, detail: 'ok' }),
+    runUninstall(['--yes'], {
+      homedir: () => home,
+      platform: 'linux',
+      env: {},
+      cwd: () => cwd,
+      claudeSettingsPath: settings,
       log: () => undefined,
     });
 
-    expect(report.checks.find((c) => c.id === 'discovery-hash')?.ok).toBe(false);
-    expect(report.checks.find((c) => c.id === 'discovery-hash')?.detail).toMatch(/regenerate/i);
+    expect(JSON.parse(fs.readFileSync(claudeJson, 'utf8'))).toEqual({ numStartups: 3, mcpServers: {} });
+    expect(JSON.parse(fs.readFileSync(path.join(cwd, '.mcp.json'), 'utf8')).mcpServers).toEqual({
+      other: { command: 'o', args: [] },
+    });
+    expect(JSON.stringify(JSON.parse(fs.readFileSync(settings, 'utf8')))).not.toContain('claude-code/scripts');
+    expect(fs.existsSync(path.join(home, '.stargate'))).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<!-- Superseded in part by ADR-0057 (user-level install, cwd-derived roots): the template runs in stargate-sdd init and writes discovery.json; machine setup uses its own HTML page. -->
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -508,7 +509,7 @@
 
         <div class="meta-row">
           <span class="chip on"><span class="k">Clients</span> VS Code + Claude Code</span>
-          <span class="chip"><span class="k">Profile</span> STARGATE_CODE_PROFILE=alora</span>
+          <span class="chip"><span class="k">Profile</span> codeProfile: alora</span>
         </div>
 
         <div class="core-card">
@@ -703,7 +704,7 @@
                   <span class="repo-name">Connect another repo…</span>
                   <span class="tag mount">ad-hoc sticky</span>
                 </div>
-                <p class="note" style="margin-top:0;">Pick path + optional label → sticky <code>STARGATE_EXTRA_ROOTS</code>. Specialist default: code + text.</p>
+                <p class="note" style="margin-top:0;">Pick path + optional label → <code>discovery.json</code> unit. Specialist default: code + text.</p>
                 <div class="connect-fields">
                   <input type="text" value="C:\Repo\my-other-repo" readonly aria-label="Connected repo path" />
                   <input type="text" value="label (optional)" readonly aria-label="Optional label" />

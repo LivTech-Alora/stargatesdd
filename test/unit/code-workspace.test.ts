@@ -25,7 +25,6 @@ describe('code-workspace JSONC (ADR-0019 Phase 2)', () => {
 
   it('accepts leading // comments before folders (Alora ticket workspace shape)', () => {
     // Remote repro: ALORAMVC-*.code-workspace often starts with // comments then "folders".
-    // tools/fresh-start.ps1 Strip-Jsonc mirrors this helper for ConvertFrom-Json.
     const raw = `// Ticket multi-root
 // Keep paths relative to this file
 {

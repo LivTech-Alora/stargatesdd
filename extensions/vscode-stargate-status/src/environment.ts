@@ -23,26 +23,39 @@ export type CliNodeInfo = {
 
 export type Traffic = 'green' | 'yellow' | 'red';
 
+/**
+ * `user` = supported user-level registration (ADR-0057).
+ * `legacy-project` = project-scope entry that `setup` removes.
+ */
 export type McpHit = {
-  scope: 'project' | 'global';
+  scope: 'user' | 'legacy-project';
   path: string;
   bagKey: 'servers' | 'mcpServers';
 };
 
-export type ActiveContextView = {
-  path: string;
-  epicRoot: string;
-  primaryRoot: string;
-  extraRoots: string[];
-  activatedAt: string;
-  source: string | null;
-  codeProfile: string | null;
-  ageLabel: string;
-  raw: Record<string, unknown> | null;
+/** Command operators run to install StarGate and remove legacy project-scope MCP entries. */
+export const SETUP_COMMAND = 'npx github:LivTech-Alora/stargatesdd setup';
+
+/** `status.roots` from the CLI: how index roots were derived from location. */
+export type RootsResolutionView = {
+  /** `discovery_config` | `mcp_roots` | `tool` | `cwd_git` | `cwd`. */
+  tier: string;
+  anchor: string;
+  discoveryPath?: string;
+  reason: string;
 };
 
-/** Why this root appears in the Environment index list. */
-export type IndexUnitRole = 'primary' | 'extra' | 'epic' | 'workspace' | 'other';
+/** One `stargate-sdd status` run with `cwd` = a VS Code workspace folder. */
+export type FolderStatusView = {
+  folder: string;
+  workspaceRoot: string | null;
+  roots: RootsResolutionView | null;
+  /** Unit roots returned by this run (resolved paths). */
+  unitRoots: string[];
+  statusJson: unknown | null;
+  statusRaw: string | null;
+  statusError: string | null;
+};
 
 export type MountView = {
   id: string;
@@ -58,10 +71,10 @@ export type IndexUnitView = {
   fileCount?: number;
   artifactCount?: number;
   lexicalReady?: boolean;
-  /** Roles relative to active-context + VS Code workspace folders. */
-  roles?: IndexUnitRole[];
-  /** True when this root is primary, epic, or an active-context extra. */
-  inActiveContext?: boolean;
+  /** True when at least one per-folder status run returned this unit. */
+  inScope?: boolean;
+  /** Workspace folders whose status run returned this unit. */
+  scopeFolders?: string[];
   /** Parent-owned satellite mounts (same sqlite as this unit). */
   mounts?: MountView[];
   /** Built-ins + text-exclude.json + mounts.json excludes (read-only dump). */
@@ -98,21 +111,15 @@ export type EnvironmentSnapshot = {
   home: string | null;
   /** Real Node binary used for CLI spawns (not Electron/Code/Cursor). */
   cliNode: CliNodeInfo | null;
-  activeContext: ActiveContextView | null;
+  /** One status run per VS Code workspace folder (cwd = folder). */
+  folderStatuses: FolderStatusView[];
   indexUnits: IndexUnitView[];
-  statusJson: unknown | null;
-  statusRaw: string | null;
-  statusError: string | null;
   telemetry: TelemetryView;
   tools: readonly ToolCatalogEntry[];
   resolvedAt: string;
 };
 
 export type CliSpawnSpec = { command: string; args: string[]; cwd?: string };
-
-function canTryPathBinary(): boolean {
-  return true;
-}
 
 /** True when `execPath` is VS Code / Cursor / Electron — never use for native modules. */
 export function isElectronLikeExecPath(execPath: string): boolean {
@@ -319,44 +326,46 @@ export function abiMismatchHint(statusError: string | null, cliNode: CliNodeInfo
   return `${nodeLine}. ${rebuild}`;
 }
 
-export function resolveStargateHome(): string | null {
-  const envHome = process.env.STARGATE_SDD_HOME?.trim();
-  const probes = [
-    envHome,
-    'C:/Repo/StarGate-SDD',
-    'C:/Repo/stargatesdd',
-    path.resolve(__dirname, '..', '..', '..'),
-  ].filter((p): p is string => Boolean(p));
+/** User-level install junction written by `stargate-sdd setup` (ADR-0057). */
+export function stargateAppCurrentDir(): string {
+  return path.join(os.homedir(), '.stargate', 'app', 'current');
+}
 
-  for (const candidate of probes) {
-    const mainJs = path.join(candidate, 'dist', 'adapters', 'cli', 'main.js');
-    if (fs.existsSync(mainJs)) {
-      return path.resolve(candidate);
-    }
+/** `~/.stargate/app/current` when installed; otherwise null (use `stargate-sdd` on PATH). */
+export function resolveStargateHome(): string | null {
+  const current = stargateAppCurrentDir();
+  if (fs.existsSync(path.join(current, 'dist', 'adapters', 'cli', 'main.js'))) {
+    return current;
   }
   return null;
 }
 
+/**
+ * Spawn spec for the CLI. `cwd` decides which index roots the CLI resolves
+ * (discovery.json walk-up, then git toplevel, then cwd), so pass the target folder.
+ */
 export function cliSpawnSpec(
   home: string | null,
   subArgs: string[],
+  cwd?: string,
 ): CliSpawnSpec {
+  const workCwd = cwd ?? home ?? undefined;
   if (home) {
     const mainJs = path.join(home, 'dist', 'adapters', 'cli', 'main.js');
     const node = resolveCliNode();
     if (node) {
-      return { command: node.path, args: [mainJs, ...subArgs], cwd: home };
+      return { command: node.path, args: [mainJs, ...subArgs], cwd: workCwd };
     }
     // No real Node found — do not fall back to Electron execPath (ABI crash).
     if (process.platform === 'win32') {
-      return { command: 'cmd.exe', args: ['/c', 'node', mainJs, ...subArgs], cwd: home };
+      return { command: 'cmd.exe', args: ['/c', 'node', mainJs, ...subArgs], cwd: workCwd };
     }
-    return { command: 'node', args: [mainJs, ...subArgs], cwd: home };
+    return { command: 'node', args: [mainJs, ...subArgs], cwd: workCwd };
   }
   if (process.platform === 'win32') {
-    return { command: 'cmd.exe', args: ['/c', 'stargate-sdd', ...subArgs] };
+    return { command: 'cmd.exe', args: ['/c', 'stargate-sdd', ...subArgs], cwd: workCwd };
   }
-  return { command: 'stargate-sdd', args: subArgs };
+  return { command: 'stargate-sdd', args: subArgs, cwd: workCwd };
 }
 
 export function userVscodeMcpPath(): string {
@@ -374,7 +383,7 @@ export function findMcpRegistrations(workspaceFolders: string[]): McpHit[] {
   const hits: McpHit[] = [];
   const seen = new Set<string>();
 
-  const tryFile = (filePath: string, scope: 'project' | 'global', bagKey: 'servers' | 'mcpServers') => {
+  const tryFile = (filePath: string, scope: McpHit['scope'], bagKey: 'servers' | 'mcpServers') => {
     if (seen.has(filePath) || !fs.existsSync(filePath)) {
       return;
     }
@@ -384,14 +393,15 @@ export function findMcpRegistrations(workspaceFolders: string[]): McpHit[] {
     }
   };
 
-  for (const root of workspaceFolders) {
-    tryFile(path.join(root, '.mcp.json'), 'project', 'mcpServers');
-    tryFile(path.join(root, '.vscode', 'mcp.json'), 'project', 'servers');
-    tryFile(path.join(root, '.cursor', 'mcp.json'), 'project', 'mcpServers');
-  }
+  tryFile(path.join(os.homedir(), '.claude.json'), 'user', 'mcpServers');
+  tryFile(userVscodeMcpPath(), 'user', 'servers');
+  tryFile(path.join(os.homedir(), '.cursor', 'mcp.json'), 'user', 'mcpServers');
 
-  tryFile(userVscodeMcpPath(), 'global', 'servers');
-  tryFile(path.join(os.homedir(), '.cursor', 'mcp.json'), 'global', 'mcpServers');
+  for (const root of workspaceFolders) {
+    tryFile(path.join(root, '.mcp.json'), 'legacy-project', 'mcpServers');
+    tryFile(path.join(root, '.vscode', 'mcp.json'), 'legacy-project', 'servers');
+    tryFile(path.join(root, '.cursor', 'mcp.json'), 'legacy-project', 'mcpServers');
+  }
 
   return hits;
 }
@@ -411,58 +421,6 @@ function hasStargateEntry(filePath: string, bagKey: 'servers' | 'mcpServers'): b
   }
 }
 
-export function readActiveContextView(): ActiveContextView | null {
-  const override = process.env.STARGATE_ACTIVE_CONTEXT?.trim();
-  const filePath = override
-    ? path.resolve(override)
-    : path.join(os.homedir(), '.stargate', 'active-context.json');
-  if (!fs.existsSync(filePath)) {
-    return null;
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
-    const primaryRoot = typeof raw.primaryRoot === 'string' ? raw.primaryRoot : '';
-    const epicRoot = typeof raw.epicRoot === 'string' ? raw.epicRoot : '';
-    if (!primaryRoot || !epicRoot) {
-      return null;
-    }
-    const extraRoots = Array.isArray(raw.extraRoots)
-      ? raw.extraRoots.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-      : [];
-    const activatedAt =
-      typeof raw.activatedAt === 'string' ? raw.activatedAt : new Date(0).toISOString();
-    return {
-      path: filePath,
-      primaryRoot,
-      epicRoot,
-      extraRoots,
-      activatedAt,
-      source: typeof raw.source === 'string' ? raw.source : null,
-      codeProfile: typeof raw.codeProfile === 'string' ? raw.codeProfile : null,
-      ageLabel: formatAge(activatedAt),
-      raw,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function formatAge(iso: string): string {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) {
-    return 'unknown age';
-  }
-  const mins = Math.max(0, Math.floor((Date.now() - t) / 60_000));
-  if (mins < 60) {
-    return `${mins}m ago`;
-  }
-  const hours = Math.floor(mins / 60);
-  if (hours < 48) {
-    return `${hours}h ago`;
-  }
-  return `${Math.floor(hours / 24)}d ago`;
-}
-
 function telemetryPathFor(root: string): string {
   return path.join(root, '.StarGate-SDD', 'telemetry.sqlite');
 }
@@ -479,31 +437,16 @@ export function normalizeRootKey(root: string): string {
   return path.resolve(root).replace(/\\/g, '/').toLowerCase();
 }
 
-/** CSV for `STARGATE_EXTRA_ROOTS` (forward slashes; mirrors core formatExtraRootsCsv). */
-export function formatExtraRootsCsv(paths: string[]): string {
-  return paths
-    .map((p) => String(p).trim().replace(/\\/g, '/'))
-    .filter((p) => p.length > 0)
-    .join(',');
-}
-
 /**
- * Dedupe roots for index-unit probes: workspace folders ∪ primary ∪ active extras ∪ epic.
+ * Dedupe roots for index-unit probes: workspace folders plus status `workspaceRoot`s.
  */
-export function candidateRoots(
-  workspaceFolders: string[],
-  primaryRoot?: string,
-  extraRoots: string[] = [],
-  epicRoot?: string,
-): string[] {
+export function candidateRoots(workspaceFolders: string[], resolvedRoots: string[] = []): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const r of [
-    ...workspaceFolders,
-    primaryRoot,
-    ...extraRoots,
-    epicRoot,
-  ].filter((x): x is string => Boolean(x && String(x).trim()))) {
+  for (const r of [...workspaceFolders, ...resolvedRoots]) {
+    if (!r || !String(r).trim()) {
+      continue;
+    }
     const resolved = path.resolve(r);
     const key = normalizeRootKey(resolved);
     if (!seen.has(key)) {
@@ -514,30 +457,70 @@ export function candidateRoots(
   return out;
 }
 
-/**
- * Companion roots for one status CLI spawn: workspace folders + active extras, minus primary.
- */
-export function statusCompanionRoots(
-  workspaceFolders: string[],
-  primaryRoot: string,
-  activeExtraRoots: string[] = [],
-): string[] {
-  const primaryKey = normalizeRootKey(primaryRoot);
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const r of [...workspaceFolders, ...activeExtraRoots]) {
-    if (!r || !String(r).trim()) {
-      continue;
-    }
-    const resolved = path.resolve(r);
-    const key = normalizeRootKey(resolved);
-    if (key === primaryKey || seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    out.push(resolved);
+/** Read `status.roots` (tier / anchor / reason) from CLI status JSON. */
+export function parseStatusRoots(statusJson: unknown): RootsResolutionView | null {
+  if (!statusJson || typeof statusJson !== 'object') {
+    return null;
   }
-  return out;
+  const raw = (statusJson as { roots?: unknown }).roots;
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const row = raw as Record<string, unknown>;
+  const tier = typeof row.tier === 'string' ? row.tier : '';
+  if (!tier) {
+    return null;
+  }
+  return {
+    tier,
+    anchor: typeof row.anchor === 'string' ? row.anchor : '',
+    ...(typeof row.discoveryPath === 'string' && row.discoveryPath
+      ? { discoveryPath: row.discoveryPath }
+      : {}),
+    reason: typeof row.reason === 'string' ? row.reason : '',
+  };
+}
+
+/** Build the per-folder view of one status run (pure; no fs). */
+export function folderStatusFromJson(
+  folder: string,
+  statusJson: unknown | null,
+  statusRaw: string | null,
+  statusError: string | null,
+): FolderStatusView {
+  let workspaceRoot: string | null = null;
+  const unitRoots: string[] = [];
+  if (statusJson && typeof statusJson === 'object') {
+    const ws = (statusJson as { workspaceRoot?: unknown }).workspaceRoot;
+    workspaceRoot = typeof ws === 'string' && ws.trim() ? path.resolve(ws) : null;
+    const repos = (statusJson as { repos?: unknown }).repos;
+    if (Array.isArray(repos)) {
+      for (const r of repos) {
+        const p = r && typeof r === 'object' ? (r as { path?: unknown }).path : undefined;
+        if (typeof p === 'string' && p.trim()) {
+          unitRoots.push(path.resolve(p));
+        }
+      }
+    }
+  }
+  return {
+    folder: path.resolve(folder),
+    workspaceRoot,
+    roots: parseStatusRoots(statusJson),
+    unitRoots,
+    statusJson,
+    statusRaw,
+    statusError,
+  };
+}
+
+/** One-line label for a folder's roots resolution (panel, report, hover). */
+export function formatRootsLine(view: FolderStatusView): string {
+  if (!view.roots) {
+    return view.statusError ? `status failed: ${view.statusError}` : 'roots not reported by status';
+  }
+  const reason = view.roots.reason ? ` — ${view.roots.reason}` : '';
+  return `tier ${view.roots.tier}${reason}`;
 }
 
 export type IndexTotals = {
@@ -579,20 +562,13 @@ type CliCapture = { code: number | null; stdout: string; stderr: string; timedOu
 function runCliCapture(
   home: string | null,
   subArgs: string[],
-  opts: { timeoutMs: number; workspaceRoot?: string; extraRoots?: string[] },
+  opts: { timeoutMs: number; cwd?: string },
 ): Promise<CliCapture> {
   return new Promise((resolve) => {
-    const { command, args, cwd } = cliSpawnSpec(home, subArgs);
-    const env = { ...process.env };
-    if (opts.workspaceRoot) {
-      env.STARGATE_WORKSPACE_ROOT = opts.workspaceRoot;
-    }
-    if (opts.extraRoots && opts.extraRoots.length > 0) {
-      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(opts.extraRoots);
-    }
+    const { command, args, cwd } = cliSpawnSpec(home, subArgs, opts.cwd);
     const child = spawn(command, args, {
-      cwd: opts.workspaceRoot ?? cwd,
-      env,
+      cwd,
+      env: process.env,
       windowsHide: true,
     });
     let stdout = '';
@@ -637,8 +613,11 @@ function runCliCapture(
   });
 }
 
-async function runDoctorQuiet(home: string | null): Promise<{ ok: boolean; detail: string; full: string }> {
-  const result = await runCliCapture(home, ['doctor'], { timeoutMs: DOCTOR_TIMEOUT_MS });
+async function runDoctorQuiet(
+  home: string | null,
+  cwd: string | undefined,
+): Promise<{ ok: boolean; detail: string; full: string }> {
+  const result = await runCliCapture(home, ['doctor'], { timeoutMs: DOCTOR_TIMEOUT_MS, cwd });
   const combined = (result.stdout || result.stderr).trim();
   if (result.timedOut) {
     return {
@@ -735,63 +714,47 @@ export function parseStatusRepos(
   return [...byRoot.values()];
 }
 
-const ROLE_SORT: Record<IndexUnitRole, number> = {
-  primary: 0,
-  extra: 1,
-  epic: 2,
-  workspace: 3,
-  other: 4,
-};
-
 /**
- * Tag index units with active-context / workspace roles and sort primary → extras → epic.
- * Does not invent membership: roles come only from active-context + workspace folders.
+ * Mark units returned by a per-folder status run as in scope (with the folders
+ * that returned them) and sort in-scope units first. Membership comes only from
+ * status output — never invented.
  */
 export function annotateIndexUnits(
   units: IndexUnitView[],
-  opts: {
-    primaryRoot?: string;
-    extraRoots?: string[];
-    epicRoot?: string;
-    workspaceFolders?: string[];
-  },
+  folderStatuses: FolderStatusView[],
 ): IndexUnitView[] {
-  const primaryKey = opts.primaryRoot ? normalizeRootKey(opts.primaryRoot) : null;
-  const epicKey = opts.epicRoot ? normalizeRootKey(opts.epicRoot) : null;
-  const extraKeys = new Set((opts.extraRoots ?? []).map(normalizeRootKey));
-  const workspaceKeys = new Set((opts.workspaceFolders ?? []).map(normalizeRootKey));
+  const foldersByUnit = new Map<string, string[]>();
+  for (const view of folderStatuses) {
+    for (const root of view.unitRoots) {
+      const key = normalizeRootKey(root);
+      const list = foldersByUnit.get(key) ?? [];
+      if (!list.some((f) => normalizeRootKey(f) === normalizeRootKey(view.folder))) {
+        list.push(view.folder);
+      }
+      foldersByUnit.set(key, list);
+    }
+  }
 
   const annotated = units.map((u) => {
-    const key = normalizeRootKey(u.root);
-    const roles: IndexUnitRole[] = [];
-    if (primaryKey && key === primaryKey) {
-      roles.push('primary');
-    }
-    if (extraKeys.has(key)) {
-      roles.push('extra');
-    }
-    if (epicKey && key === epicKey) {
-      roles.push('epic');
-    }
-    if (workspaceKeys.has(key) && !roles.includes('primary') && !roles.includes('extra') && !roles.includes('epic')) {
-      roles.push('workspace');
-    }
-    if (roles.length === 0) {
-      roles.push('other');
-    }
-    const inActiveContext = roles.some((r) => r === 'primary' || r === 'extra' || r === 'epic');
-    return { ...u, roles, inActiveContext };
+    const scopeFolders = foldersByUnit.get(normalizeRootKey(u.root)) ?? [];
+    return { ...u, inScope: scopeFolders.length > 0, scopeFolders };
   });
 
   annotated.sort((a, b) => {
-    const ra = Math.min(...(a.roles ?? ['other']).map((r) => ROLE_SORT[r]));
-    const rb = Math.min(...(b.roles ?? ['other']).map((r) => ROLE_SORT[r]));
-    if (ra !== rb) {
-      return ra - rb;
+    if (a.inScope !== b.inScope) {
+      return a.inScope ? -1 : 1;
     }
     return a.root.localeCompare(b.root);
   });
   return annotated;
+}
+
+/** Telemetry lives under each folder's resolved `workspaceRoot` (folder when status failed). */
+export function telemetryRoots(folderStatuses: FolderStatusView[]): string[] {
+  return candidateRoots(
+    [],
+    folderStatuses.map((v) => v.workspaceRoot ?? v.folder),
+  );
 }
 
 function findTelemetryDb(roots: string[]): { path: string } | { missing: string[] } {
@@ -828,10 +791,9 @@ function aggregateResultBytes(events: unknown[]): { total: number | null; count:
 
 async function collectTelemetry(
   home: string | null,
-  roots: string[],
-  statusJson: unknown | null,
+  folderStatuses: FolderStatusView[],
 ): Promise<TelemetryView> {
-  const found = findTelemetryDb(roots);
+  const found = findTelemetryDb(telemetryRoots(folderStatuses));
   if ('missing' in found) {
     return {
       state: 'missing',
@@ -841,10 +803,15 @@ async function collectTelemetry(
   }
 
   const workspaceForReport = path.dirname(path.dirname(found.path));
+  const reportKey = normalizeRootKey(workspaceForReport);
+  const statusJson =
+    folderStatuses.find(
+      (v) => normalizeRootKey(v.workspaceRoot ?? v.folder) === reportKey,
+    )?.statusJson ?? null;
   const report = await runCliCapture(
     home,
     ['report', 'search', '--format', 'json', '--workspace', workspaceForReport, '--limit', '100'],
-    { timeoutMs: CLI_TIMEOUT_MS, workspaceRoot: workspaceForReport },
+    { timeoutMs: CLI_TIMEOUT_MS, cwd: workspaceForReport },
   );
 
   let retrievalEventCount = 0;
@@ -913,47 +880,11 @@ async function collectTelemetry(
   };
 }
 
-export async function collectEnvironment(workspaceFolders: string[]): Promise<EnvironmentSnapshot> {
-  const home = resolveStargateHome();
-  const cliNode = resolveCliNode();
-  const mcpHits = findMcpRegistrations(workspaceFolders);
-  const registered = mcpHits.length > 0;
-  const activeContext = readActiveContextView();
-  const roots = candidateRoots(
-    workspaceFolders,
-    activeContext?.primaryRoot,
-    activeContext?.extraRoots ?? [],
-    activeContext?.epicRoot,
-  );
-
-  let doctorOk: boolean | null = null;
-  let doctorDetail = 'doctor not run';
-  let doctorFull: string | null = null;
-  if (home || canTryPathBinary()) {
-    const doctor = await runDoctorQuiet(home);
-    doctorOk = doctor.ok;
-    doctorDetail = doctor.detail;
-    doctorFull = doctor.full;
-  } else {
-    doctorOk = false;
-    doctorDetail = 'StarGate home not found (set STARGATE_SDD_HOME or install stargate-sdd on PATH)';
-    doctorFull = doctorDetail;
-  }
-
-  const statusRoot = activeContext?.primaryRoot ?? workspaceFolders[0] ?? home ?? process.cwd();
-  const statusExtras = statusCompanionRoots(
-    workspaceFolders,
-    statusRoot,
-    activeContext?.extraRoots ?? [],
-  );
+async function runFolderStatus(home: string | null, folder: string): Promise<FolderStatusView> {
   let statusJson: unknown | null = null;
   let statusRaw: string | null = null;
   let statusError: string | null = null;
-  const statusCap = await runCliCapture(home, ['status'], {
-    timeoutMs: CLI_TIMEOUT_MS,
-    workspaceRoot: statusRoot,
-    extraRoots: statusExtras,
-  });
+  const statusCap = await runCliCapture(home, ['status'], { timeoutMs: CLI_TIMEOUT_MS, cwd: folder });
   if (statusCap.timedOut) {
     statusError = `status timed out after ${CLI_TIMEOUT_MS}ms`;
   } else if (statusCap.stdout.trim()) {
@@ -967,33 +898,63 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
   } else {
     statusError = (statusCap.stderr || `status exit ${statusCap.code}`).trim().slice(0, 240);
   }
+  return folderStatusFromJson(folder, statusJson, statusRaw, statusError);
+}
+
+/** Merge repos from every per-folder status run; folders with no units fall back to a probe. */
+export function mergeFolderUnits(folderStatuses: FolderStatusView[]): IndexUnitView[] {
+  const byRoot = new Map<string, IndexUnitView>();
+  for (const view of folderStatuses) {
+    const fallback = view.unitRoots.length === 0 ? [view.folder] : [];
+    for (const u of parseStatusRepos(view.statusJson, fallback)) {
+      const key = normalizeRootKey(u.root);
+      const prev = byRoot.get(key);
+      byRoot.set(key, prev ? { ...prev, ...definedOnly(u), root: prev.root } : u);
+    }
+  }
+  return [...byRoot.values()];
+}
+
+function definedOnly(u: IndexUnitView): Partial<IndexUnitView> {
+  return Object.fromEntries(
+    Object.entries(u).filter(([, v]) => v !== undefined),
+  ) as Partial<IndexUnitView>;
+}
+
+export async function collectEnvironment(workspaceFolders: string[]): Promise<EnvironmentSnapshot> {
+  const home = resolveStargateHome();
+  const cliNode = resolveCliNode();
+  const mcpHits = findMcpRegistrations(workspaceFolders);
+  const registered = mcpHits.some((h) => h.scope === 'user');
+  const hasLegacyProjectReg = mcpHits.some((h) => h.scope === 'legacy-project');
+
+  const doctor = await runDoctorQuiet(home, workspaceFolders[0]);
+  const doctorOk: boolean | null = doctor.ok;
+  const doctorDetail = doctor.detail;
+  const doctorFull: string | null = doctor.full;
+
+  const folderStatuses: FolderStatusView[] = [];
+  for (const folder of candidateRoots(workspaceFolders)) {
+    folderStatuses.push(await runFolderStatus(home, folder));
+  }
 
   const indexUnits = enrichIndexUnitsWithExcludes(
-    annotateIndexUnits(parseStatusRepos(statusJson, roots), {
-      primaryRoot: activeContext?.primaryRoot,
-      extraRoots: activeContext?.extraRoots,
-      epicRoot: activeContext?.epicRoot,
-      workspaceFolders,
-    }),
+    annotateIndexUnits(mergeFolderUnits(folderStatuses), folderStatuses),
   );
   const indexReady =
     indexUnits.length === 0 ? null : indexUnits.some((u) => u.present || u.lexicalReady === true);
+  // The MCP server refuses tier `cwd` (no git, no discovery.json) with `no_workspace_root`.
+  const unresolvedFolder = folderStatuses.some((v) => v.roots?.tier === 'cwd');
 
-  const telemetry = await collectTelemetry(home, roots, statusJson);
-
-  const hasProjectReg = mcpHits.some((h) => h.scope === 'project');
-  const hasGlobalReg = mcpHits.some((h) => h.scope === 'global');
-  const missingActiveForGlobal = hasGlobalReg && !hasProjectReg && !activeContext;
+  const telemetry = await collectTelemetry(home, folderStatuses);
 
   let traffic: Traffic;
   if (!registered || doctorOk === false) {
     traffic = 'red';
-  } else if (doctorOk === true && (missingActiveForGlobal || indexReady === false)) {
+  } else if (hasLegacyProjectReg || unresolvedFolder || indexReady === false) {
     traffic = 'yellow';
-  } else if (doctorOk === true) {
-    traffic = 'green';
   } else {
-    traffic = 'yellow';
+    traffic = 'green';
   }
 
   return {
@@ -1005,11 +966,8 @@ export async function collectEnvironment(workspaceFolders: string[]): Promise<En
     doctorFull,
     home,
     cliNode,
-    activeContext,
+    folderStatuses,
     indexUnits,
-    statusJson,
-    statusRaw,
-    statusError,
     telemetry,
     tools: OPERATOR_TOOLS,
     resolvedAt: new Date().toISOString(),
@@ -1023,7 +981,7 @@ export function healthFromEnvironment(snap: EnvironmentSnapshot): {
   mcpHits: McpHit[];
   doctorOk: boolean | null;
   doctorDetail: string;
-  activeContext: ActiveContextView | null;
+  folderStatuses: FolderStatusView[];
   indexReady: boolean | null;
   home: string | null;
   resolvedAt: string;
@@ -1038,11 +996,42 @@ export function healthFromEnvironment(snap: EnvironmentSnapshot): {
     mcpHits: snap.mcpHits,
     doctorOk: snap.doctorOk,
     doctorDetail: snap.doctorDetail,
-    activeContext: snap.activeContext,
+    folderStatuses: snap.folderStatuses,
     indexReady,
     home: snap.home,
     resolvedAt: snap.resolvedAt,
   };
+}
+
+/** Label for an MCP hit; legacy project entries carry the removal hint. */
+export function formatMcpHitLabel(hit: McpHit): string {
+  return hit.scope === 'user'
+    ? `user: ${hit.path} (${hit.bagKey}.${MCP_SERVER_KEY})`
+    : `legacy project: ${hit.path} (${hit.bagKey}.${MCP_SERVER_KEY}) — run \`${SETUP_COMMAND}\` to remove`;
+}
+
+/** Plain-text "Index roots" lines: one block per workspace folder. */
+export function formatIndexRootsPlain(folderStatuses: FolderStatusView[]): string[] {
+  if (folderStatuses.length === 0) {
+    return ['(no workspace folders)'];
+  }
+  const lines: string[] = [];
+  for (const view of folderStatuses) {
+    lines.push(`- ${view.folder}: ${formatRootsLine(view)}`);
+    if (view.roots) {
+      lines.push(`  anchor: ${view.roots.anchor || '(n/a)'}`);
+      if (view.roots.discoveryPath) {
+        lines.push(`  discovery: ${view.roots.discoveryPath}`);
+      }
+    }
+    if (view.workspaceRoot) {
+      lines.push(`  workspaceRoot: ${view.workspaceRoot}`);
+    }
+    lines.push(
+      `  units: ${view.unitRoots.length ? view.unitRoots.join(', ') : '(none returned)'}`,
+    );
+  }
+  return lines;
 }
 
 export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
@@ -1051,35 +1040,23 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
     formatCliNodeHeader(snap.cliNode),
     '',
     '## Home',
-    snap.home ?? '(not resolved — set STARGATE_SDD_HOME or install stargate-sdd on PATH)',
+    snap.home ?? `(not resolved — ${stargateAppCurrentDir()} missing; using stargate-sdd on PATH)`,
     '',
     '## Traffic',
-    `${snap.traffic.toUpperCase()} (config/doctor/active-context — not “MCP Running”)`,
+    `${snap.traffic.toUpperCase()} (config/doctor/index roots — not “MCP Running”)`,
     '',
     '## MCP registration hits',
   ];
   if (snap.mcpHits.length === 0) {
-    lines.push('(none)');
+    lines.push(`(none — run ${SETUP_COMMAND})`);
   } else {
     for (const hit of snap.mcpHits) {
-      lines.push(`- ${hit.scope}: ${hit.path} (${hit.bagKey}.${MCP_SERVER_KEY})`);
+      lines.push(`- ${formatMcpHitLabel(hit)}`);
     }
   }
 
-  lines.push('', '## Active context');
-  if (!snap.activeContext) {
-    lines.push('(none)');
-  } else {
-    lines.push(`path: ${snap.activeContext.path}`);
-    lines.push(JSON.stringify(snap.activeContext.raw ?? {
-      epicRoot: snap.activeContext.epicRoot,
-      primaryRoot: snap.activeContext.primaryRoot,
-      extraRoots: snap.activeContext.extraRoots,
-      activatedAt: snap.activeContext.activatedAt,
-      source: snap.activeContext.source,
-      codeProfile: snap.activeContext.codeProfile,
-    }, null, 2));
-  }
+  lines.push('', '## Index roots (status per workspace folder, cwd = folder)');
+  lines.push(...formatIndexRootsPlain(snap.folderStatuses));
 
   lines.push('', '## Doctor');
   lines.push(`ok: ${snap.doctorOk === null ? 'n/a' : snap.doctorOk}`);
@@ -1087,7 +1064,7 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
 
   lines.push('', '## Index units');
   if (snap.indexUnits.length === 0) {
-    lines.push('(no workspace / primary roots)');
+    lines.push('(no workspace folders)');
   } else {
     for (const u of snap.indexUnits) {
       lines.push(
@@ -1111,13 +1088,19 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
   }
 
   lines.push('', '## Status JSON');
-  if (snap.statusRaw) {
-    lines.push(snap.statusRaw);
-  } else {
-    lines.push(snap.statusError ?? '(unavailable)');
-    const abi = abiMismatchHint(snap.statusError, snap.cliNode);
-    if (abi) {
-      lines.push(abi);
+  if (snap.folderStatuses.length === 0) {
+    lines.push('(no workspace folders)');
+  }
+  for (const view of snap.folderStatuses) {
+    lines.push(`### ${view.folder}`);
+    if (view.statusRaw) {
+      lines.push(view.statusRaw);
+    } else {
+      lines.push(view.statusError ?? '(unavailable)');
+      const abi = abiMismatchHint(view.statusError, snap.cliNode);
+      if (abi) {
+        lines.push(abi);
+      }
     }
   }
 

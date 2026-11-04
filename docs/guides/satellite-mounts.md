@@ -7,19 +7,19 @@ Parent-owned walk roots declared in `<parent>/.StarGate-SDD/mounts.json` (ADR-00
 | Concept | Config | Index | Search `repo` |
 |---------|--------|-------|---------------|
 | **Mounts** (`extraWalkRoots`) | `mounts.json` on the **parent** | Written into **parent** `<parent>/.StarGate-SDD/index.sqlite` | Parent path only |
-| **Companion units** (`extraRoots`) | `STARGATE_EXTRA_ROOTS` / MCP roots / setup `--workspace` or `--extra-roots` | Each unit may own its own sqlite | Explicit `repo` per unit |
+| **Companion units** (`extraRoots`) | `discovery.json` units (from `init --workspace` / `--extra-roots`) / MCP roots / tool `extraRoots` | Each unit may own its own sqlite | Explicit `repo` per unit |
 
 Do not confuse the two. Mounts share one DB and one name-resolved graph with the parent.
 
-**Excludes:** mount walk skips use `excludePathPrefixes` in `mounts.json` (relative to each mount root). Companion-unit skips (e.g. classic `Alora` / `Deploy` when classic is its own EXTRA_ROOT) use `<unit>/.StarGate-SDD/text-exclude.json` — see [`install-from-scratch.md` §5.4](./install-from-scratch.md).
+**Excludes:** mount walk skips use `excludePathPrefixes` in `mounts.json` (relative to each mount root). Companion-unit skips (e.g. classic `Alora` / `Deploy` when classic is its own unit) use `<unit>/.StarGate-SDD/text-exclude.json` — see [`install-from-scratch.md` §5.2](./install-from-scratch.md#52-path-excludes).
 
 ## Schema (generic — no hardcoded product paths)
 
 ```json
 {
   "walkRoots": [
-    { "id": "satellite-a", "path": "D:/path/to/satellite-a" },
-    { "id": "satellite-b", "path": "D:/path/to/satellite-b" }
+    { "id": "satellite-a", "path": "<path>/satellite-a" },
+    { "id": "satellite-b", "path": "<path>/satellite-b" }
   ],
   "excludePathPrefixes": ["Deploy", "Alora"]
 }
@@ -29,7 +29,7 @@ Do not confuse the two. Mounts share one DB and one name-resolved graph with the
 - `path` — absolute filesystem root to walk into the parent DB.
 - `excludePathPrefixes` — applied to each mount’s relative path (and/or per-root overrides).
 
-Satellite examples such as AloraBP / AloraDL under a classic tree are **operator/dogfood config only** — never StarGate core defaults. The Alora product template setup (ADR-0048 Screen E) may **offer** writing this recipe under `alora-plus/.StarGate-SDD/mounts.json` when classic paths resolve; it never suggests mounting `aloradatabase` / `dbo` under plus. Prefer mounts over sticky-indexing whole `aloraclassic`.
+Satellite examples such as AloraBP / AloraDL under a classic tree are **operator/dogfood config only** — never StarGate core defaults. The Alora product template in `stargate-sdd init` (ADR-0048 Screen E) may **offer** writing this recipe under `alora-plus/.StarGate-SDD/mounts.json` when classic paths resolve; it never suggests mounting `aloradatabase` / `dbo` under plus. Prefer mounts over sticky-indexing whole `aloraclassic`.
 
 ## Text specialist under mounts
 
@@ -46,19 +46,19 @@ While a path is listed as a mount of a parent:
 
 Optional local file (not shipped as a product default):
 
-`C:\Repo\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL under the classic tree. Prefer mounts for BP/DL VB source (not text-only companions). Example classic root `C:/Repo/aloraclassic` (machine-local; some hosts use `D:/…` or `R:/…`):
+`<repos>\alora-plus\.StarGate-SDD\mounts.json` → AloraBP + AloraDL under the classic tree. Prefer mounts for BP/DL VB source (not text-only companions). Example classic root `<repos>/aloraclassic` (machine-local; some hosts use `D:/…` or `<remote-drive>/…`):
 
 ```json
 {
   "walkRoots": [
     {
       "id": "AloraBP",
-      "path": "C:/Repo/aloraclassic/AloraBP",
+      "path": "<repos>/aloraclassic/AloraBP",
       "excludePathPrefixes": ["Deploy", "Alora"]
     },
     {
       "id": "AloraDL",
-      "path": "C:/Repo/aloraclassic/AloraDL",
+      "path": "<repos>/aloraclassic/AloraDL",
       "excludePathPrefixes": ["Deploy", "Alora"]
     }
   ]
@@ -68,11 +68,10 @@ Optional local file (not shipped as a product default):
 Exclude classic `Deploy` / `Alora` product trees. Never list `aloradatabase`/dbo here.
 
 ```powershell
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+cd <repos>\alora-plus   # code profile alora is implied by the folder name
 # Prefer incremental; use --full only when first-time or mounts just added (slow)
-npm run cli -- index C:\Repo\alora-plus
-npm run cli -- discover
+stargate-sdd index <repos>\alora-plus
+stargate-sdd discover
 ```
 
 **VS Code + Claude Code operator smoke** (discover → search → neighbors → optional goldens): [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).

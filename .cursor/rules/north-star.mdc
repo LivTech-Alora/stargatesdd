@@ -52,6 +52,6 @@ If blocked, **stop** — propose the minimal aligned alternative or defer.
 - Apply **stargate-north-star** before other project skills.
 - Wrong-repo work (flow execution, chat UI, second index stack) → messIA, not StarGate-SDD.
 - Do **not** rename or deprecate StarGate APIs for Codegraph 1:1 compatibility; Codegraph is usage context only.
-- messIA mirror: **messia-north-star** at `D:/Compartida/MisRepos/MESSIA/.agents/skills/messia-north-star/SKILL.md`.
+- messIA mirror: **messia-north-star** at `<repos>/MESSIA/.agents/skills/messia-north-star/SKILL.md`.
 - Repo artifacts English-only; user conversation may follow the user's language.
-- Primary operator path: **VS Code + Claude Code** (`.mcp.json`); Cursor secondary.
+- Primary operator path: **VS Code + Claude Code** (user-level MCP entry, roots from location — ADR-0057); Cursor secondary.

@@ -1,7 +1,7 @@
 # ADR-0052 dogfood — ALORAMVC-35629 live indexes
 
 **Date:** 2026-08-13  
-**Worktree:** `C:\Repo\stargatesdd-improve-roslyn-analysis` (`improve-roslyn-analysis`)  
+**Worktree:** `<repos>\stargatesdd-improve-roslyn-analysis` (`improve-roslyn-analysis`)  
 **Runner:** `tools/search-quality/adr-0052-dogfood.mts` (tsx; no reindex)
 
 Indexes were present; none were rebuilt.

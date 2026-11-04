@@ -3,5 +3,3 @@ export const DB_RELATIONS = {
   /** FK: child table → parent table. */
   referencesTable: 'references-table',
 } as const;
-
-export type DbRelation = (typeof DB_RELATIONS)[keyof typeof DB_RELATIONS];

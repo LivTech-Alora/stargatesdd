@@ -2,7 +2,7 @@
 
 Short mapping for future ALORA / template agents. **StarGate names only** — no Codegraph aliases on the MCP surface.
 
-Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Product cut: lexical search/grep + graph neighbors (ADR-0025 / ADR-0026).
+Primary validation target: **alora-plus** (code profile `alora`, implied by the folder name or the discovery unit `codeProfile`). Product cut: lexical search/grep + graph neighbors (ADR-0025 / ADR-0026).
 
 ## Job map
 
@@ -18,8 +18,8 @@ Primary validation target: **alora-plus** with `STARGATE_CODE_PROFILE=alora`. Pr
 ## Operator recipe (alora-plus)
 
 ```powershell
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
+cd <repos>\alora-plus   # roots and code profile come from location
+stargate-sdd index <repos>\alora-plus
 # After index: search for a known interface, then neighbors direction=in
 ```
 

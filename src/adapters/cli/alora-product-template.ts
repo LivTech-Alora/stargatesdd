@@ -1,5 +1,5 @@
 /**
- * Alora product template for interactive `setup` / `bootstrap` (ADR-0048).
+ * Alora product template for interactive `init` (ADR-0048).
  *
  * Confirms/remaps a filled product shape (CORE + default companions + optional
  * APIs + Connect another). Does **not** map the epic/ticket folder.
@@ -13,24 +13,6 @@ import { mountsConfigPath } from '../../domain/config.js';
 export const ALORA_PRODUCT_TEMPLATE_ID = 'alora-product-v1';
 
 export const ALORA_PRIMARY_KEY = 'alora-plus';
-
-/** Default sticky companions (classic prefer-mounts — sticky optional). */
-export const ALORA_DEFAULT_COMPANION_KEYS = [
-  'aloradatabase',
-  'alora-plus-ui',
-  'alora-central-documentation',
-  'aloraclassic',
-] as const;
-
-export const ALORA_OPTIONAL_API_KEYS = [
-  'webservice2',
-  'alora-gateway',
-  'alora-ai-orchestrator-api',
-  'oasiscalculator',
-] as const;
-
-export type AloraDefaultCompanionKey = (typeof ALORA_DEFAULT_COMPANION_KEYS)[number];
-export type AloraOptionalApiKey = (typeof ALORA_OPTIONAL_API_KEYS)[number];
 
 export type AloraTemplateCompanionRole = {
   key: string;
@@ -149,7 +131,7 @@ export type AloraIndexNowUnit = {
 
 export type AloraTemplateSelection = {
   templateId: string;
-  /** False when operator escaped to generic ADR-0018 setup. */
+  /** False when operator escaped to the generic (non-Alora) init flow. */
   usedTemplate: boolean;
   primaryPath: string;
   /** Sticky companion roots (excludes primary; never includes epic folder). */
@@ -235,7 +217,7 @@ export function detectAloraDbLayout(
 }
 
 /**
- * Whether setup should offer the Alora product template.
+ * Whether init should offer the Alora product template.
  * ON when target basename is alora-plus, workspace lists alora-plus, or forced.
  */
 export function shouldOfferAloraTemplate(opts: {
@@ -390,7 +372,7 @@ export function formatTemplateSummary(rows: ResolvedTemplatePath[]): string[] {
     '  UI note:  alora-plus-ui indexes as code+text (no dedicated ui specialist yet)',
     '',
     '  Paths may be placeholders — remap what differs on this machine.',
-    '  Epic/ticket folder is NOT remapped here (bootstrap/--workspace MCP home).',
+    '  Epic/ticket folder is NOT remapped here (it is the --workspace epic root).',
     '  Exclude a companion from sticky extras with "-" on the remap screen.',
   ];
   return lines;
@@ -518,11 +500,7 @@ export function formatPasteableIndexCommands(units: AloraIndexNowUnit[]): string
     const spec = u.specialistIds?.length
       ? ` --specialistIds ${u.specialistIds.join(',')}`
       : '';
-    const profile =
-      u.codeProfile === 'alora'
-        ? ` (set STARGATE_CODE_PROFILE=alora for alora-plus)`
-        : '';
-    return `  npm run cli -- index "${u.path.replace(/\\/g, '/')}"${spec}${profile}`;
+    return `  stargate-sdd index "${u.path.replace(/\\/g, '/')}"${spec}`;
   });
 }
 
@@ -910,7 +888,7 @@ export async function runAloraProductTemplateFlow(
     log('');
     log('File watcher: ON for resolved index-unit roots while MCP runs.');
     log('  - Not day-based sleep (REJECT)');
-    log('  - Unit dropped from roots/active-context → watcher removed');
+    log('  - Unit dropped from the resolved roots → watcher removed');
     log('  Disable: STARGATE_WATCH=0');
     const w = await ask('  Continue with watcher enabled? [Y/n] ');
     watchEnabled = parseYesNo(w, true);

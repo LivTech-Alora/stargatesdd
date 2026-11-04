@@ -1,6 +1,7 @@
 # ADR-0048 — Interactive Alora product template setup menu
 
 **Status:** Pending
+**Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the template flow runs under `stargate-sdd init` (repo / epic scope) and writes `discovery.json` with relative paths instead of MCP `STARGATE_*` env; `bootstrap` and project MCP writes are removed; machine `setup` only installs and registers.
 **Date:** 2026-08-09
 **Architect: NOW — operator-test gate for Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping. Sign-off here is also ADR-0053 Phase 3.**
 
@@ -58,9 +59,9 @@ Canonical roles, basename keys, specialist defaults, mounts, and clients live in
 | Ad-hoc | Connect another… | Sticky extra when connected | `code` + `text` (unknown .NET/code); text if docs-like later |
 | Mounts on plus | `AloraBP`, `AloraDL` | via `mounts.json` | Indexed under plus unit |
 
-**Not in this setup UI:** epic / ticket folder path. Bootstrap / `--workspace` may still set MCP home on the epic; do **not** show `Epic: C:\Repo\workspaces\ALORAMVC-NNNN` as a row or step here.
+**Not in this setup UI:** epic / ticket folder path. Bootstrap / `--workspace` may still set MCP home on the epic; do **not** show `Epic: <repos>\workspaces\ALORAMVC-NNNN` as a row or step here.
 
-**Path placeholders** in the menu (examples): `C:\Repo\alora-plus`, `C:\Repo\aloradatabase`, … or `<map local path>` when unknown. Prefer fill-from `--workspace` / existing extras when present.
+**Path placeholders** in the menu (examples): `<repos>\alora-plus`, `<repos>\aloradatabase`, … or `<map local path>` when unknown. Prefer fill-from `--workspace` / existing extras when present.
 
 **REJECT:** dumping all remote Alora org products into every epic `STARGATE_EXTRA_ROOTS`. Template = **known default companions** + optional opt-in extras — not the whole catalog.
 
@@ -162,7 +163,7 @@ Scope: project | global  (prefer project pin, or global+active-context per docs)
 ```
 Alora product template — review defaults (edit paths on next screen)
 
-  Primary:  C:\Repo\alora-plus                   code+text, profile=alora
+  Primary:  <repos>\alora-plus                   code+text, profile=alora
   Extras:   aloradatabase, alora-plus-ui,
             alora-central-documentation
             aloraclassic (prefer mounts; sticky optional)
@@ -188,13 +189,13 @@ Rules:
 Remap local paths (Enter = keep; "-" = exclude from sticky extras)
 
   CORE
-  1. alora-plus                      [C:\Repo\alora-plus]              required
+  1. alora-plus                      [<repos>\alora-plus]              required
 
   DEFAULT COMPANIONS
-  2. aloradatabase                   [C:\Repo\aloradatabase]
-  3. alora-plus-ui                   [C:\Repo\alora-plus-ui]
-  4. alora-central-documentation     [C:\Repo\alora-central-documentation]
-  5. aloraclassic                    [C:\Repo\aloraclassic]            (sticky? [n/Y] if path set — default N, prefer mounts)
+  2. aloradatabase                   [<repos>\aloradatabase]
+  3. alora-plus-ui                   [<repos>\alora-plus-ui]
+  4. alora-central-documentation     [<repos>\alora-central-documentation]
+  5. aloraclassic                    [<repos>\aloraclassic]            (sticky? [n/Y] if path set — default N, prefer mounts)
 
   OPTIONAL / MORE APIs (unchecked by default)
   6. webservice2                     [.NET Web Services API]           [ ] enable → code+text

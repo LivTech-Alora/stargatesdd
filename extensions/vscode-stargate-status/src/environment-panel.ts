@@ -1,16 +1,19 @@
 /**
  * StarGate Environment webview HTML + plain-text report (generated in-extension; no React).
- * Panel dump shape is intentional: at-a-glance / MCP / active-context / doctor / index /
+ * Panel dump shape is intentional: at-a-glance / MCP / index roots / doctor / index /
  * honest metrics / tools. Status CLI or telemetry failures often mean better-sqlite3 ABI
  * mismatch (NODE_MODULE_VERSION) — rebuild native module with the Node used to spawn CLI,
  * not empty product metrics.
  */
-import type { EnvironmentSnapshot, IndexUnitRole, IndexUnitView } from './environment';
+import type { EnvironmentSnapshot, FolderStatusView, IndexUnitView } from './environment';
 import {
   MCP_SERVER_KEY,
+  SETUP_COMMAND,
   abiMismatchHint,
   formatCliNodeHeader,
+  formatIndexRootsPlain,
   formatIndexTotalsLine,
+  formatMcpHitLabel,
 } from './environment';
 
 function esc(s: string): string {
@@ -83,64 +86,54 @@ function buildOverview(snap: EnvironmentSnapshot): string {
 
 function buildMcp(snap: EnvironmentSnapshot): string {
   if (snap.mcpHits.length === 0) {
-    return `<p class="muted">No <code>${esc(MCP_SERVER_KEY)}</code> entry found in project or global MCP JSON.</p>`;
+    return `<p class="muted">No <code>${esc(MCP_SERVER_KEY)}</code> entry in user-level MCP config (Claude Code <code>~/.claude.json</code>, VS Code user <code>mcp.json</code>, Cursor <code>~/.cursor/mcp.json</code>). Run <code>${esc(SETUP_COMMAND)}</code>.</p>`;
   }
   const list = snap.mcpHits
-    .map(
-      (h) =>
-        `<li><strong>${esc(h.scope)}</strong> — <code>${esc(h.path)}</code> (<code>${esc(h.bagKey)}.${esc(MCP_SERVER_KEY)}</code>)</li>`,
+    .map((h) =>
+      h.scope === 'user'
+        ? `<li><strong>user</strong> — <code>${esc(h.path)}</code> (<code>${esc(h.bagKey)}.${esc(MCP_SERVER_KEY)}</code>)</li>`
+        : `<li><span class="warn"><strong>legacy project</strong></span> — <code>${esc(h.path)}</code> (<code>${esc(h.bagKey)}.${esc(MCP_SERVER_KEY)}</code>) — run <code>${esc(SETUP_COMMAND)}</code> to remove</li>`,
     )
     .join('');
-  return `<ul>${list}</ul><p class="hint">Registration means the client config points at StarGate — not that a session is live.</p>`;
+  return `<ul>${list}</ul><p class="hint">Registration means the client config points at StarGate — not that a session is live. Index roots come from where the client stands, never from this config.</p>`;
 }
 
-function buildActiveContext(snap: EnvironmentSnapshot): string {
-  const ctx = snap.activeContext;
-  if (!ctx) {
-    return `<p class="muted">No active-context file. Global MCP without project pin needs <code>stargate-sdd use</code> / verify-stargate activate.</p>`;
+function rootsBlock(view: FolderStatusView): string {
+  const rows: Array<[string, string]> = [];
+  if (view.roots) {
+    rows.push(
+      ['Tier', `<span class="badge badge-tier">${esc(view.roots.tier)}</span>`],
+      ['Reason', esc(view.roots.reason || '(none)')],
+      ['Anchor', `<code>${esc(view.roots.anchor || '(n/a)')}</code>`],
+    );
+    if (view.roots.discoveryPath) {
+      rows.push(['discovery.json', `<code>${esc(view.roots.discoveryPath)}</code>`]);
+    }
+  } else {
+    rows.push([
+      'Roots',
+      `<span class="warn">${esc(view.statusError ? `status failed: ${view.statusError}` : 'not reported by status')}</span>`,
+    ]);
   }
-  const extras =
-    ctx.extraRoots.length === 0
-      ? '(none)'
-      : `<ul class="role-list">${ctx.extraRoots
-          .map(
-            (r) =>
-              `<li><span class="badge badge-extra">EXTRA</span> <code>${esc(r)}</code> <span class="muted">— companion index unit in this environment</span></li>`,
-          )
-          .join('')}</ul>`;
-  const primaryMounts = snap.indexUnits.find(
-    (u) => (u.roles ?? []).includes('primary') && u.mounts && u.mounts.length > 0,
-  );
-  const mountsNote = primaryMounts
-    ? `<div class="mount-banner">
-  <strong>Satellite mounts on primary</strong> (not separate extras — same sqlite as primary)
-  <ul>${primaryMounts.mounts!
-    .map((m) => `<li><span class="badge badge-mount">MOUNT</span> <strong>${esc(m.id)}</strong> → <code>${esc(m.path)}</code></li>`)
-    .join('')}</ul>
-  <p class="hint">Configured in <code>${esc(primaryMounts.root)}/.StarGate-SDD/mounts.json</code></p>
-</div>`
-    : `<p class="hint">No satellite mounts reported on primary (check <code>mounts.json</code> under the primary root).</p>`;
+  if (view.workspaceRoot) {
+    rows.push(['workspaceRoot', `<code>${esc(view.workspaceRoot)}</code>`]);
+  }
+  rows.push([
+    'Units',
+    view.unitRoots.length
+      ? `<ul>${view.unitRoots.map((r) => `<li><code>${esc(r)}</code></li>`).join('')}</ul>`
+      : '<span class="muted">(none returned)</span>',
+  ]);
+  return `<div class="card"><div class="card-title"><code>${esc(view.folder)}</code></div>${dl(rows)}</div>`;
+}
 
+function buildIndexRoots(snap: EnvironmentSnapshot): string {
+  if (snap.folderStatuses.length === 0) {
+    return `<p class="muted">No workspace folders open.</p>`;
+  }
   return (
-    `<p class="lead">Active context = which roots MCP/CLI treat as <em>this environment</em>. Indexes on disk are per-repo; activation selects the set, it does not create a global index.</p>` +
-    dl([
-      ['File', `<code>${esc(ctx.path)}</code>`],
-      ['Epic', `<span class="badge badge-epic">EPIC</span> <code>${esc(ctx.epicRoot)}</code>`],
-      [
-        'Primary',
-        `<span class="badge badge-primary">PRIMARY</span> <code>${esc(ctx.primaryRoot)}</code>`,
-      ],
-      ['Extras (companions)', extras],
-      ['Activated', `${esc(ctx.activatedAt)} (${esc(ctx.ageLabel)})`],
-      ['Source', ctx.source ? esc(ctx.source) : '(unset)'],
-      ['Code profile', ctx.codeProfile ? esc(ctx.codeProfile) : '(unset)'],
-    ]) +
-    mountsNote +
-    section(
-      'Raw active-context JSON',
-      pre(JSON.stringify(ctx.raw ?? {}, null, 2)),
-      false,
-    )
+    `<p class="lead">Index roots are derived from location: <code>stargate-sdd status</code> runs once per workspace folder with that folder as cwd (<code>.StarGate-SDD/discovery.json</code> walking up, then git toplevel, then the folder).</p>` +
+    snap.folderStatuses.map(rootsBlock).join('')
   );
 }
 
@@ -150,41 +143,13 @@ function buildDoctor(snap: EnvironmentSnapshot): string {
   return dl([['Result', esc(result)]]) + pre(snap.doctorFull ?? snap.doctorDetail);
 }
 
-function roleBadge(role: IndexUnitRole): string {
-  switch (role) {
-    case 'primary':
-      return `<span class="badge badge-primary">PRIMARY</span>`;
-    case 'extra':
-      return `<span class="badge badge-extra">EXTRA</span>`;
-    case 'epic':
-      return `<span class="badge badge-epic">EPIC</span>`;
-    case 'workspace':
-      return `<span class="badge badge-workspace">WORKSPACE</span>`;
-    default:
-      return `<span class="badge badge-other">OTHER</span>`;
-  }
-}
-
-function roleLabelPlain(role: IndexUnitRole): string {
-  switch (role) {
-    case 'primary':
-      return 'PRIMARY';
-    case 'extra':
-      return 'EXTRA';
-    case 'epic':
-      return 'EPIC';
-    case 'workspace':
-      return 'WORKSPACE';
-    default:
-      return 'OTHER';
-  }
-}
-
 function indexMembershipNote(u: IndexUnitView): string {
-  if (u.inActiveContext) {
-    return `<p class="membership in">In active environment — searchable via MCP when this context is pinned.</p>`;
+  if (u.inScope) {
+    return `<p class="membership in">Returned by status for: ${(u.scopeFolders ?? [])
+      .map((f) => `<code>${esc(f)}</code>`)
+      .join(', ')}</p>`;
   }
-  return `<p class="membership out">Listed because a VS Code folder / status probe found an index — <strong>not</strong> an active-context extra.</p>`;
+  return `<p class="membership out">Not returned by any status run — probe of a workspace folder only.</p>`;
 }
 
 function mountsBlock(u: IndexUnitView): string {
@@ -244,14 +209,15 @@ function excludesBlock(u: IndexUnitView): string {
 
 function buildIndex(snap: EnvironmentSnapshot): string {
   if (snap.indexUnits.length === 0) {
-    return `<p class="muted">No workspace folders or primaryRoot to probe for <code>.StarGate-SDD/index.sqlite</code>.</p>`;
+    return `<p class="muted">No workspace folders to probe for <code>.StarGate-SDD/index.sqlite</code>.</p>`;
   }
   const legend = `<div class="legend">
   <p><strong>There is no global shared index.</strong> Each repo keeps its own <code>.StarGate-SDD/index.sqlite</code> on disk.</p>
   <ul>
-    <li><span class="badge badge-primary">PRIMARY</span> / <span class="badge badge-extra">EXTRA</span> / <span class="badge badge-epic">EPIC</span> = selected by active-context (setup / verify-stargate / <code>stargate-sdd use</code>).</li>
+    <li><span class="badge badge-scope">IN SCOPE</span> = returned by a per-folder <code>status</code> run (see Index roots).</li>
+    <li><span class="badge badge-probe">PROBE</span> = workspace folder whose status run returned no units.</li>
     <li><span class="badge badge-mount">MOUNT</span> = folder walked into the <em>parent</em> index (not its own companion unit).</li>
-    <li>MCP “global” registration only means the client can start StarGate; the active set of roots still comes from active-context (or project MCP extras).</li>
+    <li>Companions come from <code>.StarGate-SDD/discovery.json</code> in the epic folder; MCP registration does not choose roots.</li>
   </ul>
 </div>`;
   const cards = snap.indexUnits
@@ -262,12 +228,13 @@ function buildIndex(snap: EnvironmentSnapshot): string {
           : u.present
             ? 'sqlite present'
             : 'missing';
-      const badges = (u.roles ?? ['other']).map(roleBadge).join(' ');
+      const badges = u.inScope
+        ? `<span class="badge badge-scope">IN SCOPE</span>`
+        : `<span class="badge badge-probe">PROBE</span>`;
       const cardClass = [
         'card',
-        (u.roles ?? []).includes('primary') ? 'card-primary' : '',
+        u.inScope ? 'card-in-scope' : 'card-outside',
         u.mounts && u.mounts.length ? 'card-has-mounts' : '',
-        u.inActiveContext === false ? 'card-outside' : '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -286,45 +253,41 @@ function buildIndex(snap: EnvironmentSnapshot): string {
     })
     .join('');
   const totals = `<p class="totals"><strong>${esc(formatIndexTotalsLine(snap.indexUnits))}</strong></p>`;
-  const statusFold = snap.statusRaw
-    ? section('Raw status JSON', pre(snap.statusRaw), false)
-    : (() => {
-        const abi = abiMismatchHint(snap.statusError, snap.cliNode);
-        return (
-          `<p class="muted">Status CLI: ${esc(snap.statusError ?? 'unavailable')}</p>` +
-          (abi ? `<p class="warn">${esc(abi)}</p>` : '')
-        );
-      })();
-  return legend + cards + totals + statusFold;
+  const statusFolds = snap.folderStatuses
+    .map((view) => {
+      if (view.statusRaw) {
+        return section(`Raw status JSON — ${view.folder}`, pre(view.statusRaw), false);
+      }
+      const abi = abiMismatchHint(view.statusError, snap.cliNode);
+      return (
+        `<p class="muted">Status CLI (${esc(view.folder)}): ${esc(view.statusError ?? 'unavailable')}</p>` +
+        (abi ? `<p class="warn">${esc(abi)}</p>` : '')
+      );
+    })
+    .join('');
+  return legend + cards + totals + statusFolds;
 }
 
-function buildManage(snap: EnvironmentSnapshot): string {
-  const classicSticky = (snap.activeContext?.extraRoots ?? []).some((r) =>
-    /aloraclassic/i.test(r),
-  );
+function buildManage(): string {
   return `<p class="lead">Mutations go through StarGate CLI (or open known JSON files). This panel is <strong>not</strong> a second source of truth — never silent-index.</p>
 <div class="btn-row">
   <button type="button" class="btn" data-action="refresh">Refresh</button>
-  <button type="button" class="btn" data-action="addCompanion">Add companion</button>
-  <button type="button" class="btn" data-action="removeCompanion">Remove companion</button>
+  <button type="button" class="btn" data-action="openDiscovery">Open discovery.json</button>
   <button type="button" class="btn" data-action="indexUnits">Index selected unit(s)</button>
 </div>
 <div class="btn-row">
   <button type="button" class="btn secondary" data-action="openSetup">Open / run product setup</button>
   <button type="button" class="btn secondary" data-action="manageMounts">Manage mounts</button>
   <button type="button" class="btn secondary" data-action="manageExcludes">Manage excludes</button>
-  <button type="button" class="btn secondary" data-action="classicSticky">${
-    classicSticky ? 'Classic sticky (advanced)…' : 'Classic: mounts-first…'
-  }</button>
 </div>
-<p class="hint">Classic: prefer <code>mounts.json</code> (AloraBP/AloraDL under plus). Sticky classic companion is advanced. Never mount <code>aloradatabase/dbo</code> under plus.</p>`;
+<p class="hint">Companions are units in the epic's <code>discovery.json</code>. Classic: prefer <code>mounts.json</code> (AloraBP/AloraDL under plus). Never mount <code>aloradatabase/dbo</code> under plus.</p>`;
 }
 
 function buildTelemetry(snap: EnvironmentSnapshot): string {
   const t = snap.telemetry;
   if (t.state === 'missing') {
     return `<p class="empty"><strong>No telemetry yet</strong></p>
-<p class="muted">No <code>telemetry.sqlite</code> under active primary / workspace <code>.StarGate-SDD/</code>. This is not zero activity pretending to be metrics.</p>
+<p class="muted">No <code>telemetry.sqlite</code> under any resolved <code>workspaceRoot</code>/<code>.StarGate-SDD/</code>. This is not zero activity pretending to be metrics.</p>
 <p class="hint">Tried: ${t.pathsTried.length ? t.pathsTried.map((p) => `<code>${esc(p)}</code>`).join('<br/>') : '(no roots)'}</p>`;
   }
 
@@ -410,41 +373,15 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
   ];
 
   if (snap.mcpHits.length === 0) {
-    lines.push(`(none — no ${MCP_SERVER_KEY} entry in project/global MCP JSON)`);
+    lines.push(`(none — no ${MCP_SERVER_KEY} entry in user-level MCP config; run ${SETUP_COMMAND})`);
   } else {
     for (const h of snap.mcpHits) {
-      lines.push(`- ${h.scope}: \`${h.path}\` (\`${h.bagKey}.${MCP_SERVER_KEY}\`)`);
+      lines.push(`- ${formatMcpHitLabel(h)}`);
     }
   }
 
-  lines.push(``, `## Active context`);
-  if (!snap.activeContext) {
-    lines.push(
-      `(none — global MCP without project pin needs \`stargate-sdd use\` / verify-stargate activate)`,
-    );
-  } else {
-    const ctx = snap.activeContext;
-    lines.push(
-      `- File: \`${ctx.path}\``,
-      `- Epic: \`${ctx.epicRoot}\``,
-      `- Primary: \`${ctx.primaryRoot}\``,
-      `- Extras (companions in this environment): ${
-        ctx.extraRoots.length ? ctx.extraRoots.map((r) => `\`${r}\``).join(', ') : '(none)'
-      }`,
-      `- Activated: ${ctx.activatedAt} (${ctx.ageLabel})`,
-      `- Source: ${ctx.source ?? '(unset)'}`,
-      `- Code profile: ${ctx.codeProfile ?? '(unset)'}`,
-    );
-    const primaryMounts = snap.indexUnits.find(
-      (u) => (u.roles ?? []).includes('primary') && u.mounts && u.mounts.length > 0,
-    );
-    if (primaryMounts?.mounts?.length) {
-      lines.push(`- Satellite mounts on primary (same sqlite — not extras):`);
-      for (const m of primaryMounts.mounts) {
-        lines.push(`  - MOUNT \`${m.id}\` → \`${m.path}\``);
-      }
-    }
-  }
+  lines.push(``, `## Index roots (status per workspace folder, cwd = folder)`);
+  lines.push(...formatIndexRootsPlain(snap.folderStatuses));
 
   lines.push(``, `## Doctor`);
   lines.push(
@@ -454,19 +391,20 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
 
   lines.push(``, `## Index / status`);
   lines.push(
-    `Note: no global shared index — each root has its own .StarGate-SDD/index.sqlite. PRIMARY/EXTRA/EPIC = active-context; MOUNT = walked into parent sqlite.`,
+    `Note: no global shared index — each root has its own .StarGate-SDD/index.sqlite. IN SCOPE = returned by a per-folder status run; MOUNT = walked into parent sqlite.`,
   );
   if (snap.indexUnits.length === 0) {
-    lines.push(`(no workspace folders or primaryRoot to probe)`);
+    lines.push(`(no workspace folders to probe)`);
   } else {
     for (const u of snap.indexUnits) {
       const ready =
         u.lexicalReady === true ? 'lexicalReady' : u.present ? 'sqlite present' : 'missing';
-      const roles = (u.roles ?? ['other']).map(roleLabelPlain).join('+');
-      const membership =
-        u.inActiveContext === false ? 'outside active-context' : 'in active environment';
+      const scope = u.inScope ? 'IN SCOPE' : 'PROBE';
+      const membership = u.inScope
+        ? `returned by status for ${(u.scopeFolders ?? []).join(', ')}`
+        : 'not returned by any status run';
       lines.push(
-        `- [${roles}] \`${u.root}\` (${membership})`,
+        `- [${scope}] \`${u.root}\` (${membership})`,
         `  - Index: \`${u.indexSqlite}\` — ${ready}`,
         `  - fileCount: ${u.fileCount ?? 'n/a'}`,
         `  - artifactCount: ${u.artifactCount ?? 'n/a'}`,
@@ -511,13 +449,15 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
     }
     lines.push(formatIndexTotalsLine(snap.indexUnits));
   }
-  if (snap.statusRaw) {
-    lines.push(``, `### Raw status JSON`, '```', snap.statusRaw, '```');
-  } else {
-    lines.push(`Status CLI: ${snap.statusError ?? 'unavailable'}`);
-    const abi = abiMismatchHint(snap.statusError, snap.cliNode);
-    if (abi) {
-      lines.push(abi);
+  for (const view of snap.folderStatuses) {
+    if (view.statusRaw) {
+      lines.push(``, `### Raw status JSON — ${view.folder}`, '```', view.statusRaw, '```');
+    } else {
+      lines.push(`Status CLI (${view.folder}): ${view.statusError ?? 'unavailable'}`);
+      const abi = abiMismatchHint(view.statusError, snap.cliNode);
+      if (abi) {
+        lines.push(abi);
+      }
     }
   }
 
@@ -617,7 +557,7 @@ dd { margin: 0; word-break: break-word; }
 .empty { font-size: 1.05rem; }
 .card { border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
 .card-title { margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.card-primary { border-style: solid; border-width: 2px; border-color: var(--accent); }
+.card-in-scope { border-style: solid; border-width: 2px; border-color: var(--accent); }
 .card-has-mounts { box-shadow: inset 3px 0 0 var(--accent); }
 .card-outside { opacity: 0.88; }
 .legend { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 0 0 12px; background: rgba(127,127,127,.06); }
@@ -627,13 +567,11 @@ dd { margin: 0; word-break: break-word; }
   padding: 2px 6px; border-radius: 3px; vertical-align: middle; white-space: nowrap;
   color: #fff;
 }
-.badge-primary { background: #0e639c; }
-.badge-extra { background: #388a34; }
-.badge-epic { background: #6b5b95; }
-.badge-workspace { background: #6e6e6e; }
-.badge-other { background: #8a6d3b; }
+.badge-scope { background: #388a34; }
+.badge-probe { background: #8a6d3b; }
+.badge-tier { background: #0e639c; }
 .badge-mount { background: #c27c0e; color: #1a1a1a; }
-.mount-banner, .mount-box {
+.mount-box {
   margin: 10px 0 4px; padding: 10px 12px; border-radius: 6px;
   border: 2px solid #c27c0e; background: rgba(194, 124, 14, 0.12);
 }
@@ -641,8 +579,6 @@ dd { margin: 0; word-break: break-word; }
 .membership { font-size: 0.92em; margin: 4px 0 8px; }
 .membership.in { color: var(--accent); }
 .membership.out { color: var(--warn); }
-.role-list { list-style: none; padding-left: 0; }
-.role-list li { margin: 4px 0; }
 ul { padding-left: 1.2rem; }
 code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
 `;
@@ -664,9 +600,9 @@ code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
     <button type="button" class="btn" id="copyReport" title="Copy at-a-glance report to clipboard">Copy report</button>
   </div>
   ${section('At a glance', buildOverview(snap), true)}
-  ${section('Manage indexing', buildManage(snap), true)}
+  ${section('Manage indexing', buildManage(), true)}
   ${section('MCP registration', buildMcp(snap), true)}
-  ${section('Active context', buildActiveContext(snap), true)}
+  ${section('Index roots', buildIndexRoots(snap), true)}
   ${section('Doctor', buildDoctor(snap), false)}
   ${section('Index / status', buildIndex(snap), true)}
   ${section('Honest metrics', buildTelemetry(snap), true)}

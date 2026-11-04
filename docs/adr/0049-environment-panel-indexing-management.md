@@ -1,6 +1,7 @@
 # ADR-0049 — Environment panel indexing management (CLI-backed)
 
 **Status:** Pending (implementation shipped in-tree; close when dogfood + VSIX smoke pass)
+**Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the panel shows per-folder roots from `status.roots` (no active context); add/remove companion and classic-sticky actions are removed — companions live in `discovery.json` (open it from the panel). Extension 0.4.0.
 **Date:** 2026-08-12
 **Architect: NOW — exceptional PO carve-out extending ADR-0045: read-only exclude/mount dump + mutate via CLI spawn only; panel never second SoT; no new MCP tools; no HTML-in-MCP; messIA/answer/embeddings stay DEFER.**
 

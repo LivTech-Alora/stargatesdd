@@ -11,8 +11,6 @@ export const STARGATE_HOOK_SCRIPT_MARKER = 'adapters/claude-code/scripts/';
 
 export const STARGATE_HOOK_EVENTS = [
   'SessionStart',
-  'CwdChanged',
-  'DirectoryAdded',
   'PostToolUse',
   'PostToolUseFailure',
 ] as const;
@@ -88,24 +86,22 @@ export function stripStarGateHookGroups(eventHooks: unknown): unknown[] {
   return kept;
 }
 
-export function buildStarGateHookGroups(homeAbs: string): Record<StarGateHookEvent, unknown[]> {
+/**
+ * Hook commands run `nodePath` (the node setup installed native deps with, so
+ * better-sqlite3 matches) on scripts under the app home.
+ */
+export function buildStarGateHookGroups(
+  homeAbs: string,
+  nodePath = 'node',
+): Record<StarGateHookEvent, unknown[]> {
   const root = normalizeHooksHome(homeAbs);
-  const script = (name: string) => `node "${root}/${STARGATE_HOOK_SCRIPT_MARKER}${name}"`;
+  const node = nodePath === 'node' ? 'node' : `"${nodePath.replace(/\\/g, '/')}"`;
+  const script = (name: string) => `${node} "${root}/${STARGATE_HOOK_SCRIPT_MARKER}${name}"`;
 
   return {
     SessionStart: [
       {
         hooks: [{ type: 'command', command: script('session-start.mjs') }],
-      },
-    ],
-    CwdChanged: [
-      {
-        hooks: [{ type: 'command', command: script('cwd-coach.mjs') }],
-      },
-    ],
-    DirectoryAdded: [
-      {
-        hooks: [{ type: 'command', command: script('cwd-coach.mjs') }],
       },
     ],
     PostToolUse: [
@@ -142,6 +138,7 @@ export function buildStarGateHookGroups(homeAbs: string): Record<StarGateHookEve
 export function mergeStarGateHooksIntoSettings(
   existing: ClaudeSettingsJson | null,
   homeAbs: string,
+  nodePath = 'node',
 ): ClaudeSettingsJson {
   const base: ClaudeSettingsJson = existing ? { ...existing } : {};
   const prevHooks =
@@ -149,12 +146,18 @@ export function mergeStarGateHooksIntoSettings(
       ? { ...(base.hooks as Record<string, unknown>) }
       : {};
 
-  const groups = buildStarGateHookGroups(homeAbs);
+  const groups = buildStarGateHookGroups(homeAbs, nodePath);
   const nextHooks: Record<string, unknown> = { ...prevHooks };
 
-  for (const event of STARGATE_HOOK_EVENTS) {
+  // Strip StarGate groups from every event (events StarGate no longer uses included).
+  for (const event of Object.keys(prevHooks)) {
     const stripped = stripStarGateHookGroups(prevHooks[event]);
-    nextHooks[event] = [...stripped, ...groups[event]];
+    if (stripped.length > 0) nextHooks[event] = stripped;
+    else delete nextHooks[event];
+  }
+  for (const event of STARGATE_HOOK_EVENTS) {
+    const kept = Array.isArray(nextHooks[event]) ? (nextHooks[event] as unknown[]) : [];
+    nextHooks[event] = [...kept, ...groups[event]];
   }
 
   base.hooks = nextHooks;
@@ -178,7 +181,7 @@ export function readClaudeSettingsJson(
     return parsed as ClaudeSettingsJson;
   } catch {
     throw new ClaudeHooksSetupError(
-      `Unreadable Claude settings JSON at ${filePath}. Fix or remove it, then re-run setup --hooks.`,
+      `Unreadable Claude settings JSON at ${filePath}. Fix or remove it, then re-run setup.`,
     );
   }
 }
@@ -194,40 +197,17 @@ export function writeClaudeSettingsJson(
   writeFileSync(filePath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
 }
 
-/**
- * Resolve StarGate checkout root for hook script paths.
- * Prefer explicit home → STARGATE_SDD_HOME → local package root.
- */
-export function resolveHooksPackageHome(opts: {
-  explicitHome?: string;
-  env?: NodeJS.ProcessEnv;
-  resolveLocalPackageRoot?: () => string | undefined;
-}): string {
-  const explicit = opts.explicitHome?.trim();
-  if (explicit) return path.resolve(explicit);
-
-  const envHome = (opts.env ?? process.env).STARGATE_SDD_HOME?.trim();
-  if (envHome) return path.resolve(envHome);
-
-  const local = opts.resolveLocalPackageRoot?.();
-  if (local) return path.resolve(local);
-
-  throw new ClaudeHooksSetupError(
-    'Cannot resolve StarGate home for hooks. Pass --source <checkout>, set STARGATE_SDD_HOME, or run from a built stargate-sdd checkout.',
-  );
-}
-
 export function assertHooksScriptsPresent(
   homeAbs: string,
   deps: ClaudeHooksSetupDeps = {},
 ): void {
   const existsSync = deps.existsSync ?? fs.existsSync;
   const root = path.resolve(homeAbs);
-  for (const name of ['session-start.mjs', 'cwd-coach.mjs', 'post-tool-telemetry.mjs', 'lib.mjs']) {
+  for (const name of ['session-start.mjs', 'post-tool-telemetry.mjs', 'lib.mjs']) {
     const p = path.join(root, 'adapters', 'claude-code', 'scripts', name);
     if (!existsSync(p)) {
       throw new ClaudeHooksSetupError(
-        `Missing hook script at ${p.replace(/\\/g, '/')}. Build/checkout StarGate-SDD and re-run setup --hooks.`,
+        `Missing hook script at ${p.replace(/\\/g, '/')}. Re-run setup to reinstall the StarGate app.`,
       );
     }
   }
@@ -239,6 +219,8 @@ export function assertHooksScriptsPresent(
  */
 export function installClaudeCodeHooks(opts: {
   packageHome: string;
+  /** Node binary for hook commands (default `node` on PATH). */
+  nodePath?: string;
   settingsPath?: string;
   deps?: ClaudeHooksSetupDeps;
 }): string {
@@ -249,8 +231,39 @@ export function installClaudeCodeHooks(opts: {
 
   assertHooksScriptsPresent(opts.packageHome, deps);
   const existing = readClaudeSettingsJson(settingsPath, deps);
-  const merged = mergeStarGateHooksIntoSettings(existing, opts.packageHome);
+  const merged = mergeStarGateHooksIntoSettings(existing, opts.packageHome, opts.nodePath);
   writeClaudeSettingsJson(settingsPath, merged, deps);
   log(`Wrote Claude Code hooks (user settings): ${settingsPath.replace(/\\/g, '/')}`);
+  return settingsPath;
+}
+
+/**
+ * Remove every StarGate hook group from user ~/.claude/settings.json (setup with
+ * hooks off). Returns the path when the file changed, otherwise undefined.
+ */
+export function removeClaudeCodeHooks(opts: {
+  settingsPath?: string;
+  deps?: ClaudeHooksSetupDeps;
+} = {}): string | undefined {
+  const deps = opts.deps ?? {};
+  const settingsPath =
+    opts.settingsPath ?? userClaudeSettingsPath(deps.homedir ?? (() => os.homedir()));
+  const existing = readClaudeSettingsJson(settingsPath, deps);
+  if (!existing?.hooks || typeof existing.hooks !== 'object' || Array.isArray(existing.hooks)) {
+    return undefined;
+  }
+  const prevHooks = existing.hooks as Record<string, unknown>;
+  const nextHooks: Record<string, unknown> = {};
+  let changed = false;
+  for (const [event, groups] of Object.entries(prevHooks)) {
+    const stripped = stripStarGateHookGroups(groups);
+    if (Array.isArray(groups) && stripped.length !== groups.length) changed = true;
+    if (stripped.length > 0) nextHooks[event] = stripped;
+  }
+  if (!changed) return undefined;
+  writeClaudeSettingsJson(settingsPath, { ...existing, hooks: nextHooks }, deps);
+  (deps.log ?? console.log)(
+    `Removed StarGate hooks from ${settingsPath.replace(/\\/g, '/')}`,
+  );
   return settingsPath;
 }

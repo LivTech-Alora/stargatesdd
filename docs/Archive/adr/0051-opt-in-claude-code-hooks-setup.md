@@ -22,7 +22,7 @@ Wire **opt-in** Claude Code lifecycle hooks into `stargate-sdd setup` when clien
 1. **Setup prompt** (interactive, clients include `claude-code`): `Install Claude Code lifecycle hooks? [Y/n]` default **Y**.
 2. **Flags:** `--hooks` / `--no-hooks`. `--yes` / bootstrap: hooks **off** unless `--hooks`.
 3. **Merge:** idempotent upsert into **user** `~/.claude/settings.json` only (project `.claude/settings.json` = advanced / manual). Never replace the whole file; upsert StarGate hook entries only (identify by `adapters/claude-code/scripts/` in `command`).
-4. **Paths:** resolve checkout via `STARGATE_SDD_HOME` / `--source` / `resolveLocalPackageRoot()`; write absolute `node "…/adapters/claude-code/scripts/….mjs"` commands. No `C:/Repo/StarGate-SDD` hardcodes in adapter `lib.mjs`.
+4. **Paths:** resolve checkout via `STARGATE_SDD_HOME` / `--source` / `resolveLocalPackageRoot()`; write absolute `node "…/adapters/claude-code/scripts/….mjs"` commands. No `<repos>/StarGate-SDD` hardcodes in adapter `lib.mjs`.
 5. **Auto-use:** do **not** turn on `STARGATE_HOOKS_AUTO_USE` by default.
 6. **SessionStart:** single CLI `status --brief --with-coach` with aggressive timeout (≤5s); briefing still ≤500 chars.
 7. **Telemetry ok:** derive `ok: false` when `hook_event_name === 'PostToolUseFailure'` (script + `report hook`).
@@ -47,7 +47,7 @@ Wire **opt-in** Claude Code lifecycle hooks into `stargate-sdd setup` when clien
 
 - Interactive setup with `claude-code` prompts hooks (default Y); `--hooks` / `--no-hooks` honored; `--yes`/bootstrap off unless `--hooks` — **Met**
 - Idempotent merge into `~/.claude/settings.json`; non-StarGate hooks preserved — **Met**
-- `lib.mjs` has no `C:/Repo/StarGate-SDD` (or similar machine hardcodes) — **Met**
+- `lib.mjs` has no `<repos>/StarGate-SDD` (or similar machine hardcodes) — **Met**
 - Failure events record `ok: false` — **Met**
 - Guide documents dual-writer + Claude env expansion rules; install-from-scratch / CONTINUITY tip — **Met**
 - SessionStart uses one CLI spawn; briefing ≤500 chars — **Met**

@@ -1,6 +1,7 @@
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { loadConfig } from '../../domain/config.js';
 import { recordHookTelemetryEvent, type HookTelemetryInput } from '../../application/hook-telemetry.js';
+import { locationHome } from '../../domain/index-unit.js';
 
 export class ReportHookError extends Error {
   constructor(
@@ -140,8 +141,7 @@ Records a sanitized mcp_tool telemetry event (no transcripts/prompts).`,
   }
 
   const ws = input.workspaceRoot ?? args.workspace ?? process.cwd();
-  const config = loadConfig({ workspaceRoot: ws });
-  const ctx = createStarGateContext(config);
+  const ctx = createStarGateContext(loadConfig(), { home: locationHome(ws) });
   const event = recordHookTelemetryEvent(ctx.telemetry, input);
   await ctx.telemetry.flush?.();
   console.log(JSON.stringify({ ok: true, event }, null, 2));

@@ -1,10 +1,12 @@
 /**
  * `discovery.json` contract (ADR-0053).
  *
- * Lookup (first hit wins):
- * 1. `STARGATE_DISCOVERY_CONFIG` (absolute file path; missing → absent, no fallthrough)
- * 2. `active-context.json` `epicRoot` + `/.StarGate-SDD/discovery.json`
- * 3. `cwd` and parents for `<dir>/.StarGate-SDD/discovery.json` (same epic only)
+ * Lookup (ADR-0057): walk the anchor directory and its parents for
+ * `<dir>/.StarGate-SDD/discovery.json` (same epic only). No stored state and no
+ * env override: the contract is found from where the operator stands.
+ *
+ * Unit / mount paths may be relative; they resolve against the epic directory
+ * (the parent of `.StarGate-SDD/`), so a cloned epic points at its own siblings.
  *
  * Missing file → `{ status: 'absent' }`. Present but malformed → throw
  * `DiscoveryConfigError` (no silent infer fallback).
@@ -18,29 +20,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import {
-  parseActiveContext,
-  resolveActiveContextPath,
-  type ActiveContext,
-} from './active-context.js';
 import { indexDirForRepo } from './config.js';
 
 export const DISCOVERY_FILE = 'discovery.json';
-export const DISCOVERY_CONFIG_ENV = 'STARGATE_DISCOVERY_CONFIG';
-/** Stamp written onto derived project MCP env / mounts / exclude seeds. */
-export const DISCOVERY_HASH_ENV = 'STARGATE_DISCOVERY_HASH';
-
-/**
- * Topology env that must not appear on a **global** MCP registration (ADR-0053 §4).
- * `STARGATE_WATCH` is an ops toggle and may remain.
- */
-export const GLOBAL_TOPOLOGY_ENV_KEYS = [
-  'STARGATE_WORKSPACE_ROOT',
-  'STARGATE_EXTRA_ROOTS',
-  'STARGATE_CODE_PROFILE',
-  DISCOVERY_HASH_ENV,
-] as const;
-
 export const DISCOVERY_SPECIALISTS = ['code', 'text', 'db'] as const;
 export type DiscoverySpecialist = (typeof DISCOVERY_SPECIALISTS)[number];
 
@@ -137,14 +119,14 @@ export const DiscoveryConfigSchema = z
 
 export type DiscoveryMount = {
   id: string;
-  /** Absolute path, slash `/` canonical (Windows `C:/Repo/...`). */
+  /** Absolute path (resolved from the epic dir when relative), slash `/` canonical. */
   path: string;
   excludePathPrefixes?: string[];
 };
 
 export type DiscoveryUnit = {
   id: string;
-  /** Absolute path, slash `/` canonical (Windows `C:/Repo/...`). */
+  /** Absolute path (resolved from the epic dir when relative), slash `/` canonical. */
   path: string;
   specialists: DiscoverySpecialist[];
   optional?: boolean;
@@ -161,15 +143,15 @@ export type DiscoveryConfig = {
   role?: 'x-informational';
 };
 
-export type DiscoveryConfigSource = 'env' | 'active_context' | 'cwd_walk';
-
 export type DiscoveryConfigLoadResult =
   | { status: 'absent' }
   | {
       status: 'resolved';
       config: DiscoveryConfig;
-      source: DiscoveryConfigSource;
+      /** Canonical path of the `discovery.json` that resolved. */
       path: string;
+      /** Epic directory (parent of `.StarGate-SDD/`); base for relative paths. */
+      epicRoot: string;
     };
 
 export type DiscoveryConfigIo = {
@@ -183,13 +165,9 @@ const defaultIo: DiscoveryConfigIo = {
 };
 
 export type DiscoveryConfigLoadOptions = {
-  env?: NodeJS.ProcessEnv;
+  /** Directory the walk starts from (default `process.cwd()`). */
   cwd?: string;
-  /** Override active-context file path (tests / ops). */
-  activeContextPath?: string;
   io?: DiscoveryConfigIo;
-  /** Injected reader (tests). Default: parse `active-context.json` via `io`. */
-  readActiveContext?: (filePath: string) => ActiveContext | null;
 };
 
 /** `<epic>/.StarGate-SDD/discovery.json` */
@@ -276,24 +254,37 @@ function formatZodIssues(error: z.ZodError): string[] {
   });
 }
 
-function canonicalizeUnit(unit: z.infer<typeof DiscoveryUnitSchema>): DiscoveryUnit {
+function resolveDiscoveryEntryPath(
+  raw: string,
+  baseDir: string | undefined,
+  label: 'Unit' | 'Mount',
+): string {
+  if (isAbsoluteDiscoveryPath(raw)) {
+    return canonicalizeDiscoveryPath(raw);
+  }
+  if (!baseDir) {
+    throw new DiscoveryConfigError(
+      `${label} path is relative but no epic directory is known: ${raw}`,
+    );
+  }
+  return canonicalizeDiscoveryPath(path.resolve(baseDir, raw.trim()));
+}
+
+function canonicalizeUnit(
+  unit: z.infer<typeof DiscoveryUnitSchema>,
+  baseDir: string | undefined,
+): DiscoveryUnit {
   const mounts = unit.mounts?.map((m) => {
-    if (!isAbsoluteDiscoveryPath(m.path)) {
-      throw new DiscoveryConfigError(`Mount path must be absolute: ${m.path}`);
-    }
     const out: DiscoveryMount = {
       id: m.id,
-      path: canonicalizeDiscoveryPath(m.path),
+      path: resolveDiscoveryEntryPath(m.path, baseDir, 'Mount'),
     };
     if (m.excludePathPrefixes) out.excludePathPrefixes = m.excludePathPrefixes;
     return out;
   });
-  if (!isAbsoluteDiscoveryPath(unit.path)) {
-    throw new DiscoveryConfigError(`Unit path must be absolute: ${unit.path}`);
-  }
   const out: DiscoveryUnit = {
     id: unit.id,
-    path: canonicalizeDiscoveryPath(unit.path),
+    path: resolveDiscoveryEntryPath(unit.path, baseDir, 'Unit'),
     specialists: [...unit.specialists],
   };
   if (unit.optional !== undefined) out.optional = unit.optional;
@@ -305,9 +296,9 @@ function canonicalizeUnit(unit: z.infer<typeof DiscoveryUnitSchema>): DiscoveryU
 
 /**
  * Parse and validate a discovery.json payload. Unknown fields fail closed.
- * Paths are canonicalized to slash-absolute form.
+ * Relative paths resolve against `epicRoot`; all paths end slash-absolute.
  */
-export function parseDiscoveryConfig(raw: unknown): DiscoveryConfig {
+export function parseDiscoveryConfig(raw: unknown, epicRoot?: string): DiscoveryConfig {
   const parsed = DiscoveryConfigSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = formatZodIssues(parsed.error);
@@ -319,31 +310,19 @@ export function parseDiscoveryConfig(raw: unknown): DiscoveryConfig {
     inputHash: data.inputHash.toLowerCase().startsWith('sha256:')
       ? `sha256:${data.inputHash.slice('sha256:'.length).toLowerCase()}`
       : data.inputHash,
-    units: data.units.map(canonicalizeUnit),
+    units: data.units.map((unit) => canonicalizeUnit(unit, epicRoot)),
   };
   if (data.watch) config.watch = [...data.watch];
   if (data.role) config.role = data.role;
   return config;
 }
 
-function defaultReadActiveContext(
-  filePath: string,
-  io: DiscoveryConfigIo,
-): ActiveContext | null {
-  if (!io.exists(filePath)) return null;
-  try {
-    const text = io.readFile(filePath);
-    return parseActiveContext(JSON.parse(text) as unknown);
-  } catch {
-    return null;
-  }
+/** Epic directory for a `<epic>/.StarGate-SDD/discovery.json` path. */
+export function epicRootForDiscoveryFile(filePath: string): string {
+  return path.dirname(path.dirname(path.resolve(filePath)));
 }
 
-function loadResolvedFile(
-  filePath: string,
-  source: DiscoveryConfigSource,
-  io: DiscoveryConfigIo,
-): DiscoveryConfigLoadResult {
+function loadResolvedFile(filePath: string, io: DiscoveryConfigIo): DiscoveryConfigLoadResult {
   const fsPath = path.resolve(filePath);
   if (!io.exists(fsPath)) {
     return { status: 'absent' };
@@ -368,13 +347,14 @@ function loadResolvedFile(
       fsPath,
     );
   }
+  const epicRoot = epicRootForDiscoveryFile(fsPath);
   try {
-    const config = parseDiscoveryConfig(raw);
+    const config = parseDiscoveryConfig(raw, epicRoot);
     return {
       status: 'resolved',
       config,
-      source,
       path: canonicalizeDiscoveryPath(fsPath),
+      epicRoot: canonicalizeDiscoveryPath(epicRoot),
     };
   } catch (err) {
     if (err instanceof DiscoveryConfigError) {
@@ -409,7 +389,7 @@ function walkCwdParents(cwd: string, io: DiscoveryConfigIo): DiscoveryConfigLoad
 
     const candidate = path.resolve(discoveryConfigPath(dir));
     if (io.exists(candidate)) {
-      return loadResolvedFile(candidate, 'cwd_walk', io);
+      return loadResolvedFile(candidate, io);
     }
     if (hasEpicMarker(dir, io)) {
       return { status: 'absent' };
@@ -427,50 +407,12 @@ export function discoveryPathKey(raw: string): string {
   return path.resolve(raw).replace(/\\/g, '/').toLowerCase();
 }
 
-/** Topology env keys present on a global MCP `stargate-sdd` entry. */
-export function listedGlobalTopologyEnvKeys(
-  env?: Record<string, string> | null,
-): string[] {
-  if (!env) return [];
-  return GLOBAL_TOPOLOGY_ENV_KEYS.filter((key) => Boolean(env[key]?.trim()));
-}
-
-/** Strip topology env from a global MCP entry; keep ops toggles such as STARGATE_WATCH. */
-export function stripGlobalTopologyEnv(
-  env: Record<string, string>,
-): Record<string, string> {
-  const out: Record<string, string> = { ...env };
-  for (const key of GLOBAL_TOPOLOGY_ENV_KEYS) {
-    delete out[key];
-  }
-  return out;
-}
-
 /**
- * Resolve `discovery.json` per ADR-0053 lookup order.
+ * Resolve `discovery.json` by walking up from `cwd` (ADR-0057).
  */
 export function loadDiscoveryConfig(
   options: DiscoveryConfigLoadOptions = {},
 ): DiscoveryConfigLoadResult {
-  const env = options.env ?? process.env;
   const io = options.io ?? defaultIo;
-  const cwd = options.cwd ?? process.cwd();
-
-  const envOverride = env[DISCOVERY_CONFIG_ENV]?.trim();
-  if (envOverride) {
-    return loadResolvedFile(envOverride, 'env', io);
-  }
-
-  const activePath = options.activeContextPath ?? resolveActiveContextPath(env);
-  const ctx = options.readActiveContext
-    ? options.readActiveContext(activePath)
-    : defaultReadActiveContext(activePath, io);
-  if (ctx?.epicRoot) {
-    const candidate = discoveryConfigPath(ctx.epicRoot);
-    if (io.exists(path.resolve(candidate))) {
-      return loadResolvedFile(candidate, 'active_context', io);
-    }
-  }
-
-  return walkCwdParents(cwd, io);
+  return walkCwdParents(options.cwd ?? process.cwd(), io);
 }

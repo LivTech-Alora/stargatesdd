@@ -16,7 +16,8 @@ import {
   writeAloraClassicMountsJson,
   type ResolvedTemplatePath,
 } from '../../src/adapters/cli/alora-product-template.js';
-import { parseSetupArgs, runSetup } from '../../src/adapters/cli/setup.js';
+import { parseInitArgs, runInit } from '../../src/adapters/cli/init.js';
+import { loadDiscoveryConfig } from '../../src/domain/discovery-config.js';
 import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
 import { mountsConfigPath } from '../../src/domain/config.js';
 
@@ -28,14 +29,9 @@ function makeTempDir(prefix = 'stargate-alora-tpl-'): string {
   return dir;
 }
 
-function persistUnderTarget(target: string) {
-  return (
-    policy: 'off' | 'ask' | 'missing-text',
-    scope: 'workspace' | 'user',
-    t: string,
-  ): string => {
-    const file =
-      scope === 'user' ? path.join(target, 'user-auto-index.json') : workspaceConfigPath(t);
+function persistUnderTarget() {
+  return (policy: 'off' | 'ask' | 'missing-text', root: string): string => {
+    const file = workspaceConfigPath(root);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ autoIndex: policy }), 'utf8');
     return file;
@@ -360,10 +356,10 @@ describe('writeAloraClassicMountsJson', () => {
   });
 });
 
-describe('setup ADR-0048 flags + integration', () => {
+describe('init ADR-0048 flags + integration (ADR-0057)', () => {
   it('parses template flags', () => {
     const cwd = path.resolve('/tmp/project');
-    const parsed = parseSetupArgs(
+    const parsed = parseInitArgs(
       [
         '--yes',
         '--alora-template',
@@ -377,11 +373,10 @@ describe('setup ADR-0048 flags + integration', () => {
         'C:/Repo/other',
         '--connect-label',
         'other',
-        '--no-watch',
         '--target',
         'C:/Repo/alora-plus',
       ],
-      cwd,
+      { cwd: () => cwd, gitToplevel: () => undefined },
     );
     expect(parsed).toMatchObject({
       yes: true,
@@ -392,67 +387,55 @@ describe('setup ADR-0048 flags + integration', () => {
       classicSticky: true,
       enableOptional: ['webservice2', 'oasiscalculator'],
       connectLabel: 'other',
-      watchEnabled: false,
-      codeProfile: 'alora',
     });
   });
 
-  it('runSetup --yes applies sticky companions without epic and can index-now via dep', async () => {
-    const base = makeTempDir();
-    const plus = path.join(base, 'alora-plus');
-    const db = path.join(base, 'aloradatabase');
-    const ui = path.join(base, 'alora-plus-ui');
+  it('init --yes writes a relative discovery.json for the epic and can index-now via dep', async () => {
+    const ticket = makeTempDir();
+    const plus = path.join(ticket, 'alora-plus');
+    const db = path.join(ticket, 'aloradatabase');
+    const ui = path.join(ticket, 'alora-plus-ui');
     for (const p of [plus, db, ui]) fs.mkdirSync(p, { recursive: true });
     fs.writeFileSync(path.join(db, 'db.sqlproj'), '<Project />');
-
-    const ticket = makeTempDir();
     const ws = path.join(ticket, 'ALORAMVC.code-workspace');
     fs.writeFileSync(
       ws,
       JSON.stringify({
-        folders: [{ path: '.' }, { path: plus }, { path: db }, { path: ui }],
+        folders: [{ path: '.' }, { path: 'alora-plus' }, { path: 'aloradatabase' }, { path: 'alora-plus-ui' }],
       }),
       'utf8',
     );
 
     const indexed: string[] = [];
-    const runInitFn = vi.fn(async () => path.join(ticket, '.vscode', 'mcp.json'));
-    fs.mkdirSync(path.join(ticket, '.vscode'), { recursive: true });
-
-    await runSetup(
-      [
-        '--yes',
-        '--quick',
-        '--force',
-        '--clients',
-        'vscode',
-        '--target',
-        plus,
-        '--workspace',
-        ws,
-        '--index-now',
-        '--include-db',
-        '--no-mounts',
-      ],
+    const written = await runInit(
+      ['--yes', '--target', plus, '--workspace', ws, '--index-now', '--include-db', '--no-mounts'],
       {
         isTTY: () => false,
         log: () => undefined,
-        runInitFn,
-        persistAutoIndex: persistUnderTarget(plus),
+        persistAutoIndex: persistUnderTarget(),
         runIndexNow: async (units) => {
           for (const u of units) indexed.push(`${u.key}:${(u.specialistIds ?? []).join(',')}`);
+          return units.map((u) => ({ path: u.path, key: u.key, ok: true, durationMs: 1 }));
         },
       },
     );
 
-    expect(runInitFn).toHaveBeenCalled();
-    const initArgv = runInitFn.mock.calls[0]![0] as string[];
-    const extrasIdx = initArgv.indexOf('--extra-roots');
-    expect(extrasIdx).toBeGreaterThan(-1);
-    const extrasCsv = initArgv[extrasIdx + 1]!;
-    expect(extrasCsv.toLowerCase()).toContain('aloradatabase');
-    expect(extrasCsv.toLowerCase()).toContain('alora-plus-ui');
-    expect(extrasCsv.toLowerCase()).not.toContain(ticket.toLowerCase().replace(/\\/g, '/'));
+    const file = path.join(ticket, '.StarGate-SDD', 'discovery.json');
+    expect(written.map((w) => path.resolve(w))).toContain(path.resolve(file));
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      units: Array<{ id: string; path: string; specialists: string[]; codeProfile?: string }>;
+    };
+    expect(raw.units.map((u) => u.path)).toEqual(
+      expect.arrayContaining(['alora-plus', 'aloradatabase', 'alora-plus-ui']),
+    );
+    expect(raw.units.every((u) => !path.isAbsolute(u.path))).toBe(true);
+    expect(raw.units.find((u) => u.id === 'alora-plus')?.codeProfile).toBe('alora');
+    expect(raw.units.find((u) => u.id === 'aloradatabase')?.specialists).toEqual(['code', 'text', 'db']);
+    expect(raw.units.some((u) => u.path === '.')).toBe(false);
+
+    const loaded = loadDiscoveryConfig({ cwd: path.join(plus) });
+    expect(loaded.status).toBe('resolved');
+
     expect(indexed.some((s) => s.startsWith('aloradatabase:code,text,db'))).toBe(true);
     expect(indexed.some((s) => s.startsWith('alora-plus:'))).toBe(true);
   });

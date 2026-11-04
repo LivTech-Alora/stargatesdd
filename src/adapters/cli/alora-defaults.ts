@@ -1,8 +1,8 @@
 /**
- * Known Alora companion unit defaults for `setup` seeding.
+ * Known Alora companion unit defaults for `init` seeding.
  *
  * Match by folder basename (case-insensitive). Seed `text-exclude.json` only when
- * a clear default exists — never invent mounts.json; EXTRA_ROOTS already makes
+ * a clear default exists — never invent mounts.json; discovery.json already makes
  * separate index units. Never overwrite without `force`.
  */
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ export type AloraUnitDefaults = {
  * Entries without `textExcludePrefixes` are recognized but skipped (no useful stub).
  */
 export const ALORA_UNIT_DEFAULTS: readonly AloraUnitDefaults[] = [
-  { name: 'alora-plus' }, // STARGATE_CODE_PROFILE=alora handled elsewhere; no file seed
+  { name: 'alora-plus' }, // code profile resolved per repo (domain/code-profile); no file seed
   { name: 'alora-plus-ui' },
   { name: 'alora-central-documentation' },
   {
@@ -158,7 +158,7 @@ export function seedAloraDefaultsForRoots(
 }
 
 /**
- * Whether setup should seed known Alora defaults by default.
+ * Whether init should seed known Alora defaults by default.
  * ON when `--workspace` or `--extra-roots` is present; otherwise OFF unless
  * `--seed-defaults` is passed.
  */

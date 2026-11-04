@@ -4,15 +4,16 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **global MCP + active workspace context** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **user-level install + cwd-derived roots (ADR-0057)** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Remaining |
 |-----|--------|-----------|
-| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending — operator test** | Alora product-template TTY `setup` / `--yes` / `bootstrap`. Phases 0–5 `[x]`. Do **not** archive until manual checklist PASS. |
+| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending — operator test** | Alora product-template TTY flow — now `stargate-sdd init` (ADR-0057 moved it off `setup`; `bootstrap` removed). Phases 0–5 `[x]`. Do **not** archive until manual checklist PASS. |
 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | **Pending — blocked on 0048** | `discovery.json` is the unit set when present. Phases 1/2/4/5/6 `[x]`. Phase 3 = 0048 sign-off. Twin: template ADR-024. Table stays fallback. Do **not** archive. |
 | [0049](./0049-environment-panel-indexing-management.md) | **Pending — VSIX smoke** | Environment panel indexing management (0.3.0) in-tree. Close after remote VSIX + panel smoke. |
 | [0054](./0054-operator-mcp-contract.md) | **Pending — EXECUTE 1–3** | Six-tool MCP: when-not-to-use, title + four hints, errors name next tool. No 7th tool. Phase 4 parked. Independent of 0048. |
 | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | **Pending — EXECUTE 1–3** | Fat-file skeleton snippet + neighbors `pathString` on hops≥2. MarkItDown DEFER. Phase 4 parked. Independent of 0048. |
+| [0057](./0057-user-level-install-cwd-derived-roots.md) | **Accepted — implemented** | One install per machine (`npx github:LivTech-Alora/stargatesdd setup`, HTML page + copy-prompt fallback); user-level MCP without env; roots from location only (discovery.json walk → MCP roots → tool → git toplevel). Supersedes ADR-0041 (active context) and the 0053 epicRoot / env lookup. Archive after operator smoke on a second machine. |
 
 **Deferred (not Pending NOW):**
 
@@ -20,7 +21,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0047](./0047-database-specialist-alora-daily-readiness.md) | Deferred → improvements | `db` daily readiness (catalog export, recipe, goldens) — draft in [`../design/improvements-backlog.md`](../design/improvements-backlog.md) P1; menu may still offer Include db |
 
-**Current portfolio (2026-08-18):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present; Alora table fallback when absent; `setup --from-discovery-config`; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings stay **DEFER**.
+**Current portfolio (2026-08-18):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present, found from location with relative paths per ADR-0057; Alora table fallback when absent; `init` derives artifacts; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings stay **DEFER**.
 
 **Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
@@ -66,7 +67,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Thin Claude fuse skill (docs only) | **DEFER** | ADR-0039 follow-on; non-blocking |
 | ADR-0020 Phase 5 detached CLI worker | **DEFER** | Index-while-IDE-closed only if product asks |
 | `stargate_status` watcher schema | **DEFER** | ADR-0040 — stderr sufficient for v1 |
-| Setup wizard default `--global` | **DEFER** | ADR-0041 — project pin remains valid; docs prefer-global |
+| Setup wizard default `--global` | **DONE** | ADR-0057 — user-level only; project pins removed |
 | Full `.gitignore` walk-time parser | **DEFER** | ADR-0043 covers setup seed only |
 | Doctor hint for missing gitignore excludes | **DEFER** | ADR-0043 nice-to-have |
 | Broader operator UX (Restart MCP, marketplace) | **DEFER** | ADR-0045 carved out Environment panel + dump only |

@@ -27,7 +27,7 @@ Ship a **minimal** VS Code extension that shows an honest config/doctor/active-c
    - **Green:** `stargate-sdd` MCP entry registered (project `.mcp.json` / `.vscode/mcp.json` and/or user `%APPDATA%\Code\User\mcp.json`) **and** doctor OK; prefer active-context present when only global registration is in play.
    - **Yellow:** registered and doctor OK, but missing active-context (global-only path) and/or index-not-ready signal when easy (e.g. no `.StarGate-SDD/index.sqlite` under workspace / primaryRoot).
    - **Red:** not registered **or** doctor fails (exit ≠ 0).
-4. **CLI resolution:** `STARGATE_SDD_HOME` → probe `C:/Repo/StarGate-SDD`, `C:/Repo/stargatesdd` → `stargate-sdd` on PATH; prefer `node <home>/dist/adapters/cli/main.js doctor`.
+4. **CLI resolution:** `STARGATE_SDD_HOME` → probe `<repos>/StarGate-SDD`, `<repos>/stargatesdd` → `stargate-sdd` on PATH; prefer `node <home>/dist/adapters/cli/main.js doctor`.
 5. **No skills-graph product dependency** — status-bar + command pattern inspiration only.
 6. **Local-only distribution:** private publisher `stargate-local`; pack with `@vscode/vsce` via `npm run package` → `artifacts/stargate-status-<version>.vsix`. **Version SoT:** `package.json` `version` (bump before pack so VS Code accepts upgrades). **No marketplace publish.** Gitignore `out/` and `artifacts/` / `*.vsix` — generate on demand.
 

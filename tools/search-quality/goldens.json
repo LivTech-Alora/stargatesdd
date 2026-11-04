@@ -65,9 +65,9 @@
     },
     {
       "goldenId": "C5",
-      "query": "STARGATE_WORKSPACE_ROOT",
-      "expectedPath": "src/domain/config.ts",
-      "operatorNote": "Workspace root env override in loadConfig"
+      "query": "resolveRootsFromLocation",
+      "expectedPath": "src/domain/index-unit.ts",
+      "operatorNote": "Location-derived root resolution (ADR-0057)"
     }
   ]
 }

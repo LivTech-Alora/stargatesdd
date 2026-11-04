@@ -98,13 +98,13 @@ Operators routinely need both **code symbols** and **docs/text** for the same qu
 ### Example smoke (implementing session may adjust paths)
 
 ```powershell
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 npm test
 # After Phase 2–3:
 node tools/search-quality/compare-fusion.mjs `
   --goldens tools/search-quality/goldens-fusion.json `
-  --repo C:/Repo/alora-plus `
-  --repo C:/Repo/StarGate-SDD
+  --repo <repos>/alora-plus `
+  --repo <repos>/StarGate-SDD
 ```
 
 ## Exit criteria
@@ -137,7 +137,7 @@ node tools/search-quality/compare-fusion.mjs `
 1. **RRF `k=60`** — shipped as default; Phase 3 “better” table PASS (F1–F7).
 2. **Dedup:** collapse same path (POSIX, case-insensitive) to one hit; primary specialist by priority `code` > `text` > `db`; `metadata.fusedSpecialists` lists all contributors (full detail).
 3. **CLI:** first-class `--fuse` / `--fuse-specialists` shipped in the same ADR.
-4. **Dogfood repos OK** — warm indexes used for `C:\Repo\alora-plus`, `C:\Repo\StarGate-SDD`, `C:\Repo\aloradatabase`.
+4. **Dogfood repos OK** — warm indexes used for `<repos>\alora-plus`, `<repos>\StarGate-SDD`, `<repos>\aloradatabase`.
 
 ### Nice-to-have
 

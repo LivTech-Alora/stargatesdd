@@ -1,11 +1,6 @@
-import type { SpecialistId, StatusReport } from '../domain/types.js';
+import type { SpecialistId, StatusReport, StatusRootResolution } from '../domain/types.js';
 import type { RepoDiscovery, TelemetrySink } from '../domain/ports.js';
 import { readIndexJob, reconcileInterruptedJob } from '../domain/index-job.js';
-import {
-  readActiveContext,
-  resolveActiveContextPath,
-  summarizeActiveContext,
-} from '../domain/active-context.js';
 import { SqliteArtifactStore } from '../infrastructure/sqlite/artifact-store.js';
 import { SqliteTelemetrySink } from '../infrastructure/telemetry/telemetry-sink.js';
 
@@ -42,9 +37,11 @@ export class StatusUseCase {
   async execute(
     workspaceRoot: string,
     extraRoots: string[] = [],
-    options: { skipNestedGit?: boolean } = {},
+    options: { skipNestedGit?: boolean; roots?: StatusRootResolution } = {},
   ): Promise<StatusReport> {
-    const repos = this.discovery.discover(workspaceRoot, extraRoots, options);
+    const repos = this.discovery.discover(workspaceRoot, extraRoots, {
+      skipNestedGit: options.skipNestedGit,
+    });
     const repoStatuses = repos.map((r) => {
       reconcileInterruptedJob(r.path);
       const job = readIndexJob(r.path);
@@ -92,16 +89,10 @@ export class StatusUseCase {
     const telemetryStatus =
       this.telemetry instanceof SqliteTelemetrySink ? this.telemetry.getStatus() : undefined;
 
-    const activeContextPath = resolveActiveContextPath();
-    const activeContext = summarizeActiveContext(
-      readActiveContext(activeContextPath),
-      activeContextPath,
-    );
-
     return {
       workspaceRoot,
       repos: repoStatuses,
-      ...(activeContext ? { activeContext } : {}),
+      ...(options.roots ? { roots: options.roots } : {}),
       telemetry: telemetryStatus,
     };
   }

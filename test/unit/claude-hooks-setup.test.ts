@@ -8,7 +8,7 @@ import {
   isStarGateHookCommand,
   mergeStarGateHooksIntoSettings,
   normalizeHooksHome,
-  resolveHooksPackageHome,
+  removeClaudeCodeHooks,
   stripStarGateHookGroups,
   userClaudeSettingsPath,
 } from '../../src/adapters/cli/claude-hooks-setup.js';
@@ -35,7 +35,6 @@ function seedFakePackage(root: string): void {
   fs.mkdirSync(scripts, { recursive: true });
   for (const name of [
     'session-start.mjs',
-    'cwd-coach.mjs',
     'post-tool-telemetry.mjs',
     'lib.mjs',
   ]) {
@@ -148,18 +147,49 @@ describe('claude hooks setup merge (ADR-0051)', () => {
     ).toHaveLength(1);
   });
 
-  it('resolves hooks package home without machine-local StarGate-SDD probe', () => {
-    const pkg = makeTempDir();
-    const resolved = resolveHooksPackageHome({
-      env: {},
-      resolveLocalPackageRoot: () => pkg,
-    });
-    expect(path.resolve(resolved)).toBe(path.resolve(pkg));
+  it('strips StarGate groups from events it no longer registers (CwdChanged)', () => {
+    const merged = mergeStarGateHooksIntoSettings(
+      {
+        hooks: {
+          CwdChanged: [
+            { hooks: [{ type: 'command', command: 'node "C:/old/adapters/claude-code/scripts/cwd-coach.mjs"' }] },
+            { hooks: [{ type: 'command', command: 'echo foreign-cwd' }] },
+          ],
+          DirectoryAdded: [
+            { hooks: [{ type: 'command', command: 'node "C:/old/adapters/claude-code/scripts/cwd-coach.mjs"' }] },
+          ],
+        },
+      },
+      'C:/home/.stargate/app/current',
+    );
+    expect(merged.hooks!.CwdChanged).toEqual([
+      { hooks: [{ type: 'command', command: 'echo foreign-cwd' }] },
+    ]);
+    expect(merged.hooks!.DirectoryAdded).toBeUndefined();
+    expect(Object.keys(merged.hooks!)).toEqual(
+      expect.arrayContaining(['SessionStart', 'PostToolUse', 'PostToolUseFailure']),
+    );
+  });
 
-    const viaEnv = resolveHooksPackageHome({
-      env: { STARGATE_SDD_HOME: pkg },
-    });
-    expect(path.resolve(viaEnv)).toBe(path.resolve(pkg));
+  it('uses the setup node binary in hook commands', () => {
+    const groups = buildStarGateHookGroups('C:/h/app/current', 'C:\\Program Files\\nodejs\\node.exe');
+    const cmd = JSON.stringify(groups.SessionStart);
+    expect(cmd).toContain('C:/Program Files/nodejs/node.exe');
+    expect(cmd).toContain('C:/h/app/current/adapters/claude-code/scripts/session-start.mjs');
+  });
+
+  it('removes every StarGate hook and keeps foreign ones', () => {
+    const dir = makeTempDir();
+    const settingsPath = path.join(dir, 'settings.json');
+    const merged = mergeStarGateHooksIntoSettings(
+      { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo keep' }] }] } },
+      'C:/h/app/current',
+    );
+    fs.writeFileSync(settingsPath, JSON.stringify(merged), 'utf8');
+    expect(removeClaudeCodeHooks({ settingsPath, deps: { log: () => {} } })).toBe(settingsPath);
+    const doc = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as { hooks: Record<string, unknown> };
+    expect(doc.hooks).toEqual({ SessionStart: [{ hooks: [{ type: 'command', command: 'echo keep' }] }] });
+    expect(removeClaudeCodeHooks({ settingsPath, deps: { log: () => {} } })).toBeUndefined();
   });
 });
 
