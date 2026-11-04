@@ -1,6 +1,7 @@
 # ADR-0053 — Discovery configuration as the single source of truth
 
 **Status:** Pending
+**Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** lookup is the cwd/anchor walk only (no `STARGATE_DISCOVERY_CONFIG`, no `active-context.json` `epicRoot`); unit/mount paths may be relative to the epic; the MCP hash stamp (`STARGATE_DISCOVERY_HASH`) and project MCP writes are gone; `setup --from-discovery-config` became `stargate-sdd init` (reads an existing contract, never rewrites it).
 **Date:** 2026-08-15
 **Amended:** 2026-08-16 — binding schema, unified precedence, topology-vs-merge writer matrix, complete inventory. No runtime change. No Phase 1 code.
 **Phase 1:** 2026-08-17 — schema + loader landed (`src/domain/discovery-config.ts`, JSON Schema, unit tests). Runtime still unwired. Status stays Pending.

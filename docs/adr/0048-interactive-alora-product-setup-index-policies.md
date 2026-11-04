@@ -1,6 +1,7 @@
 # ADR-0048 — Interactive Alora product template setup menu
 
 **Status:** Pending
+**Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the template flow runs under `stargate-sdd init` (repo / epic scope) and writes `discovery.json` with relative paths instead of MCP `STARGATE_*` env; `bootstrap` and project MCP writes are removed; machine `setup` only installs and registers.
 **Date:** 2026-08-09
 **Architect: NOW — operator-test gate for Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping. Sign-off here is also ADR-0053 Phase 3.**
 
