@@ -59,7 +59,7 @@ export function tryFindCodeWorkspaceFile(
 }
 
 /**
- * Resolve sticky companion roots for `init` / `setup` MCP env.
+ * Resolve companion roots for `init` (written into discovery.json).
  *
  * Precedence: explicit `--extra-roots` CSV > folders from `--workspace` /
  * auto-detected `.code-workspace`. Always excludes the primary `target`.
@@ -72,7 +72,7 @@ export function resolveCompanionExtraRoots(
     target: string;
     explicitExtraRoots?: string[];
     workspaceFile?: string;
-    /** Keep the `.code-workspace` parent dir in EXTRA_ROOTS (default: exclude). */
+    /** Keep the `.code-workspace` parent dir as a unit (default: exclude). */
     includeWorkspaceDir?: boolean;
   },
   deps: DetectExtraRootsDeps = {},
@@ -116,23 +116,4 @@ export function resolveCompanionExtraRoots(
     out.push(candidate);
   }
   return out;
-}
-
-/**
- * Resolve `STARGATE_CODE_PROFILE` for MCP env.
- * Explicit `--code-profile` wins; otherwise auto `alora` when target is `alora-plus`.
- */
-export function resolveCodeProfileForTarget(
-  target: string,
-  explicit?: string,
-): string | undefined {
-  if (explicit !== undefined) {
-    const trimmed = explicit.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
-  }
-  const base = path.basename(path.resolve(target)).toLowerCase();
-  if (base === 'alora-plus') {
-    return 'alora';
-  }
-  return undefined;
 }

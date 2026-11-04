@@ -1,11 +1,10 @@
-# Claude Code lifecycle adapter (ADR-0046)
+# Claude Code lifecycle adapter (ADR-0046 / ADR-0057)
 
-Thin host adapter: Claude Code **hooks** call existing StarGate CLI. Core MCP + lexical/graph ranking stay host-agnostic. Dogfood **PASS** (O1–O3). Disable by removing the merged hooks from Claude `settings.json`.
+Thin host adapter: Claude Code **hooks** call the existing StarGate CLI. Core MCP + lexical/graph ranking stay host-agnostic. `stargate-sdd setup` merges these hooks into `~/.claude/settings.json` when you keep "Claude Code hooks" on, and removes them when you turn it off.
 
 | Opportunity | Hook | CLI |
 |-------------|------|-----|
-| **O1** SessionStart briefing | `SessionStart` | `stargate-sdd status --brief` (+ optional `use --coach`) |
-| **O2** Active-context coach | `CwdChanged` / `DirectoryAdded` | `stargate-sdd use --coach` [`--auto`] |
+| **O1** SessionStart briefing | `SessionStart` | `stargate-sdd status --brief`, run in the session cwd (roots come from location) |
 | **O3** MCP tool telemetry | async `PostToolUse` / `PostToolUseFailure` matcher `mcp__stargate-sdd__.*` | `stargate-sdd report hook --stdin` (**writes** telemetry; does not query reports) |
 
 ## Layout
@@ -15,17 +14,14 @@ adapters/claude-code/
   settings.hooks.example.json
   scripts/                 # plain ESM .mjs only — no TypeScript in these files
     session-start.mjs
-    cwd-coach.mjs
     post-tool-telemetry.mjs
     lib.mjs
   README.md          (this file)
 ```
 
-Install / dogfood: [`docs/guides/claude-code-hooks.md`](../../docs/guides/claude-code-hooks.md). O3 writes `<claude-cwd>/.StarGate-SDD/telemetry.sqlite` (`host:claude-code`).
+The scripts resolve the CLI from their own location (`~/.stargate/app/current/…` after `setup`, or a linked checkout), then `stargate-sdd` on PATH.
 
-## Opt-in auto-activate
-
-Set `STARGATE_HOOKS_AUTO_USE=1` in the environment so `cwd-coach.mjs` passes `--auto` and writes `%USERPROFILE%\.stargate\active-context.json` when an epic `.claude/repos.json` is detected. Default is **suggest only** (`systemMessage`).
+Install / dogfood: [`docs/guides/claude-code-hooks.md`](../../docs/guides/claude-code-hooks.md). O3 writes telemetry under the session folder's location home (epic of its `discovery.json`, else its git repo) in `.StarGate-SDD/telemetry.sqlite` (`host:claude-code`).
 
 ## Privacy
 

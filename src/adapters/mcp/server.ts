@@ -15,7 +15,11 @@ import { createThrottledProgressReporter } from '../../infrastructure/indexing/p
 import { MCP_SERVER_INSTRUCTIONS } from './instructions.js';
 import { McpRootsCache } from './mcp-roots-cache.js';
 import { mapMcpStructured, stringifyMcpContent } from './lean-response.js';
-import { resolveToolRoots, NoActiveContextError } from './resolve-tool-roots.js';
+import {
+  resolveToolRoots,
+  statusRootsFromResolution,
+  WorkspaceRootNotFoundError,
+} from './resolve-tool-roots.js';
 import { OPERATOR_MCP_TOOLS } from './tool-definitions.js';
 
 const DiscoverArgs = z.object({
@@ -128,9 +132,7 @@ export async function startMcpServer(): Promise<void> {
     return resolveToolRoots({
       cache: rootsCache,
       tool,
-      envWorkspaceRoot: config.workspaceRoot,
-      envExtraRoots: config.extraRoots,
-      requireActiveContextOrRoots: true,
+      requireRepoRoot: true,
     });
   };
 
@@ -175,8 +177,7 @@ export async function startMcpServer(): Promise<void> {
               skipNestedGit: roots.skipNestedGit,
             }),
             rootResolution: {
-              tier: roots.resolution.resolutionTier,
-              mcpRootsFallback: roots.resolution.mcpRootsFallback,
+              ...statusRootsFromResolution(roots.resolution),
               unitCount: roots.unitPaths.length,
             },
           };
@@ -279,6 +280,7 @@ export async function startMcpServer(): Promise<void> {
           const roots = await resolveRoots({ workspaceRoot: a.workspaceRoot });
           structured = await ctx.status.execute(roots.workspaceRoot, roots.extraRoots, {
             skipNestedGit: roots.skipNestedGit,
+            roots: statusRootsFromResolution(roots.resolution),
           });
           break;
         }
@@ -310,7 +312,7 @@ export async function startMcpServer(): Promise<void> {
         structuredContent: lean as Record<string, unknown>,
       };
     } catch (e) {
-      if (e instanceof NoActiveContextError) {
+      if (e instanceof WorkspaceRootNotFoundError) {
         const payload = {
           ok: false,
           error: e.code,
@@ -334,8 +336,20 @@ export async function startMcpServer(): Promise<void> {
   await server.connect(transport);
 
   // ADR-0020 Phase 2: fire-and-forget lexical resume after connect (do not block handshake).
-  const resumeRoot = config.workspaceRoot ?? process.cwd();
-  void ctx.index.resumeInterrupted(resumeRoot, { extraRoots: config.extraRoots }).catch((err) => {
+  // Roots come from location (ADR-0057); outside a repo there is nothing to resume.
+  void (async () => {
+    let roots: ReturnType<typeof resolveToolRoots>;
+    try {
+      roots = resolveToolRoots({ cache: rootsCache, requireRepoRoot: true });
+    } catch (err) {
+      if (err instanceof WorkspaceRootNotFoundError) return;
+      throw err;
+    }
+    await ctx.index.resumeInterrupted(roots.workspaceRoot, {
+      extraRoots: roots.extraRoots,
+      skipNestedGit: roots.skipNestedGit,
+    });
+  })().catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[StarGate] resume-on-boot failed: ${message}`);
   });
@@ -378,10 +392,24 @@ export async function startMcpServer(): Promise<void> {
   }
 }
 
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const isMain = Boolean(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href);
-if (isMain) {
+/**
+ * True when this module is the entry script. Compares real paths: Node resolves
+ * the `~/.stargate/app/current` junction for `import.meta.url` but not argv[1].
+ */
+export function isEntryModule(moduleUrl: string, argv1: string | undefined): boolean {
+  if (!argv1) return false;
+  try {
+    const self = realpathSync(fileURLToPath(moduleUrl)).toLowerCase();
+    return realpathSync(argv1).toLowerCase() === self;
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryModule(import.meta.url, process.argv[1])) {
   startMcpServer().catch((e) => {
     console.error(e);
     process.exit(1);

@@ -2,31 +2,32 @@
  * Derive setup artifacts from a resolved `discovery.json` (ADR-0053 Phase 4).
  *
  * When the contract is present, Alora hardcoded tables are not consulted.
- * Re-running with an unchanged `inputHash` is a no-op for MCP / mounts / exclude seeds.
+ * `init` also generates the contract (relative paths, ADR-0057) when it knows
+ * the companions of an epic.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { INDEX_DIR, mountsConfigPath, textExcludeConfigPath } from '../../domain/config.js';
 import {
-  DISCOVERY_HASH_ENV,
+  computeDiscoveryInputHash,
+  discoveryConfigPath,
   type DiscoveryConfig,
+  type DiscoverySpecialist,
   type DiscoveryUnit,
 } from '../../domain/discovery-config.js';
 import type { AutoIndexPolicy } from '../../domain/auto-index-policy.js';
-import {
-  MCP_SERVER_KEY,
-  readMcpJson,
-  type InitDeps,
-} from './init.js';
-import { projectMcpConfigPath, serversBagKey, type McpClientId } from './mcp-clients.js';
 import type {
   AloraMountSelection,
   AloraTemplateSelection,
   ResolvedTemplatePath,
 } from './alora-product-template.js';
 
-/** Same FS hooks as `init` so `setup` can pass `SetupDeps` through. */
-export type DiscoverySetupDeps = InitDeps;
+export type DiscoverySetupDeps = {
+  existsSync?: (p: string) => boolean;
+  readFileSync?: (p: string, encoding: BufferEncoding) => string;
+  writeFileSync?: (p: string, data: string, encoding: BufferEncoding) => void;
+  mkdirSync?: (p: string, opts: { recursive: boolean }) => void;
+};
 
 function pathKey(p: string): string {
   return path.resolve(p).replace(/\\/g, '/').toLowerCase();
@@ -86,95 +87,6 @@ export function selectionFromDiscoveryConfig(
     connectAnother: { enabled: false },
     rows,
   };
-}
-
-export function extraRootsFromDiscovery(
-  config: DiscoveryConfig,
-  primaryPath: string,
-): string[] {
-  const primaryKey = pathKey(primaryPath);
-  return config.units
-    .filter((u) => pathKey(u.path) !== primaryKey)
-    .map((u) => path.resolve(u.path));
-}
-
-export function codeProfileFromDiscovery(
-  config: DiscoveryConfig,
-  primaryPath: string,
-): string | undefined {
-  const primary = pickPrimaryUnit(config, primaryPath);
-  return primary.codeProfile;
-}
-
-function readJsonFile(
-  filePath: string,
-  deps: DiscoverySetupDeps,
-): Record<string, unknown> | null {
-  const existsSync = deps.existsSync ?? fs.existsSync;
-  const readFileSync = deps.readFileSync ?? ((p, enc) => fs.readFileSync(p, enc));
-  if (!existsSync(filePath)) return null;
-  try {
-    const raw = JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')) as unknown;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    return raw as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-export function readProjectDiscoveryHash(
-  configRoot: string,
-  client: McpClientId,
-  deps: DiscoverySetupDeps = {},
-): string | undefined {
-  const filePath = projectMcpConfigPath(configRoot, client);
-  const doc = readMcpJson(filePath, deps);
-  if (!doc) return undefined;
-  const bag = doc[serversBagKey(client)];
-  if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return undefined;
-  const entry = (bag as Record<string, unknown>)[MCP_SERVER_KEY];
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined;
-  const env = (entry as { env?: Record<string, string> }).env;
-  return env?.[DISCOVERY_HASH_ENV]?.trim();
-}
-
-/**
- * True when derived MCP / mounts / exclude already record this `inputHash`.
- */
-export function discoveryDerivedArtifactsMatchHash(
-  config: DiscoveryConfig,
-  opts: {
-    mcpWriteRoots: string[];
-    clients: McpClientId[];
-    deps?: DiscoverySetupDeps;
-  },
-): boolean {
-  const deps = opts.deps ?? {};
-  const expected = config.inputHash;
-  let sawMcpStamp = false;
-  for (const root of opts.mcpWriteRoots) {
-    for (const client of opts.clients) {
-      const stamp = readProjectDiscoveryHash(root, client, deps);
-      if (!stamp) continue;
-      sawMcpStamp = true;
-      if (stamp !== expected) return false;
-    }
-  }
-  if (!sawMcpStamp) return false;
-
-  for (const unit of config.units) {
-    if (unit.mounts && unit.mounts.length > 0) {
-      const filePath = mountsConfigPath(unit.path);
-      const raw = readJsonFile(filePath, deps);
-      if (!raw || raw.sourceHash !== expected) return false;
-    }
-    if (unit.excludePathPrefixes && unit.excludePathPrefixes.length > 0) {
-      const filePath = textExcludeConfigPath(unit.path);
-      const raw = readJsonFile(filePath, deps);
-      if (!raw || raw.sourceHash !== expected) return false;
-    }
-  }
-  return true;
 }
 
 export function writeDiscoveryMountsJson(
@@ -283,4 +195,61 @@ export function seedDiscoveryExcludePrefixes(
     });
   }
   return results;
+}
+
+export type GeneratedDiscoveryUnit = {
+  id: string;
+  path: string;
+  specialists: DiscoverySpecialist[];
+  codeProfile?: string;
+};
+
+/**
+ * Path as written into discovery.json: relative to the epic (forward slashes)
+ * so a cloned epic resolves its own siblings; absolute only across drives.
+ */
+export function discoveryRelativePath(epicRoot: string, unitPath: string): string {
+  const rel = path.relative(path.resolve(epicRoot), path.resolve(unitPath));
+  if (!rel) return '.';
+  if (path.isAbsolute(rel)) return path.resolve(unitPath).replace(/\\/g, '/');
+  return rel.replace(/\\/g, '/');
+}
+
+/** Raw discovery.json document for an epic (relative unit paths). */
+export function buildDiscoveryDocument(
+  epicRoot: string,
+  units: GeneratedDiscoveryUnit[],
+): Record<string, unknown> {
+  const rows = units.map((u) => {
+    const row: Record<string, unknown> = {
+      id: u.id,
+      path: discoveryRelativePath(epicRoot, u.path),
+      specialists: [...u.specialists],
+    };
+    if (u.codeProfile) row.codeProfile = u.codeProfile;
+    return row;
+  });
+  return {
+    schemaVersion: 1,
+    inputHash: computeDiscoveryInputHash({ generator: 'stargate-sdd init', units: rows }),
+    units: rows,
+  };
+}
+
+/** Write `<epic>/.StarGate-SDD/discovery.json`; returns the file path. */
+export function writeDiscoveryDocument(
+  epicRoot: string,
+  units: GeneratedDiscoveryUnit[],
+  deps: DiscoverySetupDeps = {},
+): string {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const mkdirSync = deps.mkdirSync ?? ((p, o) => fs.mkdirSync(p, o));
+  const writeFileSync =
+    deps.writeFileSync ?? ((p, data, encoding) => fs.writeFileSync(p, data, encoding));
+  const filePath = discoveryConfigPath(epicRoot).replace(/\//g, path.sep);
+  const dir = path.dirname(filePath);
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const doc = buildDiscoveryDocument(epicRoot, units);
+  writeFileSync(filePath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+  return filePath;
 }

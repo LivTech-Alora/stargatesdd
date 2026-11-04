@@ -1,18 +1,22 @@
 /**
  * Unit tests for VS Code Environment report helpers
- * (path merge, status extras, totals).
+ * (path merge, per-folder index roots, totals).
  */
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   annotateIndexUnits,
   candidateRoots,
-  formatExtraRootsCsv,
+  folderStatusFromJson,
+  formatIndexRootsPlain,
   formatIndexTotalsLine,
+  formatMcpHitLabel,
+  mergeFolderUnits,
   normalizeRootKey,
   parseStatusRepos,
-  statusCompanionRoots,
+  parseStatusRoots,
   summarizeIndexTotals,
+  telemetryRoots,
   type IndexUnitView,
 } from '../../extensions/vscode-stargate-status/src/environment.js';
 import { buildPlainTextReport } from '../../extensions/vscode-stargate-status/src/environment-panel.js';
@@ -31,36 +35,55 @@ describe('normalizeRootKey', () => {
 });
 
 describe('candidateRoots', () => {
-  it('unions workspace, primary, extras, epic and dedupes by normalized key', () => {
+  it('unions workspace folders and resolved roots, deduped by normalized key', () => {
     const roots = candidateRoots(
       ['C:\\Repo\\alora-plus', 'C:/Repo/aloradatabase'],
-      'C:/Repo/alora-plus',
-      ['c:\\Repo\\alora-plus-ui', 'C:/Repo/alora-plus'],
-      'C:/Repo/workspaces/ALORAMVC-35629',
+      ['c:\\Repo\\alora-plus', 'C:/Repo/workspaces/ALORAMVC-35629'],
     );
     const keys = roots.map(normalizeRootKey);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toContain(normalizeRootKey('C:/Repo/alora-plus'));
     expect(keys).toContain(normalizeRootKey('C:/Repo/aloradatabase'));
-    expect(keys).toContain(normalizeRootKey('C:/Repo/alora-plus-ui'));
     expect(keys).toContain(normalizeRootKey('C:/Repo/workspaces/ALORAMVC-35629'));
     expect(keys.filter((k) => k === normalizeRootKey('C:/Repo/alora-plus'))).toHaveLength(1);
   });
 });
 
-describe('statusCompanionRoots', () => {
-  it('excludes primary and dedupes workspace + active extras', () => {
-    const companions = statusCompanionRoots(
-      ['C:\\Repo\\alora-plus', 'C:/Repo/aloradatabase'],
-      'C:/Repo/alora-plus',
-      ['c:\\Repo\\alora-plus-ui', 'C:/Repo/alora-plus'],
-    );
-    const keys = companions.map(normalizeRootKey);
-    expect(keys).not.toContain(normalizeRootKey('C:/Repo/alora-plus'));
-    expect(keys).toContain(normalizeRootKey('C:/Repo/aloradatabase'));
-    expect(keys).toContain(normalizeRootKey('C:/Repo/alora-plus-ui'));
-    expect(formatExtraRootsCsv(companions)).toMatch(/aloradatabase/);
-    expect(formatExtraRootsCsv(companions)).not.toMatch(/\\/);
+const EPIC_STATUS = {
+  workspaceRoot: 'C:/Repo/alora-plus',
+  roots: {
+    tier: 'discovery_config',
+    anchor: 'C:/Repo/workspaces/EPIC',
+    discoveryPath: 'C:/Repo/workspaces/EPIC/.StarGate-SDD/discovery.json',
+    reason: 'discovery.json found walking up from cwd',
+  },
+  repos: [
+    { path: 'C:/Repo/alora-plus', fileCount: 10, artifactCount: 20, lexicalReady: true },
+    { path: 'C:/Repo/aloradatabase', fileCount: 5, artifactCount: 6, lexicalReady: true },
+  ],
+};
+
+describe('parseStatusRoots / folderStatusFromJson', () => {
+  it('reads tier, anchor, discoveryPath and reason from status.roots', () => {
+    expect(parseStatusRoots(EPIC_STATUS)).toEqual(EPIC_STATUS.roots);
+    expect(parseStatusRoots({ repos: [] })).toBeNull();
+    expect(parseStatusRoots(null)).toBeNull();
+  });
+
+  it('collects workspaceRoot and unit roots for one folder run', () => {
+    const view = folderStatusFromJson('C:/Repo/workspaces/EPIC', EPIC_STATUS, '{}', null);
+    expect(view.roots?.tier).toBe('discovery_config');
+    expect(normalizeRootKey(view.workspaceRoot!)).toBe(normalizeRootKey('C:/Repo/alora-plus'));
+    expect(view.unitRoots.map(normalizeRootKey)).toEqual([
+      normalizeRootKey('C:/Repo/alora-plus'),
+      normalizeRootKey('C:/Repo/aloradatabase'),
+    ]);
+  });
+
+  it('keeps the error and no units when status failed', () => {
+    const view = folderStatusFromJson('C:/Repo/broken', null, null, 'status exit 1');
+    expect(view.roots).toBeNull();
+    expect(view.unitRoots).toEqual([]);
+    expect(formatIndexRootsPlain([view]).join('\n')).toContain('status failed: status exit 1');
   });
 });
 
@@ -124,39 +147,62 @@ describe('parseStatusRepos', () => {
   });
 });
 
-describe('annotateIndexUnits', () => {
-  it('tags primary/extra/epic and sorts primary first', () => {
-    const units = annotateIndexUnits(
-      [
-        {
-          root: 'C:/Repo/aloradatabase',
-          indexSqlite: 'x',
-          present: true,
-        },
-        {
-          root: 'C:/Repo/alora-plus',
-          indexSqlite: 'y',
-          present: true,
-          mounts: [{ id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' }],
-        },
-        {
-          root: 'C:/Repo/workspaces/EPIC',
-          indexSqlite: 'z',
-          present: true,
-        },
-      ],
-      {
-        primaryRoot: 'C:/Repo/alora-plus',
-        extraRoots: ['C:/Repo/aloradatabase', 'C:/Repo/alora-central-documentation'],
-        epicRoot: 'C:/Repo/workspaces/EPIC',
-        workspaceFolders: [],
-      },
+describe('annotateIndexUnits / mergeFolderUnits', () => {
+  it('marks units returned by a folder run as in scope and sorts them first', () => {
+    const epic = folderStatusFromJson('C:/Repo/workspaces/EPIC', EPIC_STATUS, '{}', null);
+    const empty = folderStatusFromJson('C:/Repo/scratch', { repos: [] }, '{}', null);
+    const units = annotateIndexUnits(mergeFolderUnits([empty, epic]), [empty, epic]);
+
+    expect(units).toHaveLength(3);
+    expect(units[0]!.inScope).toBe(true);
+    expect(units[1]!.inScope).toBe(true);
+    const probe = units.find((u) => normalizeRootKey(u.root) === normalizeRootKey('C:/Repo/scratch'));
+    expect(probe?.inScope).toBe(false);
+    expect(units[2]).toBe(probe);
+    const db = units.find((u) => u.root.includes('aloradatabase'));
+    expect(db?.fileCount).toBe(5);
+    expect(db?.scopeFolders?.map(normalizeRootKey)).toEqual([
+      normalizeRootKey('C:/Repo/workspaces/EPIC'),
+    ]);
+  });
+
+  it('dedupes a unit returned by two folders and lists both folders', () => {
+    const a = folderStatusFromJson('C:/Repo/workspaces/EPIC', EPIC_STATUS, '{}', null);
+    const b = folderStatusFromJson(
+      'C:/Repo/alora-plus',
+      { workspaceRoot: 'C:/Repo/alora-plus', repos: [{ path: 'c:\\Repo\\alora-plus' }] },
+      '{}',
+      null,
     );
-    expect(units[0]!.roles).toContain('primary');
-    expect(units[0]!.inActiveContext).toBe(true);
-    expect(units[0]!.mounts?.[0]?.id).toBe('AloraBP');
-    expect(units.find((u) => u.root.includes('aloradatabase'))?.roles).toContain('extra');
-    expect(units.find((u) => u.root.includes('EPIC'))?.roles).toContain('epic');
+    const units = annotateIndexUnits(mergeFolderUnits([a, b]), [a, b]);
+    const plus = units.filter((u) => normalizeRootKey(u.root) === normalizeRootKey('C:/Repo/alora-plus'));
+    expect(plus).toHaveLength(1);
+    expect(plus[0]!.scopeFolders).toHaveLength(2);
+    expect(plus[0]!.fileCount).toBe(10);
+  });
+
+  it('looks for telemetry under each resolved workspaceRoot (folder when status failed)', () => {
+    const a = folderStatusFromJson('C:/Repo/workspaces/EPIC', EPIC_STATUS, '{}', null);
+    const b = folderStatusFromJson('C:/Repo/broken', null, null, 'boom');
+    expect(telemetryRoots([a, b]).map(normalizeRootKey)).toEqual([
+      normalizeRootKey('C:/Repo/alora-plus'),
+      normalizeRootKey('C:/Repo/broken'),
+    ]);
+  });
+});
+
+describe('formatMcpHitLabel', () => {
+  it('labels project-scope entries as legacy with the setup removal hint', () => {
+    const label = formatMcpHitLabel({
+      scope: 'legacy-project',
+      path: 'C:/Repo/alora-plus/.mcp.json',
+      bagKey: 'mcpServers',
+    });
+    expect(label).toMatch(/^legacy project:/);
+    expect(label).toContain('npx github:LivTech-Alora/stargatesdd setup');
+    expect(
+      formatMcpHitLabel({ scope: 'user', path: 'C:/Users/x/.claude.json', bagKey: 'mcpServers' }),
+    ).toMatch(/^user:/);
   });
 });
 
@@ -196,7 +242,8 @@ describe('index totals', () => {
 });
 
 describe('buildPlainTextReport totals', () => {
-  it('includes totals line under Index / status', () => {
+  it('includes index roots and totals line under Index / status', () => {
+    const epic = folderStatusFromJson('C:/Repo/workspaces/EPIC', EPIC_STATUS, '{"repos":[]}', null);
     const snap = {
       traffic: 'green',
       registered: true,
@@ -204,19 +251,9 @@ describe('buildPlainTextReport totals', () => {
       doctorOk: true,
       doctorDetail: 'ok',
       doctorFull: 'ok',
-      home: 'C:/Repo/StarGate-SDD',
+      home: 'C:/Users/x/.stargate/app/current',
       cliNode: null,
-      activeContext: {
-        path: 'C:/Users/x/.stargate/active-context.json',
-        epicRoot: 'C:/Repo/workspaces/EPIC',
-        primaryRoot: 'C:/Repo/alora-plus',
-        extraRoots: ['C:/Repo/aloradatabase', 'C:/Repo/alora-central-documentation'],
-        activatedAt: '2026-08-09T00:00:00.000Z',
-        source: 'verify-stargate',
-        codeProfile: 'alora',
-        ageLabel: '3d ago',
-        raw: null,
-      },
+      folderStatuses: [epic],
       indexUnits: [
         {
           root: 'C:/Repo/alora-plus',
@@ -225,8 +262,8 @@ describe('buildPlainTextReport totals', () => {
           fileCount: 10,
           artifactCount: 20,
           lexicalReady: true,
-          roles: ['primary'],
-          inActiveContext: true,
+          inScope: true,
+          scopeFolders: ['C:/Repo/workspaces/EPIC'],
           mounts: [
             { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
             { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
@@ -236,13 +273,10 @@ describe('buildPlainTextReport totals', () => {
           root: 'C:/Repo/aloradatabase',
           indexSqlite: 'C:/Repo/aloradatabase/.StarGate-SDD/index.sqlite',
           present: true,
-          roles: ['extra'],
-          inActiveContext: true,
+          inScope: true,
+          scopeFolders: ['C:/Repo/workspaces/EPIC'],
         },
       ],
-      statusJson: null,
-      statusRaw: null,
-      statusError: null,
       telemetry: { state: 'missing', pathsTried: [], message: 'No telemetry yet' },
       tools: [],
       resolvedAt: '2026-08-08T00:00:00.000Z',
@@ -250,9 +284,12 @@ describe('buildPlainTextReport totals', () => {
 
     const report = buildPlainTextReport(snap);
     expect(report).toContain('Totals: 10 files, 20 artifacts across 1/2 roots with status');
-    expect(report).toContain('[PRIMARY]');
+    expect(report).toContain('## Index roots');
+    expect(report).toContain('tier discovery_config — discovery.json found walking up from cwd');
+    expect(report).toContain('discovery: C:/Repo/workspaces/EPIC/.StarGate-SDD/discovery.json');
+    expect(report).toContain('[IN SCOPE]');
     expect(report).toContain('MOUNT `AloraBP`');
-    expect(report).toContain('alora-central-documentation');
+    expect(report).toContain('### Raw status JSON');
     expect(report).toContain('no global shared index');
     expect(report.match(/alora-plus/g)?.length).toBeGreaterThanOrEqual(1);
   });

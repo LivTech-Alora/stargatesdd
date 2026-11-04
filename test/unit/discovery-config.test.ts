@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { writeActiveContext } from '../../src/domain/active-context.js';
 import {
   DiscoveryConfigError,
   canonicalizeDiscoveryPath,
@@ -58,12 +57,7 @@ function writeEpicMarker(epicRoot: string): void {
 }
 
 function isolatedLoad(tmp: string, extra: Parameters<typeof loadDiscoveryConfig>[0] = {}) {
-  return loadDiscoveryConfig({
-    env: {},
-    cwd: tmp,
-    activeContextPath: path.join(tmp, 'no-active-context.json'),
-    ...extra,
-  });
+  return loadDiscoveryConfig({ cwd: tmp, ...extra });
 }
 
 describe('discovery-config schema (ADR-0053 Phase 1)', () => {
@@ -131,14 +125,39 @@ describe('discovery-config schema (ADR-0053 Phase 1)', () => {
     expect(canonicalizeDiscoveryPath('c:/Repo/alora-plus')).toBe('C:/Repo/alora-plus');
   });
 
-  it('rejects relative unit paths', () => {
+  it('rejects relative unit paths when no epic directory is known', () => {
     expect(() =>
       parseDiscoveryConfig(
         validConfig({
           units: [{ id: 'alora-plus', path: 'alora-plus', specialists: ['code'] }],
         }),
       ),
-    ).toThrow(/absolute/i);
+    ).toThrow(/relative/i);
+  });
+
+  it('resolves relative unit and mount paths against the epic directory (ADR-0057)', () => {
+    const epic = path.resolve('/work/ALORAMVC-1');
+    const parsed = parseDiscoveryConfig(
+      validConfig({
+        units: [
+          {
+            id: 'alora-plus',
+            path: 'alora-plus',
+            specialists: ['code'],
+            mounts: [{ id: 'AloraBP', path: '../classic/AloraBP' }],
+          },
+          { id: 'aloradatabase', path: '../../Repo/aloradatabase', specialists: ['db'] },
+        ],
+      }),
+      epic,
+    );
+    expect(parsed.units[0]!.path).toBe(canonicalizeDiscoveryPath(path.join(epic, 'alora-plus')));
+    expect(parsed.units[0]!.mounts![0]!.path).toBe(
+      canonicalizeDiscoveryPath(path.resolve(epic, '../classic/AloraBP')),
+    );
+    expect(parsed.units[1]!.path).toBe(
+      canonicalizeDiscoveryPath(path.resolve(epic, '../../Repo/aloradatabase')),
+    );
   });
 
   it('rejects unknown specialist ui with an explicit error', () => {
@@ -251,90 +270,34 @@ describe('discovery-config loader (ADR-0053 Phase 1)', () => {
     const result = isolatedLoad(epic);
     expect(result.status).toBe('resolved');
     if (result.status !== 'resolved') return;
-    expect(result.source).toBe('cwd_walk');
+    expect(result.epicRoot).toBe(canonicalizeDiscoveryPath(epic));
     expect(result.config.units[0]!.id).toBe('alora-plus');
   });
 
-  it('prefers STARGATE_DISCOVERY_CONFIG over epicRoot and cwd', () => {
-    const root = tmp('sg-disc-env-');
-    const envFile = path.join(root, 'override.json');
-    const epic = path.join(root, 'epic');
-    const otherCwd = path.join(root, 'cwd-epic');
-    fs.mkdirSync(epic, { recursive: true });
-    fs.mkdirSync(otherCwd, { recursive: true });
-    fs.writeFileSync(
-      envFile,
-      JSON.stringify(
-        validConfig({
-          units: [
-            { id: 'from-env', path: 'C:/Repo/from-env', specialists: ['text'] },
-          ],
-        }),
-      ),
-      'utf8',
-    );
-    writeDiscovery(
-      epic,
-      validConfig({
-        units: [{ id: 'from-epic', path: 'C:/Repo/from-epic', specialists: ['text'] }],
-      }),
-    );
-    writeDiscovery(
-      otherCwd,
-      validConfig({
-        units: [{ id: 'from-cwd', path: 'C:/Repo/from-cwd', specialists: ['text'] }],
-      }),
-    );
-    const acPath = path.join(root, 'active-context.json');
-    writeActiveContext(
-      { epicRoot: epic, primaryRoot: 'C:/Repo/alora-plus', extraRoots: [] },
-      acPath,
-    );
-
-    const result = loadDiscoveryConfig({
-      env: { STARGATE_DISCOVERY_CONFIG: envFile },
-      cwd: otherCwd,
-      activeContextPath: acPath,
+  it('two clones of the same epic each resolve their own units (ADR-0057)', () => {
+    const root = tmp('sg-disc-clones-');
+    const relative = validConfig({
+      units: [
+        { id: 'alora-plus', path: 'alora-plus', specialists: ['code', 'text'] },
+        { id: 'aloradatabase', path: 'aloradatabase', specialists: ['db'] },
+      ],
     });
-    expect(result.status).toBe('resolved');
-    if (result.status !== 'resolved') return;
-    expect(result.source).toBe('env');
-    expect(result.config.units[0]!.id).toBe('from-env');
-  });
-
-  it('uses active-context epicRoot when env is unset', () => {
-    const root = tmp('sg-disc-epic-');
-    const epic = path.join(root, 'epic');
-    const cwdEpic = path.join(root, 'cwd-epic');
-    fs.mkdirSync(epic, { recursive: true });
-    fs.mkdirSync(cwdEpic, { recursive: true });
-    writeDiscovery(
-      epic,
-      validConfig({
-        units: [{ id: 'from-epic', path: 'C:/Repo/from-epic', specialists: ['text'] }],
-      }),
-    );
-    writeDiscovery(
-      cwdEpic,
-      validConfig({
-        units: [{ id: 'from-cwd', path: 'C:/Repo/from-cwd', specialists: ['text'] }],
-      }),
-    );
-    const acPath = path.join(root, 'active-context.json');
-    writeActiveContext(
-      { epicRoot: epic, primaryRoot: 'C:/Repo/alora-plus', extraRoots: [] },
-      acPath,
-    );
-
-    const result = loadDiscoveryConfig({
-      env: {},
-      cwd: cwdEpic,
-      activeContextPath: acPath,
-    });
-    expect(result.status).toBe('resolved');
-    if (result.status !== 'resolved') return;
-    expect(result.source).toBe('active_context');
-    expect(result.config.units[0]!.id).toBe('from-epic');
+    const cloneA = path.join(root, 'clone-a');
+    const cloneB = path.join(root, 'clone-b');
+    for (const clone of [cloneA, cloneB]) {
+      fs.mkdirSync(path.join(clone, 'alora-plus'), { recursive: true });
+      writeDiscovery(clone, relative);
+    }
+    const a = isolatedLoad(path.join(cloneA, 'alora-plus'));
+    const b = isolatedLoad(path.join(cloneB, 'alora-plus'));
+    expect(a.status).toBe('resolved');
+    expect(b.status).toBe('resolved');
+    if (a.status !== 'resolved' || b.status !== 'resolved') return;
+    expect(a.config.units.map((u) => u.path)).toEqual([
+      canonicalizeDiscoveryPath(path.join(cloneA, 'alora-plus')),
+      canonicalizeDiscoveryPath(path.join(cloneA, 'aloradatabase')),
+    ]);
+    expect(b.config.units[0]!.path).toBe(canonicalizeDiscoveryPath(path.join(cloneB, 'alora-plus')));
   });
 
   it('walks cwd parents until discovery.json is found', () => {
@@ -346,7 +309,7 @@ describe('discovery-config loader (ADR-0053 Phase 1)', () => {
     const result = isolatedLoad(nested);
     expect(result.status).toBe('resolved');
     if (result.status !== 'resolved') return;
-    expect(result.source).toBe('cwd_walk');
+    expect(result.epicRoot).toBe(canonicalizeDiscoveryPath(epic));
     expect(result.config.units[0]!.id).toBe('alora-plus');
   });
 
@@ -374,17 +337,6 @@ describe('discovery-config loader (ADR-0053 Phase 1)', () => {
     writeDiscovery(workspaces, validConfig());
 
     const result = isolatedLoad(cwdA);
-    expect(result).toEqual({ status: 'absent' });
-  });
-
-  it('env override pointing at a missing file is absent (no fallthrough)', () => {
-    const root = tmp('sg-disc-env-miss-');
-    writeDiscovery(root, validConfig());
-    const result = loadDiscoveryConfig({
-      env: { STARGATE_DISCOVERY_CONFIG: path.join(root, 'missing.json') },
-      cwd: root,
-      activeContextPath: path.join(root, 'no-ac.json'),
-    });
     expect(result).toEqual({ status: 'absent' });
   });
 });

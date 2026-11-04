@@ -13,7 +13,6 @@ import {
 } from '../../src/infrastructure/indexing/concurrency.js';
 import { orderSpecialistsCheapFirst } from '../../src/infrastructure/discovery/repo-discovery.js';
 import { parseCliSearchArgs, CliSearchError } from '../../src/adapters/cli/search.js';
-import { printSetupNextSteps } from '../../src/adapters/cli/setup.js';
 
 describe('formatIndexProgressLine', () => {
   it('includes percent when totals are known', () => {
@@ -170,31 +169,5 @@ describe('parseCliSearchArgs', () => {
 
   it('requires a query', () => {
     expect(() => parseCliSearchArgs([])).toThrow(CliSearchError);
-  });
-});
-
-describe('printSetupNextSteps', () => {
-  it('prints reload, env, index, and search hints', () => {
-    const lines: string[] = [];
-    printSetupNextSteps(
-      {
-        yes: true,
-        force: false,
-        quick: true,
-        global: false,
-        clients: ['vscode'],
-        autoIndex: 'ask',
-        target: 'C:\\Repo\\alora-plus',
-        codeProfile: 'alora',
-      },
-      ['C:/Repo/aloradatabase'],
-      (m) => lines.push(m),
-    );
-    const blob = lines.join('\n');
-    expect(blob).toContain('Reload');
-    expect(blob).toContain('STARGATE_WORKSPACE_ROOT');
-    expect(blob).toContain('STARGATE_CODE_PROFILE');
-    expect(blob).toContain('npm run cli -- index');
-    expect(blob).toContain('npm run cli -- search');
   });
 });

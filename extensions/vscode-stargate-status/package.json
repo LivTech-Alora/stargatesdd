@@ -2,7 +2,7 @@
   "name": "vscode-stargate-status",
   "displayName": "StarGate Status",
   "description": "Honest StarGate Environment panel, traffic light, indexing management via CLI, Run Doctor, Dump Environment, and MCP tool catalog. Local-only (.vsix); not published to the marketplace.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "stargate-local",
   "private": true,
   "engines": {
@@ -36,18 +36,6 @@
         "icon": "$(copy)"
       },
       {
-        "command": "stargate.addCompanion",
-        "title": "Add Companion",
-        "category": "StarGate",
-        "icon": "$(add)"
-      },
-      {
-        "command": "stargate.removeCompanion",
-        "title": "Remove Companion",
-        "category": "StarGate",
-        "icon": "$(remove)"
-      },
-      {
         "command": "stargate.indexSelectedUnits",
         "title": "Index Selected Unit(s)",
         "category": "StarGate",
@@ -70,12 +58,6 @@
         "title": "Manage Excludes",
         "category": "StarGate",
         "icon": "$(exclude)"
-      },
-      {
-        "command": "stargate.classicSticky",
-        "title": "Classic Mounts-First…",
-        "category": "StarGate",
-        "icon": "$(symbol-misc)"
       },
       {
         "command": "stargate.showMenu",

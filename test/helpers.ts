@@ -89,6 +89,8 @@ export function createTestContext(overrides: {
   translator?: TranslateProvider;
   translateEnabled?: boolean;
   translateCache?: SqliteTranslateCache | null;
+  /** Fixed code profile for every repo (default: resolved per repo from location). */
+  codeProfile?: string;
 } = {}): StarGateContext {
   const translateEnabled = overrides.translateEnabled ?? false;
   const workspaceRoot = overrides.workspaceRoot ?? fixturePath('sample-repo');
@@ -100,7 +102,7 @@ export function createTestContext(overrides: {
     overrides.translator ?? new MockTranslateProvider(translateCache ?? undefined);
 
   const config = loadConfig({
-    workspaceRoot,
+    ...(overrides.codeProfile ? { code: { profile: overrides.codeProfile } } : {}),
     embeddings: {
       enabled: overrides.embeddingsEnabled ?? true,
       provider: 'ollama',
@@ -135,6 +137,7 @@ export function createTestContext(overrides: {
     translator,
     translateCache,
     normalizer: new DefaultQueryNormalizer(config.search.translateQuery, translator),
+    home: workspaceRoot,
   });
 }
 

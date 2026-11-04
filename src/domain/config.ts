@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { parseExtraRootsEnv } from './extra-roots-env.js';
 
 export const StarGateConfigSchema = z.object({
-  workspaceRoot: z.string().optional(),
-  /** Sticky companion roots from `STARGATE_EXTRA_ROOTS` (CSV or JSON array). */
-  extraRoots: z.array(z.string()).default([]),
-  /** Code specialist: languages / enrichers / profile (ADR-0011). */
+  /**
+   * Code specialist: languages / enrichers / profile (ADR-0011). An explicit
+   * profile / list applies to every repo; otherwise the profile is resolved per
+   * repo (ADR-0057).
+   */
   code: z
     .object({
       /** Named preset (e.g. `alora`) → languages + enrichers sugar. */
@@ -103,12 +103,6 @@ export type StarGateConfig = z.infer<typeof StarGateConfigSchema>;
 export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateConfig {
   const defaults = StarGateConfigSchema.parse({});
   const envOverrides: Partial<StarGateConfig> = {};
-  if (process.env.STARGATE_WORKSPACE_ROOT) {
-    envOverrides.workspaceRoot = process.env.STARGATE_WORKSPACE_ROOT;
-  }
-  if (process.env.STARGATE_EXTRA_ROOTS) {
-    envOverrides.extraRoots = parseExtraRootsEnv(process.env.STARGATE_EXTRA_ROOTS);
-  }
   if (process.env.STARGATE_EMBEDDINGS_ENABLED !== undefined) {
     const raw = process.env.STARGATE_EMBEDDINGS_ENABLED.trim().toLowerCase();
     const on = raw === '1' || raw === 'true' || raw === 'yes';
@@ -144,12 +138,6 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
     envOverrides.generation = {
       ...defaults.generation,
       messiaBaseUrl: base,
-    };
-  }
-  if (process.env.STARGATE_CODE_PROFILE) {
-    envOverrides.code = {
-      ...(envOverrides.code ?? defaults.code),
-      profile: process.env.STARGATE_CODE_PROFILE,
     };
   }
   if (process.env.STARGATE_CODE_LANGUAGES) {

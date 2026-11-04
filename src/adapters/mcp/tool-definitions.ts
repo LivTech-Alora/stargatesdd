@@ -155,7 +155,7 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
           type: 'array',
           items: { type: 'string' },
           description:
-            'Optional companion index units for cross-repo SQL name join (ADR-0035). When omitted, other indexed MCP roots / STARGATE_EXTRA_ROOTS companions are used.',
+            'Optional companion index units for cross-repo SQL name join (ADR-0035). When omitted, the other indexed units of the resolved roots (discovery.json / MCP roots) are used.',
         },
         detail: {
           type: 'string',
@@ -170,7 +170,7 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'stargate_status',
     description:
-      'Index versions, lexical readiness, and durable index job status. Returns workspaceRoot, repos (path, lexicalReady, fileCount, artifactCount, indexJob, …), optional activeContext/telemetry — not epic repos.json; do not invent alternate health JSON.',
+      'Index versions, lexical readiness, and durable index job status. Returns workspaceRoot, repos (path, lexicalReady, fileCount, artifactCount, indexJob, …), roots (tier + reason: how the index units were chosen), optional telemetry — not epic repos.json; do not invent alternate health JSON.',
     inputSchema: {
       type: 'object',
       properties: { workspaceRoot: { type: 'string' } },

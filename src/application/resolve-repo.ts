@@ -63,7 +63,7 @@ function repoList(discovered: readonly ResolveRepoUnit[]) {
  * Resolve a single search repo. Never silently fans out across multiple repos.
  * - Explicit `repo` matching a discovered unit → use it
  * - Explicit absolute `repo` that exists as a directory and is not nested under a
- *   discovered unit → accept (CLI/MCP may pass a companion not in EXTRA_ROOTS)
+ *   discovered unit → accept (CLI/MCP may pass a companion not in the resolved roots)
  * - Explicit `repo` nested under a discovered unit or otherwise unknown → repo_unknown
  * - Exactly one discovered repo → use it
  * - Multiple without `repo` → structured repo_required error
@@ -80,7 +80,7 @@ export function resolveSearchRepo(
 
     const abs = resolveRepoPath(repo);
     // Accept an absolute path to an existing unit root even when not discovered
-    // (e.g. CLI shell without STARGATE_EXTRA_ROOTS). Reject invented nested companions.
+    // (e.g. CLI run outside the epic folder). Reject invented nested companions.
     if (
       path.isAbsolute(repo) &&
       isExistingDirectory(abs) &&

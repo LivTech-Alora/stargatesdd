@@ -161,7 +161,7 @@ export function resolveListRepoPath(
     return {
       ok: false,
       message:
-        'No repositories discovered. Pass a repo path or set STARGATE_WORKSPACE_ROOT / open a workspace root.',
+        'No repositories discovered. Pass a repo path or run from inside a repo / epic folder.',
     };
   }
 

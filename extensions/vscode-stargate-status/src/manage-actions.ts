@@ -7,18 +7,14 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  SETUP_COMMAND,
   cliSpawnSpec,
   formatCliNodeHeader,
-  formatExtraRootsCsv,
-  normalizeRootKey,
-  readActiveContextView,
   resolveCliNode,
   resolveStargateHome,
-  type ActiveContextView,
   type EnvironmentSnapshot,
   type IndexUnitView,
 } from './environment';
-import { looksLikeDatabaseDboMountCandidate } from './excludes-report';
 
 export const INDEX_SPAWN_TIMEOUT_MS = 30 * 60_000;
 
@@ -26,15 +22,14 @@ export type StreamCliOpts = {
   output: vscode.OutputChannel;
   home: string | null;
   subArgs: string[];
+  /** Target folder: the CLI derives index roots from its cwd (ADR-0057). */
   cwd?: string;
-  env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
   label?: string;
 };
 
 export async function streamCliToOutput(opts: StreamCliOpts): Promise<number | null> {
-  const { command, args, cwd } = cliSpawnSpec(opts.home, opts.subArgs);
-  const workCwd = opts.cwd ?? cwd;
+  const { command, args, cwd: workCwd } = cliSpawnSpec(opts.home, opts.subArgs, opts.cwd);
   opts.output.show(true);
   opts.output.appendLine('');
   opts.output.appendLine(
@@ -49,7 +44,7 @@ export async function streamCliToOutput(opts: StreamCliOpts): Promise<number | n
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd: workCwd,
-      env: opts.env ?? process.env,
+      env: process.env,
       windowsHide: true,
     });
     let settled = false;
@@ -89,116 +84,75 @@ export async function streamCliToOutput(opts: StreamCliOpts): Promise<number | n
   });
 }
 
-function requireActiveContext(): ActiveContextView | null {
-  const ctx = readActiveContextView();
-  if (!ctx) {
-    void vscode.window.showWarningMessage(
-      'No active-context. Run setup / stargate-sdd use first (epic + primary required).',
-    );
-    return null;
-  }
-  return ctx;
+/**
+ * Folder to spawn unit-scoped CLI commands from: the workspace folder whose
+ * status run returned the unit (keeps its discovery.json context), else the unit root.
+ */
+export function unitSpawnCwd(u: IndexUnitView): string {
+  return u.scopeFolders?.[0] ?? u.root;
 }
 
-/** Rewrite active-context extras via `stargate-sdd use` (full replace of extraRoots). */
-export async function spawnUseWithExtras(
-  output: vscode.OutputChannel,
-  ctx: ActiveContextView,
-  extraRoots: string[],
-  source = 'vscode-environment-panel',
-): Promise<boolean> {
-  const home = resolveStargateHome();
-  const args = [
-    'use',
-    '--epic',
-    ctx.epicRoot,
-    '--primary',
-    ctx.primaryRoot,
-    '--source',
-    source,
-  ];
-  if (ctx.codeProfile) {
-    args.push('--code-profile', ctx.codeProfile);
-  }
-  if (extraRoots.length > 0) {
-    args.push('--extra-roots', formatExtraRootsCsv(extraRoots));
-  }
-  const code = await streamCliToOutput({
-    output,
-    home,
-    subArgs: args,
-    label: 'use',
-    timeoutMs: 60_000,
-  });
-  return code === 0;
+function unitScopeLabel(u: IndexUnitView): string {
+  return u.inScope ? `in scope (${(u.scopeFolders ?? []).length} folder(s))` : 'probe only';
 }
 
-export async function addCompanionViaCli(output: vscode.OutputChannel): Promise<boolean> {
-  const ctx = requireActiveContext();
-  if (!ctx) return false;
-
-  const uris = await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    openLabel: 'Add as companion (extra root)',
-    title: 'StarGate — add companion folder',
-  });
-  const picked = uris?.[0]?.fsPath;
-  if (!picked) return false;
-
-  if (looksLikeDatabaseDboMountCandidate(picked)) {
-    void vscode.window.showErrorMessage(
-      'Refusing: do not mount aloradatabase/dbo under plus. Index aloradatabase as a companion (extra), not a mount.',
-    );
-    return false;
+async function pickUnit(
+  snap: EnvironmentSnapshot,
+  title: string,
+): Promise<IndexUnitView | undefined> {
+  const inScope = snap.indexUnits.filter((u) => u.inScope);
+  const pool = inScope.length ? inScope : snap.indexUnits;
+  if (pool.length === 0) {
+    void vscode.window.showWarningMessage('No index units — open a workspace folder first.');
+    return undefined;
   }
-
-  const key = normalizeRootKey(picked);
-  if (key === normalizeRootKey(ctx.primaryRoot)) {
-    void vscode.window.showWarningMessage('That folder is already the primary root.');
-    return false;
+  if (pool.length === 1) {
+    return pool[0];
   }
-  if (ctx.extraRoots.some((r) => normalizeRootKey(r) === key)) {
-    void vscode.window.showInformationMessage('Companion already in active-context extras.');
-    return false;
-  }
-
-  const next = [...ctx.extraRoots, path.resolve(picked)];
-  const ok = await spawnUseWithExtras(output, ctx, next, 'vscode-add-companion');
-  if (ok) {
-    void vscode.window.showInformationMessage(`Added companion: ${picked}`);
-  }
-  return ok;
-}
-
-export async function removeCompanionViaCli(output: vscode.OutputChannel): Promise<boolean> {
-  const ctx = requireActiveContext();
-  if (!ctx) return false;
-  if (ctx.extraRoots.length === 0) {
-    void vscode.window.showInformationMessage('No companion extras to remove.');
-    return false;
-  }
-
   const picked = await vscode.window.showQuickPick(
-    ctx.extraRoots.map((r) => ({ label: path.basename(r), description: r, root: r })),
-    { title: 'Remove companion from active-context', placeHolder: 'Select extra root to remove' },
+    pool.map((u) => ({
+      label: path.basename(u.root),
+      description: unitScopeLabel(u),
+      detail: u.root,
+      unit: u,
+    })),
+    { title },
   );
-  if (!picked) return false;
+  return picked?.unit;
+}
 
-  const next = ctx.extraRoots.filter((r) => normalizeRootKey(r) !== normalizeRootKey(picked.root));
-  const ok = await spawnUseWithExtras(output, ctx, next, 'vscode-remove-companion');
-  if (ok) {
-    void vscode.window.showInformationMessage(`Removed companion: ${picked.root}`);
+/** Open the discovery.json that supplied a folder's unit set (companions live there). */
+export async function openDiscoveryConfig(snap: EnvironmentSnapshot): Promise<void> {
+  const paths = [
+    ...new Set(
+      snap.folderStatuses
+        .map((v) => v.roots?.discoveryPath)
+        .filter((p): p is string => Boolean(p)),
+    ),
+  ];
+  if (paths.length === 0) {
+    void vscode.window.showInformationMessage(
+      'No discovery.json resolved for these folders. Units come from the git toplevel. Run "stargate-sdd init --workspace <file>" in the epic folder to define companions.',
+    );
+    return;
   }
-  return ok;
+  const target =
+    paths.length === 1
+      ? paths[0]
+      : (
+          await vscode.window.showQuickPick(paths.map((p) => ({ label: path.basename(path.dirname(path.dirname(p))), detail: p, p })), {
+            title: 'Open discovery.json',
+          })
+        )?.p;
+  if (!target) return;
+  await vscode.window.showTextDocument(vscode.Uri.file(target), { preview: true });
 }
 
 export async function indexSelectedUnitsViaCli(
   output: vscode.OutputChannel,
   snap: EnvironmentSnapshot,
 ): Promise<boolean> {
-  const units = snap.indexUnits.filter((u) => u.inActiveContext !== false);
+  const units = snap.indexUnits.filter((u) => u.inScope);
   const pool = units.length ? units : snap.indexUnits;
   if (pool.length === 0) {
     void vscode.window.showWarningMessage('No index units to select.');
@@ -208,9 +162,9 @@ export async function indexSelectedUnitsViaCli(
   const picks = await vscode.window.showQuickPick(
     pool.map((u) => ({
       label: path.basename(u.root),
-      description: (u.roles ?? []).join('+') || 'unit',
+      description: unitScopeLabel(u),
       detail: u.root,
-      root: u.root,
+      unit: u,
       picked: true,
     })),
     {
@@ -229,24 +183,15 @@ export async function indexSelectedUnitsViaCli(
   if (confirm !== 'Index now') return false;
 
   const home = resolveStargateHome();
-  const ctx = snap.activeContext;
   let anyFail = false;
   for (const p of picks) {
-    const env = { ...process.env };
-    if (ctx?.primaryRoot) {
-      env.STARGATE_WORKSPACE_ROOT = ctx.primaryRoot;
-    }
-    if (ctx?.extraRoots?.length) {
-      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(ctx.extraRoots);
-    }
     const code = await streamCliToOutput({
       output,
       home,
-      subArgs: ['index', p.root],
-      cwd: ctx?.primaryRoot ?? p.root,
-      env,
+      subArgs: ['index', p.unit.root],
+      cwd: unitSpawnCwd(p.unit),
       timeoutMs: INDEX_SPAWN_TIMEOUT_MS,
-      label: `index ${path.basename(p.root)}`,
+      label: `index ${path.basename(p.unit.root)}`,
     });
     if (code !== 0) anyFail = true;
   }
@@ -258,111 +203,94 @@ export async function indexSelectedUnitsViaCli(
   return !anyFail;
 }
 
-export function primaryUnit(snap: EnvironmentSnapshot): IndexUnitView | undefined {
-  return (
-    snap.indexUnits.find((u) => (u.roles ?? []).includes('primary')) ??
-    (snap.activeContext
-      ? snap.indexUnits.find(
-          (u) => normalizeRootKey(u.root) === normalizeRootKey(snap.activeContext!.primaryRoot),
-        )
-      : undefined)
-  );
+/** Epic folder: parent of the resolved discovery.json's `.StarGate-SDD/`, else a heuristic folder. */
+function epicFolder(snap: EnvironmentSnapshot | null, folders: string[]): string | undefined {
+  const discovery = snap?.folderStatuses.find((v) => v.roots?.discoveryPath)?.roots?.discoveryPath;
+  if (discovery) {
+    return path.dirname(path.dirname(discovery));
+  }
+  return folders.find((f) => /ALORAMVC/i.test(f)) ?? folders[0];
 }
 
-export async function openProductSetupTerminal(): Promise<void> {
+export async function openProductSetupTerminal(snap: EnvironmentSnapshot | null = null): Promise<void> {
   const home = resolveStargateHome();
-  const ctx = readActiveContextView();
   const folders = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
-  const epic = ctx?.epicRoot ?? folders.find((f) => /ALORAMVC/i.test(f)) ?? folders[0];
+  const epic = epicFolder(snap, folders);
   const workspaceGlob = epic
     ? path.join(epic, '*.code-workspace')
     : '<path-to-epic>\\*.code-workspace';
 
-  // Prefer prefilled terminal — interactive TTY setup is awkward inside VS Code spawn.
-  const cmd = home
-    ? `cd "${home}"; npm run cli -- setup --workspace "${workspaceGlob}" --yes --mounts --no-index-now`
-    : `stargate-sdd setup --workspace "${workspaceGlob}" --yes --mounts --no-index-now`;
+  // Prefill only — init is per repo / epic and runs from the epic folder.
+  const cli = home ? `node "${path.join(home, 'dist', 'adapters', 'cli', 'main.js')}"` : 'stargate-sdd';
+  const cmd = `${cli} init --workspace "${workspaceGlob}" --yes`;
 
   const term = vscode.window.createTerminal({
-    name: 'StarGate setup',
-    cwd: home ?? epic ?? undefined,
+    name: 'StarGate init',
+    cwd: epic ?? undefined,
   });
   term.show(true);
   term.sendText(cmd, false);
   void vscode.window.showInformationMessage(
-    'Terminal opened with setup command (not auto-run). Review flags, then Enter. Prefer mounts for classic; use --classic-sticky only when classic must be a companion extra.',
+    `Terminal opened with init (not auto-run): writes discovery.json, mounts and excludes for this epic. Machine install / MCP registration: ${SETUP_COMMAND}`,
   );
 }
 
 export async function manageMountsHonest(output: vscode.OutputChannel, snap: EnvironmentSnapshot): Promise<void> {
-  const primary = primaryUnit(snap);
-  const mountsPath = primary
-    ? path.join(primary.root, '.StarGate-SDD', 'mounts.json')
-    : null;
-  const mountsPresent = mountsPath ? fs.existsSync(mountsPath) : false;
+  const unit = await pickUnit(snap, 'Manage mounts — pick parent unit');
+  if (!unit) return;
+  const mountsPath = path.join(unit.root, '.StarGate-SDD', 'mounts.json');
+  const mountsPresent = fs.existsSync(mountsPath);
 
   const choice = await vscode.window.showQuickPick(
     [
       {
         label: '$(file) Open mounts.json',
-        description: mountsPath ?? '(no primary)',
+        description: mountsPath,
         action: 'open' as const,
       },
       {
-        label: '$(terminal) Prefill setup --yes --mounts (classic mounts recipe)',
-        description: 'Writes via CLI setup; prefer mounts over sticky classic',
+        label: '$(terminal) Prefill init (writes discovery.json + mounts)',
+        description: 'Writes via CLI init from the epic folder',
         action: 'setup-mounts' as const,
       },
       {
-        label: '$(database) Reindex primary (after mounts.json edit)',
-        description: primary?.root ?? '(no primary)',
+        label: '$(database) Reindex unit (after mounts.json edit)',
+        description: unit.root,
         action: 'reindex' as const,
       },
     ],
     {
       title: 'Manage mounts (CLI / file — panel is not SoT)',
       placeHolder: mountsPresent
-        ? 'mounts.json present on primary'
-        : 'No mounts.json yet — use setup --mounts or create file',
+        ? `mounts.json present on ${path.basename(unit.root)}`
+        : 'No mounts.json yet — use init or create file',
     },
   );
   if (!choice) return;
 
   if (choice.action === 'open') {
-    if (!mountsPath) {
-      void vscode.window.showWarningMessage('No primary root to open mounts.json');
-      return;
-    }
     const uri = vscode.Uri.file(mountsPath);
     await vscode.window.showTextDocument(uri, { preview: true });
     return;
   }
   if (choice.action === 'setup-mounts') {
-    await openProductSetupTerminal();
+    await openProductSetupTerminal(snap);
     return;
   }
-  if (choice.action === 'reindex' && primary) {
+  if (choice.action === 'reindex') {
     const confirm = await vscode.window.showWarningMessage(
-      `Reindex primary ${primary.root}?`,
+      `Reindex ${unit.root}?`,
       { modal: true },
       'Index now',
     );
     if (confirm !== 'Index now') return;
-    const home = resolveStargateHome();
-    const ctx = snap.activeContext;
-    const env = { ...process.env };
-    if (ctx?.primaryRoot) env.STARGATE_WORKSPACE_ROOT = ctx.primaryRoot;
-    if (ctx?.extraRoots?.length) {
-      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(ctx.extraRoots);
-    }
     await streamCliToOutput({
       output,
-      home,
-      subArgs: ['index', primary.root],
-      cwd: primary.root,
-      env,
+      home: resolveStargateHome(),
+      subArgs: ['index', unit.root],
+      cwd: unitSpawnCwd(unit),
       timeoutMs: INDEX_SPAWN_TIMEOUT_MS,
-      label: 'index primary',
+      label: `index ${path.basename(unit.root)}`,
     });
   }
 }
@@ -371,20 +299,7 @@ export async function manageExcludesViaCli(
   output: vscode.OutputChannel,
   snap: EnvironmentSnapshot,
 ): Promise<void> {
-  const pool = snap.indexUnits.length ? snap.indexUnits : [];
-  if (pool.length === 0) {
-    void vscode.window.showWarningMessage('No index units for exclude management.');
-    return;
-  }
-  const unit = await vscode.window.showQuickPick(
-    pool.map((u) => ({
-      label: path.basename(u.root),
-      description: (u.roles ?? []).join('+'),
-      detail: u.root,
-      root: u.root,
-    })),
-    { title: 'Exclude management — pick unit', placeHolder: 'Repo for text-exclude.json' },
-  );
+  const unit = await pickUnit(snap, 'Exclude management — pick unit');
   if (!unit) return;
 
   const action = await vscode.window.showQuickPick(
@@ -445,72 +360,13 @@ export async function manageExcludesViaCli(
       'Index now',
     );
     if (confirm !== 'Index now') return;
-    const ctx = snap.activeContext;
-    const env = { ...process.env };
-    if (ctx?.primaryRoot) env.STARGATE_WORKSPACE_ROOT = ctx.primaryRoot;
-    if (ctx?.extraRoots?.length) {
-      env.STARGATE_EXTRA_ROOTS = formatExtraRootsCsv(ctx.extraRoots);
-    }
     await streamCliToOutput({
       output,
       home,
       subArgs: ['index', unit.root],
-      cwd: unit.root,
-      env,
+      cwd: unitSpawnCwd(unit),
       timeoutMs: INDEX_SPAWN_TIMEOUT_MS,
       label: 'index after exclude',
     });
   }
-}
-
-export async function toggleClassicStickyHint(output: vscode.OutputChannel): Promise<void> {
-  const ctx = requireActiveContext();
-  if (!ctx) return;
-  const classic = ctx.extraRoots.find((r) => /aloraclassic/i.test(path.basename(r)));
-  const choice = await vscode.window.showQuickPick(
-    [
-      {
-        label: '$(info) Prefer mounts (recommended)',
-        description: 'Classic AloraBP/AloraDL under plus via mounts.json — open setup --mounts',
-        action: 'mounts' as const,
-      },
-      {
-        label: classic
-          ? '$(remove) Remove classic sticky companion'
-          : '$(add) Add classic as sticky companion (advanced)',
-        description: classic ?? 'Pick aloraclassic folder → use --extra-roots',
-        action: 'toggle' as const,
-      },
-    ],
-    {
-      title: 'Classic: mounts-first (sticky is advanced)',
-      placeHolder: classic
-        ? `Sticky classic present: ${classic}`
-        : 'No sticky classic extra — mounts preferred',
-    },
-  );
-  if (!choice) return;
-  if (choice.action === 'mounts') {
-    await openProductSetupTerminal();
-    return;
-  }
-  if (classic) {
-    const next = ctx.extraRoots.filter((r) => normalizeRootKey(r) !== normalizeRootKey(classic));
-    await spawnUseWithExtras(output, ctx, next, 'vscode-classic-unstick');
-    return;
-  }
-  const uris = await vscode.window.showOpenDialog({
-    canSelectFolders: true,
-    canSelectFiles: false,
-    canSelectMany: false,
-    openLabel: 'Add classic sticky companion',
-    title: 'Select aloraclassic root (advanced — prefer mounts)',
-  });
-  const picked = uris?.[0]?.fsPath;
-  if (!picked) return;
-  if (looksLikeDatabaseDboMountCandidate(picked)) {
-    void vscode.window.showErrorMessage('Refusing dbo mount under plus.');
-    return;
-  }
-  await spawnUseWithExtras(output, ctx, [...ctx.extraRoots, path.resolve(picked)], 'vscode-classic-sticky');
 }

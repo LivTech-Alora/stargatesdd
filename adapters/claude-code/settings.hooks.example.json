@@ -5,27 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"<STARGATE_SDD_HOME>/adapters/claude-code/scripts/session-start.mjs\""
-          }
-        ]
-      }
-    ],
-    "CwdChanged": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"<STARGATE_SDD_HOME>/adapters/claude-code/scripts/cwd-coach.mjs\""
-          }
-        ]
-      }
-    ],
-    "DirectoryAdded": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"<STARGATE_SDD_HOME>/adapters/claude-code/scripts/cwd-coach.mjs\""
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/session-start.mjs\""
           }
         ]
       }
@@ -37,7 +17,7 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"<STARGATE_SDD_HOME>/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
           }
         ]
       }
@@ -49,7 +29,7 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"<STARGATE_SDD_HOME>/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
           }
         ]
       }

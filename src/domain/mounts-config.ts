@@ -1,7 +1,7 @@
 /**
  * Parent-owned satellite mounts (ADR-0032).
  *
- * Distinct from `extraRoots` / `STARGATE_EXTRA_ROOTS` (sibling index units).
+ * Distinct from discovery.json units / `extraRoots` (sibling index units).
  * Mounts are extra walk roots written into the **parent** sqlite only.
  *
  * Path identity: `mount/<id>/<rel-within-mount>` (posix). Does not collide with

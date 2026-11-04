@@ -32,6 +32,8 @@ import { AnswerUseCase } from '../application/answer.js';
 import { WorkspacePlanUseCase } from '../application/workspace-plan.js';
 import { WorkspaceSyncUseCase } from '../application/workspace-sync.js';
 import { WorkspaceEnableUseCase } from '../application/workspace-enable.js';
+import { locationHome } from '../domain/index-unit.js';
+import { resolveRepoCodeProfile } from '../domain/code-profile.js';
 
 export interface StarGateContext {
   config: StarGateConfig;
@@ -67,6 +69,8 @@ export function createStarGateContext(
     translator?: TranslateProvider;
     normalizer?: QueryNormalizer;
     translateCache?: SqliteTranslateCache | null;
+    /** Folder for side stores (telemetry, translate cache); default: location of the cwd. */
+    home?: string;
   } = {},
 ): StarGateContext {
   const code = new CodeSpecialist({
@@ -74,6 +78,7 @@ export function createStarGateContext(
     profile: config.code.profile,
     languages: config.code.languages,
     enrichers: config.code.enrichers,
+    resolveRepoProfile: (repoRoot) => resolveRepoCodeProfile(repoRoot),
   });
   const text = new TextSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
   const db = new DbSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
@@ -84,7 +89,7 @@ export function createStarGateContext(
   const embedder = overrides.embedder ?? new OllamaEmbeddingProvider(config.embeddings);
   const generator = overrides.generator ?? new MessiaGenerationProvider(config.generation);
 
-  const workspaceRoot = config.workspaceRoot ?? process.cwd();
+  const workspaceRoot = overrides.home ?? locationHome();
   const translateCache =
     overrides.translateCache === null
       ? undefined
@@ -102,7 +107,7 @@ export function createStarGateContext(
   db.setRetrieval(retrieval);
 
   const telemetry: TelemetrySink = config.telemetry.enabled
-    ? new SqliteTelemetrySink(config)
+    ? new SqliteTelemetrySink(config, workspaceRoot)
     : new NullTelemetrySink();
 
   const embeddingQueue = new EmbeddingQueueProcessor(store, embedder, config, telemetry);

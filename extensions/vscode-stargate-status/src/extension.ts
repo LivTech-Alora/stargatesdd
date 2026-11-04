@@ -9,21 +9,21 @@ import {
   resolveStargateHome,
   resolveCliNode,
   cliSpawnSpec,
-  type ActiveContextView,
+  formatMcpHitLabel,
+  formatRootsLine,
   type EnvironmentSnapshot,
+  type FolderStatusView,
   type McpHit,
   type Traffic,
 } from './environment';
 import { buildPlainTextReport, renderEnvironmentHtml } from './environment-panel';
 import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog';
 import {
-  addCompanionViaCli,
   indexSelectedUnitsViaCli,
   manageExcludesViaCli,
   manageMountsHonest,
+  openDiscoveryConfig,
   openProductSetupTerminal,
-  removeCompanionViaCli,
-  toggleClassicStickyHint,
 } from './manage-actions';
 
 const REFRESH_MS = 45_000;
@@ -34,7 +34,7 @@ type HealthSnapshot = {
   mcpHits: McpHit[];
   doctorOk: boolean | null;
   doctorDetail: string;
-  activeContext: ActiveContextView | null;
+  folderStatuses: FolderStatusView[];
   indexReady: boolean | null;
   home: string | null;
   resolvedAt: string;
@@ -65,17 +65,13 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('stargate.openEnvironment', () => openEnvironmentPanel()),
     vscode.commands.registerCommand('stargate.dumpEnvironment', () => dumpEnvironment()),
     vscode.commands.registerCommand('stargate.copyEnvironmentReport', () => copyEnvironmentReport()),
-    vscode.commands.registerCommand('stargate.addCompanion', () => runManage(() => addCompanionViaCli(output))),
-    vscode.commands.registerCommand('stargate.removeCompanion', () =>
-      runManage(() => removeCompanionViaCli(output)),
-    ),
     vscode.commands.registerCommand('stargate.indexSelectedUnits', () =>
       runManage(async () => {
         const snap = await ensureEnvironment(true);
         return indexSelectedUnitsViaCli(output, snap);
       }),
     ),
-    vscode.commands.registerCommand('stargate.openProductSetup', () => openProductSetupTerminal()),
+    vscode.commands.registerCommand('stargate.openProductSetup', () => openProductSetupTerminal(lastEnvironment)),
     vscode.commands.registerCommand('stargate.manageMounts', () =>
       runManage(async () => {
         const snap = await ensureEnvironment(true);
@@ -87,12 +83,6 @@ export function activate(context: vscode.ExtensionContext): void {
       runManage(async () => {
         const snap = await ensureEnvironment(true);
         await manageExcludesViaCli(output, snap);
-        return true;
-      }),
-    ),
-    vscode.commands.registerCommand('stargate.classicSticky', () =>
-      runManage(async () => {
-        await toggleClassicStickyHint(output);
         return true;
       }),
     ),
@@ -195,24 +185,23 @@ function applyStatusBar(snap: HealthSnapshot): void {
 
 function buildHover(snap: HealthSnapshot): string {
   const lines: string[] = [
-    'StarGate health (config / doctor / active-context — not “MCP Running”)',
+    'StarGate health (config / doctor / index roots — not “MCP Running”)',
     `Status: ${snap.traffic.toUpperCase()}`,
     `MCP registered: ${snap.registered ? 'yes' : 'no'}`,
   ];
   if (snap.mcpHits.length > 0) {
     for (const hit of snap.mcpHits) {
-      lines.push(`  • ${hit.scope}: ${hit.path} (${hit.bagKey}.stargate-sdd)`);
+      lines.push(`  • ${formatMcpHitLabel(hit)}`);
     }
   }
   lines.push(`Doctor: ${snap.doctorOk === null ? 'n/a' : snap.doctorOk ? 'OK' : 'FAIL'} — ${snap.doctorDetail}`);
-  if (snap.activeContext) {
-    lines.push(
-      `Active context: ${snap.activeContext.primaryRoot}`,
-      `  epic: ${snap.activeContext.epicRoot}`,
-      `  activated: ${snap.activeContext.activatedAt} (${snap.activeContext.ageLabel})`,
-    );
+  if (snap.folderStatuses.length === 0) {
+    lines.push('Index roots: (no workspace folders)');
   } else {
-    lines.push('Active context: (none)');
+    lines.push('Index roots:');
+    for (const view of snap.folderStatuses) {
+      lines.push(`  • ${view.folder}: ${formatRootsLine(view)} (${view.unitRoots.length} unit(s))`);
+    }
   }
   if (snap.indexReady !== null) {
     lines.push(`Index sqlite: ${snap.indexReady ? 'present' : 'missing'}`);
@@ -233,13 +222,11 @@ type MenuPick = vscode.QuickPickItem & {
     | 'refresh'
     | 'tools'
     | 'tool'
-    | 'addCompanion'
-    | 'removeCompanion'
+    | 'openDiscovery'
     | 'indexUnits'
     | 'openSetup'
     | 'manageMounts'
-    | 'manageExcludes'
-    | 'classicSticky';
+    | 'manageExcludes';
   toolId?: string;
 };
 
@@ -262,14 +249,9 @@ async function showStarGateMenu(): Promise<void> {
     },
     { label: '', kind: vscode.QuickPickItemKind.Separator, action: 'refresh' },
     {
-      label: '$(add) Add companion',
-      description: 'stargate-sdd use with updated extras',
-      action: 'addCompanion',
-    },
-    {
-      label: '$(remove) Remove companion',
-      description: 'Drop extra root via use CLI',
-      action: 'removeCompanion',
+      label: '$(json) Open discovery.json',
+      description: 'Unit set (companions) for the epic',
+      action: 'openDiscovery',
     },
     {
       label: '$(database) Index selected unit(s)',
@@ -278,23 +260,18 @@ async function showStarGateMenu(): Promise<void> {
     },
     {
       label: '$(terminal) Open / run product setup',
-      description: 'Prefill setup --yes in terminal',
+      description: 'Prefill init --workspace in terminal',
       action: 'openSetup',
     },
     {
       label: '$(folder) Manage mounts',
-      description: 'Open mounts.json / setup --mounts / reindex',
+      description: 'Open mounts.json / init / reindex',
       action: 'manageMounts',
     },
     {
       label: '$(exclude) Manage excludes',
       description: 'exclude list|add|remove CLI',
       action: 'manageExcludes',
-    },
-    {
-      label: '$(symbol-misc) Classic mounts-first…',
-      description: 'Prefer mounts; sticky classic is advanced',
-      action: 'classicSticky',
     },
     { label: '', kind: vscode.QuickPickItemKind.Separator, action: 'doctor' },
     {
@@ -343,11 +320,8 @@ async function showStarGateMenu(): Promise<void> {
     case 'copy':
       await copyEnvironmentReport();
       break;
-    case 'addCompanion':
-      await runManage(() => addCompanionViaCli(output));
-      break;
-    case 'removeCompanion':
-      await runManage(() => removeCompanionViaCli(output));
+    case 'openDiscovery':
+      await openDiscoveryConfig(await ensureEnvironment());
       break;
     case 'indexUnits':
       await runManage(async () => {
@@ -356,7 +330,7 @@ async function showStarGateMenu(): Promise<void> {
       });
       break;
     case 'openSetup':
-      await openProductSetupTerminal();
+      await openProductSetupTerminal(lastEnvironment);
       break;
     case 'manageMounts':
       await runManage(async () => {
@@ -369,12 +343,6 @@ async function showStarGateMenu(): Promise<void> {
       await runManage(async () => {
         const snap = await ensureEnvironment(true);
         await manageExcludesViaCli(output, snap);
-        return true;
-      });
-      break;
-    case 'classicSticky':
-      await runManage(async () => {
-        await toggleClassicStickyHint(output);
         return true;
       });
       break;
@@ -403,11 +371,8 @@ async function handlePanelMessage(msg: { type?: string }): Promise<void> {
     case 'refresh':
       await refreshHealth();
       break;
-    case 'addCompanion':
-      await runManage(() => addCompanionViaCli(output));
-      break;
-    case 'removeCompanion':
-      await runManage(() => removeCompanionViaCli(output));
+    case 'openDiscovery':
+      await openDiscoveryConfig(await ensureEnvironment());
       break;
     case 'indexUnits':
       await runManage(async () => {
@@ -416,7 +381,7 @@ async function handlePanelMessage(msg: { type?: string }): Promise<void> {
       });
       break;
     case 'openSetup':
-      await openProductSetupTerminal();
+      await openProductSetupTerminal(lastEnvironment);
       break;
     case 'manageMounts':
       await runManage(async () => {
@@ -429,12 +394,6 @@ async function handlePanelMessage(msg: { type?: string }): Promise<void> {
       await runManage(async () => {
         const snap = await ensureEnvironment(true);
         await manageExcludesViaCli(output, snap);
-        return true;
-      });
-      break;
-    case 'classicSticky':
-      await runManage(async () => {
-        await toggleClassicStickyHint(output);
         return true;
       });
       break;
@@ -544,7 +503,7 @@ async function runCliHelpCommand(tool: ToolCatalogEntry): Promise<void> {
   if (!subcommand) {
     return;
   }
-  const { command, args, cwd } = cliSpawnSpec(home, subcommand.split(/\s+/));
+  const { command, args, cwd } = cliSpawnSpec(home, subcommand.split(/\s+/), workspaceFolders()[0]);
   output.show(true);
   output.appendLine('');
   output.appendLine(`── StarGate CLI ${subcommand} @ ${new Date().toISOString()} ──`);
@@ -601,7 +560,7 @@ async function runCliHelpCommand(tool: ToolCatalogEntry): Promise<void> {
 
 async function runDoctorCommand(): Promise<void> {
   const home = resolveStargateHome();
-  const { command, args, cwd } = cliSpawnSpec(home, ['doctor']);
+  const { command, args, cwd } = cliSpawnSpec(home, ['doctor'], workspaceFolders()[0]);
   output.show(true);
   output.appendLine('');
   output.appendLine(`── StarGate doctor @ ${new Date().toISOString()} ──`);

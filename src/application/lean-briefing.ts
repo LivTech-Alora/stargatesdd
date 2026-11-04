@@ -15,14 +15,11 @@ export type LeanBriefingInput = {
  */
 export function buildLeanBriefing(input: LeanBriefingInput = {}): string {
   const tip = input.tip ?? 'Tip: discover→search→neighbors';
-  const ac = input.status?.activeContext;
+  const roots = input.status?.roots;
   const repos = input.status?.repos ?? [];
   const lexicalReady =
     repos.length === 0 ? undefined : repos.some((r) => r.lexicalReady === true);
-  const primary =
-    ac?.primaryRoot ??
-    (repos.length === 1 ? repos[0]?.path : undefined) ??
-    input.status?.workspaceRoot;
+  const primary = input.status?.workspaceRoot ?? (repos.length === 1 ? repos[0]?.path : undefined);
 
   const parts: string[] = ['StarGate:'];
   if (lexicalReady === true) parts.push('lexicalReady=yes');
@@ -34,8 +31,9 @@ export function buildLeanBriefing(input: LeanBriefingInput = {}): string {
     parts.push(`primary=${short}`);
   }
 
-  if (ac?.epicRoot) {
-    parts.push(`epic=${shortenPath(ac.epicRoot, 48)}`);
+  if (roots) {
+    parts.push(`roots=${roots.tier}`);
+    if (repos.length > 1) parts.push(`units=${repos.length}`);
   }
 
   if (input.doctorOk === true) parts.push('doctor=ok');

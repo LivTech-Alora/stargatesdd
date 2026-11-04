@@ -52,12 +52,8 @@ export class IndexUseCase {
       discovered.map((r) => [resolveRepoPath(r.path).toLowerCase(), r] as const),
     );
 
-    // Ownership: search parents = discovered units + workspace root + STARGATE_WORKSPACE_ROOT.
-    const ownershipParents = [
-      ...discovered.map((r) => r.path),
-      workspaceRoot,
-      ...(process.env.STARGATE_WORKSPACE_ROOT ? [process.env.STARGATE_WORKSPACE_ROOT] : []),
-    ];
+    // Ownership: search parents = discovered units + workspace root.
+    const ownershipParents = [...discovered.map((r) => r.path), workspaceRoot];
 
     type WorkItem = { repo: string; specialistIds: SpecialistId[] };
     const work: WorkItem[] = [];
