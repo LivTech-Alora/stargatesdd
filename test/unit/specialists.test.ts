@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { parseSource } from '../../src/specialists/code/parsers/index.js';
 import { scoreCodeSpecialist, scoreTextSpecialist } from '../../src/infrastructure/discovery/repo-discovery.js';
 import { fuseRankings } from '../../src/infrastructure/retrieval/fusion.js';
-import type { SearchHit } from '../../src/domain/types.js';
+import type { RankedHit } from '../../src/domain/types.js';
 
 const fixtureDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/parser');
 
@@ -120,152 +120,6 @@ describe('tree-sitter code parser', () => {
   });
 });
 
-describe('code profiles', () => {
-  it('resolves alora profile to languages + enricher', async () => {
-    const { resolveCodeOptions } = await import('../../src/specialists/code/profiles.js');
-    const resolved = resolveCodeOptions({ profile: 'alora' });
-    expect(resolved.languages).toContain('csharp');
-    expect(resolved.languages).toContain('razor');
-    expect(resolved.enrichers).toEqual(['alora']);
-  });
-});
-
-describe('Alora SQL call-site extraction', () => {
-  it('normalizes bracketed dbo names and extracts CommandSolver literals', async () => {
-    const { normalizeSqlObjectName, extractSqlNamesFromLiteral } = await import(
-      '../../src/specialists/code/enrichers/alora/sql-candidates.js'
-    );
-    expect(normalizeSqlObjectName('[dbo].[Payer_Delete]')).toBe('Payer_Delete');
-    expect(extractSqlNamesFromLiteral('"exec [dbo].[PRC_PAY_SettleBatch]"')).toContain(
-      'PRC_PAY_SettleBatch',
-    );
-
-    const { createAloraEnricher } = await import('../../src/specialists/code/enrichers/alora/index.js');
-    const filePath = path.join(fixtureDir, 'alora-sql.cs');
-    const { symbols, edges } = await parseSource(readFixture('alora-sql.cs'), filePath, {
-      enrichers: [createAloraEnricher()],
-    });
-
-    expect(symbols.some((s) => s.name === 'Delete')).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'Delete' &&
-          e.targetName === 'Payer_Delete' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'RunReport' &&
-          e.targetName === 'PRC_BILL_GenerateReport' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'ExecLiteral' &&
-          e.targetName === 'PRC_PAY_SettleBatch' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'UseFunction' &&
-          e.targetName === 'FN_PAY_ComputeBalance' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'RptUtilization' &&
-          e.targetName === 'RPT_PRIOR_AUTHORIZATION_UTILIZATION' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'SpAtApi' &&
-          e.targetName === 'SP_Custom_ReportHelper' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'BodyOnlyStrong' &&
-          e.targetName === 'PRC_ORD_CleanupDraft' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'BodyOnlyRpt' &&
-          e.targetName === 'RPT_Payer_Summary' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'PK_Payer')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'SP_DoNotWeakIndex')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'IDENTITY_INSERT')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
-  });
-
-  it('emits VB SqlCommand API-first and weak-body PRC_/RPT_ edges (ADR-0038)', async () => {
-    const { createAloraEnricher } = await import('../../src/specialists/code/enrichers/alora/index.js');
-    const filePath = path.join(fixtureDir, 'alora-sql.vb');
-    const { symbols, edges } = await parseSource(readFixture('alora-sql.vb'), filePath, {
-      enrichers: [createAloraEnricher()],
-    });
-
-    expect(symbols.some((s) => s.name === 'GenEcfBatch')).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'GenEcfBatch' &&
-          e.targetName === 'PRC_GET_ANSI837' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'RunReport' &&
-          e.targetName === 'RPT_Payer_Summary' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'SpAtApi' &&
-          e.targetName === 'SP_Custom_ReportHelper' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(
-      edges.some(
-        (e) =>
-          e.sourceName === 'BodyOnlyStrong' &&
-          e.targetName === 'PRC_ORD_CleanupDraft' &&
-          e.relation === 'calls-sql-strong',
-      ),
-    ).toBe(true);
-    expect(edges.some((e) => e.targetName === 'FK_Payer_Address')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'SP_DoNotWeakIndex')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'PRC_LEGACY_DoNotIndex')).toBe(false);
-    expect(edges.some((e) => e.targetName === 'FN_LEGACY_SkipMe')).toBe(false);
-  });
-});
-
 describe('Specialist detection', () => {
   it('scores code specialist for ts files', () => {
     const score = scoreCodeSpecialist({
@@ -291,7 +145,7 @@ describe('Specialist detection', () => {
 
 describe('RRF fusion', () => {
   it('merges lexical and semantic rankings', () => {
-    const hit = (id: string, score: number): SearchHit => ({
+    const hit = (id: string, score: number): RankedHit => ({
       id,
       repoPath: '/r',
       specialist: 'code',

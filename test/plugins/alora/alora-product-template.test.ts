@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildIndexNowUnits,
   buildStickyExtrasFromRows,
@@ -15,11 +15,11 @@ import {
   suggestClassicMountPaths,
   writeAloraClassicMountsJson,
   type ResolvedTemplatePath,
-} from '../../src/adapters/cli/alora-product-template.js';
-import { parseInitArgs, runInit } from '../../src/adapters/cli/init.js';
-import { loadDiscoveryConfig } from '../../src/domain/discovery-config.js';
-import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
-import { mountsConfigPath } from '../../src/domain/config.js';
+} from '../../../src/plugins/alora/cli/alora-product-template.js';
+import { parseInitArgs, runInit } from '../../../src/adapters/cli/init.js';
+import { loadDiscoveryConfig } from '../../../src/domain/discovery-config.js';
+import { workspaceConfigPath } from '../../../src/domain/auto-index-policy.js';
+import { mountsConfigPath } from '../../../src/domain/config.js';
 
 const tempDirs: string[] = [];
 
@@ -47,10 +47,6 @@ afterEach(() => {
 describe('shouldOfferAloraTemplate', () => {
   it('offers when target basename is alora-plus', () => {
     expect(shouldOfferAloraTemplate({ target: 'C:/Repo/alora-plus' })).toBe(true);
-  });
-
-  it('honors --no-alora-template force off', () => {
-    expect(shouldOfferAloraTemplate({ target: 'C:/Repo/alora-plus', force: false })).toBe(false);
   });
 
   it('offers when workspace lists alora-plus', () => {
@@ -362,7 +358,8 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
     const parsed = parseInitArgs(
       [
         '--yes',
-        '--alora-template',
+        '--template',
+        'alora',
         '--include-db',
         '--index-now',
         '--no-mounts',
@@ -380,7 +377,7 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
     );
     expect(parsed).toMatchObject({
       yes: true,
-      aloraTemplate: true,
+      template: 'alora',
       includeDb: true,
       indexNow: true,
       mounts: false,

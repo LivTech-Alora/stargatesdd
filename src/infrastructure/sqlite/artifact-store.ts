@@ -388,10 +388,6 @@ export class SqliteArtifactStore implements ArtifactStore {
       const selectByNameDb = db.prepare(
         `SELECT id, type FROM artifacts WHERE name = ? COLLATE NOCASE AND source = 'db'`,
       );
-      const backfillDangling = db.prepare(`
-        UPDATE edges SET target_id = ?
-        WHERE target_id IS NULL AND target_name = ?
-      `);
       const backfillDanglingNocase = db.prepare(`
         UPDATE edges SET target_id = ?
         WHERE target_id IS NULL AND target_name = ? COLLATE NOCASE
@@ -699,6 +695,25 @@ export class SqliteArtifactStore implements ArtifactStore {
    * Remove indexed data for paths that no longer exist on disk (ADR-0008).
    * Cascades embeddings / edges / embedding_queue via FK; FTS via triggers.
    */
+  /**
+   * ADR-0058: after a full pass of one source, drop its artifacts on paths that
+   * pass no longer produced (e.g. a language left the enabled set). Edges cascade.
+   */
+  pruneSourceOutside(repoPath: string, source: string, keepPaths: ReadonlySet<string>): number {
+    const db = this.db(repoPath);
+    const rows = db.prepare('SELECT DISTINCT path FROM artifacts WHERE source = ?').all(source) as Array<{
+      path: string;
+    }>;
+    const stale = rows.map((r) => r.path).filter((p) => !keepPaths.has(p));
+    if (!stale.length) return 0;
+    const del = db.prepare('DELETE FROM artifacts WHERE source = ? AND path = ?');
+    let removed = 0;
+    db.transaction(() => {
+      for (const p of stale) removed += Number(del.run(source, p).changes);
+    })();
+    return removed;
+  }
+
   removeByPaths(repoPath: string, paths: string[]): number {
     if (!paths.length) return 0;
     const db = this.db(repoPath);

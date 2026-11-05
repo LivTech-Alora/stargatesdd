@@ -1,9 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { detectLanguage } from '../../src/infrastructure/query/language-detect.js';
 import { DefaultQueryNormalizer } from '../../src/infrastructure/query/query-normalizer.js';
-import { MockTranslateProvider } from '../../src/infrastructure/providers/ollama-translate.js';
 import { buildEmbeddingText } from '../../src/infrastructure/indexing/embedding-text.js';
-import { createTestContext, fixturePath, indexFixture, tempDir } from '../helpers.js';
+import {
+  InMemoryTelemetrySink,
+  MockTranslateProvider,
+  createTestContext,
+  fixturePath,
+  indexFixture,
+  tempDir,
+} from '../helpers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,9 +36,6 @@ describe('Vertical search contract', () => {
   });
 
   it('retrieval telemetry payload includes topHits (ADR-0021)', async () => {
-    const { InMemoryTelemetrySink } = await import(
-      '../../src/infrastructure/telemetry/telemetry-sink.js'
-    );
     const { SearchUseCase } = await import('../../src/application/search.js');
     const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });
     await indexFixture(ctx, repo);
@@ -119,7 +122,7 @@ describe('Vertical search contract', () => {
     });
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.repo.replace(/\\/g, '/')).toContain('repo-a');
+      expect(res.repo?.replace(/\\/g, '/')).toContain('repo-a');
       expect(res.results.some((r) => r.name === 'onlyInA')).toBe(true);
     }
   });

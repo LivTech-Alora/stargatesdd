@@ -34,7 +34,7 @@ describe('graph-assisted lexical ranking (ADR-0052)', () => {
   }
 
   function makeRetrieval(store: SqliteArtifactStore): SqliteRetrievalEngine {
-    const cfg = loadConfig({ embeddingsEnabled: false });
+    const cfg = loadConfig();
     return new SqliteRetrievalEngine(store, new MockEmbeddingProvider(), cfg.retrieval);
   }
 

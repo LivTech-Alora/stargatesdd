@@ -103,5 +103,5 @@ FS watcher (`STARGATE_WATCH`) watches **resolved index-unit roots** for the MCP 
 - `src/adapters/mcp/resolve-tool-roots.ts` — MCP/tool → discover args
 - `src/infrastructure/discovery/repo-discovery.ts` — candidate roots, secondary nested-`.git`, `defaultIndexSpecialistIds`
 - `src/application/workspace-plan.ts` / `workspace-sync.ts` / `workspace-enable.ts` — CLI workspace ops
-- `src/adapters/cli/alora-product-template.ts` — template remap / mounts / index-now
+- `src/plugins/alora/cli/alora-product-template.ts` — template remap / mounts / index-now
 - `src/infrastructure/indexing/fs-index-watcher.ts` — setRoots hygiene

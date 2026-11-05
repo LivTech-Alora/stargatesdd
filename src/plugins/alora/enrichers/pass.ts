@@ -1,6 +1,6 @@
-import type { EdgeRecord } from '../../../../domain/types.js';
-import type { ParsedSymbol } from '../../parsers/types.js';
-import type { EnrichContext } from '../types.js';
+import type { EdgeRecord } from '../../../domain/types.js';
+import type { ParsedSymbol } from '../../../specialists/code/parsers/types.js';
+import type { EnrichContext } from '../../../specialists/code/enrichers/types.js';
 import type { TsNode } from './ast-shape.js';
 import type { AloraRelation } from './relations.js';
 

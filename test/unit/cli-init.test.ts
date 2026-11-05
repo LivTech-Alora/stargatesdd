@@ -6,8 +6,15 @@ import {
   buildDiscoveryDocument,
   discoveryRelativePath,
 } from '../../src/adapters/cli/discovery-setup.js';
-import { InitError, parseInitArgs, runInit, unitsFromCompanions } from '../../src/adapters/cli/init.js';
+import {
+  InitError,
+  parseInitArgs,
+  runInit,
+  shouldSeedDefaults,
+  unitsFromCompanions,
+} from '../../src/adapters/cli/init.js';
 import { resolveRepoCodeProfile } from '../../src/domain/code-profile.js';
+import { createPluginRegistry } from '../../src/plugins/registry.js';
 import { discoveryConfigPath, loadDiscoveryConfig } from '../../src/domain/discovery-config.js';
 import { mountsConfigPath } from '../../src/domain/config.js';
 
@@ -45,6 +52,24 @@ describe('parseInitArgs (ADR-0057 repo scope)', () => {
   });
 });
 
+describe('shouldSeedDefaults', () => {
+  it('defaults ON when workspace or extra-roots present', () => {
+    expect(shouldSeedDefaults({ workspaceFile: 'a.code-workspace' })).toBe(true);
+    expect(shouldSeedDefaults({ extraRoots: ['C:/Repo/aloradatabase'] })).toBe(true);
+    expect(shouldSeedDefaults({})).toBe(false);
+  });
+
+  it('honors explicit --seed-defaults / --no-seed-defaults', () => {
+    expect(shouldSeedDefaults({ seedDefaults: true })).toBe(true);
+    expect(
+      shouldSeedDefaults({
+        seedDefaults: false,
+        workspaceFile: 'a.code-workspace',
+      }),
+    ).toBe(false);
+  });
+});
+
 describe('discovery.json generation', () => {
   it('writes paths relative to the epic, absolute only across drives', () => {
     expect(discoveryRelativePath('C:/epic', 'C:/epic/alora-plus')).toBe('alora-plus');
@@ -53,10 +78,11 @@ describe('discovery.json generation', () => {
     if (process.platform === 'win32') {
       expect(discoveryRelativePath('C:/epic', 'D:/other/repo')).toBe('D:/other/repo');
     }
-    const doc = buildDiscoveryDocument('C:/epic', unitsFromCompanions('C:/epic/alora-plus', ['C:/epic/aloradatabase']));
+    const folderProfile = (p: string) => (p.endsWith('app') ? 'demo' : undefined);
+    const doc = buildDiscoveryDocument('C:/epic', unitsFromCompanions('C:/epic/app', ['C:/epic/db'], folderProfile));
     expect(doc.units).toEqual([
-      { id: 'alora-plus', path: 'alora-plus', specialists: ['code', 'text'], codeProfile: 'alora' },
-      { id: 'aloradatabase', path: 'aloradatabase', specialists: ['code', 'text'] },
+      { id: 'app', path: 'app', specialists: ['code', 'text'], codeProfile: 'demo' },
+      { id: 'db', path: 'db', specialists: ['code', 'text'] },
     ]);
     expect(String(doc.inputHash)).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
@@ -66,7 +92,7 @@ describe('runInit', () => {
   it('single repo: no discovery.json, writes policy and gitignore excludes only', async () => {
     const repo = tmp('sg-init-single-');
     fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules/\nbin/\n');
-    const written = await runInit(['--yes', '--target', repo, '--no-alora-template'], {
+    const written = await runInit(['--yes', '--target', repo, '--no-template'], {
       isTTY: () => false,
       log: quiet,
       persistAutoIndex: noPolicy,
@@ -81,7 +107,7 @@ describe('runInit', () => {
     const companion = path.join(epic, 'db');
     fs.mkdirSync(primary);
     fs.mkdirSync(companion);
-    await runInit(['--yes', '--target', primary, '--extra-roots', companion, '--no-alora-template'], {
+    await runInit(['--yes', '--target', primary, '--extra-roots', companion, '--no-template'], {
       isTTY: () => false,
       log: quiet,
       persistAutoIndex: noPolicy,
@@ -131,8 +157,22 @@ describe('runInit', () => {
   });
 });
 
+describe('runInit templates (ADR-0058)', () => {
+  it('rejects --template for a template no enabled plugin provides', async () => {
+    const repo = tmp('sg-init-tpl-');
+    await expect(
+      runInit(['--yes', '--target', repo, '--template', 'alora'], {
+        isTTY: () => false,
+        log: quiet,
+        persistAutoIndex: noPolicy,
+        plugins: createPluginRegistry([]),
+      }),
+    ).rejects.toThrow(/template 'alora' is not available.*plugins enable alora/);
+  });
+});
+
 describe('resolveRepoCodeProfile (ADR-0057 per-repo profile)', () => {
-  it('reads the declaring unit, else the alora-plus folder name, else none', () => {
+  it('reads the declaring unit, else the plugin folder hint, else none', () => {
     const resolved = {
       status: 'resolved' as const,
       path: 'C:/epic/.StarGate-SDD/discovery.json',
@@ -144,7 +184,10 @@ describe('resolveRepoCodeProfile (ADR-0057 per-repo profile)', () => {
       },
     };
     expect(resolveRepoCodeProfile('C:/epic/plus-renamed', { loadDiscovery: () => resolved })).toBe('alora');
-    expect(resolveRepoCodeProfile('C:/Repo/alora-plus', { loadDiscovery: () => ({ status: 'absent' }) })).toBe('alora');
-    expect(resolveRepoCodeProfile('C:/Repo/other', { loadDiscovery: () => ({ status: 'absent' }) })).toBeUndefined();
+    const absent = () => ({ status: 'absent' as const });
+    const folderProfile = (p: string) => (p.endsWith('special') ? 'demo' : undefined);
+    expect(resolveRepoCodeProfile('C:/Repo/special', { loadDiscovery: absent, folderProfile })).toBe('demo');
+    expect(resolveRepoCodeProfile('C:/Repo/other', { loadDiscovery: absent, folderProfile })).toBeUndefined();
+    expect(resolveRepoCodeProfile('C:/Repo/special', { loadDiscovery: absent })).toBeUndefined();
   });
 });

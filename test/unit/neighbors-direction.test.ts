@@ -68,7 +68,7 @@ describe('neighbors direction out/in/both (ADR-0026)', () => {
   }
 
   function makeRetrieval(store: SqliteArtifactStore): SqliteRetrievalEngine {
-    const cfg = loadConfig({ embeddingsEnabled: false });
+    const cfg = loadConfig();
     return new SqliteRetrievalEngine(store, new MockEmbeddingProvider(), cfg.retrieval);
   }
 

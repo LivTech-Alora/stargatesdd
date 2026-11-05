@@ -112,7 +112,7 @@ export type ListResult = {
 };
 
 export function formatListText(result: ListResult): string {
-  const { total, offset, limit, items, repo, kind } = result;
+  const { total, offset, items, repo, kind } = result;
   if (total === 0) {
     const lines = [
       `Indexed ${kind} in ${toPosix(repo)} (showing 0 of 0)`,

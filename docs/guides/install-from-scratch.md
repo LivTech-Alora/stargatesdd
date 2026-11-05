@@ -131,7 +131,7 @@ stargate-sdd init --workspace .\ALORAMVC-37165.code-workspace
 | Step | Behavior |
 |------|----------|
 | Epic folder | Directory of the `.code-workspace` (the ticket folder) |
-| Alora template | Offered when the primary is `alora-plus` or the workspace contains it (`--no-alora-template` to skip) |
+| Alora template | Offered when the primary is `alora-plus` or the workspace contains it (alora plugin; `--no-template` to skip) |
 | `discovery.json` | `<ticket>/.StarGate-SDD/discovery.json`, unit paths **relative to the ticket folder**; `alora-plus` gets `codeProfile: "alora"` |
 | Companions | Workspace folders except the ticket `.` (`--include-workspace-dir` to include it — usually wrong) |
 | Excludes | Alora seeds for `aloradatabase` / `aloraclassic` + `.gitignore` prefixes |

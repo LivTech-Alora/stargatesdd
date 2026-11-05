@@ -16,13 +16,6 @@ export class NullTelemetrySink implements TelemetrySink {
   record(_event: TelemetryEvent): void {}
 }
 
-export class InMemoryTelemetrySink implements TelemetrySink {
-  events: TelemetryEvent[] = [];
-  record(event: TelemetryEvent): void {
-    this.events.push(event);
-  }
-}
-
 export class SqliteTelemetrySink implements TelemetrySink {
   private buffer: TelemetryEvent[] = [];
   private db: Database.Database | null = null;

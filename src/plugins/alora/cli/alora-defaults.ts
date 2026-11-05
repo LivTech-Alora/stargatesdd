@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { INDEX_DIR, textExcludeConfigPath } from '../../domain/config.js';
+import { INDEX_DIR, textExcludeConfigPath } from '../../../domain/config.js';
 
 export type AloraUnitDefaults = {
   /** Folder basename (lowercase). */
@@ -24,7 +24,7 @@ export type AloraUnitDefaults = {
  * Entries without `textExcludePrefixes` are recognized but skipped (no useful stub).
  */
 export const ALORA_UNIT_DEFAULTS: readonly AloraUnitDefaults[] = [
-  { name: 'alora-plus' }, // code profile resolved per repo (domain/code-profile); no file seed
+  { name: 'alora-plus' }, // code profile comes from the plugin folder hint; no file seed
   { name: 'alora-plus-ui' },
   { name: 'alora-central-documentation' },
   {
@@ -155,21 +155,4 @@ export function seedAloraDefaultsForRoots(
   }
 
   return results;
-}
-
-/**
- * Whether init should seed known Alora defaults by default.
- * ON when `--workspace` or `--extra-roots` is present; otherwise OFF unless
- * `--seed-defaults` is passed.
- */
-export function shouldSeedAloraDefaults(opts: {
-  seedDefaults?: boolean;
-  workspaceFile?: string;
-  extraRoots?: string[];
-}): boolean {
-  if (opts.seedDefaults === false) return false;
-  if (opts.seedDefaults === true) return true;
-  if (opts.workspaceFile) return true;
-  if (opts.extraRoots && opts.extraRoots.length > 0) return true;
-  return false;
 }

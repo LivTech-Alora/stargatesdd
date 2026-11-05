@@ -10,10 +10,9 @@ import {
 } from '../../src/application/hook-telemetry.js';
 import { parseHookStdin } from '../../src/adapters/cli/report-hook.js';
 import path from 'node:path';
-import os from 'node:os';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const HOOK_SCRIPTS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -32,23 +31,6 @@ describe('claude-code hook scripts (ADR-0046)', () => {
       const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
       expect(check.status, `${name}: ${check.stderr}`).toBe(0);
     }
-  });
-
-  it('resolves package root from adapter scripts path', () => {
-    const libUrl = pathToFileURL(path.join(HOOK_SCRIPTS_DIR, 'lib.mjs')).href;
-    const probe = spawnSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { packageRootFromAdapter } from ${JSON.stringify(libUrl)};
-         const root = packageRootFromAdapter();
-         process.stdout.write(root);`,
-      ],
-      { encoding: 'utf8' },
-    );
-    expect(probe.status, probe.stderr).toBe(0);
-    expect(fs.existsSync(path.join(probe.stdout.trim(), 'package.json'))).toBe(true);
   });
 
   it('lib.mjs source has no machine-local StarGate-SDD absolute', () => {

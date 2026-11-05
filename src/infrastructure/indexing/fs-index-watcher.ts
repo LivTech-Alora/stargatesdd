@@ -270,19 +270,3 @@ export class FsIndexWatcher {
     }
   }
 }
-
-/** Parse STARGATE_WATCH — default enabled when unset. */
-export function parseWatchEnabledEnv(raw: string | undefined): boolean {
-  if (raw === undefined || raw.trim() === '') return true;
-  const v = raw.trim().toLowerCase();
-  if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
-  if (v === '1' || v === 'true' || v === 'on' || v === 'yes') return true;
-  return true;
-}
-
-export function parseWatchDebounceMsEnv(raw: string | undefined, fallback = 1500): number {
-  if (raw === undefined || raw.trim() === '') return fallback;
-  const n = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(n) || n < 0) return fallback;
-  return n;
-}

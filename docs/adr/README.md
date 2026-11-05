@@ -13,6 +13,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0049](./0049-environment-panel-indexing-management.md) | **Pending — VSIX smoke** | Environment panel indexing management (0.3.0) in-tree. Close after remote VSIX + panel smoke. |
 | [0054](./0054-operator-mcp-contract.md) | **Pending — EXECUTE 1–3** | Six-tool MCP: when-not-to-use, title + four hints, errors name next tool. No 7th tool. Phase 4 parked. Independent of 0048. |
 | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | **Pending — EXECUTE 1–3** | Fat-file skeleton snippet + neighbors `pathString` on hops≥2. MarkItDown DEFER. Phase 4 parked. Independent of 0048. |
+| [0056](./0056-alora-crystal-report-graph.md) | **Pending — proposed** | Alora report invocation graph in StarGate (`loads-report` / catalog ingest). Crystal ficha stays CrExtractorMCP. No 7th tool. No `report` specialist. Independent of 0048. |
 | [0057](./0057-user-level-install-cwd-derived-roots.md) | **Accepted — implemented** | One install per machine (`npx github:LivTech-Alora/stargatesdd setup`, HTML page + copy-prompt fallback); user-level MCP without env; roots from location only (discovery.json walk → MCP roots → tool → git toplevel). Supersedes ADR-0041 (active context) and the 0053 epicRoot / env lookup. Archive after operator smoke on a second machine. |
 
 **Deferred (not Pending NOW):**
@@ -34,6 +35,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
 | — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
+| — | [0056](./0056-alora-crystal-report-graph.md) | NOW | none | Proposed. Do **not** execute enricher until asked. Independent of 0048. |
 
 **Out of queue:** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
 
@@ -43,7 +45,8 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 2. **ADR-0053 Phase 3** — closes with 0048 sign-off; then archive 0053. Do not reopen schema/precedence.
 3. **ADR-0049** — remote VSIX + Environment panel smoke, then archive.
 4. Independent (not blocked): **ADR-0054** Phases 1–3, **ADR-0055** Phases 1–3. Phase 4 on both parked.
-5. Optional later: improvements P1 (db daily readiness + sqlproj hint).
+5. When asked (not blocking 0048): **ADR-0056** Phase 1 — lock `loads-report` grammar; Crystal inspect stays CrExtractorMCP.
+6. Optional later: improvements P1 (db daily readiness + sqlproj hint).
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

@@ -59,13 +59,8 @@ describe('satellite mounts index (ADR-0032)', () => {
     );
     writeMounts(parent, [{ id: 'AloraBP', path: sat }]);
 
-    const ctx = createTestContext({
-      workspaceRoot: parent,
-      embeddingsEnabled: false,
-      // alora profile enables vbnet
-    });
     try {
-      // Recreate context so profile is picked up
+      // alora profile enables vbnet
       const indexed = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
       await indexed.index.execute(parent, {
         repos: [parent],

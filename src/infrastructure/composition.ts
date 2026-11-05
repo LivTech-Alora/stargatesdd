@@ -34,6 +34,7 @@ import { WorkspaceSyncUseCase } from '../application/workspace-sync.js';
 import { WorkspaceEnableUseCase } from '../application/workspace-enable.js';
 import { locationHome } from '../domain/index-unit.js';
 import { resolveRepoCodeProfile } from '../domain/code-profile.js';
+import { createPluginRegistry, type PluginRegistry } from '../plugins/registry.js';
 
 export interface StarGateContext {
   config: StarGateConfig;
@@ -71,14 +72,20 @@ export function createStarGateContext(
     translateCache?: SqliteTranslateCache | null;
     /** Folder for side stores (telemetry, translate cache); default: location of the cwd. */
     home?: string;
+    /** Resolved plugins (default: from `config.plugins`). */
+    plugins?: PluginRegistry;
   } = {},
 ): StarGateContext {
+  // ADR-0058: a plugin that fails to load is reported and skipped; the server still starts.
+  const plugins = overrides.plugins ?? createPluginRegistry(config.plugins);
   const code = new CodeSpecialist({
     ignoreDirs: config.indexing.ignoreDirs,
     profile: config.code.profile,
     languages: config.code.languages,
     enrichers: config.code.enrichers,
-    resolveRepoProfile: (repoRoot) => resolveRepoCodeProfile(repoRoot),
+    catalog: plugins.code,
+    resolveRepoProfile: (repoRoot) =>
+      resolveRepoCodeProfile(repoRoot, { folderProfile: (root) => plugins.folderProfile(root) }),
   });
   const text = new TextSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);
   const db = new DbSpecialist(config.indexing.ignoreDirs, config.indexing.maxFileSize);

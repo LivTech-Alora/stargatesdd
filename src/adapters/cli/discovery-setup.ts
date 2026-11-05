@@ -1,7 +1,7 @@
 /**
  * Derive setup artifacts from a resolved `discovery.json` (ADR-0053 Phase 4).
  *
- * When the contract is present, Alora hardcoded tables are not consulted.
+ * When the contract is present, plugin templates are not consulted.
  * `init` also generates the contract (relative paths, ADR-0057) when it knows
  * the companions of an epic.
  */
@@ -13,15 +13,7 @@ import {
   discoveryConfigPath,
   type DiscoveryConfig,
   type DiscoverySpecialist,
-  type DiscoveryUnit,
 } from '../../domain/discovery-config.js';
-import type { AutoIndexPolicy } from '../../domain/auto-index-policy.js';
-import type {
-  AloraMountSelection,
-  AloraTemplateSelection,
-  ResolvedTemplatePath,
-} from './alora-product-template.js';
-
 export type DiscoverySetupDeps = {
   existsSync?: (p: string) => boolean;
   readFileSync?: (p: string, encoding: BufferEncoding) => string;
@@ -33,60 +25,10 @@ function pathKey(p: string): string {
   return path.resolve(p).replace(/\\/g, '/').toLowerCase();
 }
 
-function pickPrimaryUnit(config: DiscoveryConfig, target?: string): DiscoveryUnit {
-  if (target) {
-    const key = pathKey(target);
-    const hit = config.units.find((u) => pathKey(u.path) === key);
-    if (hit) return hit;
-  }
-  const profiled = config.units.find((u) => u.codeProfile);
-  return profiled ?? config.units[0]!;
-}
-
-/** Map a resolved contract onto the setup selection shape without the Alora table. */
-export function selectionFromDiscoveryConfig(
-  config: DiscoveryConfig,
-  opts: {
-    target?: string;
-    includeDb?: boolean;
-    indexNow?: boolean;
-    autoIndex?: AutoIndexPolicy;
-    watchEnabled?: boolean;
-  } = {},
-): AloraTemplateSelection {
-  const primary = pickPrimaryUnit(config, opts.target);
-  const rows: ResolvedTemplatePath[] = config.units.map((unit) => ({
-    key: unit.id,
-    path: unit.path,
-    fromDisk: true,
-    sticky: true,
-    enabled: true,
-    optional: Boolean(unit.optional),
-  }));
-  const stickyExtras = config.units
-    .filter((u) => pathKey(u.path) !== pathKey(primary.path))
-    .map((u) => path.resolve(u.path));
-  const mountsOnPrimary = primary.mounts ?? [];
-  const mounts: AloraMountSelection = {
-    enabled: mountsOnPrimary.length > 0,
-    aloraBp: mountsOnPrimary.find((m) => m.id.toLowerCase() === 'alorabp')?.path,
-    aloraDl: mountsOnPrimary.find((m) => m.id.toLowerCase() === 'aloradl')?.path,
-  };
-  const includeDb =
-    opts.includeDb ?? config.units.some((u) => u.specialists.includes('db'));
-  return {
-    templateId: 'discovery-config-v1',
-    usedTemplate: true,
-    primaryPath: path.resolve(primary.path),
-    stickyExtras,
-    includeDb,
-    mounts,
-    indexNow: opts.indexNow === true,
-    autoIndex: opts.autoIndex ?? 'ask',
-    watchEnabled: opts.watchEnabled !== false,
-    connectAnother: { enabled: false },
-    rows,
-  };
+/** Primary unit of a contract: the one at `target`, else the first with a code profile, else the first. */
+export function primaryUnitPath(config: DiscoveryConfig, target?: string): string {
+  const hit = target ? config.units.find((u) => pathKey(u.path) === pathKey(target)) : undefined;
+  return path.resolve((hit ?? config.units.find((u) => u.codeProfile) ?? config.units[0]!).path);
 }
 
 export function writeDiscoveryMountsJson(

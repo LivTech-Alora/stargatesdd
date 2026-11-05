@@ -14,8 +14,6 @@ import type {
 
   RepoDescriptor,
 
-  SearchHit,
-
   SearchMode,
 
   SpecialistId,
@@ -99,6 +97,12 @@ export interface Specialist {
   collect(repoPath: string, options?: CollectOptions): Promise<CollectResult>;
 
   searchRankedResult(input: SearchRankedInput): Promise<SearchRankedResult>;
+
+  /**
+   * Optional id of what `collect` extracts for a repo (ADR-0058). When it differs
+   * from the value stored in the index, the next run re-parses every file.
+   */
+  parseFingerprint?(repoPath: string): string;
 
 }
 
@@ -262,9 +266,9 @@ export interface RetrievalOptions {
 
 export interface RetrievalEngine {
 
-  search(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
+  search(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<RankedHit[]>;
 
-  grep(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<SearchHit[]>;
+  grep(repoPaths: string[], query: string, options?: RetrievalOptions): Promise<RankedHit[]>;
 
   neighbors(
     repoPath: string,
@@ -287,11 +291,11 @@ export interface RetrievalEngine {
     },
   ): Promise<NeighborHit[]>;
 
-  lexicalSearch(repo: string, query: string, limit: number, specialist?: SpecialistId): SearchHit[];
+  lexicalSearch(repo: string, query: string, limit: number, specialist?: SpecialistId): RankedHit[];
 
-  textFtsSearch(repo: string, query: string, limit: number): SearchHit[];
+  textFtsSearch(repo: string, query: string, limit: number): RankedHit[];
 
-  semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]>;
+  semanticSearch(repo: string, query: string, limit: number): Promise<RankedHit[]>;
 
   /** Fraction of artifacts with an embedding row (0..1). */
 

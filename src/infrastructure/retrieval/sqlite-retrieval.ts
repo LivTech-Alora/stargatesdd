@@ -16,7 +16,7 @@ import {
   GRAPH_EXPANSION_RELATIONS,
   graphRelationWeight,
 } from '../../domain/graph-lexical-boost.js';
-import type { NeighborHit, SearchHit, SpecialistId } from '../../domain/types.js';
+import type { NeighborHit, RankedHit, SpecialistId } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
 import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
@@ -29,7 +29,7 @@ import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
 
 export class SqliteRetrievalEngine {
-  private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
+  private queryCache = new Map<string, { hits: RankedHit[]; at: number }>();
 
   constructor(
     private store: SqliteArtifactStore,
@@ -37,7 +37,7 @@ export class SqliteRetrievalEngine {
     private config: StarGateConfig['retrieval'],
   ) {}
 
-  async search(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+  async search(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<RankedHit[]> {
     const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
     const offset = options.offset ?? 0;
     const mode = options.semantic ?? this.config.defaultSemanticMode;
@@ -48,16 +48,16 @@ export class SqliteRetrievalEngine {
       return cached.hits;
     }
 
-    const lexical: SearchHit[] = [];
+    const lexical: RankedHit[] = [];
     for (const repo of repoPaths) {
       lexical.push(...this.lexicalSearch(repo, query, limit * 2, options.specialist));
     }
 
-    let hits: SearchHit[];
+    let hits: RankedHit[];
     if (mode === 'off' || lexical.length >= limit) {
       hits = lexical.sort((a, b) => b.score - a.score).slice(offset, offset + limit);
     } else if (mode === 'force' || mode === 'fusion' || (mode === 'auto' && lexical.length < 3)) {
-      const semantic: SearchHit[] = [];
+      const semantic: RankedHit[] = [];
       for (const repo of repoPaths) {
         if (options.specialist !== 'text') {
           semantic.push(...(await this.semanticSearch(repo, query, limit * 2)));
@@ -84,9 +84,9 @@ export class SqliteRetrievalEngine {
     return hits;
   }
 
-  async grep(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+  async grep(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<RankedHit[]> {
     const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
-    const hits: SearchHit[] = [];
+    const hits: RankedHit[] = [];
     for (const repo of repoPaths) {
       hits.push(...this.textFtsSearch(repo, query, limit));
       hits.push(...this.lexicalSearch(repo, query, limit, 'code'));
@@ -355,7 +355,7 @@ export class SqliteRetrievalEngine {
     return new Database(indexDbPath(root), { readonly: true });
   }
 
-  lexicalSearch(repo: string, query: string, limit: number, specialist?: string): SearchHit[] {
+  lexicalSearch(repo: string, query: string, limit: number, specialist?: string): RankedHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
     const isCode = specialist === 'code';
@@ -415,7 +415,7 @@ export class SqliteRetrievalEngine {
         exactRows.push(...(exactStmt.all(candidate, 5) as typeof rows));
       }
 
-      const byId = new Map<number, SearchHit>();
+      const byId = new Map<number, RankedHit>();
       for (const r of rows) {
         let score = Math.abs(r.rank);
         if (isCode) {
@@ -480,7 +480,7 @@ export class SqliteRetrievalEngine {
     return tokens.map((t) => `"${t}"`).join(' OR ');
   }
 
-  textFtsSearch(repo: string, query: string, limit: number): SearchHit[] {
+  textFtsSearch(repo: string, query: string, limit: number): RankedHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
     try {
@@ -516,7 +516,7 @@ export class SqliteRetrievalEngine {
     }
   }
 
-  async semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]> {
+  async semanticSearch(repo: string, query: string, limit: number): Promise<RankedHit[]> {
     try {
       const q = await this.embedder.embedQuery(query);
       const db = this.openDb(repo);
@@ -578,7 +578,7 @@ export class SqliteRetrievalEngine {
   private applyIdentifierGraphRanking(
     db: Database.Database,
     query: string,
-    byId: Map<number, SearchHit>,
+    byId: Map<number, RankedHit>,
     root: string,
     textExcludePrefixes: readonly string[],
   ): void {
@@ -663,7 +663,7 @@ export class SqliteRetrievalEngine {
     r: { id: number; name: string; type: string; path: string; source: string },
     score: number,
     matchedBy: string,
-  ): SearchHit {
+  ): RankedHit {
     return {
       id: String(r.id),
       repoPath,

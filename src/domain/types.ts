@@ -74,9 +74,6 @@ export interface TextSnippetRecord {
   size: number;
 }
 
-/** @deprecated Prefer RankedHit; kept as alias for grep/answer paths. */
-export type SearchHit = RankedHit;
-
 export type NeighborDirection = 'out' | 'in';
 
 export interface NeighborHit {

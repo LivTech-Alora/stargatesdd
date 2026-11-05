@@ -1,7 +1,4 @@
 import path from 'node:path';
-import { INDEX_DIR, INDEX_DB, MANIFEST_FILE } from '../domain/config.js';
-
-export { INDEX_DIR, INDEX_DB, MANIFEST_FILE };
 
 export function resolveRepoPath(p: string): string {
   return path.resolve(p);

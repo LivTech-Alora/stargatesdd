@@ -1,4 +1,4 @@
-import type { CodeEnricher, EnrichContext } from '../types.js';
+import type { CodeEnricher, EnrichContext } from '../../../specialists/code/enrichers/types.js';
 import { asTsNode } from './ast-shape.js';
 import { runEfEntitiesPass } from './ef-entities.js';
 import { runJsActionsPass } from './js-actions.js';

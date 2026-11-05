@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { RankedHit, SpecialistId } from '../../src/domain/types.js';
+import type { RankedHit } from '../../src/domain/types.js';
 import {
   RRF_K,
   fuseRankedHits,

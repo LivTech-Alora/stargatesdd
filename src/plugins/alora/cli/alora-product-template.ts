@@ -7,8 +7,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveCodeWorkspaceFolders } from '../../domain/code-workspace.js';
-import { mountsConfigPath } from '../../domain/config.js';
+import { resolveCodeWorkspaceFolders } from '../../../domain/code-workspace.js';
+import { mountsConfigPath } from '../../../domain/config.js';
+import {
+  formatPasteableIndexCommands,
+  type IndexNowUnit,
+} from '../../../adapters/cli/init-template.js';
 
 export const ALORA_PRODUCT_TEMPLATE_ID = 'alora-product-v1';
 
@@ -120,15 +124,6 @@ export type AloraMountSelection = {
   aloraDl?: string;
 };
 
-export type AloraIndexNowUnit = {
-  path: string;
-  key: string;
-  /** Omit for default code+text; set when db included. */
-  specialistIds?: string[];
-  codeProfile?: string;
-  note?: string;
-};
-
 export type AloraTemplateSelection = {
   templateId: string;
   /** False when operator escaped to the generic (non-Alora) init flow. */
@@ -218,17 +213,14 @@ export function detectAloraDbLayout(
 
 /**
  * Whether init should offer the Alora product template.
- * ON when target basename is alora-plus, workspace lists alora-plus, or forced.
+ * ON when target basename is alora-plus or the workspace lists alora-plus
+ * (`init --template` / `--no-template` override this in the core).
  */
 export function shouldOfferAloraTemplate(opts: {
   target: string;
   workspaceFile?: string;
-  /** Explicit --alora-template / --no-alora-template */
-  force?: boolean;
   existsSync?: (p: string) => boolean;
 }): boolean {
-  if (opts.force === false) return false;
-  if (opts.force === true) return true;
   if (basenameKey(opts.target) === ALORA_PRIMARY_KEY) return true;
   if (opts.workspaceFile) {
     const existsSync = opts.existsSync ?? fs.existsSync;
@@ -431,8 +423,8 @@ export function buildStickyExtrasFromRows(
   return out;
 }
 
-export function buildIndexNowUnits(selection: AloraTemplateSelection): AloraIndexNowUnit[] {
-  const units: AloraIndexNowUnit[] = [];
+export function buildIndexNowUnits(selection: AloraTemplateSelection): IndexNowUnit[] {
+  const units: IndexNowUnit[] = [];
   units.push({
     path: selection.primaryPath,
     key: ALORA_PRIMARY_KEY,
@@ -477,7 +469,7 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): AloraInde
   return units;
 }
 
-export function formatIndexNowPlan(units: AloraIndexNowUnit[]): string[] {
+export function formatIndexNowPlan(units: IndexNowUnit[]): string[] {
   const lines = ['Index now?', '', '  Units to index:'];
   for (const u of units) {
     let specs: string;
@@ -493,15 +485,6 @@ export function formatIndexNowPlan(units: AloraIndexNowUnit[]): string[] {
     if (u.note) lines.push(`      ${u.note}`);
   }
   return lines;
-}
-
-export function formatPasteableIndexCommands(units: AloraIndexNowUnit[]): string[] {
-  return units.map((u) => {
-    const spec = u.specialistIds?.length
-      ? ` --specialistIds ${u.specialistIds.join(',')}`
-      : '';
-    return `  stargate-sdd index "${u.path.replace(/\\/g, '/')}"${spec}`;
-  });
 }
 
 async function remapInteractive(

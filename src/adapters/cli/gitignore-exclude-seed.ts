@@ -1,6 +1,6 @@
 /**
  * One-shot init seed: simple root `.gitignore` dirs → `text-exclude.json`.
- * Additive only — never deletes existing prefixes (Alora seed / operator edits).
+ * Additive only — never deletes existing prefixes (plugin seeds / operator edits).
  */
 import fs from 'node:fs';
 import path from 'node:path';

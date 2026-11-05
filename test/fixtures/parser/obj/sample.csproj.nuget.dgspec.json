@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "restore": {
+    "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj": {}
+  },
+  "projects": {
+    "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj": {
+      "restore": {
+        "projectUniqueName": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj",
+        "projectPath": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj",
+        "packagesPath": "",
+        "outputPath": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\obj\\",
+        "projectStyle": "PackageReference",
+        "UsingMicrosoftNETSdk": false
+      }
+    }
+  }
+}

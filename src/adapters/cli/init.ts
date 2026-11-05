@@ -3,9 +3,9 @@
  * (that is machine `setup`):
  *
  * - `discovery.json` with relative paths when the folder has companions
- *   (Alora product template, `--workspace`, `--extra-roots`). An existing
+ *   (a plugin `init` template, `--workspace`, `--extra-roots`). An existing
  *   contract is read, never rewritten.
- * - mounts, text-exclude seeds (`.gitignore` + known Alora stubs),
+ * - mounts, text-exclude seeds (`.gitignore` + plugin known-unit defaults),
  *   workspace auto-index policy, optional index-now.
  */
 import path from 'node:path';
@@ -14,7 +14,6 @@ import {
   writeWorkspaceAutoIndexPolicy,
   type AutoIndexPolicy,
 } from '../../domain/auto-index-policy.js';
-import { defaultCodeProfileForFolder } from '../../domain/code-profile.js';
 import {
   epicRootForDiscoveryFile,
   loadDiscoveryConfig,
@@ -30,26 +29,22 @@ import {
   mapPool,
 } from '../../infrastructure/indexing/concurrency.js';
 import { createIndexProgressUi } from '../../infrastructure/indexing/progress-log.js';
-import { seedAloraDefaultsForRoots, shouldSeedAloraDefaults } from './alora-defaults.js';
-import {
-  ALORA_PRIMARY_KEY,
-  buildIndexNowUnits,
-  formatPasteableIndexCommands,
-  runAloraProductTemplateFlow,
-  shouldOfferAloraTemplate,
-  writeAloraClassicMountsJson,
-  type AloraIndexNowUnit,
-  type AloraTemplateSelection,
-} from './alora-product-template.js';
+import { createPluginRegistry, type PluginRegistry } from '../../plugins/registry.js';
 import { resolveCompanionExtraRoots } from './detect-extra-roots.js';
 import {
+  primaryUnitPath,
   seedDiscoveryExcludePrefixes,
-  selectionFromDiscoveryConfig,
   writeDiscoveryDocument,
   writeDiscoveryMountsJson,
   type GeneratedDiscoveryUnit,
 } from './discovery-setup.js';
 import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
+import {
+  formatPasteableIndexCommands,
+  type IndexNowUnit,
+  type InitTemplate,
+  type InitTemplateResult,
+} from './init-template.js';
 
 export class InitError extends Error {
   constructor(
@@ -73,7 +68,8 @@ export type InitArgs = {
   seedDefaults: boolean;
   forceDefaults?: boolean;
   gitignoreExclude: boolean;
-  aloraTemplate?: boolean;
+  /** Plugin template id to force, `false` for none, undefined to auto-offer (ADR-0058). */
+  template?: string | false;
   includeDb?: boolean;
   indexNow?: boolean;
   mounts?: boolean;
@@ -97,8 +93,10 @@ export type InitDeps = {
   ask?: (prompt: string) => Promise<string>;
   log?: (message: string) => void;
   gitToplevel?: (dir: string) => string | undefined;
-  runIndexNow?: (units: AloraIndexNowUnit[]) => Promise<IndexNowUnitResult[]>;
+  runIndexNow?: (units: IndexNowUnit[]) => Promise<IndexNowUnitResult[]>;
   persistAutoIndex?: (policy: AutoIndexPolicy, root: string) => string;
+  /** Enabled plugins (default: from `loadConfig().plugins`). */
+  plugins?: PluginRegistry;
 };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -127,7 +125,7 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
   let seedDefaults: boolean | undefined;
   let forceDefaults = false;
   let gitignoreExclude = true;
-  let aloraTemplate: boolean | undefined;
+  let template: string | false | undefined;
   let includeDb: boolean | undefined;
   let indexNow: boolean | undefined;
   let mounts: boolean | undefined;
@@ -175,11 +173,11 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
       case '--no-gitignore-exclude':
         gitignoreExclude = false;
         break;
-      case '--alora-template':
-        aloraTemplate = true;
+      case '--template':
+        template = takeValue(argv, i++, arg);
         break;
-      case '--no-alora-template':
-        aloraTemplate = false;
+      case '--no-template':
+        template = false;
         break;
       case '--include-db':
         includeDb = true;
@@ -230,14 +228,14 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
     extraRoots,
     includeWorkspaceDir: includeWorkspaceDir || undefined,
     autoIndex,
-    seedDefaults: shouldSeedAloraDefaults({
+    seedDefaults: shouldSeedDefaults({
       seedDefaults,
       workspaceFile: resolvedWorkspace,
       extraRoots,
     }),
     forceDefaults: forceDefaults || undefined,
     gitignoreExclude,
-    aloraTemplate,
+    template,
     includeDb,
     indexNow,
     mounts,
@@ -266,25 +264,59 @@ export function epicRootFor(args: Pick<InitArgs, 'workspaceFile' | 'target'>): s
   return args.workspaceFile ? path.dirname(args.workspaceFile) : args.target;
 }
 
-/** Units for a generated discovery.json from an Alora template selection. */
-export function unitsFromTemplateSelection(selection: AloraTemplateSelection): GeneratedDiscoveryUnit[] {
-  const units: GeneratedDiscoveryUnit[] = [
-    {
-      id: ALORA_PRIMARY_KEY,
-      path: selection.primaryPath,
-      specialists: ['code', 'text'],
-      codeProfile: 'alora',
-    },
-  ];
-  for (const unit of buildIndexNowUnits(selection).slice(1)) {
-    const specialists = (unit.specialistIds ?? ['code', 'text']) as DiscoverySpecialist[];
-    units.push({ id: unit.key, path: unit.path, specialists });
+/**
+ * Whether init seeds plugin known-unit defaults. ON with `--workspace` or
+ * `--extra-roots`; otherwise only with `--seed-defaults`.
+ */
+export function shouldSeedDefaults(opts: {
+  seedDefaults?: boolean;
+  workspaceFile?: string;
+  extraRoots?: string[];
+}): boolean {
+  if (opts.seedDefaults !== undefined) return opts.seedDefaults;
+  return Boolean(opts.workspaceFile) || Boolean(opts.extraRoots?.length);
+}
+
+/** Index-now units for an existing contract: the contract's own units and specialists. */
+export function indexNowUnitsFromDiscovery(
+  config: DiscoveryConfig,
+  opts: { includeDb?: boolean } = {},
+): IndexNowUnit[] {
+  return config.units.map((u) => ({
+    path: path.resolve(u.path),
+    key: u.id,
+    specialistIds: opts.includeDb === false ? u.specialists.filter((s) => s !== 'db') : [...u.specialists],
+    ...(u.codeProfile ? { codeProfile: u.codeProfile } : {}),
+  }));
+}
+
+/** Template to run: forced by `--template`, else the first enabled one that offers itself. */
+function pickInitTemplate(
+  args: Pick<InitArgs, 'template' | 'target' | 'workspaceFile'>,
+  plugins: PluginRegistry,
+): InitTemplate | undefined {
+  if (args.template === false) return undefined;
+  const templates = plugins.initTemplates();
+  if (typeof args.template === 'string') {
+    const forced = templates.find((t) => t.id === args.template);
+    if (!forced) {
+      const ids = templates.map((t) => t.id).join(', ') || 'none';
+      throw new InitError(
+        `init template '${args.template}' is not available (enabled templates: ${ids}). ` +
+          `If it ships as a plugin, run: stargate-sdd plugins enable ${args.template}`,
+      );
+    }
+    return forced;
   }
-  return units;
+  return templates.find((t) => t.shouldOffer({ target: args.target, workspaceFile: args.workspaceFile }));
 }
 
 /** Units for a generated discovery.json from a generic primary + companions. */
-export function unitsFromCompanions(target: string, companions: string[]): GeneratedDiscoveryUnit[] {
+export function unitsFromCompanions(
+  target: string,
+  companions: string[],
+  folderProfile: (repoRoot: string) => string | undefined = () => undefined,
+): GeneratedDiscoveryUnit[] {
   const used = new Set<string>();
   const idFor = (p: string) => {
     const base = path.basename(path.resolve(p)) || 'repo';
@@ -294,7 +326,7 @@ export function unitsFromCompanions(target: string, companions: string[]): Gener
     return id;
   };
   return [target, ...companions].map((p) => {
-    const codeProfile = defaultCodeProfileForFolder(p);
+    const codeProfile = folderProfile(p);
     return {
       id: idFor(p),
       path: path.resolve(p),
@@ -310,7 +342,7 @@ export function unitsFromCompanions(target: string, companions: string[]): Gener
  * profile resolves per repo from location (ADR-0057).
  */
 export async function defaultRunIndexNow(
-  units: AloraIndexNowUnit[],
+  units: IndexNowUnit[],
   opts: { concurrency?: number; log?: (message: string) => void } = {},
 ): Promise<IndexNowUnitResult[]> {
   const log = opts.log ?? console.log;
@@ -371,55 +403,43 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   log('StarGate-SDD init — repo / epic artifacts (no MCP config; see `setup`)');
   log(`  primary: ${displayPath(args.target)}`);
 
+  const plugins = deps.plugins ?? createPluginRegistry(loadConfig().plugins);
+
   // 1. Existing contract wins; it is generator-owned and never rewritten here.
   const lookupFrom = args.workspaceFile ? path.dirname(args.workspaceFile) : args.target;
   const existing = loadDiscoveryConfig({ cwd: lookupFrom });
   let discovery: DiscoveryConfig | undefined;
-  let selection: AloraTemplateSelection | undefined;
+  let templated: InitTemplateResult | undefined;
   let discoveryPath: string | undefined;
 
   if (existing.status === 'resolved') {
     discovery = existing.config;
     discoveryPath = existing.path;
     log(`  discovery.json: ${existing.path} (existing contract)`);
-    selection = selectionFromDiscoveryConfig(discovery, {
-      target: args.target,
-      includeDb: args.includeDb,
-      indexNow: args.indexNow,
-      autoIndex: args.autoIndex,
-      // The MCP watcher is always on (STARGATE_WATCH=0 in the client env disables it).
-      watchEnabled: true,
-    });
-  } else if (
-    shouldOfferAloraTemplate({
-      target: args.target,
-      workspaceFile: args.workspaceFile,
-      force: args.aloraTemplate,
-    })
-  ) {
-    log('  Alora product template (ADR-0048)');
-    try {
-      const picked = await runAloraProductTemplateFlow({
-        target: args.target,
-        workspaceFile: args.workspaceFile,
-        explicitExtraRoots: args.extraRoots,
-        yes: !interactive,
-        includeDb: args.includeDb,
-        indexNow: args.indexNow,
-        mounts: args.mounts,
-        classicSticky: args.classicSticky,
-        enableOptional: args.enableOptional,
-        connectRepo: args.connectRepo,
-        connectLabel: args.connectLabel,
-        autoIndex: args.autoIndex,
-        watchEnabled: true,
-        ask,
-        log,
-      });
-      if (picked.usedTemplate) selection = picked;
-      else log('  Custom / non-Alora init — generic flow.');
-    } catch (e) {
-      throw new InitError(e instanceof Error ? e.message : String(e));
+  } else {
+    const template = pickInitTemplate(args, plugins);
+    if (template) {
+      try {
+        templated = await template.run({
+          target: args.target,
+          workspaceFile: args.workspaceFile,
+          explicitExtraRoots: args.extraRoots,
+          yes: !interactive,
+          includeDb: args.includeDb,
+          indexNow: args.indexNow,
+          mounts: args.mounts,
+          classicSticky: args.classicSticky,
+          enableOptional: args.enableOptional,
+          connectRepo: args.connectRepo,
+          connectLabel: args.connectLabel,
+          autoIndex: args.autoIndex,
+          ask,
+          log,
+        });
+      } catch (e) {
+        throw new InitError(e instanceof Error ? e.message : String(e));
+      }
+      if (!templated) log(`  ${template.id} template skipped — generic flow.`);
     }
   }
 
@@ -427,20 +447,22 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   if (!discovery) {
     const epicRoot = epicRootFor({
       workspaceFile: args.workspaceFile,
-      target: selection?.primaryPath ?? args.target,
+      target: templated?.primaryPath ?? args.target,
     });
-    const units = selection
-      ? unitsFromTemplateSelection(selection)
-      : unitsFromCompanions(
-          args.target,
-          resolveCompanionExtraRoots({
-            target: args.target,
-            explicitExtraRoots: args.extraRoots,
-            workspaceFile: args.workspaceFile,
-            includeWorkspaceDir: args.includeWorkspaceDir,
-          }),
-        );
-    if (units.length > 1 || units.some((u) => u.codeProfile && !defaultCodeProfileForFolder(u.path))) {
+    const units =
+      templated?.units ??
+      unitsFromCompanions(
+        args.target,
+        resolveCompanionExtraRoots({
+          target: args.target,
+          explicitExtraRoots: args.extraRoots,
+          workspaceFile: args.workspaceFile,
+          includeWorkspaceDir: args.includeWorkspaceDir,
+        }),
+        (p) => plugins.folderProfile(p),
+      );
+    // A single unit needs a contract only when its folder does not imply its profile.
+    if (units.length > 1 || units.some((u) => u.codeProfile && u.codeProfile !== plugins.folderProfile(u.path))) {
       discoveryPath = writeDiscoveryDocument(epicRoot, units);
       written.push(discoveryPath);
       log(`Wrote ${displayPath(discoveryPath)} (${units.length} unit(s), paths relative to ${displayPath(epicRoot)})`);
@@ -451,7 +473,10 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     }
   }
 
-  const primary = selection?.primaryPath ?? args.target;
+  const primary =
+    existing.status === 'resolved' && discovery
+      ? primaryUnitPath(discovery, args.target)
+      : (templated?.primaryPath ?? args.target);
   const roots = discovery ? discovery.units.map((u) => path.resolve(u.path)) : [primary];
 
   // 3. Derived per-repo artifacts.
@@ -463,18 +488,11 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
       log(`Wrote mounts: ${displayPath(file)}`);
       written.push(file);
     }
-  } else {
-    if (args.seedDefaults || selection) {
-      for (const r of seedAloraDefaultsForRoots(roots, { force: args.forceDefaults, log })) {
-        if (r.file && (r.action === 'seeded' || r.action === 'overwritten')) written.push(r.file);
-      }
-    }
-    if (selection?.mounts.enabled) {
-      const mountsFile = writeAloraClassicMountsJson(primary, selection.mounts);
-      if (mountsFile) {
-        log(`Wrote mounts: ${displayPath(mountsFile)}`);
-        written.push(mountsFile);
-      }
+  } else if (templated) {
+    written.push(...templated.writeArtifacts({ roots, forceDefaults: args.forceDefaults, log }));
+  } else if (args.seedDefaults) {
+    for (const template of plugins.initTemplates()) {
+      written.push(...(template.seedDefaults?.(roots, { force: args.forceDefaults, log }) ?? []));
     }
   }
   if (args.gitignoreExclude) {
@@ -484,7 +502,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   }
 
   const policyRoot = epicRootFor({ workspaceFile: args.workspaceFile, target: primary });
-  const autoIndex = selection?.autoIndex ?? args.autoIndex;
+  const autoIndex = templated?.autoIndex ?? args.autoIndex;
   const policyPath = (
     deps.persistAutoIndex ?? ((p: AutoIndexPolicy, root: string) => writeWorkspaceAutoIndexPolicy(root, p))
   )(autoIndex, policyRoot);
@@ -492,14 +510,16 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   written.push(policyPath);
 
   // 4. Optional index-now.
-  const indexNow = selection?.indexNow ?? args.indexNow === true;
+  const indexNow = templated?.indexNow ?? args.indexNow === true;
   if (indexNow) {
-    const units: AloraIndexNowUnit[] = selection
-      ? buildIndexNowUnits(selection)
-      : roots.map((p) => ({ path: p, key: path.basename(p) }));
+    const units: IndexNowUnit[] =
+      templated?.indexNowUnits ??
+      (discovery
+        ? indexNowUnitsFromDiscovery(discovery, { includeDb: args.includeDb })
+        : roots.map((p) => ({ path: p, key: path.basename(p) })));
     log('');
     log('Index now — running index (cheap-first specialists; stderr progress)…');
-    const run = deps.runIndexNow ?? ((u: AloraIndexNowUnit[]) => defaultRunIndexNow(u, { log }));
+    const run = deps.runIndexNow ?? ((u: IndexNowUnit[]) => defaultRunIndexNow(u, { log }));
     try {
       const results = await run(units);
       const failed = results.filter((r) => !r.ok);

@@ -256,6 +256,8 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### NOW — next session / operator
 
+- **ADR-0058 implemented (2026-11-04):** alora is an optional plugin (`src/plugins/alora/`: enrichers, `alora` profile, `alora-plus` folder hint, product `init` template). Core = lexical + graph + parsers, runs with `plugins: []`. Switch per machine: `stargate-sdd plugins list|enable|disable <id>` (`~/.stargate/plugins.json`; `STARGATE_PLUGINS` overrides; default `["alora"]`). `init --template <id>` / `--no-template` replace `--alora-template`. The index stores a code parse fingerprint in `meta`; a changed enricher / language set makes the next index re-parse and prune that repo once. `npm run build` prunes orphaned `dist/` outputs. **Next:** operator smoke with the plugin off and on (VS Code + Claude Code), then archive 0058. Separate npm package (option 3) stays DEFER. Callers outside this repo that pass `--alora-template` must switch to `--template alora`.
+
 - **ADR-0057 implemented (2026-11-03):** one install per machine — `npx github:LivTech-Alora/stargatesdd setup` (HTML page: Apply, or Copy prompt for Claude Code; `--yes` / `--config` / `--terminal`; dev `--link`). App in `~/.stargate/app/current`, shims in `~/.stargate/bin`, user-level MCP for Claude Code / VS Code / Cursor **without env**. Roots come from location only: `discovery.json` walked up from the first MCP root / cwd (relative paths) → MCP roots → tool args → git toplevel. Active context, `use`, `bootstrap`, project MCP writes and the `STARGATE_WORKSPACE_ROOT` / `EXTRA_ROOTS` / `CODE_PROFILE` / `DISCOVERY_*` / `SDD_HOME` env are **gone** (no compat). Per repo / epic: `stargate-sdd init`. Remove: `stargate-sdd uninstall --yes`. **Next:** operator smoke on a second machine (two clones of the same branch → two DBs), then archive 0057. Template repo (ADR-024 twin) must drop `verify-stargate` activate / `.mcp.json` writes and call `init`.
 
 - **ADR-0052 Implemented (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers. Identifier-like `stargate_search` applies a secondary hop-1 graph boost (re-rank + capped expansion). Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
@@ -275,7 +277,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
    Confirm units = default companions (classic not a unit unless `--classic-sticky`); mounts written when classic BP/DL exist; no silent index without `--index-now`.
 3. **Location check:** open the ticket in VS Code + Claude Code; `stargate_status` → `roots.tier = discovery_config`; open a second clone → its own units / DBs.
 4. **Optional APIs / Connect another:** `--enable-optional webservice2 --connect-repo <path>` only a unit when the path exists.
-5. **Escape hatch:** `--no-alora-template` or Screen B “n” → generic init (companions from `--workspace` / `--extra-roots`).
+5. **Escape hatch:** `--no-template` or Screen B “n” → generic init (companions from `--workspace` / `--extra-roots`).
 6. **Negative:** Confirm never mounts dbo/aloradatabase under plus; six MCP tools unchanged (`stargate-sdd tools`).
 
 ### Needs user OK (optional follow-ups)

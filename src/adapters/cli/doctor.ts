@@ -7,6 +7,8 @@ import {
   resolveRootsFromLocation,
   type RootResolutionResult,
 } from '../../domain/index-unit.js';
+import { readPluginSelection } from '../../domain/plugin-selection.js';
+import { createPluginRegistry } from '../../plugins/registry.js';
 import { appCurrentPath, readCurrentTarget, runningPackageRoot } from './app-install.js';
 import { MCP_CLIENT_LABELS } from './mcp-clients.js';
 import {
@@ -125,6 +127,13 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
     legacy = [];
   }
 
+  const pluginSelection = readPluginSelection({ homedir, env: deps.env });
+  const plugins = createPluginRegistry(pluginSelection.enabled, { warn: () => undefined });
+  const pluginProblems = [
+    ...(pluginSelection.error ? [`${displayPath(pluginSelection.file)} ignored: ${pluginSelection.error}`] : []),
+    ...plugins.issues.map((i) => `${i.id}: ${i.reason}`),
+  ];
+
   let rootsDetail: string;
   try {
     rootsDetail = describeRootResolution(
@@ -179,6 +188,13 @@ export function runDoctor(deps: DoctorDeps = {}): DoctorReport {
         legacy.length === 0
           ? 'no project-scope stargate-sdd entries'
           : `project-scope entries override the user install: ${legacy.map(describeHit).join('; ')}. Run: ${SETUP_HINT}`,
+    },
+    {
+      id: 'plugins',
+      ok: pluginProblems.length === 0,
+      detail: `enabled: ${plugins.enabled.map((p) => p.id).join(', ') || 'none'} (${pluginSelection.source})${
+        pluginProblems.length ? ` — ${pluginProblems.join('; ')}` : ''
+      }`,
     },
     { id: 'roots', ok: true, detail: `${displayPath(cwd)}: ${rootsDetail}` },
   ];

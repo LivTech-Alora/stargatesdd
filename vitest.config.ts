@@ -8,6 +8,8 @@ export default defineConfig({
     testTimeout: 30_000,
     // Shared fixtures (sample-repo) use a single-writer index lock (ADR-0020).
     fileParallelism: false,
+    // ADR-0058: pin the plugin selection; never read the developer's ~/.stargate/plugins.json.
+    env: { STARGATE_PLUGINS: 'alora' },
   },
   resolve: {
     alias: {

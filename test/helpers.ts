@@ -11,9 +11,13 @@ import type {
   GenerationProvider,
   GenerationRequest,
   GenerationResult,
+  TelemetrySink,
   TranslateProvider,
+  TranslateRequest,
+  TranslateResult,
 } from '../src/domain/ports.js';
-import { MockTranslateProvider } from '../src/infrastructure/providers/ollama-translate.js';
+import type { TelemetryEvent } from '../src/domain/types.js';
+import { hashContent } from '../src/infrastructure/utils.js';
 import { DefaultQueryNormalizer } from '../src/infrastructure/query/query-normalizer.js';
 import { SqliteTranslateCache } from '../src/infrastructure/sqlite/translate-cache.js';
 
@@ -91,6 +95,8 @@ export function createTestContext(overrides: {
   translateCache?: SqliteTranslateCache | null;
   /** Fixed code profile for every repo (default: resolved per repo from location). */
   codeProfile?: string;
+  /** Enabled plugin ids (default: the pinned test selection, see vitest.config.ts). */
+  plugins?: string[];
 } = {}): StarGateContext {
   const translateEnabled = overrides.translateEnabled ?? false;
   const workspaceRoot = overrides.workspaceRoot ?? fixturePath('sample-repo');
@@ -103,6 +109,7 @@ export function createTestContext(overrides: {
 
   const config = loadConfig({
     ...(overrides.codeProfile ? { code: { profile: overrides.codeProfile } } : {}),
+    ...(overrides.plugins ? { plugins: overrides.plugins } : {}),
     embeddings: {
       enabled: overrides.embeddingsEnabled ?? true,
       provider: 'ollama',
@@ -145,4 +152,51 @@ export async function indexFixture(ctx: StarGateContext, repo: string): Promise<
   await ctx.index.execute(repo, { repos: [repo], resumeEmbeddings: true });
 }
 
-export { MockTranslateProvider };
+/** Records telemetry events in memory. */
+export class InMemoryTelemetrySink implements TelemetrySink {
+  events: TelemetryEvent[] = [];
+  record(event: TelemetryEvent): void {
+    this.events.push(event);
+  }
+}
+
+/** Deterministic mock for unit tests (supports optional persistent cache). */
+export class MockTranslateProvider implements TranslateProvider {
+  readonly name = 'mock-translate';
+  private memory = new Map<string, string>();
+  calls = 0;
+  map = new Map<string, string>();
+
+  constructor(private persistent?: SqliteTranslateCache) {}
+
+  async translate(req: TranslateRequest): Promise<TranslateResult> {
+    const text = req.text.trim();
+    const key = hashContent(text.toLowerCase());
+
+    const mem = this.memory.get(key);
+    if (mem) {
+      return { text: mem, model: 'mock', cached: true };
+    }
+
+    const disk = this.persistent?.get(key);
+    if (disk) {
+      this.memory.set(key, disk.text);
+      return { text: disk.text, model: 'mock', cached: true };
+    }
+
+    this.calls += 1;
+    const translated = this.map.get(text) ?? this.map.get(text.toLowerCase()) ?? `EN:${text}`;
+    this.memory.set(key, translated);
+    this.persistent?.set(key, text, translated, 'mock');
+    return { text: translated, model: 'mock', cached: false };
+  }
+
+  seed(query: string, english: string): void {
+    this.map.set(query, english);
+    this.map.set(query.toLowerCase(), english);
+  }
+
+  clearMemory(): void {
+    this.memory.clear();
+  }
+}

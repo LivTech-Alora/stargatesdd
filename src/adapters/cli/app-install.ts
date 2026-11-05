@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { STARGATE_HOME_DIR } from '../../domain/plugin-selection.js';
 
 /** Package entries copied into the app folder (mirrors package.json `files`). */
 export const APP_PAYLOAD = ['dist', 'adapters/claude-code', 'README.md', 'package.json', 'package-lock.json'];
@@ -35,7 +36,7 @@ export type AppInstallDeps = {
 
 /** `~/.stargate` — machine-local StarGate home. */
 export function stargateHome(homedir: () => string = os.homedir): string {
-  return path.join(homedir(), '.stargate');
+  return path.join(homedir(), STARGATE_HOME_DIR);
 }
 
 export function appRoot(homedir: () => string = os.homedir): string {

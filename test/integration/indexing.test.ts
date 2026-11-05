@@ -114,17 +114,6 @@ describe('Multi-repo discovery', () => {
   });
 });
 
-describe('Telemetry sink', () => {
-  it('does not throw on record failure path', async () => {
-    const { InMemoryTelemetrySink } = await import('../../src/infrastructure/telemetry/telemetry-sink.js');
-    const sink = new InMemoryTelemetrySink();
-    expect(() =>
-      sink.record({ type: 'mcp_tool', ts: new Date().toISOString(), tool: 'test' }),
-    ).not.toThrow();
-    expect(sink.events.length).toBe(1);
-  });
-});
-
 describe('writeBatch edge replace and artifact reconcile (ADR-0013 Phase 1)', () => {
   function art(
     name: string,

@@ -87,7 +87,7 @@ Target resolution (`src/infrastructure/sqlite/artifact-store.ts` `resolveUnambig
 
 Tree-sitter relations: `extends`, `implements`, `calls`.
 
-Alora enricher relations (`src/specialists/code/enrichers/alora/relations.ts`):
+Alora enricher relations (`src/plugins/alora/enrichers/relations.ts`):
 
 | Relation | Source (StarGate) | Overlap with typical Roslyn APIs |
 |----------|-------------------|----------------------------------|

@@ -1,15 +1,8 @@
-/** Named presets: expand to languages + enrichers (sugar only). */
+/** Named presets: expand to languages + enrichers (sugar only). Plugins contribute them (ADR-0058). */
 export interface CodeProfile {
   languages: string[];
   enrichers: string[];
 }
-
-export const CODE_PROFILES: Record<string, CodeProfile> = {
-  alora: {
-    languages: ['javascript', 'typescript', 'tsx', 'csharp', 'vbnet', 'razor', 'xml'],
-    enrichers: ['alora'],
-  },
-};
 
 /** Default when no profile / languages override. */
 export const DEFAULT_CODE_LANGUAGES = ['javascript', 'typescript', 'tsx'] as const;
@@ -17,22 +10,24 @@ export const DEFAULT_CODE_LANGUAGES = ['javascript', 'typescript', 'tsx'] as con
 export interface ResolvedCodeOptions {
   languages: string[];
   enrichers: string[];
+  /** Requested profile id that no enabled plugin provides. */
+  missingProfile?: string;
 }
 
 /**
  * Resolve profile → languages/enrichers.
  * Explicit `languages` / `enrichers` replace profile defaults when provided.
  */
-export function resolveCodeOptions(input: {
-  profile?: string;
-  languages?: string[];
-  enrichers?: string[];
-}): ResolvedCodeOptions {
-  const profile = input.profile ? CODE_PROFILES[input.profile] : undefined;
-  const languages =
-    input.languages ??
-    profile?.languages ??
-    [...DEFAULT_CODE_LANGUAGES];
+export function resolveCodeOptions(
+  input: { profile?: string; languages?: string[]; enrichers?: string[] },
+  lookupProfile: (id: string) => CodeProfile | undefined,
+): ResolvedCodeOptions {
+  const profile = input.profile ? lookupProfile(input.profile) : undefined;
+  const languages = input.languages ?? profile?.languages ?? [...DEFAULT_CODE_LANGUAGES];
   const enrichers = input.enrichers ?? profile?.enrichers ?? [];
-  return { languages, enrichers };
+  return {
+    languages,
+    enrichers,
+    ...(input.profile && !profile ? { missingProfile: input.profile } : {}),
+  };
 }

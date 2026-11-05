@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alora Method - Team configurator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto 7rem; padding: 0 1rem; color: #1a1a2e; background: #fafafa; line-height: 1.45; font-size: 0.92rem; }
+  h1 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+  .lead { color: #555; margin-bottom: 1.2rem; font-size: 0.85rem; }
+  code { font-size: 0.82rem; background: #eef; padding: 0 0.25rem; border-radius: 3px; }
+  details.section { background: #fff; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 0.6rem; }
+  details.section > summary { cursor: pointer; padding: 0.7rem 0.9rem; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.section > summary::-webkit-details-marker { display: none; }
+  details.section > summary::after { content: "+"; color: #888; font-weight: 400; }
+  details.section[open] > summary::after { content: "-"; }
+  details.section > summary .meta { font-weight: 400; color: #777; font-size: 0.8rem; margin-left: auto; margin-right: 0.8rem; }
+  .body { padding: 0 0.9rem 0.9rem; }
+  .intro { color: #555; font-size: 0.85rem; margin-bottom: 0.7rem; }
+  .row { display: grid; grid-template-columns: 11rem 9rem 1fr; gap: 0.3rem 0.8rem; align-items: start; padding: 0.5rem 0; border-top: 1px solid #f0f0f0; }
+  .row:first-of-type { border-top: none; }
+  .row .name { font-weight: 600; }
+  .row.wide { grid-template-columns: 11rem 1fr; }
+  .row.wide .help { grid-column: 2; }
+  .row .help { color: #555; font-size: 0.82rem; }
+  .row .help b { color: #1a1a2e; font-weight: 600; }
+  select, input[type=text] { padding: 0.25rem 0.35rem; border: 1px solid #bbb; border-radius: 4px; font: inherit; font-size: 0.85rem; width: 100%; }
+  details.role { border-top: 1px solid #f0f0f0; }
+  details.role:first-of-type { border-top: none; }
+  details.role > summary { cursor: pointer; padding: 0.45rem 0; display: flex; gap: 0.6rem; align-items: center; list-style: none; }
+  details.role > summary::-webkit-details-marker { display: none; }
+  details.role > summary .rname { font-weight: 600; min-width: 13rem; }
+  details.role > summary .rparent { color: #888; font-size: 0.8rem; }
+  .badge { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 10px; border: 1px solid; }
+  .badge.blocking { color: #a33; border-color: #e3b5b5; background: #fdf3f3; }
+  .badge.advisory { color: #36a; border-color: #b9c9e8; background: #f3f6fd; }
+  .badge.off { color: #888; border-color: #ccc; background: #f5f5f5; }
+  .badge.req { color: #666; border-color: #ddd; }
+  .rbody { padding: 0.2rem 0 0.7rem 0.2rem; display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.25rem 0.8rem; font-size: 0.85rem; }
+  .rbody .k { color: #777; }
+  .rbody .mode { display: flex; gap: 0.7rem; align-items: center; }
+  .rbody .mode select { width: 9rem; }
+  .ex { color: #555; font-style: italic; }
+  .priority-list { list-style: none; counter-reset: pri; }
+  .priority-list li { counter-increment: pri; padding: 0.35rem 0.6rem; margin: 0.2rem 0; background: #fafafa; border: 1px solid #e3e3e3; border-radius: 4px; display: flex; align-items: center; gap: 0.5rem; }
+  .priority-list li::before { content: counter(pri) "."; font-weight: 600; color: #666; width: 1.4rem; }
+  .priority-list li span { flex: 1; }
+  .priority-list li button { padding: 0 0.45rem; font-size: 0.78rem; cursor: pointer; background: #fff; border: 1px solid #ccc; border-radius: 3px; }
+  table.mates { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  table.mates td, table.mates th { padding: 0.3rem 0.4rem; border-top: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+  table.mates th { font-size: 0.72rem; color: #777; text-transform: uppercase; border-top: none; }
+  table.mates input { width: 7.5rem; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 0.6rem 1rem; }
+  .bar .inner { max-width: 860px; margin: 0 auto; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .bar button { padding: 0.45rem 0.9rem; border: 1px solid #333; border-radius: 4px; background: #fff; cursor: pointer; font-size: 0.85rem; }
+  .bar button.primary { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  .bar button[hidden] { display: none; }
+  .bar .note { color: #666; font-size: 0.78rem; flex-basis: 100%; }
+  .errors { color: #b00; font-size: 0.82rem; flex-basis: 100%; }
+  .errors:empty { display: none; }
+  textarea#prompt-output { width: 100%; height: 110px; margin-top: 0.5rem; font-family: monospace; font-size: 0.78rem; display: none; }
+  .toast { position: fixed; bottom: 4.5rem; right: 1rem; padding: 0.6rem 1rem; background: #1a1a2e; color: #fff; border-radius: 4px; font-size: 0.85rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<h1>Team configurator</h1>
+<p class="lead">How the agent works in <code id="workspace"></code>. Nothing changes until you paste the prompt into the agent. Without a <code>team.json</code>, the defaults apply.</p>
+
+<details class="section" open>
+  <summary>You <span class="meta" id="meta-you"></span></summary>
+  <div class="body">
+    <div class="row">
+      <div class="name">Your name</div>
+      <div><input type="text" id="operator-name" maxlength="40" placeholder="e.g. Javi"> <button type="button" id="name-dice" title="Random Dragon Ball name">&#127922;</button></div>
+      <div class="help">How the agent greets you. Starts from your git name; change it to what you like to be called. Left blank, you get a random Dragon Ball name (the dice rolls another).</div>
+    </div>
+    <div class="row wide">
+      <div class="name">Who decides</div>
+      <div id="identity-value"></div>
+      <div class="help" id="identity-help"></div>
+    </div>
+  </div>
+</details>
+
+<details class="section">
+  <summary>Teammates <span class="meta" id="meta-mates"></span></summary>
+  <div class="body">
+    <p class="intro">Short names for the technology skills. Start a message with <code>teammate: &lt;alias&gt;,</code> to call one. Without the prefix, an alias is just a word. Rename an alias if it clashes with something in your code.</p>
+    <table class="mates">
+      <thead><tr><th>Alias</th><th>Skill</th><th>Example</th></tr></thead>
+      <tbody id="mates-body"></tbody>
+    </table>
+  </div>
+</details>
+
+<details class="section">
+  <summary>Roles <span class="meta" id="meta-roles"></span></summary>
+  <div class="body">
+    <p class="intro">Who weighs in on a decision. Open a role to see what it does and to change its mode. Required roles cannot be turned off.</p>
+    <div id="roles-body"></div>
+  </div>
+</details>
+
+<details class="section">
+  <summary>Priority order <span class="meta">breaks ties in every ruling</span></summary>
+  <div class="body">
+    <p class="intro">When two positions are both valid, the higher item wins. Item 1 stays first.</p>
+    <ul id="priority-list" class="priority-list"></ul>
+  </div>
+</details>
+
+<details class="section">
+  <summary>Debate settings <span class="meta" id="meta-settings"></span></summary>
+  <div class="body" id="settings-container"></div>
+</details>
+
+<details class="section">
+  <summary>Subagent models <span class="meta" id="meta-models"></span></summary>
+  <div class="body">
+    <p class="intro">Debates run each step in a separate subagent. Pick the model per step, or let the agent decide.</p>
+    <div id="models-container"></div>
+  </div>
+</details>
+
+<div class="bar"><div class="inner">
+  <button class="primary" onclick="copyPrompt()">Copy prompt</button>
+  <button id="btn-widget" onclick="sendToWidget()" hidden>Send to chat</button>
+  <button id="btn-claude" onclick="openInClaude()">Open in Claude Code</button>
+  <button id="btn-cursor" onclick="openInCursor()">Open in Cursor</button>
+  <button onclick="togglePrompt()">Show prompt</button>
+  <div class="errors" id="errors"></div>
+  <div class="note" id="link-note"></div>
+  <textarea id="prompt-output" readonly></textarea>
+</div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+// Roster from ADR-056. Overlays and technology skills are not roles.
+const ROSTER = [
+  { id: 'debate-360', parent: 'you', veto: 'none', does: 'Runs the cross-area table (L3). Hears every parent involved and rules with the priority order. Never argues a side.', example: 'A screen change needs a new patient-portal contract: it calls architect, security, and po.' },
+  { id: 'architect', parent: 'debate-360', veto: 'Product structure, layering, dependency direction', does: 'Routes a design question to the right area architect, and writes the boundary note when areas cross.', example: 'Stops a controller that calls the DataLayer directly.' },
+  { id: 'security', parent: 'debate-360', veto: 'Authorization, secrets, logging, untrusted input, patient data', does: 'Checks sensitive paths: controllers, Session, AloraContext, auth, exports, logs.', example: 'Vetoes an export that logs patient names. Cannot veto a component name.' },
+  { id: 'po', parent: 'debate-360', veto: 'Scope, priority, acceptance criteria', does: 'Sets the scope and slices the story.', example: 'Cuts a filter that is not in the acceptance criteria.' },
+  { id: 'pm', parent: 'debate-360', veto: 'Agreed plan, timeline, dependencies', does: 'Tracks scope against the plan and surfaces blockers.', example: 'Flags that the change waits on a schema release.' },
+  { id: 'designer', parent: 'debate-360', veto: 'User experience, interaction patterns', does: 'Answers UX questions the frontend architect hands over.', example: 'Picks inline validation over a modal for a long form.' },
+  { id: 'architect-backend', parent: 'architect', veto: 'Application layers, shared backend contracts', does: 'Reviews backend structure and which way dependencies point.', example: 'Keeps a service signature stable for its other callers.' },
+  { id: 'architect-frontend', parent: 'architect', veto: 'Screen and component structure, shared UI assets', does: 'Decides component reuse and what stays shared.', example: 'Reuses the existing grid instead of a new table.' },
+  { id: 'database-administrator', parent: 'architect', veto: 'Schema ownership, compatibility with stored data', does: 'States how stored data is affected. Parent of dev-database.', example: 'Stops a NOT NULL column without a default on a live table.' },
+  { id: 'architect-integration', parent: 'architect', veto: 'Contracts between services, versioning, backward compatibility', does: 'Owns contracts between alora-plus and the satellite products.', example: 'Requires a version bump before a report-service payload changes.' },
+  { id: 'architect-infrastructure', parent: 'architect', veto: 'Environments, secrets, shared configuration, rollback', does: 'Reviews environment and configuration changes, and how to roll back.', example: 'Requires a rollback step before a web.config change.' },
+  { id: 'architect-ai', parent: 'architect', veto: 'Agent, skill, and MCP placement; the human step', does: 'Places agent steps and names the artifact that proves the result.', example: 'Keeps the final approval of a migration with you.' },
+  { id: 'developer', parent: 'set by the hat', veto: 'none', does: 'Implements agreed behavior. Its parent depends on the hat it wears (dev-backend, dev-frontend, ...).', example: 'dev-backend asks architect-backend once when one checklist answer fails.' },
+  { id: 'release', parent: 'architect-infrastructure', veto: 'none', does: 'Publish, per-client configuration, data rollout, rollback.', example: 'Prepares the FolderProfile publish. Never deploys without your explicit yes.' },
+  { id: 'qa', parent: 'architect', veto: 'none', does: 'Attacks each position in round 2 with its worst failure. Never rules.', example: 'Shows that position A breaks the export for archived patients.' },
+  { id: 'ba', parent: 'po', veto: 'Business rules', does: 'Writes rules, workflows, and acceptance criteria. A missing rule always comes to you.', example: 'Marks "discharge closes open visits" as an open question.' },
+  { id: 'ui-designer', parent: 'designer', veto: 'none', does: 'Applies the visual design inside the design system.', example: 'Uses the ds-* spacing tokens on the new panel.' }
+];
+const REQUIRED_ROLES = ['architect', 'security', 'qa', 'debate-360'];
+const MODE_HELP = {
+  off: 'Not consulted. Its parent covers its area.',
+  advisory: 'Gives its view in a debate. Cannot stop the work.',
+  blocking: 'Can stop a change, but only inside its veto domain. The work waits for a ruling or for you.'
+};
+const SETTINGS = [
+  { key: 'maxLevel', label: 'How far the agent climbs', options: ['L1', 'L2', 'L3'],
+    about: 'The highest level the agent may reach before it asks you.',
+    help: { L1: 'Fast: the implementer asks its parent once. Anything else comes to you.', L2: 'Adds area debates: two implementers argue and their parent rules.', L3: 'Full: adds the cross-area table (debate-360) before you are asked.' } },
+  { key: 'debates', label: 'Debates', options: ['on', 'off'],
+    about: 'Turn debates off for speed.',
+    help: { on: 'Debates run up to the level above.', off: 'No debates. Same as L1: what the parent cannot settle comes to you.' } },
+  { key: 'rounds', label: 'Rounds per debate', options: ['3', '2'],
+    about: '',
+    help: { '3': 'Positions, QA, one reply with new evidence, ruling.', '2': 'Positions, QA, ruling. No reply. Faster.' } },
+  { key: 'reply', label: 'Reply to QA', options: ['on', 'off'],
+    about: '',
+    help: { on: 'Each side may answer QA once, in two lines, with new evidence only.', off: 'QA has the last word before the ruling.' } },
+  { key: 'checklistEscalateAt', label: 'When to ask the parent', options: ['1', '2', '3', '4'],
+    about: 'Before deciding alone, the implementer answers four questions (evidence, reversible, one surface, rule known).',
+    help: { '1': 'Asks its parent on the first doubtful answer. Most careful.', '2': 'Decides alone with one doubt.', '3': 'Decides alone with up to two doubts.', '4': 'Asks only when every answer is doubtful. Least careful.' } },
+  { key: 'stopOptions', label: 'Options when it asks you', options: ['2', '3', '4'],
+    about: 'When the agent stops for your call, it offers this many options, each with pros, cons, and an example.',
+    help: { '2': 'Two options. Quick to choose.', '3': 'Three options. The usual balance.', '4': 'Four options. More range, more reading.' } },
+  { key: 'rulingDefault', label: 'What a ruling produces', options: ['directive', 'adr'],
+    about: 'A change to structure, a published contract, or a schema always drafts an ADR, and asks you first.',
+    help: { directive: 'A short directive in the debate file. Light.', adr: 'Also drafts an ADR for every ruling. Heavier, better trail.' } }
+];
+const MODEL_STEPS = [
+  { key: 'positions', label: 'Positions', about: 'Each side states its case.' },
+  { key: 'qa', label: 'QA', about: 'Finds the worst failure of each side.' },
+  { key: 'arbiters', label: 'Area ruling', about: 'The parent rules an area debate.' },
+  { key: 'moderator', label: 'Cross-area ruling', about: 'debate-360 rules the cross-area table.' }
+];
+const MODEL_HELP = {
+  auto: 'The agent picks per debate: haiku for a short, well-evidenced step, sonnet for a close call or a veto.',
+  haiku: 'Fast and cheap. Enough when the evidence is clear.',
+  sonnet: 'Stronger reasoning. Slower and costs more.'
+};
+const MODEL_OPTIONS = ['auto', 'haiku', 'sonnet'];
+const ALIAS_RX = /^[a-z][a-z0-9-]{1,20}$/;
+const CLAUDE_LIMIT = 5000;
+const CURSOR_LIMIT = 10000;
+const WORKSPACE = 'C:\\Repo\\stargatesdd';
+const HAS_WORKSPACE = WORKSPACE.indexOf('PLACEHOLDER') < 0;
+
+// Defaults come from assets/team-defaults.json, the single source. The generator inlines them.
+// A bare template preview fetches the sibling file instead.
+const INLINE_DEFAULTS = {
+  "operator": {
+    "name": "",
+    "randomNames": ["Goku", "Vegeta", "Gohan", "Piccolo", "Bulma", "Krillin", "Trunks", "Goten", "Videl", "Yamcha", "Tien", "Chi-Chi", "Roshi", "Android 18", "Beerus", "Whis", "Bardock", "Broly", "Pan", "Shenron"]
+  },
+  "roles": {
+    "architect": {
+      "mode": "blocking"
+    },
+    "security": {
+      "mode": "blocking"
+    },
+    "database-administrator": {
+      "mode": "blocking"
+    },
+    "architect-integration": {
+      "mode": "blocking"
+    },
+    "architect-infrastructure": {
+      "mode": "blocking"
+    },
+    "debate-360": {
+      "mode": "advisory"
+    },
+    "po": {
+      "mode": "advisory"
+    },
+    "pm": {
+      "mode": "advisory"
+    },
+    "designer": {
+      "mode": "advisory"
+    },
+    "architect-backend": {
+      "mode": "advisory"
+    },
+    "architect-frontend": {
+      "mode": "advisory"
+    },
+    "architect-ai": {
+      "mode": "advisory"
+    },
+    "qa": {
+      "mode": "advisory"
+    },
+    "ba": {
+      "mode": "advisory"
+    },
+    "ui-designer": {
+      "mode": "advisory"
+    },
+    "release": {
+      "mode": "advisory"
+    },
+    "developer": {
+      "mode": "advisory"
+    }
+  },
+  "maxLevel": "L3",
+  "debates": "on",
+  "priorityOrder": [
+    "Patient data security and tenant isolation",
+    "Data integrity",
+    "Published contracts, including satellite products",
+    "Agreed behavior (acceptance criteria)",
+    "User experience",
+    "Performance",
+    "Simplicity",
+    "Delivery time"
+  ],
+  "rounds": 3,
+  "reply": "on",
+  "checklistEscalateAt": 1,
+  "models": {
+    "positions": "haiku",
+    "qa": "haiku",
+    "arbiters": "sonnet",
+    "moderator": "sonnet"
+  },
+  "stopOptions": 3,
+  "rulingDefault": "directive",
+  "hats": [
+    {
+      "id": "dev-backend",
+      "role": "developer",
+      "parent": "architect-backend",
+      "product": [
+        "csharp",
+        "dbproj"
+      ]
+    },
+    {
+      "id": "dev-frontend",
+      "role": "developer",
+      "parent": "architect-frontend",
+      "product": [
+        "ui",
+        "restyle-ui"
+      ]
+    },
+    {
+      "id": "dev-database",
+      "role": "developer",
+      "parent": "database-administrator",
+      "product": [
+        "dbproj"
+      ]
+    },
+    {
+      "id": "dev-satellite",
+      "role": "developer",
+      "parent": "architect-integration",
+      "product": []
+    },
+    {
+      "id": "dev-fullstack",
+      "role": "developer",
+      "parent": "architect",
+      "product": [
+        "csharp",
+        "ui",
+        "dbproj"
+      ]
+    }
+  ],
+  "teammates": [
+    {
+      "alias": "cisharp",
+      "skill": "alora-method-skill-tech-csharp",
+      "example": "teammate: cisharp, review this controller"
+    },
+    {
+      "alias": "siqual",
+      "skill": "alora-method-skill-tech-sql",
+      "example": "teammate: siqual, does this query have an N+1?"
+    },
+    {
+      "alias": "shava",
+      "skill": "alora-method-skill-tech-javascript",
+      "example": "teammate: shava, can this file move to TypeScript?"
+    },
+    {
+      "alias": "taipi",
+      "skill": "alora-method-skill-tech-typescript",
+      "example": "teammate: taipi, type this API response"
+    },
+    {
+      "alias": "cieses",
+      "skill": "alora-method-skill-tech-css",
+      "example": "teammate: cieses, why does this panel overflow?"
+    },
+    {
+      "alias": "reizor",
+      "skill": "alora-method-skill-tech-razor",
+      "example": "teammate: reizor, split this view into a partial"
+    },
+    {
+      "alias": "dotcor",
+      "skill": "alora-method-skill-tech-netcore",
+      "example": "teammate: dotcor, check this appsettings change"
+    }
+  ]
+}
+;
+// Read from git by the generator. Shown only; never written to team.json.
+const IDENTITY = {"email":"jborras@alorahealth.com","name":"jborras"};
+let config = {
+    "operator":  {
+                     "name":  ""
+                 },
+    "roles":  {
+                  "architect":  {
+                                    "mode":  "blocking"
+                                },
+                  "security":  {
+                                   "mode":  "blocking"
+                               },
+                  "database-administrator":  {
+                                                 "mode":  "blocking"
+                                             },
+                  "architect-integration":  {
+                                                "mode":  "blocking"
+                                            },
+                  "architect-infrastructure":  {
+                                                   "mode":  "blocking"
+                                               },
+                  "debate-360":  {
+                                     "mode":  "advisory"
+                                 },
+                  "po":  {
+                             "mode":  "advisory"
+                         },
+                  "pm":  {
+                             "mode":  "advisory"
+                         },
+                  "designer":  {
+                                   "mode":  "advisory"
+                               },
+                  "architect-backend":  {
+                                            "mode":  "advisory"
+                                        },
+                  "architect-frontend":  {
+                                             "mode":  "advisory"
+                                         },
+                  "architect-ai":  {
+                                       "mode":  "advisory"
+                                   },
+                  "qa":  {
+                             "mode":  "advisory"
+                         },
+                  "ba":  {
+                             "mode":  "advisory"
+                         },
+                  "ui-designer":  {
+                                      "mode":  "advisory"
+                                  },
+                  "release":  {
+                                  "mode":  "advisory"
+                              },
+                  "developer":  {
+                                    "mode":  "advisory"
+                                }
+              },
+    "maxLevel":  "L3",
+    "debates":  "on",
+    "priorityOrder":  [
+                          "Patient data security and tenant isolation",
+                          "Data integrity",
+                          "Published contracts, including satellite products",
+                          "Agreed behavior (acceptance criteria)",
+                          "User experience",
+                          "Performance",
+                          "Simplicity",
+                          "Delivery time"
+                      ],
+    "rounds":  3,
+    "reply":  "on",
+    "checklistEscalateAt":  1,
+    "models":  {
+                   "positions":  "haiku",
+                   "qa":  "haiku",
+                   "arbiters":  "sonnet",
+                   "moderator":  "sonnet"
+               },
+    "stopOptions":  3,
+    "rulingDefault":  "directive",
+    "hats":  [
+                 {
+                     "id":  "dev-backend",
+                     "role":  "developer",
+                     "parent":  "architect-backend",
+                     "product":  [
+                                     "csharp",
+                                     "dbproj"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-frontend",
+                     "role":  "developer",
+                     "parent":  "architect-frontend",
+                     "product":  [
+                                     "ui",
+                                     "restyle-ui"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-database",
+                     "role":  "developer",
+                     "parent":  "database-administrator",
+                     "product":  [
+                                     "dbproj"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-satellite",
+                     "role":  "developer",
+                     "parent":  "architect-integration",
+                     "product":  [
+
+                                 ]
+                 },
+                 {
+                     "id":  "dev-fullstack",
+                     "role":  "developer",
+                     "parent":  "architect",
+                     "product":  [
+                                     "csharp",
+                                     "ui",
+                                     "dbproj"
+                                 ]
+                 }
+             ],
+    "teammates":  [
+                      {
+                          "alias":  "cisharp",
+                          "skill":  "alora-method-skill-tech-csharp",
+                          "example":  "teammate: cisharp, review this controller"
+                      },
+                      {
+                          "alias":  "siqual",
+                          "skill":  "alora-method-skill-tech-sql",
+                          "example":  "teammate: siqual, does this query have an N+1?"
+                      },
+                      {
+                          "alias":  "shava",
+                          "skill":  "alora-method-skill-tech-javascript",
+                          "example":  "teammate: shava, can this file move to TypeScript?"
+                      },
+                      {
+                          "alias":  "taipi",
+                          "skill":  "alora-method-skill-tech-typescript",
+                          "example":  "teammate: taipi, type this API response"
+                      },
+                      {
+                          "alias":  "cieses",
+                          "skill":  "alora-method-skill-tech-css",
+                          "example":  "teammate: cieses, why does this panel overflow?"
+                      },
+                      {
+                          "alias":  "reizor",
+                          "skill":  "alora-method-skill-tech-razor",
+                          "example":  "teammate: reizor, split this view into a partial"
+                      },
+                      {
+                          "alias":  "dotcor",
+                          "skill":  "alora-method-skill-tech-netcore",
+                          "example":  "teammate: dotcor, check this appsettings change"
+                      }
+                  ]
+};
+
+// Fill every key team.json does not set. Values already in team.json win.
+// Names picked at random when the user leaves the name blank. Not written to team.json.
+let RANDOM_NAMES = [];
+function mergeDefaults(d) {
+  if (!d) return;
+  if (d.operator && Array.isArray(d.operator.randomNames)) {
+    RANDOM_NAMES = d.operator.randomNames;
+    d = JSON.parse(JSON.stringify(d)); delete d.operator.randomNames;
+  }
+  for (const [k, v] of Object.entries(d)) {
+    if (config[k] === undefined) { config[k] = JSON.parse(JSON.stringify(v)); continue; }
+    if (k === 'roles' || k === 'models' || k === 'operator') {
+      for (const [ik, iv] of Object.entries(v)) if (config[k][ik] === undefined) config[k][ik] = JSON.parse(JSON.stringify(iv));
+    }
+  }
+}
+
+function ensureShape() {
+  config.operator = config.operator || { name: '' };
+  delete config.operator.randomNames;
+  config.roles = config.roles || {};
+  for (const r of ROSTER) if (!config.roles[r.id]) config.roles[r.id] = { mode: 'advisory' };
+  config.priorityOrder = config.priorityOrder || [];
+  config.models = config.models || {};
+  config.hats = config.hats || [];
+  config.teammates = config.teammates || [];
+}
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function selectOf(options, value, onChange, labels) {
+  const s = el('select');
+  for (const o of options) { const opt = el('option', labels ? labels[o] : o); opt.value = o; if (String(value) === o) opt.selected = true; s.appendChild(opt); }
+  s.onchange = () => onChange(s.value);
+  return s;
+}
+
+function randomName(current) {
+  const pool = RANDOM_NAMES.filter(n => n !== current);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : (current || '');
+}
+
+function renderYou() {
+  const input = document.getElementById('operator-name');
+  if (!config.operator.name && IDENTITY && IDENTITY.name) config.operator.name = IDENTITY.name.trim().split(/\s+/)[0];
+  if (!config.operator.name) config.operator.name = randomName();
+  input.value = config.operator.name || '';
+  input.oninput = () => { config.operator.name = input.value.trim(); updateMeta(); refresh(); };
+  input.onblur = () => { if (!config.operator.name) { config.operator.name = randomName(); input.value = config.operator.name; updateMeta(); refresh(); } };
+  document.getElementById('name-dice').onclick = () => { config.operator.name = randomName(config.operator.name); input.value = config.operator.name; updateMeta(); refresh(); };
+  const value = document.getElementById('identity-value');
+  const help = document.getElementById('identity-help');
+  value.innerHTML = '';
+  if (IDENTITY && IDENTITY.name && IDENTITY.email) {
+    value.appendChild(el('code', IDENTITY.name + ' <' + IDENTITY.email + '>'));
+    help.textContent = 'From git config. When you pick an option at a stop, the decision file records it as decided by you. Only in .alora-method/, never committed.';
+  } else if (!IDENTITY) {
+    value.appendChild(el('span', 'unknown', 'ex'));
+    help.textContent = 'Read from git when the page is generated by /cmd-team-config.';
+  } else {
+    value.appendChild(el('span', 'not set', 'ex'));
+    help.innerHTML = '';
+    help.append(el('b', 'Set your git identity so decisions record who made them: '), el('code', 'git config --global user.name "Your Name"'), document.createTextNode(' and '), el('code', 'git config --global user.email you@company.com'));
+  }
+}
+
+function renderMates() {
+  const body = document.getElementById('mates-body');
+  body.innerHTML = '';
+  config.teammates.forEach((m) => {
+    const tr = el('tr');
+    const tdA = el('td'); const input = el('input'); input.type = 'text'; input.value = m.alias; input.maxLength = 21;
+    input.oninput = () => { m.alias = input.value.trim().toLowerCase(); refresh(); };
+    tdA.appendChild(input);
+    const tdS = el('td'); tdS.appendChild(el('code', m.skill.replace('alora-method-skill-', '')));
+    tr.append(tdA, tdS, el('td', m.example, 'ex'));
+    body.appendChild(tr);
+  });
+}
+
+function renderRoles() {
+  const body = document.getElementById('roles-body');
+  body.innerHTML = '';
+  for (const r of ROSTER) {
+    const required = REQUIRED_ROLES.includes(r.id);
+    const d = el('details', undefined, 'role');
+    const sum = el('summary');
+    const badge = el('span', config.roles[r.id].mode, 'badge ' + config.roles[r.id].mode);
+    sum.append(el('span', r.id, 'rname'), badge);
+    if (required) sum.appendChild(el('span', 'required', 'badge req'));
+    sum.appendChild(el('span', 'reports to ' + r.parent, 'rparent'));
+    const b = el('div', undefined, 'rbody');
+    const modes = required ? ['advisory', 'blocking'] : ['off', 'advisory', 'blocking'];
+    const help = el('span', MODE_HELP[config.roles[r.id].mode], 'ex');
+    const sel = selectOf(modes, config.roles[r.id].mode, (v) => {
+      config.roles[r.id].mode = v; badge.textContent = v; badge.className = 'badge ' + v; help.textContent = MODE_HELP[v]; updateMeta(); refresh();
+    });
+    const modeBox = el('div', undefined, 'mode'); modeBox.append(sel, help);
+    b.append(el('div', 'Does', 'k'), el('div', r.does), el('div', 'Example', 'k'), el('div', r.example, 'ex'),
+      el('div', 'Can veto', 'k'), el('div', r.veto), el('div', 'Mode', 'k'), modeBox);
+    d.append(sum, b);
+    body.appendChild(d);
+  }
+}
+
+function renderPriority() {
+  const list = document.getElementById('priority-list');
+  list.innerHTML = '';
+  config.priorityOrder.forEach((item, i) => {
+    const li = el('li'); li.appendChild(el('span', item));
+    if (i > 1) { const up = el('button', 'up'); up.onclick = () => move(i, i - 1); li.appendChild(up); }
+    if (i > 0 && i < config.priorityOrder.length - 1) { const dn = el('button', 'down'); dn.onclick = () => move(i, i + 1); li.appendChild(dn); }
+    list.appendChild(li);
+  });
+}
+function move(from, to) { const [m] = config.priorityOrder.splice(from, 1); config.priorityOrder.splice(to, 0, m); renderPriority(); refresh(); }
+
+function renderSettings() {
+  const c = document.getElementById('settings-container');
+  c.innerHTML = '';
+  for (const f of SETTINGS) {
+    const row = el('div', undefined, 'row');
+    const name = el('div', f.label, 'name');
+    const help = el('div', undefined, 'help');
+    const paint = (v) => { help.innerHTML = ''; help.append(el('b', f.help[v] || ''), document.createTextNode(' ' + f.about)); };
+    const sel = selectOf(f.options, config[f.key], (v) => {
+      config[f.key] = /^\d+$/.test(v) ? parseInt(v, 10) : v;
+      if (f.key === 'debates' && v === 'off') config.maxLevel = 'L1';
+      if (f.key === 'maxLevel' && v !== 'L1' && config.debates === 'off') config.debates = 'on';
+      if (f.key === 'rounds') config.reply = v === '2' ? 'off' : 'on';
+      renderSettings(); updateMeta(); refresh();
+    });
+    const box = el('div'); box.appendChild(sel);
+    paint(String(config[f.key]));
+    row.append(name, box, help);
+    c.appendChild(row);
+  }
+}
+
+function renderModels() {
+  const c = document.getElementById('models-container');
+  c.innerHTML = '';
+  for (const s of MODEL_STEPS) {
+    const row = el('div', undefined, 'row');
+    const help = el('div', undefined, 'help');
+    const value = config.models[s.key] || 'auto';
+    const paint = (v) => { help.innerHTML = ''; help.append(el('b', MODEL_HELP[v]), document.createTextNode(' ' + s.about)); };
+    const sel = selectOf(MODEL_OPTIONS, value, (v) => { config.models[s.key] = v; paint(v); updateMeta(); refresh(); });
+    const box = el('div'); box.appendChild(sel);
+    paint(value);
+    row.append(el('div', s.label, 'name'), box, help);
+    c.appendChild(row);
+  }
+}
+
+function updateMeta() {
+  document.getElementById('meta-you').textContent = config.operator.name ? 'hi, ' + config.operator.name : 'no name set';
+  document.getElementById('meta-mates').textContent = config.teammates.length + ' aliases';
+  const blocking = ROSTER.filter(r => config.roles[r.id].mode === 'blocking').length;
+  const off = ROSTER.filter(r => config.roles[r.id].mode === 'off').length;
+  document.getElementById('meta-roles').textContent = ROSTER.length + ' roles, ' + blocking + ' blocking' + (off ? ', ' + off + ' off' : '');
+  document.getElementById('meta-settings').textContent = 'up to ' + config.maxLevel + ', ' + config.rounds + ' rounds';
+  const models = MODEL_STEPS.map(s => config.models[s.key] || 'auto');
+  document.getElementById('meta-models').textContent = models.every(m => m === models[0]) ? models[0] : 'mixed';
+}
+
+function validate() {
+  const errors = [];
+  const known = ROSTER.map(r => r.id);
+  for (const id of Object.keys(config.roles)) if (!known.includes(id)) errors.push('Unknown role: ' + id + '.');
+  for (const id of REQUIRED_ROLES) if (config.roles[id] && config.roles[id].mode === 'off') errors.push(id + ' is required and cannot be off.');
+  if (!config.priorityOrder.length || !/patient data/i.test(config.priorityOrder[0])) errors.push('Priority item 1 must stay: patient data security and tenant isolation.');
+  if (/[\r\n]/.test(config.operator.name || '') || (config.operator.name || '').length > 40) errors.push('Name: one line, at most 40 characters.');
+  const seen = {};
+  for (const m of config.teammates) {
+    if (!ALIAS_RX.test(m.alias)) errors.push('Alias "' + m.alias + '": lower case letters, digits, or -, 2 to 21 characters.');
+    if (seen[m.alias]) errors.push('Alias "' + m.alias + '" is used twice.');
+    seen[m.alias] = true;
+  }
+  return errors;
+}
+
+function prompt() { return '/cmd-team-config apply ' + JSON.stringify(config); }
+function claudeUrl() { return 'claude-cli://open?q=' + encodeURIComponent(prompt()) + '&cwd=' + encodeURIComponent(WORKSPACE); }
+function cursorUrl() { return 'cursor://anysphere.cursor-deeplink/prompt?text=' + encodeURIComponent(prompt()); }
+
+function refresh() {
+  const errors = validate();
+  document.getElementById('errors').textContent = errors.join(' ');
+  const claudeFits = claudeUrl().length <= CLAUDE_LIMIT;
+  const cursorFits = cursorUrl().length <= CURSOR_LIMIT;
+  document.getElementById('btn-claude').hidden = !HAS_WORKSPACE || !claudeFits || errors.length > 0;
+  document.getElementById('btn-cursor').hidden = !cursorFits || errors.length > 0;
+  const notes = [];
+  if (!HAS_WORKSPACE) notes.push('This is the bare template. Run /cmd-team-config to open the page for your workspace.');
+  else if (!claudeFits || !cursorFits) notes.push('The prompt is too long for a deeplink. Use Copy prompt.');
+  if (HAS_WORKSPACE && claudeFits) notes.push('Open in Claude Code works after one interactive claude session on this machine.');
+  document.getElementById('link-note').textContent = notes.join(' ');
+  const out = document.getElementById('prompt-output');
+  if (out.style.display === 'block') out.value = prompt();
+}
+
+function copyPrompt() {
+  const text = prompt();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('Copied. Paste it into the agent.'), () => fallbackCopy(text));
+  } else { fallbackCopy(text); }
+}
+function fallbackCopy(text) {
+  const out = document.getElementById('prompt-output');
+  out.style.display = 'block'; out.value = text; out.select();
+  try { document.execCommand('copy'); showToast('Copied. Paste it into the agent.'); } catch (e) { showToast('Select the prompt and copy it.'); }
+}
+function sendToWidget() { if (typeof sendPrompt === 'function') sendPrompt(prompt()); }
+function openInClaude() { window.location.href = claudeUrl(); }
+function openInCursor() { window.location.href = cursorUrl(); }
+function togglePrompt() { const out = document.getElementById('prompt-output'); out.style.display = out.style.display === 'block' ? 'none' : 'block'; out.value = prompt(); }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
+
+function start(note) {
+  ensureShape();
+  document.getElementById('workspace').textContent = HAS_WORKSPACE ? WORKSPACE : '(template preview)';
+  document.getElementById('btn-widget').hidden = typeof sendPrompt !== 'function';
+  renderYou(); renderMates(); renderRoles(); renderPriority(); renderSettings(); renderModels(); updateMeta(); refresh();
+  if (note) document.getElementById('errors').textContent = note;
+}
+
+if (INLINE_DEFAULTS) {
+  mergeDefaults(INLINE_DEFAULTS); start();
+} else {
+  fetch('team-defaults.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { mergeDefaults(d); start(); })
+    .catch(() => start('Defaults not loaded. Run /cmd-team-config to open the page for your workspace.'));
+}
+</script>
+</body>
+</html>

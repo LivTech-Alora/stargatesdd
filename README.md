@@ -20,9 +20,63 @@ Open this package alone (no skills-graph / multi-root clutter):
 
 ## Install (once per machine)
 
+Pick one: run the installer yourself, or paste a prompt and let your coding agent do it.
+
+### Option A: run the installer
+
 ```powershell
+# Interactive: opens a local page to choose clients, hooks and auto-index policy
 npx github:LivTech-Alora/stargatesdd setup
+
+# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "ask")
+npx github:LivTech-Alora/stargatesdd setup --yes
+
+# Ask the questions in the terminal instead of the page
+npx github:LivTech-Alora/stargatesdd setup --terminal
+
+# Exact choices, no prompts (inline JSON or a path to a JSON file)
+npx github:LivTech-Alora/stargatesdd setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'
+
+# Pin a release tag or branch
+npx github:LivTech-Alora/stargatesdd#<tag> setup --yes
 ```
+
+macOS / Linux use the same commands in any shell. `--config` keys: `clients` (`claude-code`, `vscode`, `cursor`; at least one), `hooks` (Claude Code session briefing + telemetry), `autoIndex` (`off`, `ask`, `missing-text`), `removeProjectEntries` (strip old per-project entries). If your shell mangles the inline JSON quotes (Windows PowerShell 5.1 often does through `npx`), save the JSON to a file and pass its path: `--config .\stargate-setup.json`.
+
+After setup:
+
+```powershell
+stargate-sdd doctor        # every check should be [ok]
+```
+
+Restart your MCP clients (VS Code: **Developer: Reload Window**). If `stargate-sdd` is not found, add `~/.stargate/bin` to `PATH`, or run `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`.
+
+### Option B: let your agent install it
+
+Paste this into Claude Code (or another coding agent with a terminal):
+
+```text
+Install StarGate-SDD on this machine for me.
+
+1. Check that `node --version` is 20 or newer. If it is not, stop and tell me.
+2. Work out which MCP clients are installed here: Claude Code (`~/.claude.json` or the
+   `claude` command), VS Code (the `code` command or its user settings folder), Cursor
+   (`~/.cursor`). Valid ids: claude-code, vscode, cursor.
+3. Run setup without prompts, keeping only the installed clients in "clients":
+   npx github:LivTech-Alora/stargatesdd setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'
+   Set "hooks" to false if Claude Code is not one of the clients. If the shell mangles the
+   inline JSON, write it to a temporary .json file and pass that path to --config instead.
+4. Run `stargate-sdd doctor` (or `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`
+   if `stargate-sdd` is not on PATH) and show me the output. Every check must be [ok];
+   if one fails, explain the failure and the fix it prints.
+5. If `~/.stargate/bin` is not on my PATH, tell me the exact command to add it for my shell.
+   Do not change my PATH yourself.
+6. Tell me to restart my MCP clients (VS Code: Developer: Reload Window).
+
+Do not edit any repository files and do not commit anything.
+```
+
+### What setup does
 
 The repo is internal to the organisation: your git credentials are enough (no npm publish; `prepare` builds `dist/` on install). Setup:
 
@@ -32,15 +86,7 @@ The repo is internal to the organisation: your git credentials are enough (no np
 - registers **one user-level** `stargate-sdd` MCP entry per client, with no `env`: Claude Code (`~/.claude.json`), VS Code (user `mcp.json`), Cursor (`~/.cursor/mcp.json`). The command is the absolute `node` that ran setup plus `~/.stargate/app/current/dist/adapters/mcp/server.js`;
 - merges the Claude Code hooks (SessionStart + PostToolUse telemetry) into `~/.claude/settings.json` and writes the user auto-index policy.
 
-Older per-project `stargate-sdd` entries are removed by setup (a `.bak` is kept per file).
-
-Flags: `--yes` (defaults, no page), `--config <json|file>`, `--terminal` (ask in the terminal), `--no-open` (print the page URL), `--link` (developer: `current` points at this checkout). Update by re-running the npx command (optionally `github:LivTech-Alora/stargatesdd#<tag>`).
-
-Then restart the MCP clients (VS Code: **Developer: Reload Window**) and check:
-
-```powershell
-stargate-sdd doctor
-```
+Older per-project `stargate-sdd` entries are removed by setup (a `.bak` is kept per file). Update by re-running the same `npx` command. `--link` (developers) points `current` at the checkout you run it from.
 
 ## Where the index comes from
 
@@ -66,7 +112,21 @@ stargate-sdd init --yes --extra-roots ..\alora-plus       # discovery.json with 
 
 `init` writes `discovery.json` (with paths relative to the epic folder) only when there are companions, plus mounts, text-exclude seeds, the workspace auto-index policy, and optionally `--index-now`. It never writes MCP config and never rewrites an existing `discovery.json`.
 
-Code profile per repo: the discovery unit `codeProfile`, else `alora` for a folder named `alora-plus`, else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
+Code profile per repo: the discovery unit `codeProfile`, else the folder hint of an enabled plugin (`alora` for a folder named `alora-plus`), else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
+
+When a plugin ships a product template, `init` offers it for matching folders (`--template <id>` forces one, `--no-template` skips it).
+
+### Plugins (optional domain knowledge)
+
+The core is generic: lexical search (code, text, db), graph neighbors and language parsers. Domain knowledge ships as plugins ([ADR-0058](./docs/adr/0058-optional-alora-plugin.md)). Built in today: **`alora`** (alora-plus MVC5 / SQL / Ninject / EF graph edges, the `alora` code profile, the product `init` template). It is on by default.
+
+```powershell
+stargate-sdd plugins list             # what is on, and where the choice comes from
+stargate-sdd plugins disable alora    # writes ~/.stargate/plugins.json
+stargate-sdd plugins enable alora
+```
+
+Restart the MCP clients after a change. The next index of each repo notices that its code enrichers changed and re-parses every file once (a warning is printed), so no stale alora edges stay behind. `STARGATE_PLUGINS=alora` or `STARGATE_PLUGINS=none` overrides the file for one shell. A plugin that fails to load is reported by `doctor` and skipped; the MCP server still starts.
 
 Full walkthrough: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md). Smoke / sign-off: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
 
@@ -100,7 +160,8 @@ Without `--link`, setup copies the checkout into `~/.stargate/app` like the npx 
 stargate-sdd                 # MCP stdio (default; same as `mcp`)
 stargate-sdd setup           # one install per machine (page; --yes / --config / --terminal)
 stargate-sdd init --yes      # per repo / epic artifacts (no MCP config)
-stargate-sdd doctor          # node, app install, registrations, how roots resolve here
+stargate-sdd doctor          # node, app install, registrations, plugins, how roots resolve here
+stargate-sdd plugins list | enable <id> | disable <id>   # optional domain plugins (ADR-0058)
 stargate-sdd discover | index | index --resume | status [--brief]
 stargate-sdd workspace plan <file|dir>              # list units + policy (no writes)
 stargate-sdd workspace sync [--yes] <file|dir>      # index missing lexical text per policy
@@ -122,7 +183,8 @@ Other MCP servers are preserved. Close MCP clients first so the server releases 
 ## Architecture
 
 - **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), `QueryNormalizer`; `TelemetrySink`
-- **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
+- **Specialists**: Code (structural parsing, core + plugin enrichers, ranked search), Text (FTS snippets + ranked search)
+- **Plugins** (`src/plugins/`): domain enrichers, code profiles, folder hints and `init` templates behind one contract; `src/plugins/builtin.ts` is the only core file that names a plugin
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval (product cut):** BM25/FTS **lexical** only on the MCP path; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 

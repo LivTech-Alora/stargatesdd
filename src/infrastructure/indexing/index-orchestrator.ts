@@ -233,7 +233,26 @@ export class IndexOrchestrator {
         const specialist = specialistMap.get(id as SpecialistId);
         if (!specialist) continue;
 
-        if (!options.full && dirtyAbs.length === 0) {
+        // ADR-0058: content hashes do not see enricher / language changes, so a
+        // changed parse fingerprint re-parses every file of this specialist.
+        const fingerprintKey = `parse_fingerprint:${id}`;
+        const fingerprint = specialist.parseFingerprint?.(repoPath);
+        const storedFingerprint =
+          fingerprint === undefined ? undefined : this.store.getMeta(repoPath, fingerprintKey);
+        const settingsChanged =
+          storedFingerprint !== undefined && storedFingerprint !== fingerprint;
+        if (settingsChanged && !options.full) {
+          console.error(
+            `[StarGate] ${id} parse settings changed for ${root} ` +
+              `(${storedFingerprint} → ${fingerprint}); re-parsing all files`,
+          );
+        }
+        const fullPass = !!options.full || settingsChanged;
+
+        if (!fullPass && dirtyAbs.length === 0) {
+          if (fingerprint !== undefined && storedFingerprint === undefined) {
+            this.store.setMeta(repoPath, fingerprintKey, fingerprint);
+          }
           continue;
         }
 
@@ -248,7 +267,7 @@ export class IndexOrchestrator {
         const parseStart = Date.now();
         const collected = await specialist.collect(
           repoPath,
-          options.full ? { full: true } : { changedPaths: dirtyAbs },
+          fullPass ? { full: true } : { changedPaths: dirtyAbs },
         );
         parseMs += Date.now() - parseStart;
         progress.filesParsed +=
@@ -272,7 +291,16 @@ export class IndexOrchestrator {
         });
         writeMs += Date.now() - writeStart;
         artifactsWritten += dirtyIds.length;
-        if (id === 'code' && dirtyIds.length > 0) codeWroteBatch = true;
+        if (fingerprint !== undefined) {
+          if (fullPass) {
+            const kept = new Set(collected.artifacts.map((a) => toPosix(a.path)));
+            const pruned = this.store.pruneSourceOutside(repoPath, id, kept);
+            progress.pathsRemoved += pruned;
+            if (pruned > 0) codeWroteBatch ||= id === 'code';
+          }
+          this.store.setMeta(repoPath, fingerprintKey, fingerprint);
+        }
+        if (id === 'code' && (dirtyIds.length > 0 || settingsChanged)) codeWroteBatch = true;
         if (id === 'db' && dirtyIds.length > 0) dbWroteBatch = true;
       }
 

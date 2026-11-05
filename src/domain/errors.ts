@@ -32,10 +32,3 @@ export class ProviderUnavailableError extends StarGateError {
     this.name = 'ProviderUnavailableError';
   }
 }
-
-export class IndexNotFoundError extends StarGateError {
-  constructor(repoPath: string) {
-    super('INDEX_NOT_FOUND', `No index found for repository: ${repoPath}`);
-    this.name = 'IndexNotFoundError';
-  }
-}

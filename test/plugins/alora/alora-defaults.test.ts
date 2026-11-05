@@ -5,9 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   lookupAloraUnitDefaults,
   seedAloraDefaultsForRoots,
-  shouldSeedAloraDefaults,
-} from '../../src/adapters/cli/alora-defaults.js';
-import { textExcludeConfigPath } from '../../src/domain/config.js';
+} from '../../../src/plugins/alora/cli/alora-defaults.js';
+import { textExcludeConfigPath } from '../../../src/domain/config.js';
 
 const tempDirs: string[] = [];
 
@@ -65,24 +64,6 @@ describe('lookupAloraUnitDefaults', () => {
   it('returns undefined for unknown folders', () => {
     expect(lookupAloraUnitDefaults('/x/random-ticket')).toBeUndefined();
     expect(lookupAloraUnitDefaults('/x/StarGate-SDD')).toBeUndefined();
-  });
-});
-
-describe('shouldSeedAloraDefaults', () => {
-  it('defaults ON when workspace or extra-roots present', () => {
-    expect(shouldSeedAloraDefaults({ workspaceFile: 'a.code-workspace' })).toBe(true);
-    expect(shouldSeedAloraDefaults({ extraRoots: ['C:/Repo/aloradatabase'] })).toBe(true);
-    expect(shouldSeedAloraDefaults({})).toBe(false);
-  });
-
-  it('honors explicit --seed-defaults / --no-seed-defaults', () => {
-    expect(shouldSeedAloraDefaults({ seedDefaults: true })).toBe(true);
-    expect(
-      shouldSeedAloraDefaults({
-        seedDefaults: false,
-        workspaceFile: 'a.code-workspace',
-      }),
-    ).toBe(false);
   });
 });
 

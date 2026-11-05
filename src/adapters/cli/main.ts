@@ -14,6 +14,7 @@ import { ReportHookError, runReportHook } from './report-hook.js';
 import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
 import { ExcludeError, runExclude } from './exclude.js';
+import { PluginsCliError, runPlugins } from './plugins.js';
 import { runSetup, SetupError } from './setup.js';
 import { runUninstall, UninstallError } from './uninstall.js';
 import { runTools } from './tools.js';
@@ -94,6 +95,19 @@ async function main(): Promise<void> {
 
   if (cmd === 'tools') {
     runTools(rest);
+    return;
+  }
+
+  if (cmd === 'plugins') {
+    try {
+      runPlugins(rest);
+    } catch (e) {
+      if (e instanceof PluginsCliError) {
+        console.error(e.message);
+        process.exit(1);
+      }
+      throw e;
+    }
     return;
   }
 
@@ -338,7 +352,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|setup|init|uninstall|exclude|doctor|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|setup|init|uninstall|exclude|doctor|plugins|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server. Roots come from location (ADR-0057):
                    discovery.json walked up from the first MCP root / cwd → MCP roots →
                    tool args → git repo of the cwd.
@@ -356,7 +370,7 @@ async function main(): Promise<void> {
                    --extra-roots <csv>  --include-workspace-dir
                    --auto-index off|ask|missing-text
                    --seed-defaults|--no-seed-defaults  --force-defaults  --no-gitignore-exclude
-                   --alora-template|--no-alora-template
+                   --template <id>|--no-template  (plugin product template, e.g. alora)
                    --include-db|--no-db  --index-now|--no-index-now
                    --mounts|--no-mounts  --classic-sticky
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
@@ -367,7 +381,9 @@ async function main(): Promise<void> {
                    add <prefix> [--repo <path>]
                    remove <prefix> [--repo <path>]
   doctor         Check Node, user install, better-sqlite3, MCP registrations, legacy
-                   project entries, and how roots resolve in the cwd
+                   project entries, plugins, and how roots resolve in the cwd
+  plugins        Optional domain plugins (ADR-0058), stored in ~/.stargate/plugins.json
+                   list | enable <id> | disable <id>   (STARGATE_PLUGINS overrides; none = off)
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable
   discover       List repository candidates
