@@ -137,4 +137,18 @@ describe('FilesystemRepoDiscovery (ADR-0016 Phase 3)', () => {
     expect(plain?.hasIndex).toBe(false);
     expect(plain?.indexPath).toBeUndefined();
   });
+
+  it('does not expand nested .git when skipNestedGit is set (ADR-0053 contract)', () => {
+    const parent = mkTemp('sg-disc-skip-git-');
+    temps.push(parent);
+    const nestedA = path.join(parent, 'repo-a');
+    fs.mkdirSync(nestedA, { recursive: true });
+    touchGit(nestedA);
+    writeFile(path.join(nestedA, 'readme.md'), 'a');
+    writeFile(path.join(parent, 'root.md'), 'r');
+
+    const repos = discovery().discover(parent, [], { skipNestedGit: true });
+    expect(repos).toHaveLength(1);
+    expect(toPosix(repos[0]!.path)).toBe(toPosix(parent));
+  });
 });

@@ -43,8 +43,12 @@ export interface NormalizedQuery {
 /** Structured repo resolution failure for vertical search (and answer when re-enabled). */
 export interface RepoRequiredError {
   ok: false;
-  /** `repo_required` = omit/ambiguous; `repo_unknown` = explicit path not in discovered units. */
-  error: 'repo_required' | 'repo_unknown';
+  /**
+   * `repo_required` = omit/ambiguous;
+   * `repo_unknown` = explicit path not a discovered unit and not an existing absolute unit root;
+   * `index_not_found` = resolved unit has no `.StarGate-SDD/index.sqlite` yet.
+   */
+  error: 'repo_required' | 'repo_unknown' | 'index_not_found';
   message: string;
   repos: Array<{ path: string; name: string; hasIndex: boolean }>;
 }
@@ -69,9 +73,6 @@ export interface TextSnippetRecord {
   mtime: number;
   size: number;
 }
-
-/** @deprecated Prefer RankedHit; kept as alias for grep/answer paths. */
-export type SearchHit = RankedHit;
 
 export type NeighborDirection = 'out' | 'in';
 
@@ -151,6 +152,10 @@ export interface SearchResponse {
   translatedQuery?: string;
   mode: string;
   specialist?: SpecialistId;
+  /** ADR-0039: true when results were fused via RRF across specialists. */
+  fused?: boolean;
+  /** ADR-0039: specialists included in the fuse (when fused). */
+  fuseSpecialists?: SpecialistId[];
   repo?: string;
   results: RankedHit[];
   pagination: PaginationMeta;
@@ -161,22 +166,30 @@ export interface SearchResponse {
   embeddingsCoverage?: number;
 }
 
-export interface GrepHit {
-  path: string;
-  line: number;
-  snippet: string;
-  score: number;
-}
-
 export interface StatusReport {
   workspaceRoot: string;
   repos: RepoStatus[];
+  /**
+   * ADR-0057: which index units were chosen and why (location-derived).
+   */
+  roots?: StatusRootResolution;
   /**
    * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
    * Type retained for a future DEFER re-enable.
    */
   providers?: ProviderHealth[];
   telemetry?: TelemetryStatus;
+}
+
+export interface StatusRootResolution {
+  /** `discovery_config` | `mcp_roots` | `tool` | `cwd_git` | `cwd`. */
+  tier: string;
+  /** Directory the resolution started from. */
+  anchor: string;
+  /** `discovery.json` that supplied the unit set, when one resolved. */
+  discoveryPath?: string;
+  /** One-line human explanation. */
+  reason: string;
 }
 
 export interface RepoStatus {

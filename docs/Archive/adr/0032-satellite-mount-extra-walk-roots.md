@@ -14,9 +14,9 @@ Today `extraRoots` / `STARGATE_EXTRA_ROOTS` add **companion index units** (each 
 
 | Path (example) | Role |
 |----------------|------|
-| `C:\Repo\alora-plus` | Parent index unit |
-| `D:\Compartida\MisRepos\aloraclassic\AloraBP` | Satellite (VB/C# business) |
-| `D:\Compartida\MisRepos\aloraclassic\AloraDL` | Satellite (data layer) |
+| `<repos>\alora-plus` | Parent index unit |
+| `<repos>\aloraclassic\AloraBP` | Satellite (VB/C# business) |
+| `<repos>\aloraclassic\AloraDL` | Satellite (data layer) |
 | Future API tree | Satellite |
 
 Demo bridge (plus → classic VB):
@@ -109,7 +109,7 @@ Cross-mount **edge `target_id` resolution** is owned by [ADR-0033](./0033-cross-
 1. `node .cursor/skills/adr-orchestrator/scripts/validate-adr.js 0032`
 2. Unit tests: mounts config; walk includes/excludes; ownership/discover shape
 3. `npm test`
-4. Manual: index `C:\Repo\alora-plus` with AloraBP + AloraDL mounts; discover; lexical search for `GenerateClaimForDS` under parent repo
+4. Manual: index `<repos>\alora-plus` with AloraBP + AloraDL mounts; discover; lexical search for `GenerateClaimForDS` under parent repo
 5. Confirm no files under classic `Deploy` / `Alora` entered the parent index from mounts
 
 ## Pending decisions and gaps

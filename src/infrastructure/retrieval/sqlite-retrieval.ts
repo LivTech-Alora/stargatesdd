@@ -8,28 +8,28 @@ import {
 } from '../../domain/db-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import type { NeighborHit, SearchHit, SpecialistId } from '../../domain/types.js';
+import { isIdentifierLikeQuery } from '../../domain/identifier-query.js';
+import {
+  applyGraphNeighborBoost,
+  GRAPH_EXPANSION_BASE_SCORE,
+  GRAPH_EXPANSION_CAP,
+  GRAPH_EXPANSION_RELATIONS,
+  graphRelationWeight,
+} from '../../domain/graph-lexical-boost.js';
+import type { NeighborHit, RankedHit, SpecialistId } from '../../domain/types.js';
 import type { StarGateConfig } from '../../domain/config.js';
 import type { EmbeddingProvider, RetrievalOptions } from '../../domain/ports.js';
 import { clampNeighborsHops } from '../../domain/neighbors-hops.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { blobToVector, cosineSimilarity, resolveRepoPath, toPosix } from '../utils.js';
 import { fuseRankings } from './fusion.js';
+import { queryHop1RankingNeighbors } from './hop1-ranking-neighbors.js';
+import { unionInboundViaImplements } from './inbound-implements-expansion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
 
-/** @deprecated Prefer `applyTextLexicalRanking` from `text-lexical-ranking.ts`. */
-export function adjustTextLexicalScore(
-  path: string,
-  query: string,
-  score: number,
-  textExcludePrefixes: readonly string[] = [],
-): number {
-  return applyTextLexicalRanking(path, query, score, textExcludePrefixes);
-}
-
 export class SqliteRetrievalEngine {
-  private queryCache = new Map<string, { hits: SearchHit[]; at: number }>();
+  private queryCache = new Map<string, { hits: RankedHit[]; at: number }>();
 
   constructor(
     private store: SqliteArtifactStore,
@@ -37,7 +37,7 @@ export class SqliteRetrievalEngine {
     private config: StarGateConfig['retrieval'],
   ) {}
 
-  async search(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+  async search(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<RankedHit[]> {
     const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
     const offset = options.offset ?? 0;
     const mode = options.semantic ?? this.config.defaultSemanticMode;
@@ -48,16 +48,16 @@ export class SqliteRetrievalEngine {
       return cached.hits;
     }
 
-    const lexical: SearchHit[] = [];
+    const lexical: RankedHit[] = [];
     for (const repo of repoPaths) {
       lexical.push(...this.lexicalSearch(repo, query, limit * 2, options.specialist));
     }
 
-    let hits: SearchHit[];
+    let hits: RankedHit[];
     if (mode === 'off' || lexical.length >= limit) {
       hits = lexical.sort((a, b) => b.score - a.score).slice(offset, offset + limit);
     } else if (mode === 'force' || mode === 'fusion' || (mode === 'auto' && lexical.length < 3)) {
-      const semantic: SearchHit[] = [];
+      const semantic: RankedHit[] = [];
       for (const repo of repoPaths) {
         if (options.specialist !== 'text') {
           semantic.push(...(await this.semanticSearch(repo, query, limit * 2)));
@@ -84,9 +84,9 @@ export class SqliteRetrievalEngine {
     return hits;
   }
 
-  async grep(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<SearchHit[]> {
+  async grep(repoPaths: string[], query: string, options: RetrievalOptions = {}): Promise<RankedHit[]> {
     const limit = Math.min(options.limit ?? this.config.defaultLimit, this.config.maxLimit);
-    const hits: SearchHit[] = [];
+    const hits: RankedHit[] = [];
     for (const repo of repoPaths) {
       hits.push(...this.textFtsSearch(repo, query, limit));
       hits.push(...this.lexicalSearch(repo, query, limit, 'code'));
@@ -125,7 +125,7 @@ export class SqliteRetrievalEngine {
           );
         }
         if (direction === 'in') {
-          return this.queryInboundNeighbors(db, artifactId, id, limit, options.relation);
+          return this.queryInboundNeighborsExpanded(db, artifactId, id, limit, options.relation);
         }
         const outLimit = Math.ceil(limit / 2);
         const inLimit = Math.max(limit - outLimit, 0);
@@ -133,7 +133,13 @@ export class SqliteRetrievalEngine {
           this.queryOutboundNeighbors(db, artifactId, id, outLimit, options.relation),
           companions,
         );
-        const inbound = this.queryInboundNeighbors(db, artifactId, id, inLimit, options.relation);
+        const inbound = this.queryInboundNeighborsExpanded(
+          db,
+          artifactId,
+          id,
+          inLimit,
+          options.relation,
+        );
         return [...out, ...inbound].slice(0, limit);
       }
 
@@ -190,6 +196,7 @@ export class SqliteRetrievalEngine {
   /**
    * Multi-hop BFS. Only expands nodes with a resolved neighbor id.
    * Hop-1 inbound dangling-name matches are not used as expansion seeds.
+   * Implements seed expansion runs only for the original seed (not later hops).
    */
   private bfsNeighbors(
     db: Database.Database,
@@ -209,10 +216,19 @@ export class SqliteRetrievalEngine {
       for (const nodeId of frontier) {
         if (results.length >= limit) break;
         const remaining = limit - results.length;
+        const expandSeed = dir === 'in' && nodeId === seedId;
         const edges =
           dir === 'out'
             ? this.queryOutboundNeighbors(db, seedArtifactId, nodeId, remaining, relation)
-            : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
+            : expandSeed
+              ? this.queryInboundNeighborsExpanded(
+                  db,
+                  seedArtifactId,
+                  nodeId,
+                  remaining,
+                  relation,
+                )
+              : this.queryInboundNeighbors(db, seedArtifactId, nodeId, remaining, relation);
 
         for (const edge of edges) {
           if (results.length >= limit) break;
@@ -264,6 +280,23 @@ export class SqliteRetrievalEngine {
       path: r.path ?? undefined,
       direction: 'out' as const,
     }));
+  }
+
+  /**
+   * Hop-1 inbound with implements seed expansion (class → I* → DI callers).
+   * Does not change hops>1 walk except at the original seed. See inbound-implements-expansion.ts.
+   */
+  private queryInboundNeighborsExpanded(
+    db: Database.Database,
+    artifactId: string,
+    id: number,
+    limit: number,
+    relation?: string,
+  ) {
+    const direct = this.queryInboundNeighbors(db, artifactId, id, limit, relation);
+    return unionInboundViaImplements(db, id, limit, relation, direct, (ifaceId, remaining) =>
+      this.queryInboundNeighbors(db, artifactId, ifaceId, remaining, relation),
+    );
   }
 
   /**
@@ -322,7 +355,7 @@ export class SqliteRetrievalEngine {
     return new Database(indexDbPath(root), { readonly: true });
   }
 
-  lexicalSearch(repo: string, query: string, limit: number, specialist?: string): SearchHit[] {
+  lexicalSearch(repo: string, query: string, limit: number, specialist?: string): RankedHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
     const isCode = specialist === 'code';
@@ -382,7 +415,7 @@ export class SqliteRetrievalEngine {
         exactRows.push(...(exactStmt.all(candidate, 5) as typeof rows));
       }
 
-      const byId = new Map<number, SearchHit>();
+      const byId = new Map<number, RankedHit>();
       for (const r of rows) {
         let score = Math.abs(r.rank);
         if (isCode) {
@@ -421,6 +454,13 @@ export class SqliteRetrievalEngine {
           byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
         }
       }
+      if (isCode && isIdentifierLikeQuery(query)) {
+        try {
+          this.applyIdentifierGraphRanking(db, query, byId, root, textExcludePrefixes);
+        } catch {
+          // Keep lexical hits if graph join fails.
+        }
+      }
       const hits = [...byId.values()];
       if (isCode || isDb) {
         hits.sort((a, b) => b.score - a.score);
@@ -440,7 +480,7 @@ export class SqliteRetrievalEngine {
     return tokens.map((t) => `"${t}"`).join(' OR ');
   }
 
-  textFtsSearch(repo: string, query: string, limit: number): SearchHit[] {
+  textFtsSearch(repo: string, query: string, limit: number): RankedHit[] {
     const db = this.openDb(repo);
     const root = resolveRepoPath(repo);
     try {
@@ -455,7 +495,7 @@ export class SqliteRetrievalEngine {
       const textExcludePrefixes = loadTextExcludePrefixes(repo);
       const scored = rows.map((r) => ({
         ...r,
-        score: adjustTextLexicalScore(r.path, query, Math.abs(r.rank), textExcludePrefixes),
+        score: applyTextLexicalRanking(r.path, query, Math.abs(r.rank), textExcludePrefixes),
       }));
       scored.sort((a, b) => b.score - a.score);
       return scored.slice(0, limit).map((r, i) => ({
@@ -476,7 +516,7 @@ export class SqliteRetrievalEngine {
     }
   }
 
-  async semanticSearch(repo: string, query: string, limit: number): Promise<SearchHit[]> {
+  async semanticSearch(repo: string, query: string, limit: number): Promise<RankedHit[]> {
     try {
       const q = await this.embedder.embedQuery(query);
       const db = this.openDb(repo);
@@ -530,12 +570,100 @@ export class SqliteRetrievalEngine {
     }
   }
 
+  /**
+   * Secondary hop-1 graph boost for identifier-like code queries (ADR-0052).
+   * Re-ranks hits already in the FTS/exact-name set; optionally injects up to
+   * GRAPH_EXPANSION_CAP missing depends-on/implements neighbors.
+   */
+  private applyIdentifierGraphRanking(
+    db: Database.Database,
+    query: string,
+    byId: Map<number, RankedHit>,
+    root: string,
+    textExcludePrefixes: readonly string[],
+  ): void {
+    const needle = query.trim().toLowerCase();
+    const seedIds = [...byId.entries()]
+      .filter(([, hit]) => hit.name.toLowerCase() === needle)
+      .map(([id]) => id);
+    if (seedIds.length === 0) return;
+
+    const seedSet = new Set(seedIds);
+    const best = new Map<number, { relation: string; direction: 'in' | 'out' }>();
+    for (const seedId of seedIds) {
+      for (const neighbor of queryHop1RankingNeighbors(db, seedId)) {
+        if (seedSet.has(neighbor.artifactId)) continue;
+        const prev = best.get(neighbor.artifactId);
+        if (
+          !prev ||
+          graphRelationWeight(neighbor.relation) > graphRelationWeight(prev.relation)
+        ) {
+          best.set(neighbor.artifactId, {
+            relation: neighbor.relation,
+            direction: neighbor.direction,
+          });
+        }
+      }
+    }
+    if (best.size === 0) return;
+
+    for (const [id, edge] of best) {
+      const existing = byId.get(id);
+      if (!existing) continue;
+      existing.score = applyGraphNeighborBoost(existing.score, edge.relation);
+      existing.metadata = {
+        ...existing.metadata,
+        graphBoost: edge.relation,
+        graphDirection: edge.direction,
+      };
+    }
+
+    const missing = [...best.entries()].filter(
+      ([id, edge]) => !byId.has(id) && GRAPH_EXPANSION_RELATIONS.has(edge.relation),
+    );
+    missing.sort(
+      (a, b) => graphRelationWeight(b[1].relation) - graphRelationWeight(a[1].relation),
+    );
+    const toFetch = missing.slice(0, GRAPH_EXPANSION_CAP).map(([id]) => id);
+    if (toFetch.length === 0) return;
+
+    const placeholders = toFetch.map(() => '?').join(', ');
+    const rows = db
+      .prepare(
+        `SELECT id, name, type, path, source FROM artifacts WHERE id IN (${placeholders}) AND source = 'code'`,
+      )
+      .all(...toFetch) as Array<{
+      id: number;
+      name: string;
+      type: string;
+      path: string;
+      source: string;
+    }>;
+    for (const row of rows) {
+      if (byId.has(row.id)) continue;
+      const edge = best.get(row.id);
+      if (!edge) continue;
+      let score = applyGraphNeighborBoost(GRAPH_EXPANSION_BASE_SCORE, edge.relation);
+      score = applyCodeLexicalRanking(row.path, query, score, textExcludePrefixes, {
+        name: row.name,
+        type: row.type,
+      });
+      byId.set(row.id, {
+        ...this.toHit(root, row, score, 'graph-neighbor'),
+        metadata: {
+          graphBoost: edge.relation,
+          graphDirection: edge.direction,
+        },
+      });
+    }
+  }
+
   private toHit(
     repoPath: string,
     r: { id: number; name: string; type: string; path: string; source: string },
     score: number,
     matchedBy: string,
-  ): SearchHit {
+  ): RankedHit {
     return {
       id: String(r.id),
       repoPath,

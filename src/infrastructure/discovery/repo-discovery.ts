@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RepoDescriptor, SpecialistId } from '../../domain/types.js';
-import type { RepoDiscovery, Specialist, SpecialistDetectContext } from '../../domain/ports.js';
+import type {
+  DiscoverOptions,
+  RepoDiscovery,
+  Specialist,
+  SpecialistDetectContext,
+} from '../../domain/ports.js';
 import { indexDbPath, manifestPath } from '../../domain/config.js';
 import {
   collectClaimedMountPaths,
@@ -43,10 +48,15 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
    * Discover index units from resolved roots (ADR-0016 Phase 3).
    *
    * Candidate set = workspaceRoot + extraRoots (MCP/tool-supplied). Nested `.git`
-   * expansion is secondary: only when there is a single parent root (no extraRoots)
-   * and only for clones not already in the candidate set.
+   * expansion is secondary: only when there is a single parent root (no extraRoots),
+   * the caller did not pass `skipNestedGit`, and only for clones not already in the
+   * candidate set. Contract-resolved discovery always sets `skipNestedGit`.
    */
-  discover(workspaceRoot: string, extraRoots: string[] = []): RepoDescriptor[] {
+  discover(
+    workspaceRoot: string,
+    extraRoots: string[] = [],
+    options: DiscoverOptions = {},
+  ): RepoDescriptor[] {
     const roots = new Map<string, string>(); // lowercased key → absolute path
     const addRoot = (raw: string) => {
       const abs = resolveRepoPath(raw);
@@ -62,7 +72,7 @@ export class FilesystemRepoDiscovery implements RepoDiscovery {
 
     // Secondary heuristic: expand nested clones under a single parent only.
     // Multi-root (MCP roots / tool extraRoots) already lists intended units.
-    if (extraRoots.length === 0) {
+    if (extraRoots.length === 0 && !options.skipNestedGit) {
       this.findGitRepos(ws, roots);
     }
 
@@ -267,9 +277,34 @@ export function activeSpecialists(
 }
 
 /**
+ * Cheap-first specialist order within a unit (ADR-0050): lean lexical `text` before
+ * heavier `code` enrichers and opt-in `db`. Unknown ids keep relative input order at end.
+ */
+export function orderSpecialistsCheapFirst(
+  ids: readonly string[],
+): SpecialistId[] {
+  const preferred: SpecialistId[] = ['text', 'code', 'db'];
+  const seen = new Set<string>();
+  const out: SpecialistId[] = [];
+  for (const id of preferred) {
+    if (ids.includes(id) && !seen.has(id)) {
+      out.push(id);
+      seen.add(id);
+    }
+  }
+  for (const id of ids) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id as SpecialistId);
+  }
+  return out;
+}
+
+/**
  * Default specialists for `stargate_index` when `specialistIds` is omitted (ADR-0016 Phase 4).
  * Always includes `text` (grep corpus); adds `code` when discovery score meets the threshold.
  * `db` stays opt-in (ADR-0035) — pass specialistIds including `db` explicitly.
+ * Order is cheap-first (ADR-0050): text before code.
  */
 export function defaultIndexSpecialistIds(
   repo: RepoDescriptor,
@@ -278,5 +313,7 @@ export function defaultIndexSpecialistIds(
   const ids = new Set<SpecialistId>(activeSpecialists(repo, threshold));
   ids.add('text');
   ids.delete('db');
-  return (['code', 'text'] as SpecialistId[]).filter((id) => ids.has(id));
+  return orderSpecialistsCheapFirst(
+    (['text', 'code'] as SpecialistId[]).filter((id) => ids.has(id)),
+  );
 }

@@ -75,7 +75,7 @@ Distribute StarGate-SDD the way most stdio MCP servers are consumed: **installab
 - An operator can register StarGate with a standard `npx`-style `mcp.json` without cloning the repo (after publish), or with `init` / pack / source writing project config. **Met** via pack/source + `init`/`setup` + local checkout auto-detect (2026-07-28).
 - No install path mutates editor config without an explicit CLI invocation. **Met.**
 - `npm test` passes; MCP smoke (discover → **index lexical** → **search lexical** text/code) works against a **separate** target repo — **no** Ollama, messIA, or `stargate_answer` required. **Met** (149/149 tests; Beta checklist items 1–5 green).
-- Live guides describe tool-vs-target layout and do not require absolute `C:\Repo\StarGate-SDD` for routine operators. **Met.**
+- Live guides describe tool-vs-target layout and do not require absolute `<repos>\StarGate-SDD` for routine operators. **Met.**
 - ADR-0016 remains independent; this ADR does not block on roots. **Met.**
 - CLOSEOUT on pack/source acceptance for Beta exit item 1. **Met** — `npm run pack:smoke` pass (2026-07-28).
 

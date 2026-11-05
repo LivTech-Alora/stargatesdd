@@ -23,6 +23,21 @@ describe('code-workspace JSONC (ADR-0019 Phase 2)', () => {
     expect(parsed.folders.map((f) => f.path)).toEqual(['repo-a', 'repo-b']);
   });
 
+  it('accepts leading // comments before folders (Alora ticket workspace shape)', () => {
+    // Remote repro: ALORAMVC-*.code-workspace often starts with // comments then "folders".
+    const raw = `// Ticket multi-root
+// Keep paths relative to this file
+{
+  "folders": [
+    { "path": "." },
+    { "path": "../alora-plus" }
+  ]
+}
+`;
+    const parsed = parseCodeWorkspaceJsonc(raw);
+    expect(parsed.folders.map((f) => f.path)).toEqual(['.', '../alora-plus']);
+  });
+
   it('preserves // inside string values', () => {
     const raw = `{
   "folders": [

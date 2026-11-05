@@ -47,7 +47,7 @@ describe('neighbors multi-hop (ADR-0028)', () => {
   }
 
   function makeRetrieval(store: SqliteArtifactStore): SqliteRetrievalEngine {
-    const cfg = loadConfig({ embeddingsEnabled: false });
+    const cfg = loadConfig();
     return new SqliteRetrievalEngine(store, new MockEmbeddingProvider(), cfg.retrieval);
   }
 

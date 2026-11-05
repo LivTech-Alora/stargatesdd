@@ -3,9 +3,6 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import { indexDirForRepo, indexJobLockPath, indexJobPath } from './config.js';
 
-/** Durable index job states (ADR-0020 Phase 1). */
-export type IndexJobState = 'running' | 'interrupted' | 'completed' | 'failed';
-
 export const IndexJobRecordSchema = z.object({
   jobId: z.string().min(1),
   state: z.enum(['running', 'interrupted', 'completed', 'failed']),
@@ -109,6 +106,10 @@ function releaseLock(repoPath: string): void {
  * If a lock exists but its PID is dead (or lock is corrupt), mark the job
  * interrupted and clear the stale lock. Returns the interrupted record when
  * a stale running job was reconciled.
+ *
+ * Orphan reclaim: when the durable job is already `completed` or `failed`,
+ * clear any leftover lock even if the lock PID is still alive (long-lived MCP).
+ * Never rewrite a terminal job to `interrupted`.
  */
 export function reconcileInterruptedJob(repoPath: string): IndexJobRecord | null {
   const lock = readLock(repoPath);
@@ -127,9 +128,16 @@ export function reconcileInterruptedJob(repoPath: string): IndexJobRecord | null
     return null;
   }
 
+  const job = readIndexJob(repoPath);
+  // Terminal durable job + leftover lock (same or different jobId) → reclaim.
+  // Alive MCP PID must not block reclaim when the job already finished.
+  if (job?.state === 'completed' || job?.state === 'failed') {
+    releaseLock(repoPath);
+    return null;
+  }
+
   if (isProcessAlive(lock.pid)) return null;
 
-  const job = readIndexJob(repoPath);
   const interrupted: IndexJobRecord = job
     ? {
         ...job,
@@ -172,12 +180,18 @@ export function beginIndexJob(
   const lockPath = indexJobLockPath(repoPath);
   const existingLock = readLock(repoPath);
   if (existingLock && isProcessAlive(existingLock.pid)) {
-    throw new IndexJobBusyError(
-      `Index job already running for repo (pid ${existingLock.pid}, job ${existingLock.jobId})`,
-      readIndexJob(repoPath),
-    );
+    const existingJob = readIndexJob(repoPath);
+    if (existingJob?.state === 'completed' || existingJob?.state === 'failed') {
+      // Defense: reconcile should have cleared this; reclaim if unlink was silent-fail.
+      releaseLock(repoPath);
+    } else {
+      throw new IndexJobBusyError(
+        `Index job already running for repo (pid ${existingLock.pid}, job ${existingLock.jobId})`,
+        existingJob,
+      );
+    }
   }
-  if (existingLock) {
+  if (existingLock && fs.existsSync(lockPath)) {
     // Stale lock that reconcile missed — clear and continue.
     releaseLock(repoPath);
   }
@@ -198,13 +212,19 @@ export function beginIndexJob(
     if (code === 'EEXIST') {
       const again = readLock(repoPath);
       if (again && isProcessAlive(again.pid)) {
-        throw new IndexJobBusyError(
-          `Index job already running for repo (pid ${again.pid}, job ${again.jobId})`,
-          readIndexJob(repoPath),
-        );
+        const againJob = readIndexJob(repoPath);
+        if (againJob?.state === 'completed' || againJob?.state === 'failed') {
+          releaseLock(repoPath);
+        } else {
+          throw new IndexJobBusyError(
+            `Index job already running for repo (pid ${again.pid}, job ${again.jobId})`,
+            againJob,
+          );
+        }
+      } else {
+        // Race: stale lock appeared — reclaim once.
+        releaseLock(repoPath);
       }
-      // Race: stale lock appeared — reclaim once.
-      releaseLock(repoPath);
       try {
         fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, {
           encoding: 'utf8',
@@ -230,7 +250,13 @@ export function beginIndexJob(
     specialistIds: options.specialistIds,
     full: options.full,
   };
-  writeIndexJob(repoPath, record);
+  try {
+    writeIndexJob(repoPath, record);
+  } catch (err) {
+    // Lock was acquired (`wx` succeeded) — do not leave an orphan lock.
+    releaseLock(repoPath);
+    throw err;
+  }
   return record;
 }
 

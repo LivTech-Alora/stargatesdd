@@ -1,4 +1,4 @@
-﻿# StarGate-SDD v1
+# StarGate-SDD v1
 
 Standalone per-repository indexing and token-first **lexical** retrieval (+ code graph neighbors) for AI coding agents.
 
@@ -18,174 +18,128 @@ Open this package alone (no skills-graph / multi-root clutter):
 - Optional later (**DEFER**): [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
 - Optional later (**DEFER**): messIA for `stargate_answer` generation (`MESSIA_BASE_URL`) — **unlisted** from MCP after ADR-0025
 
-## Quick start (operators)
+## Install (once per machine)
 
-**VS Code host + Claude Code extension first** — preferred path once the package is on npm (see [publish checklist](./docs/guides/publish-npm.md) — **first publish may still be pending**):
+Pick one: run the installer yourself, or paste a prompt and let your coding agent do it.
 
-```powershell
-# In the target repo (not a tool clone)
-npx -y stargate-sdd setup --yes --clients claude-code
-npx -y stargate-sdd doctor
-```
-
-Or paste this into the target repo `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["-y", "stargate-sdd"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Reload MCP in VS Code (**Developer: Reload Window** or restart Claude Code / MCP). Trust project MCP when prompted. Open **only** the target repo. Then: discover → index (`resumeEmbeddings: false`) → search.
-
-Full walkthrough: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md). Smoke / sign-off: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md) ([§4.0b](./docs/guides/zero-to-operator-test.md#40b-human-sign-off--claude-code-vs-code-plugin)).
-
-`stargate-sdd setup` is the preferred onboarding wizard ([ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)); `init` remains the explicit low-level writer for Cursor/Copilot. Client priority: [ADR-0023](./docs/Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
-
-Until the package is published, use a local pack (`npm pack` / `npm run pack:smoke`) or the source fallback below with `init --source`.
-
-### Cursor / Copilot (secondary)
+### Option A: run the installer
 
 ```powershell
-# Cursor project .cursor/mcp.json:
-npx -y stargate-sdd init --yes --client cursor
-# optional user-profile Cursor config:
-# npx -y stargate-sdd init --yes --global
-# Copilot / VS Code Agent (.vscode/mcp.json, servers key):
-npx -y stargate-sdd init --yes --client vscode
+# Interactive: opens a local page to choose clients, hooks and auto-index policy
+npx github:LivTech-Alora/stargatesdd setup
+
+# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "ask")
+npx github:LivTech-Alora/stargatesdd setup --yes
+
+# Ask the questions in the terminal instead of the page
+npx github:LivTech-Alora/stargatesdd setup --terminal
+
+# Exact choices, no prompts (inline JSON or a path to a JSON file)
+npx github:LivTech-Alora/stargatesdd setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'
+
+# Pin a release tag or branch
+npx github:LivTech-Alora/stargatesdd#<tag> setup --yes
 ```
 
-Project `.cursor/mcp.json` (Cursor) uses `mcpServers`; `.vscode/mcp.json` (Copilot) uses `servers` — see [MCP configuration](#mcp-configuration) below.
+macOS / Linux use the same commands in any shell. `--config` keys: `clients` (`claude-code`, `vscode`, `cursor`; at least one), `hooks` (Claude Code session briefing + telemetry), `autoIndex` (`off`, `ask`, `missing-text`), `removeProjectEntries` (strip old per-project entries). If your shell mangles the inline JSON quotes (Windows PowerShell 5.1 often does through `npx`), save the JSON to a file and pass its path: `--config .\stargate-setup.json`.
 
-## Setup (developers / contributors)
+After setup:
 
-Install the **tool** checkout once; keep it out of the MCP client workspace under test.
+```powershell
+stargate-sdd doctor        # every check should be [ok]
+```
 
-```bash
-# Example tool location
-cd C:\Tools\StarGate-SDD
+Restart your MCP clients (VS Code: **Developer: Reload Window**). If `stargate-sdd` is not found, add `~/.stargate/bin` to `PATH`, or run `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`.
+
+### Option B: let your agent install it
+
+Paste this into Claude Code (or another coding agent with a terminal):
+
+```text
+Install StarGate-SDD on this machine for me.
+
+1. Check that `node --version` is 20 or newer. If it is not, stop and tell me.
+2. Work out which MCP clients are installed here: Claude Code (`~/.claude.json` or the
+   `claude` command), VS Code (the `code` command or its user settings folder), Cursor
+   (`~/.cursor`). Valid ids: claude-code, vscode, cursor.
+3. Run setup without prompts, keeping only the installed clients in "clients":
+   npx github:LivTech-Alora/stargatesdd setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'
+   Set "hooks" to false if Claude Code is not one of the clients. If the shell mangles the
+   inline JSON, write it to a temporary .json file and pass that path to --config instead.
+4. Run `stargate-sdd doctor` (or `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`
+   if `stargate-sdd` is not on PATH) and show me the output. Every check must be [ok];
+   if one fails, explain the failure and the fix it prints.
+5. If `~/.stargate/bin` is not on my PATH, tell me the exact command to add it for my shell.
+   Do not change my PATH yourself.
+6. Tell me to restart my MCP clients (VS Code: Developer: Reload Window).
+
+Do not edit any repository files and do not commit anything.
+```
+
+### What setup does
+
+The repo is internal to the organisation: your git credentials are enough (no npm publish; `prepare` builds `dist/` on install). Setup:
+
+- copies the app to `~/.stargate/app/<version>-<hash>` and points the junction `~/.stargate/app/current` at it;
+- writes `stargate-sdd` CLI shims in `~/.stargate/bin` (add that folder to `PATH`);
+- opens a local page on `127.0.0.1` to choose clients, Claude Code hooks, auto-index policy and cleanup. **Apply** applies the choices in the waiting terminal; **Copy prompt** is the fallback (a prompt for Claude Code with the exact `stargate-sdd setup --config '<json>'` command, plus a `claude-cli://` link);
+- registers **one user-level** `stargate-sdd` MCP entry per client, with no `env`: Claude Code (`~/.claude.json`), VS Code (user `mcp.json`), Cursor (`~/.cursor/mcp.json`). The command is the absolute `node` that ran setup plus `~/.stargate/app/current/dist/adapters/mcp/server.js`;
+- merges the Claude Code hooks (SessionStart + PostToolUse telemetry) into `~/.claude/settings.json` and writes the user auto-index policy.
+
+Older per-project `stargate-sdd` entries are removed by setup (a `.bak` is kept per file). Update by re-running the same `npx` command. `--link` (developers) points `current` at the checkout you run it from.
+
+## Where the index comes from
+
+Nothing is stored about an "active" workspace. Roots are derived from location ([ADR-0057](./docs/adr/0057-user-level-install-cwd-derived-roots.md)), first non-empty wins:
+
+1. `<epic>/.StarGate-SDD/discovery.json`, walked up from the anchor (first MCP root, else tool `workspaceRoot`, else cwd)
+2. MCP client roots
+3. Tool args (`workspaceRoot` / `extraRoots` / `repos`)
+4. Git toplevel of the cwd
+5. The cwd (CLI only; the MCP server refuses with `no_workspace_root`)
+
+Two clones of the same branch get two databases. `status` / `doctor` print the chosen tier. Details: [`docs/guides/configuration-precedence.md`](./docs/guides/configuration-precedence.md).
+
+### Per repo / epic (optional)
+
+Run inside the repo or epic folder:
+
+```powershell
+stargate-sdd init --yes                                   # mounts, excludes, auto-index policy
+stargate-sdd init --yes --workspace .\MyEpic.code-workspace # discovery.json from a multi-root workspace
+stargate-sdd init --yes --extra-roots ..\alora-plus       # discovery.json with companions
+```
+
+`init` writes `discovery.json` (with paths relative to the epic folder) only when there are companions, plus mounts, text-exclude seeds, the workspace auto-index policy, and optionally `--index-now`. It never writes MCP config and never rewrites an existing `discovery.json`.
+
+Code profile per repo: the discovery unit `codeProfile`, else the folder hint of an enabled plugin (`alora` for a folder named `alora-plus`), else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
+
+When a plugin ships a product template, `init` offers it for matching folders (`--template <id>` forces one, `--no-template` skips it).
+
+### Plugins (optional domain knowledge)
+
+The core is generic: lexical search (code, text, db), graph neighbors and language parsers. Domain knowledge ships as plugins ([ADR-0058](./docs/adr/0058-optional-alora-plugin.md)). Built in today: **`alora`** (alora-plus MVC5 / SQL / Ninject / EF graph edges, the `alora` code profile, the product `init` template). It is on by default.
+
+```powershell
+stargate-sdd plugins list             # what is on, and where the choice comes from
+stargate-sdd plugins disable alora    # writes ~/.stargate/plugins.json
+stargate-sdd plugins enable alora
+```
+
+Restart the MCP clients after a change. The next index of each repo notices that its code enrichers changed and re-parses every file once (a warning is printed), so no stale alora edges stay behind. `STARGATE_PLUGINS=alora` or `STARGATE_PLUGINS=none` overrides the file for one shell. A plugin that fails to load is reported by `doctor` and skipped; the MCP server still starts.
+
+Full walkthrough: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md). Smoke / sign-off: [`docs/guides/zero-to-operator-test.md`](./docs/guides/zero-to-operator-test.md).
+
+## Developers / contributors
+
+```powershell
 npm ci
 npm run build
 npm test
-npm run pack:smoke
+node dist/adapters/cli/main.js setup --link   # MCP clients run this checkout
 ```
 
-Register MCP from a built checkout:
-
-```powershell
-npx --yes stargate-sdd init --yes --client vscode --source C:\Tools\StarGate-SDD --target C:\Repos\MyRepo
-# or hand-edit mcp.json with node …/dist/adapters/mcp/server.js
-```
-
-Publisher steps: [`docs/guides/publish-npm.md`](./docs/guides/publish-npm.md). Distribution ADR: [ADR-0017](./docs/Archive/adr/0017-operator-distribution-npx-init.md).
-
-## MCP configuration
-
-One-time client registration. No `postinstall` mutates editor config.
-
-**Default (published / packed):** `npx -y stargate-sdd`
-
-### VS Code (primary)
-
-Project file: `<target>/.vscode/mcp.json` with **`servers`** key:
-
-```json
-{
-  "servers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["-y", "stargate-sdd"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Or: `npx -y stargate-sdd init --yes --client vscode`
-
-### Cursor / Claude Desktop (secondary)
-
-Uses **`mcpServers`** key — project `.cursor/mcp.json` or user `%USERPROFILE%\.cursor\mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["-y", "stargate-sdd"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Or: `npx -y stargate-sdd init --yes` (default client is Cursor; prefer `stargate-sdd setup` per [ADR-0018](./docs/Archive/adr/0018-interactive-setup-multi-client-mcp.md)).
-
-### Source fallback
-
-```json
-{
-  "servers": {
-    "stargate-sdd": {
-      "command": "node",
-      "args": ["C:/Tools/StarGate-SDD/dist/adapters/mcp/server.js"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-(Cursor/Claude: same block under `mcpServers` instead of `servers`.)
-
-Development without build:
-
-```json
-{
-  "servers": {
-    "stargate-sdd": {
-      "command": "npx",
-      "args": ["tsx", "C:/Tools/StarGate-SDD/src/adapters/mcp/server.ts"],
-      "env": {
-        "STARGATE_WORKSPACE_ROOT": "C:/Repos/MyRepo"
-      }
-    }
-  }
-}
-```
-
-Optional later (**DEFER**): `OLLAMA_BASE_URL`, `MESSIA_BASE_URL`. Profile: `STARGATE_CODE_PROFILE=alora`.
-
-Sticky companion repos (no per-call `extraRoots`): `setup` / `init` write `STARGATE_EXTRA_ROOTS` when a multi-folder `.code-workspace` is present (or via `--extra-roots` CSV). Prefer CSV of absolute paths:
-
-```json
-"env": {
-  "STARGATE_WORKSPACE_ROOT": "C:/Repo/StarGate-SDD",
-  "STARGATE_EXTRA_ROOTS": "C:/Repo/alora-plus"
-}
-```
-
-CSV example: `"C:/Repo/alora-plus,C:/Repo/other"`. Paths merge with MCP roots and optional tool `extraRoots` (see [`docs/design/index-unit-roots.md`](./docs/design/index-unit-roots.md)).
-
-```powershell
-# Auto-detect companions from StarGate-SDD.code-workspace (alora-plus):
-npm run cli -- setup --yes --quick --clients claude-code --force
-# Or explicit:
-npm run cli -- init --yes --client cursor --force --extra-roots C:/Repo/alora-plus
-```
+Without `--link`, setup copies the checkout into `~/.stargate/app` like the npx install. `npm run pack:smoke` checks the packed tarball.
 
 ## MCP tools
 
@@ -204,35 +158,33 @@ npm run cli -- init --yes --client cursor --force --extra-roots C:/Repo/alora-pl
 
 ```bash
 stargate-sdd                 # MCP stdio (default; same as `mcp`)
-stargate-sdd init --yes --client vscode   # project .vscode/mcp.json (preferred)
-stargate-sdd init --yes      # project .cursor/mcp.json (Cursor default until ADR-0018)
-stargate-sdd init --yes --global          # user-profile %USERPROFILE%\.cursor\mcp.json (+ backup)
-stargate-sdd init --yes --source <toolRoot>
-stargate-sdd setup --yes --auto-index ask # MCP onboarding + persist auto-index policy
-stargate-sdd doctor
-stargate-sdd discover | index | index --resume | status
+stargate-sdd setup           # one install per machine (page; --yes / --config / --terminal)
+stargate-sdd init --yes      # per repo / epic artifacts (no MCP config)
+stargate-sdd doctor          # node, app install, registrations, plugins, how roots resolve here
+stargate-sdd plugins list | enable <id> | disable <id>   # optional domain plugins (ADR-0058)
+stargate-sdd discover | index | index --resume | status [--brief]
 stargate-sdd workspace plan <file|dir>              # list units + policy (no writes)
 stargate-sdd workspace sync [--yes] <file|dir>      # index missing lexical text per policy
 stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]
+stargate-sdd uninstall --yes [--user-config] [--indexes]
 ```
 
-From a checkout: `npm start`, `npm run cli -- …`. Install: [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Post-install workspace ops: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019).
+Run `stargate-sdd` with an unknown command for the full flag list. Post-install workspace ops: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md#post-install-workspace-cli-adr-0019).
 
-### Uninstall / clean slate (Windows)
-
-Shipped as [`tools/uninstall.ps1`](./tools/uninstall.ps1). Removes `.StarGate-SDD/`, the `stargate-sdd` MCP entry from project configs (`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json`), optional global Cursor profile, `STARGATE_*` env vars, and optional npx cache. Other MCP servers are preserved. If you run it from the package `tools/` folder without `-TargetRepo`, it warns and prompts for the indexed repo path (use `-Force` to skip the prompt).
+### Uninstall
 
 ```powershell
-.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -WhatIf
-.\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo -RemoveGlobal -RemoveNpxCache
-# after npm install in the target repo:
-.\node_modules\stargate-sdd\tools\uninstall.ps1 -TargetRepo C:\Repos\MyRepo
+stargate-sdd uninstall --yes                          # client entries, hooks, project entries under the cwd, ~/.stargate
+stargate-sdd uninstall --yes --user-config --indexes  # also ~/.stargate-sdd and .StarGate-SDD/ under the cwd roots
 ```
+
+Other MCP servers are preserved. Close MCP clients first so the server releases its files.
 
 ## Architecture
 
 - **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), `QueryNormalizer`; `TelemetrySink`
-- **Specialists**: Code (structural parsing, optional in-repo enrichers, ranked search), Text (FTS snippets + ranked search)
+- **Specialists**: Code (structural parsing, core + plugin enrichers, ranked search), Text (FTS snippets + ranked search)
+- **Plugins** (`src/plugins/`): domain enrichers, code profiles, folder hints and `init` templates behind one contract; `src/plugins/builtin.ts` is the only core file that names a plugin
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval (product cut):** BM25/FTS **lexical** only on the MCP path; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 

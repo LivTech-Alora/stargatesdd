@@ -1,0 +1,26 @@
+{
+  "version": 3,
+  "targets": {},
+  "libraries": {},
+  "projectFileDependencyGroups": {},
+  "packageFolders": {
+    "": {}
+  },
+  "project": {
+    "restore": {
+      "projectUniqueName": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj",
+      "projectPath": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\sample.csproj",
+      "packagesPath": "",
+      "outputPath": "C:\\Repo\\stargatesdd\\test\\fixtures\\parser\\obj\\",
+      "projectStyle": "PackageReference",
+      "UsingMicrosoftNETSdk": false
+    }
+  },
+  "logs": [
+    {
+      "code": "NU1105",
+      "level": "Error",
+      "message": "Unable to read project information for 'sample': Invalid framework identifier ''."
+    }
+  ]
+}

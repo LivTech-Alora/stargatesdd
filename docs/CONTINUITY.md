@@ -14,15 +14,15 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 |------|-------|
 
-| Path | `C:\Repo\StarGate-SDD` |
+| Path | `<repos>\StarGate-SDD` |
 
 | Source of truth | **Code** under `src/` (and built `dist/`). Docs explain intent; on conflict, trust code. |
 
 | Archive | `docs/Archive/` is **historical only** — not SoT for runtime behavior. |
 
-| Operator client priority | **VS Code host + Claude Code extension first** — project `.mcp.json` (`mcpServers`); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
+| Operator client priority | **VS Code host + Claude Code extension first** — user-level `~/.claude.json` `mcpServers` written by `setup` (ADR-0057); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0037 Implemented** (incl. `db` specialist + EF entity graph + Alora SQL confidence). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + user-level install + cwd-derived roots (ADR-0057) + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
 
 
 
@@ -102,7 +102,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 
 
-Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
+Closed through [0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md) (opt-in Claude Code hooks in setup + investigation fixes), [0046](./Archive/adr/0046-claude-code-lifecycle-adapter.md) (Claude Code lifecycle adapter O1–O3), [0045](./Archive/adr/0045-vscode-environment-panel.md) (VS Code Environment panel + Dump Environment; extends 0044), [0044](./Archive/adr/0044-vscode-status-extension.md) (thin VS Code status bar + Run Doctor; exceptional NOW carve-out), [0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md) (setup seeds simple root `.gitignore` dirs into `text-exclude.json`), [0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md) (watcher ignore harden + NuGet `packages/` walk skip), [0041](./Archive/adr/0041-global-mcp-active-workspace-context.md) (global MCP + active-context pointer) and [0040](./Archive/adr/0040-fs-watcher-auto-reindex.md) (MCP FS watcher auto-reindex). Prior: [0039](./Archive/adr/0039-lexical-text-code-result-fusion.md) (lexical text+code(+db) RRF fusion on `stargate_search`). Prior: [0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md) (VB classic mounts lexical + SQL). Prior: [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alora SQL API-first + `RPT_`), [0036](./Archive/adr/0036-ef6-entity-graph-enricher.md) / [0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db` + EF entity graph). Prior: [0034](./Archive/adr/0034-lexical-ranking-refine-and-regression-goldens.md) (mounts + ranking), [0033](./Archive/adr/0033-cross-mount-graph-resolution.md), [0032](./Archive/adr/0032-satellite-mount-extra-walk-roots.md), [0031](./Archive/adr/0031-indexer-latency-follow-ons.md) (follow-ons skipped — 0030 sufficient). Indexer latency **[0030](./Archive/adr/0030-indexer-latency-cheap-change-detection.md)** Implemented. Product-cut **0025–0026**; graph **0027–0028**; exclude **0029**. Do **not** reopen 0025–0026.
 
 
 
@@ -114,9 +114,17 @@ Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alo
 
 - [`guides/install-from-scratch.md`](./guides/install-from-scratch.md) — **canonical** operator install
 
+- [`guides/configuration-precedence.md`](./guides/configuration-precedence.md) — `discovery.json` vs Alora-table fallback (ADR-0053)
+
+- [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) — human smoke after install
+
+- [`guides/next-session-alora-manual-checks.md`](./guides/next-session-alora-manual-checks.md) — pasteable Alora A/B probe prompt
+
+- [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md) — Claude Code hooks adapter dogfood (ADR-0046)
+
 - [`guides/`](./guides/) — smoke, mounts, enrichers, search-quality, publish (DEFER)
 
-- [`design/`](./design/) — living design notes (roots, durable jobs, job map)
+- [`design/`](./design/) — living design notes (roots, durable jobs, job map, improvements backlog)
 
 - [`messia-api-contract.md`](./messia-api-contract.md) — deferred messIA stub (not an install requirement)
 
@@ -134,7 +142,7 @@ Closed through [0037](./Archive/adr/0037-alora-sql-call-site-confidence.md) (Alo
 
 # Tool checkout (keep separate from the MCP client workspace under test)
 
-cd C:\Tools\StarGate-SDD
+cd <tools>\StarGate-SDD
 
 npm ci
 
@@ -144,15 +152,15 @@ npm test
 
 npm start                    # MCP stdio (same as bare stargate-sdd / stargate-sdd-mcp)
 
-npm run cli -- discover      # ops CLI: discover | index | status | init | setup | doctor
+npm run cli -- discover      # ops CLI: discover | index | status | init | setup | uninstall | doctor
 
-npm run pack:smoke           # ADR-0017: npm pack + tools/list from tarball
+npm run pack:smoke           # npm pack (same files npx installs) + tools/list from tarball
 
 ```
 
 
 
-Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). Smoke: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code). Publish: [`guides/publish-npm.md`](./guides/publish-npm.md). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
+Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). Smoke: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md) (VS Code + Claude Code). Install is `npx github:LivTech-Alora/stargatesdd setup` ([ADR-0057](./adr/0057-user-level-install-cwd-derived-roots.md)). Distribution: [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md). Setup wizard: [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md). Client priority: [ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md).
 
 
 
@@ -192,7 +200,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 | `stargate_index` | Incremental/full **lexical** index (embeddings queue may exist — **DEFER** investment; default `embeddings.enabled=false`) |
 
-| `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; optional `detail: "lean"\|"full"` |
+| `stargate_search` | Vertical specialist search; **lexical only** after ADR-0025; identifier queries get a secondary hop-1 graph boost (ADR-0052); optional `fuse` / `fuseSpecialists` RRF merge (ADR-0039); optional `detail: "lean"\|"full"` |
 
 | `stargate_grep` | Raw FTS (no translation); same `detail` flag |
 
@@ -204,7 +212,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Search contract:** require `query` + `specialist` (`code` \| `text` \| `db`); MCP mode = **lexical only** (ADR-0025). `db` is opt-in at index (`specialistIds` includes `db`). Pass `repo` when multiple units present. ADR-0024: minified `content[].text`; default `detail: lean`. Six listed tools; `stargate_answer` unlisted.
+**Search contract:** require `query`; `specialist` (`code` \| `text` \| `db`) for single-specialist, **or** opt-in `fuse: true` / `fuseSpecialists` (ADR-0039 RRF). MCP mode = **lexical only** (ADR-0025). `db` is opt-in at index (`specialistIds` includes `db`). Pass `repo` when multiple units present. ADR-0024: minified `content[].text`; default `detail: lean`. Six listed tools; `stargate_answer` unlisted.
 
 
 
@@ -212,24 +220,73 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Product cut 0025–0037 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
+**Product cut 0025–0046 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)); **simple gitignore → text-exclude seed** ([0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)); **VS Code status** ([0044](./Archive/adr/0044-vscode-status-extension.md)); **Environment panel** ([0045](./Archive/adr/0045-vscode-environment-panel.md)); **Claude Code lifecycle adapter O1–O3** ([0046](./Archive/adr/0046-claude-code-lifecycle-adapter.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
-**Pending ADRs:** none — queue empty ([`adr/README.md`](./adr/README.md)).
+**Pending NOW ADRs:** [0048](./adr/0048-interactive-alora-product-setup-index-policies.md) — Alora product-template TTY `setup` (Phases 0–5 coded; **operator test then CLOSEOUT**). [0053](./adr/0053-discovery-configuration-single-source-of-truth.md) — `discovery.json` is the unit set when present (Phases 1/2/4/5/6 coded; Phase 3 = 0048 sign-off; **do not archive**). [0049](./adr/0049-environment-panel-indexing-management.md) — Environment panel 0.3.0 (VSIX smoke). [0054](./adr/0054-operator-mcp-contract.md) / [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) — independent EXECUTE (Phase 4 parked). Twin of 0053: template ADR-024. Alora table remains fallback when no contract. Queue: [`adr/README.md`](./adr/README.md). Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
 
-**Closed recently:** 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+**Deferred:** [0047](./adr/0047-database-specialist-alora-daily-readiness.md) (`db` daily readiness) → improvements backlog **P1** (not a competing NOW ADR). Menu may still offer Include db + index.
+
+**Closed recently:** [0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md) (graph-assisted lexical ranking + class-seed inbound), [0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md), [0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md) (operator index progress / cheap-first / `--concurrency`), 0046, 0045, 0044, 0043, 0042, 0041, 0040, 0039, 0038, 0037, 0036, 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0021, 0022, 0019, 0020.
+
+### Index operator UX (ADR-0050 — tip)
+
+- CLI: `npm run cli -- index <path>` prints stderr progress (TTY braille spinner when `--concurrency` is 1). Specialists run **text → code → db**.
+- Cross-root: `--concurrency N` (default 1, max 3). Setup Index-now defaults to 2 when ≥2 units and prints an OK/fail summary.
+
+### Batch execute later (ordered)
+
+| Order | ADR | Architect | Ready | Depends on |
+|------:|-----|-----------|-------|------------|
+| 1 | [0048](./adr/0048-interactive-alora-product-setup-index-policies.md) | NOW | Phases 0–5 coded — **manual test then CLOSEOUT** | — |
+| 2 | [0053](./adr/0053-discovery-configuration-single-source-of-truth.md) | NOW | Phases 1/2/4/5/6 coded; **Phase 3 = 0048 sign-off** | 0048 sign-off to archive |
+| — | [0049](./adr/0049-environment-panel-indexing-management.md) | NOW (carve-out) | Code in-tree — **VSIX smoke** | operator |
+| — | [0054](./adr/0054-operator-mcp-contract.md) | NOW | Phases 1–3 `[ ]` | none (independent) |
+| — | [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) | NOW | Phases 1–3 `[ ]` | none (independent) |
+
+Live Pending: **0048** (operator test), **0053** (Phase 3), **0049** (VSIX), **0054**/**0055** (EXECUTE). ADR-0047 Deferred. DEFER LLM/answer/embeddings rows are **not** scheduled.
+
+### Improvements (kept drafts — not NOW ADRs)
+
+See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
+
+- **P1** — db daily readiness (former 0047); discover/doctor sqlproj hint
+- **P2** — narrow hbs parser; sandbox-db-verify↔goldens; shared .NET API enricher (loginportal/CNS)
+- **P3** — css profile enable; idle-N-minutes watcher; JSON path profile
+- **Parked** — UI specialist; html/css specialist surface; plus graph dogfood; text-noise; setup/db post-hook (superseded by 0048)
 
 ### NOW — next session / operator
 
-- **ADR-0035 / 0036 / 0037 Archived** — `db` specialist + EF entity graph + Alora SQL API-first/`RPT_` confidence. Plans: [`Archive/adr/0035-…`](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md), [`Archive/adr/0036-…`](./Archive/adr/0036-ef6-entity-graph-enricher.md), [`Archive/adr/0037-…`](./Archive/adr/0037-alora-sql-call-site-confidence.md).
-- **Two-repo dogfood (correct)** — **Never** put dbo in `alora-plus/.StarGate-SDD/mounts.json` (plus mounts = AloraBP + AloraDL only). Index `C:\Repo\aloradatabase` as its **own** unit with `--specialistIds db`.
-- **Cross-repo join** — `calls-sql*` / `maps-to-table` → neighbors `xref:…` from companion db artifacts.
-- **Optional** — Incremental/full alora-plus reindex (profile `alora`) so live `CommandSolver`+`RPT_*` edges become `calls-sql-strong`; dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`.
-- **Ops** — Catalog notes: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
-- **Live SQL** — offline JSON only; **no** `Invoke-Sqlcmd` in indexer.
+- **ADR-0058 implemented (2026-11-04):** alora is an optional plugin (`src/plugins/alora/`: enrichers, `alora` profile, `alora-plus` folder hint, product `init` template). Core = lexical + graph + parsers, runs with `plugins: []`. Switch per machine: `stargate-sdd plugins list|enable|disable <id>` (`~/.stargate/plugins.json`; `STARGATE_PLUGINS` overrides; default `["alora"]`). `init --template <id>` / `--no-template` replace `--alora-template`. The index stores a code parse fingerprint in `meta`; a changed enricher / language set makes the next index re-parse and prune that repo once. `npm run build` prunes orphaned `dist/` outputs. **Next:** operator smoke with the plugin off and on (VS Code + Claude Code), then archive 0058. Separate npm package (option 3) stays DEFER. Callers outside this repo that pass `--alora-template` must switch to `--template alora`.
 
-### Needs user OK
+- **ADR-0057 implemented (2026-11-03):** one install per machine — `npx github:LivTech-Alora/stargatesdd setup` (HTML page: Apply, or Copy prompt for Claude Code; `--yes` / `--config` / `--terminal`; dev `--link`). App in `~/.stargate/app/current`, shims in `~/.stargate/bin`, user-level MCP for Claude Code / VS Code / Cursor **without env**. Roots come from location only: `discovery.json` walked up from the first MCP root / cwd (relative paths) → MCP roots → tool args → git toplevel. Active context, `use`, `bootstrap`, project MCP writes and the `STARGATE_WORKSPACE_ROOT` / `EXTRA_ROOTS` / `CODE_PROFILE` / `DISCOVERY_*` / `SDD_HOME` env are **gone** (no compat). Per repo / epic: `stargate-sdd init`. Remove: `stargate-sdd uninstall --yes`. **Next:** operator smoke on a second machine (two clones of the same branch → two DBs), then archive 0057. Template repo (ADR-024 twin) must drop `verify-stargate` activate / `.mcp.json` writes and call `init`.
 
-- **Commit** of 0035–0037 closeout working tree. G6 / LLM / template swap / weak-body `SP_` remain DEFER.
+- **ADR-0052 Implemented (2026-08-13):** hop-1 `stargate_neighbors` `direction: in` on a concrete C# class expands via outbound `implements` and unions DI callers. Identifier-like `stargate_search` applies a secondary hop-1 graph boost (re-rank + capped expansion). Lean mapper keeps `neighbors: []` and `count: 0`. Roslyn still DEFER. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
+- **ADR-0048 implementation ready for manual test (2026-08-10):** Phases 0–5 coded; ADR **not** closed. The template flow now runs under `stargate-sdd init` (ADR-0057). Run the checklist below before CLOSEOUT.
+- **EXECUTE re-verify (2026-08-10):** adr-orchestrator EXECUTE started at Phase 1 — code already present; Phase 1 exit criteria confirmed (template load + remap + `--yes`; no epic row; CORE required; optional enable / exclude). Focused suites green: `alora-product-template` (16), `alora-defaults` (10), `cli-setup` (30), `cli-bootstrap` (14), `fs-index-watcher` (11) = **81 passed**. No further Phase 1 coding. Do **not** archive until manual checklist PASS.
+- Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
+- **No MCP home per ticket:** one user-level entry; the ticket's companions live in `<ticket>/.StarGate-SDD/discovery.json` (written by `init`). Claude **hooks** ≠ MCP registration.
+- **Clean reinstall:** `stargate-sdd uninstall --yes [--indexes] [--user-config]` from the ticket folder, then `npx github:LivTech-Alora/stargatesdd setup` and `stargate-sdd init --workspace <ticket.code-workspace>`.
+- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
+
+### Manual testing checklist (ADR-0048 — before closeout)
+
+1. **TTY init (Alora):** inside a real ticket folder whose `.code-workspace` lists `alora-plus` + companions:
+   `stargate-sdd init --workspace <ticket.code-workspace>`. Confirm Screens B–I: no epic row; remap/exclude works; Include db; mounts; index-now default N; auto-index ask. Result: `<ticket>/.StarGate-SDD/discovery.json` with **relative** paths, `codeProfile: alora` on plus.
+2. **`--yes` non-interactive:**
+   `stargate-sdd init --yes --workspace <ws> --include-db --no-index-now`
+   Confirm units = default companions (classic not a unit unless `--classic-sticky`); mounts written when classic BP/DL exist; no silent index without `--index-now`.
+3. **Location check:** open the ticket in VS Code + Claude Code; `stargate_status` → `roots.tier = discovery_config`; open a second clone → its own units / DBs.
+4. **Optional APIs / Connect another:** `--enable-optional webservice2 --connect-repo <path>` only a unit when the path exists.
+5. **Escape hatch:** `--no-template` or Screen B “n” → generic init (companions from `--workspace` / `--extra-roots`).
+6. **Negative:** Confirm never mounts dbo/aloradatabase under plus; six MCP tools unchanged (`stargate-sdd tools`).
+
+### Needs user OK (optional follow-ups)
+
+- **ADR-0048 manual test PASS** → then CLOSEOUT (archive ADR, CONTINUITY, doc-keeper). **Do not archive until user confirms.**
+- **ADR-0049** Environment panel indexing management (0.3.0): exclude dump + CLI mutate (`index` / `exclude` / `init` prefill; companions via `discovery.json`). Smoke VSIX on remote; close ADR after dogfood.
+- Optional Environment panel / Dump smoke (ADR-0045 baseline still valid).
+- Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
+- Optional plus **on-box** reindex after enricher upgrades. G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / Claude O4–O8 remain DEFER.
 
 
 ### Known gaps / DEFER (no ADR or not NOW)
@@ -252,9 +309,9 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 - **LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid polish; embedding workers.
 
-- **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables.
+- **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables; dual Claude / subagent ranking debate (use ADR-0039 StarGate fusion).
 
-- Parking: UI / Docs specialists; html/css opt-in; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 4–5 / ADR-0019 watch — unless product asks. **DB specialist** moved to pending ADRs **0035/0036** (no longer parked DEFER).
+- Parking: UI / Docs specialists; **html/css opt-in**; plus graph dogfood; text-noise tuning; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 5 detach — unless product asks. **ADR-0020 Phase 4 watcher** closed as **0040**. **Global MCP + active context** closed as **0041**. **DB specialist v1** closed as **0035/0036**; **daily readiness** = Deferred **0047** → improvements P1. Setup/db post-hook framing superseded by **0048**.
 
 
 
@@ -272,11 +329,26 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 ### Done (recent product / dogfood)
 
+- **ADR-0052 Implemented and Archived** (2026-08-13) — Graph-assisted lexical ranking + class-seed inbound neighbors; no Roslyn; six MCP tools unchanged. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
+- **ADR-0051 Implemented and Archived** (2026-08-12) — Opt-in Claude Code hooks in `setup`/`bootstrap` (`--hooks` / `--no-hooks`; interactive default Y); idempotent `~/.claude/settings.json` merge; lib.mjs path hardcodes removed; PostToolUseFailure → `ok:false`; dual-writer doc; SessionStart single `status --brief --with-coach`; O4–O12 still deferred.
+- **ADR-0046 dogfood PASS** (2026-08-08) — O1 SessionStart OK (after `11ad7a4` plain-JS fix), O2 cwd coach OK, O3 telemetry OK (`host:claude-code` in epic `telemetry.sqlite`). Guide refreshed: disable = remove hooks; opt-in merge; `report hook` writes to Claude cwd.
+- **ADR-0046 Implemented and Archived** (2026-08-07) — Claude Code lifecycle adapter O1–O3: `adapters/claude-code/` hooks + `status --brief` / `use --coach` / `report hook`; research O4–O12 archived; no new MCP tools; messIA/answer/embeddings stay DEFER.
+- **ADR-0045 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: Environment webview + Dump Environment; extension **0.2.0**; honest telemetry; no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
+- **ADR-0044 Implemented and Archived** (2026-08-07) — exceptional NOW carve-out: `extensions/vscode-stargate-status/` status bar (OK/warn/err) + Run Doctor; local-only VSIX packaging (`npm run package`); no marketplace; no MCP surface expansion; messIA/answer/embeddings stay DEFER.
+- **ADR-0043 Implemented and Archived** (2026-08-06) — setup/bootstrap seeds simple root `.gitignore` dirs into `text-exclude.json` (additive merge; `--no-gitignore-exclude`); full walk-time parser stays DEFER.
+- **ADR-0042 Implemented and Archived** (2026-08-06) — NuGet `packages/` in default `ignoreDirs` + built-in exclude; watcher case-insensitive ignore + index artifact basename harden; hermetic doctor/init APPDATA isolation in unit tests.
+- **ADR-0041 Implemented and Archived** (2026-08-06) — global MCP + active-context pointer; MCP `no_active_context`; template verify writer; merge active-context into non-empty MCP roots; install/smoke/template docs.
+- **ADR-0040 Implemented and Archived** (2026-08-06) — MCP FS watcher debounced incremental reindex; `STARGATE_WATCH=0` disable; design + install/smoke env docs.
+- **ADR-0039 Implemented and Archived** (2026-08-03) — opt-in RRF lexical fusion on `stargate_search` (`fuse` / `fuseSpecialists`); CLI `--fuse`; dogfood F1–F7 PASS; six MCP tools unchanged. Core: `src/domain/rrf-fusion.ts`. Harness: `goldens-fusion.json`, `dump-fusion-baseline.mjs`, `compare-fusion.mjs`.
+- **Dogfood ALORAMVC-37165 Medical Record Lite CLOSED** (2026-08-02) — 2/2 slices PASS; product cut worked; no ADR. Slice 1: AllDocuments→SummaryRepository→`PRC_GET_ALLDOCSSUMMARY` (`calls-sql-strong`); neighbors C# good; SP→table empty + short-name `repo_unknown` + grep multi-word noise = known non-blocking. Slice 2: PatientChart Index deps + certPeriod JS→`AllDocuments.GetByAdmission` (`calls-action`) + AllDocumentsViewModel single producer. Note: [`../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md`](../tools/search-quality/runs/dogfood-aloramvc-37165-medical-record-lite.md)
+- **Client smoke ALORAMVC-37165 PASS 5/5** (2026-08-02, VS Code + Claude Code) — discover mounts; `ReportRepository` #7852; `GenerateClaim_AloraPlus` #151151 `mount/AloraBP/…`; neighbors via C# #50703 (VB leaf `out` empty by design); db `RPT_VISIT_NOTE_STATUS` #533. Note: [`../tools/search-quality/runs/adr-0038-client-smoke-pass.md`](../tools/search-quality/runs/adr-0038-client-smoke-pass.md)
+- Remote prep via `<remote-drive>\` (robocopy SoT → `<remote-drive>\stargatesdd`; mounts.json; MCP sticky extras; **no live index over SMB** — copy warm index / on-box script). Note: [`../tools/search-quality/runs/adr-0038-remote-r-prep.md`](../tools/search-quality/runs/adr-0038-remote-r-prep.md)
+- ADR-0038 Implemented and Archived — VB classic mounts: `runSqlPass` for vbnet (SqlCommand API-first + PRC_/FN_/RPT_); Phase 2 parser skipped; mount goldens **4/4**; live GenECFile→PRC_GET_ANSI837; **~20** mount `calls-sql*` edges
 - ADR-0037 Implemented and Archived — Alora SQL API-first strong + `RPT_` allowlist; weak-body skips `SP_`
 - ADR-0032–0034 Implemented and Archived — mounts + cross-mount neighbors + goldens/regression
-- Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code)
+- Operator smoke guide — [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md) (VS Code + Claude Code; neighbors tip for VB leaf)
 - GenerateClaimForDS neighbors demo — plus #50703 → VB `GenerateClaim_AloraPlus` #151151 (`mount/AloraBP/…`); reverse in OK
-- ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3**
+- ADR-0034 ranking — exact-name injection for long query tokens; plus goldens **18/18**; mount goldens **3/3** (now **4/4** with M4 GenECFile)
 - Mounts — generic `mounts.json`; path identity `mount/<id>/…`; text specialist shares parent DB; discover shows mounts on parent
 - DB specialist research scaffold — archived [`Archive/20260731-database-specialist-research.md`](./Archive/20260731-database-specialist-research.md) (superseded by ADR-0035/0036)
 
@@ -338,27 +410,29 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0035 + ADR-0036 + ADR-0037 **Implemented/Archived** (uncommitted on `develop`). Alora SQL pass: API-first strong + `RPT_` allowlist; weak-body skips `SP_`. `npm test` **310/310**. Guide: [`guides/code-enrichers.md`](./guides/code-enrichers.md). Fixture covers `CommandSolver`+`RPT_PRIOR_AUTHORIZATION_UTILIZATION` → `calls-sql-strong`.
+1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** + **[0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md)** + **[0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md)** Implemented/Archived. ADR-0053 code is in-tree (`discovery.json` when present; table fallback when absent). Pending: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** operator test; **[0053](./adr/0053-discovery-configuration-single-source-of-truth.md)** Phase 3; **[0049](./adr/0049-environment-panel-indexing-management.md)** VSIX smoke; **[0054](./adr/0054-operator-mcp-contract.md)** / **[0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md)** EXECUTE. Twin: template ADR-024. **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
 
-2. **Session objective** — User-authorized **commit** of 0035–0037 closeout; optional alora-plus reindex (profile `alora`) + neighbors dogfood `RptPrUtilization` → `RPT_PRIOR_AUTHORIZATION_UTILIZATION`. Do not reopen 0025–0026; no embeddings/answer/messIA; **never** remount dbo under plus.
+2. **Session objective** — Operator **manual test** of ADR-0048 (checklist below) then CLOSEOUT 0048 + ADR-0053 Phase 3. Do not reopen 0053 schema. Do not EXECUTE 0054/0055 unless asked.
 
-3. **Core pending** / **Open questions** / **Nice-to-have** — Multi-SSDT units; catalog drift; weak-body `SP_` DEFER; G6 overloads. DEFER: Fluent EF, FTS tokenizer, LLM, DLL.
+3. **Core pending** / **Open questions** / **Nice-to-have**
+   - **0048 manual sign-off** (blocks 0048 archive and 0053 Phase 3).
+   - Without `discovery.json`: git toplevel of the cwd (ADR-0057). With contract: it is the unit set; `stargate-sdd init` derives mounts / excludes from it.
+   - **Ops:** never live-index SQLite over SMB/`<remote-drive>\`; absolute repo paths; MCP entries carry no env (ADR-0057).
+   - **DEFER / REJECT:** messIA/embeddings/answer; Cursor-first; new MCP tools; ADR-0047 catalog/goldens.
 
-4. **Exit criteria** — Commit when asked; `npm test` green; optional plus reindex smoke for `RPT_*` strong edges.
+4. **Exit criteria** — Manual checklist PASS → CLOSEOUT ADR-0048 then 0053 Phase 3; six MCP tools unchanged; CONTINUITY + phase-closure. Do not archive 0053 until Phase 3 is done.
 
 ### Regression recipe (mounts + plus)
 
 ```powershell
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 npm test
-$env:STARGATE_CODE_PROFILE = "alora"
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
-node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo C:/Repo/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
+node tools/search-quality/run-goldens.mjs --goldens tools/search-quality/goldens-alora-mounts.json --repo <repos>/alora-plus
 node tools/search-quality/runs/adr-0034-neighbors-regression.mjs
 ```
 
-Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Operator smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Distinct from `STARGATE_EXTRA_ROOTS` companion units.
+Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Operator smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Distinct from `discovery.json` companion units.
 
 
 
@@ -416,13 +490,13 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 1. Open this repo alone via `StarGate-SDD.code-workspace` (or the folder).
 
-2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0034 Implemented/Archived).
+2. Skim this file + [`README.md`](../README.md) + north-star (**product cut** = lexical + graph; 0025–0046 Implemented/Archived).
 
 3. Confirm SoT = `src/`; do not pull skills-graph docs into context; skip `docs/Archive/` unless asked.
 
-4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code + project `.mcp.json` (with sticky `STARGATE_EXTRA_ROOTS` when companions are needed). Cursor secondary. Note: mounts (`extraWalkRoots` / `mounts.json`, ADR-0032) are distinct from companion `extraRoots`. Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md).
+4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code with the user-level entry from `npx github:LivTech-Alora/stargatesdd setup` (no env). Roots come from location (ADR-0057): `<epic>/.StarGate-SDD/discovery.json` found walking up from the opened folder **is** the unit set (`stargate-sdd init` writes it with relative paths); without it, the git repo of the folder. Cursor secondary. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — product-cut queue empty.
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **0048** operator test (closeout gate), **0053** Phase 3 (same sign-off), **0049** VSIX, **0054**/**0055** independent. Do not archive 0048/0053 until that test PASS.
 
 
 
@@ -432,21 +506,19 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 ```powershell
 
-cd C:\Repo\StarGate-SDD
+cd <repos>\StarGate-SDD
 
-$env:STARGATE_CODE_PROFILE = "alora"
 
-$env:STARGATE_WORKSPACE_ROOT = "C:\Repo\alora-plus"
 
-npm run cli -- index C:\Repo\alora-plus --full
+npm run cli -- index <repos>\alora-plus --full
 
 # Or repair dangling targets without full reparse:
 
-# node tools/search-quality/runs/adr-0026-backfill-targets.cjs C:\Repo\alora-plus\.StarGate-SDD\index.sqlite
+# node tools/search-quality/runs/adr-0026-backfill-targets.cjs <repos>\alora-plus\.StarGate-SDD\index.sqlite
 
 ```
 
 
 
-Incremental index is cheap after ADR-0030 (warm ~seconds). Edge repair without dirty code: `npm run cli -- index C:\Repo\alora-plus --repair-targets`. Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
+Incremental index is cheap after ADR-0030 (warm ~seconds). Edge repair without dirty code: `npm run cli -- index <repos>\alora-plus --repair-targets`. Job map: [`design/codegraph-jobs-to-stargate.md`](./design/codegraph-jobs-to-stargate.md).
 

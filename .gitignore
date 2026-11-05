@@ -12,6 +12,14 @@ coverage/
 # dotenv environment variables
 .env
 
+# Project-scope MCP configs: never committed. StarGate registers user-level MCP
+# (`stargate-sdd setup`); these may still exist locally for other servers.
+.mcp.json
+.vscode/mcp.json
+.cursor/mcp.json
+# Backups written when setup removes per-project stargate-sdd entries.
+*.stargate-*.bak
+
 # Disposable search-quality campaign dumps (ADR-0021 harness)
 tools/search-quality/runs/*
 !tools/search-quality/runs/.gitkeep

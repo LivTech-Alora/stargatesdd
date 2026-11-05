@@ -1,14 +1,14 @@
-import type { SearchHit } from '../../domain/types.js';
+import type { RankedHit } from '../../domain/types.js';
 
 /**
  * Reciprocal Rank Fusion over named rankings.
  */
 export function fuseRankings(
-  rankings: Array<{ name: string; results: SearchHit[]; weight?: number }>,
+  rankings: Array<{ name: string; results: RankedHit[]; weight?: number }>,
   opts: { k?: number } = {},
-): SearchHit[] {
+): RankedHit[] {
   const k = opts.k ?? 60;
-  const scores = new Map<string, SearchHit & { rrf: number }>();
+  const scores = new Map<string, RankedHit & { rrf: number }>();
 
   for (const ranking of rankings) {
     const weight = ranking.weight ?? 1;

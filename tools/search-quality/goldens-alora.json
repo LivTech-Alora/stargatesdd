@@ -1,10 +1,10 @@
 {
-  "description": "Golden queries for alora-plus lexical validation (ADR-0015). Calibrated against indexed repo with STARGATE_CODE_PROFILE=alora.",
+  "description": "Golden queries for alora-plus lexical validation (ADR-0015). Calibrated against an indexed alora-plus (alora code profile, resolved per repo).",
   "contract": {
     "mode": "lexical",
     "limit": 10,
     "repo": "C:/Repo/alora-plus",
-    "note": "Set STARGATE_CODE_PROFILE=alora and STARGATE_WORKSPACE_ROOT to alora-plus before running."
+    "note": "Run from the alora-plus folder (or pass --repo); the alora code profile resolves per repo."
   },
   "text": [],
   "code": [

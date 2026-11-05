@@ -1,4 +1,4 @@
-import type { SpecialistId, StatusReport } from '../domain/types.js';
+import type { SpecialistId, StatusReport, StatusRootResolution } from '../domain/types.js';
 import type { RepoDiscovery, TelemetrySink } from '../domain/ports.js';
 import { readIndexJob, reconcileInterruptedJob } from '../domain/index-job.js';
 import { SqliteArtifactStore } from '../infrastructure/sqlite/artifact-store.js';
@@ -34,8 +34,14 @@ export class StatusUseCase {
     private telemetry: TelemetrySink,
   ) {}
 
-  async execute(workspaceRoot: string, extraRoots: string[] = []): Promise<StatusReport> {
-    const repos = this.discovery.discover(workspaceRoot, extraRoots);
+  async execute(
+    workspaceRoot: string,
+    extraRoots: string[] = [],
+    options: { skipNestedGit?: boolean; roots?: StatusRootResolution } = {},
+  ): Promise<StatusReport> {
+    const repos = this.discovery.discover(workspaceRoot, extraRoots, {
+      skipNestedGit: options.skipNestedGit,
+    });
     const repoStatuses = repos.map((r) => {
       reconcileInterruptedJob(r.path);
       const job = readIndexJob(r.path);
@@ -86,6 +92,7 @@ export class StatusUseCase {
     return {
       workspaceRoot,
       repos: repoStatuses,
+      ...(options.roots ? { roots: options.roots } : {}),
       telemetry: telemetryStatus,
     };
   }

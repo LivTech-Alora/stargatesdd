@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stargate-sdd.local/design/discovery-config.schema.json",
+  "title": "StarGate discovery.json",
+  "description": "ADR-0053 schemaVersion 1 contract. Machine-local; not committed. Unknown fields fail closed. autoIndex is forbidden (ADR-0019). inputHash is sha256 of generator inputs (normalized paths, sorted keys; no mtimes, no clock); the loader validates format and does not recompute it from repos.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "inputHash", "units"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "inputHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-fA-F0-9]{64}$",
+      "description": "Canonical sha256 of generator inputs. Loader checks presence/format only."
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "specialists"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path; slash / canonical (Windows C:/Repo/...)."
+          },
+          "specialists": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "enum": ["code", "text", "db"] },
+            "description": "StarGate specialists. Template role ui is not a specialist."
+          },
+          "optional": { "type": "boolean" },
+          "codeProfile": { "type": "string", "minLength": 1 },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "path"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "path": { "type": "string", "minLength": 1 },
+                "excludePathPrefixes": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          },
+          "excludePathPrefixes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "watch": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Allowlist of unit ids — not a second auto-index policy."
+    },
+    "role": {
+      "type": "string",
+      "const": "x-informational",
+      "description": "Omitted or x-informational only; not consumed. Other values fail closed."
+    }
+  }
+}

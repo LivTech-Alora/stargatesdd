@@ -388,10 +388,6 @@ export class SqliteArtifactStore implements ArtifactStore {
       const selectByNameDb = db.prepare(
         `SELECT id, type FROM artifacts WHERE name = ? COLLATE NOCASE AND source = 'db'`,
       );
-      const backfillDangling = db.prepare(`
-        UPDATE edges SET target_id = ?
-        WHERE target_id IS NULL AND target_name = ?
-      `);
       const backfillDanglingNocase = db.prepare(`
         UPDATE edges SET target_id = ?
         WHERE target_id IS NULL AND target_name = ? COLLATE NOCASE
@@ -699,6 +695,25 @@ export class SqliteArtifactStore implements ArtifactStore {
    * Remove indexed data for paths that no longer exist on disk (ADR-0008).
    * Cascades embeddings / edges / embedding_queue via FK; FTS via triggers.
    */
+  /**
+   * ADR-0058: after a full pass of one source, drop its artifacts on paths that
+   * pass no longer produced (e.g. a language left the enabled set). Edges cascade.
+   */
+  pruneSourceOutside(repoPath: string, source: string, keepPaths: ReadonlySet<string>): number {
+    const db = this.db(repoPath);
+    const rows = db.prepare('SELECT DISTINCT path FROM artifacts WHERE source = ?').all(source) as Array<{
+      path: string;
+    }>;
+    const stale = rows.map((r) => r.path).filter((p) => !keepPaths.has(p));
+    if (!stale.length) return 0;
+    const del = db.prepare('DELETE FROM artifacts WHERE source = ? AND path = ?');
+    let removed = 0;
+    db.transaction(() => {
+      for (const p of stale) removed += Number(del.run(source, p).changes);
+    })();
+    return removed;
+  }
+
   removeByPaths(repoPath: string, paths: string[]): number {
     if (!paths.length) return 0;
     const db = this.db(repoPath);
@@ -755,6 +770,100 @@ export class SqliteArtifactStore implements ArtifactStore {
     ).n;
     if (textFileCount > 0) specs.add('text');
     return { fileCount, artifactCount, specialists: [...specs].sort() };
+  }
+
+  /**
+   * Paginated index listing for operator CLI (`list`).
+   * `files` = file_state (what the indexer tracked); `artifacts` / `text` = specialist tables.
+   */
+  listIndexed(
+    repoPath: string,
+    opts: {
+      kind: 'files' | 'artifacts' | 'text';
+      limit: number;
+      offset: number;
+      prefix?: string;
+    },
+  ): { total: number; items: Array<Record<string, string | number | null>> } {
+    const db = this.db(repoPath);
+    const prefix = opts.prefix ? toPosix(opts.prefix) : undefined;
+    const like = prefix !== undefined ? `${prefix}%` : undefined;
+
+    if (opts.kind === 'files') {
+      const total = (
+        like
+          ? (db.prepare('SELECT COUNT(*) as n FROM file_state WHERE path LIKE ?').get(like) as {
+              n: number;
+            })
+          : (db.prepare('SELECT COUNT(*) as n FROM file_state').get() as { n: number })
+      ).n;
+      const items = (
+        like
+          ? db
+              .prepare(
+                `SELECT path, specialist, mtime, size FROM file_state
+                 WHERE path LIKE ? ORDER BY path LIMIT ? OFFSET ?`,
+              )
+              .all(like, opts.limit, opts.offset)
+          : db
+              .prepare(
+                `SELECT path, specialist, mtime, size FROM file_state
+                 ORDER BY path LIMIT ? OFFSET ?`,
+              )
+              .all(opts.limit, opts.offset)
+      ) as Array<Record<string, string | number | null>>;
+      return { total, items };
+    }
+
+    if (opts.kind === 'text') {
+      const total = (
+        like
+          ? (db.prepare('SELECT COUNT(*) as n FROM text_files WHERE path LIKE ?').get(like) as {
+              n: number;
+            })
+          : (db.prepare('SELECT COUNT(*) as n FROM text_files').get() as { n: number })
+      ).n;
+      const items = (
+        like
+          ? db
+              .prepare(
+                `SELECT path, mtime, size FROM text_files
+                 WHERE path LIKE ? ORDER BY path LIMIT ? OFFSET ?`,
+              )
+              .all(like, opts.limit, opts.offset)
+          : db
+              .prepare(
+                `SELECT path, mtime, size FROM text_files ORDER BY path LIMIT ? OFFSET ?`,
+              )
+              .all(opts.limit, opts.offset)
+      ) as Array<Record<string, string | number | null>>;
+      return { total, items };
+    }
+
+    // artifacts
+    const total = (
+      like
+        ? (db.prepare('SELECT COUNT(*) as n FROM artifacts WHERE path LIKE ?').get(like) as {
+            n: number;
+          })
+        : (db.prepare('SELECT COUNT(*) as n FROM artifacts').get() as { n: number })
+    ).n;
+    const items = (
+      like
+        ? db
+            .prepare(
+              `SELECT path, name, type, source FROM artifacts
+               WHERE path LIKE ? ORDER BY path, name LIMIT ? OFFSET ?`,
+            )
+            .all(like, opts.limit, opts.offset)
+        : db
+            .prepare(
+              `SELECT path, name, type, source FROM artifacts
+               ORDER BY path, name LIMIT ? OFFSET ?`,
+            )
+            .all(opts.limit, opts.offset)
+    ) as Array<Record<string, string | number | null>>;
+    return { total, items };
   }
 
   static contentHash(content: string): string {

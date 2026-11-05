@@ -10,10 +10,9 @@ import {
 } from '../../src/infrastructure/indexing/index-orchestrator.js';
 import { EmbeddingQueueProcessor } from '../../src/infrastructure/indexing/embedding-queue.js';
 import { SqliteArtifactStore } from '../../src/infrastructure/sqlite/artifact-store.js';
-import { InMemoryTelemetrySink } from '../../src/infrastructure/telemetry/telemetry-sink.js';
 import { CodeSpecialist } from '../../src/specialists/code/code-specialist.js';
 import { TextSpecialist } from '../../src/specialists/text/text-specialist.js';
-import { MockEmbeddingProvider, tempDir } from '../helpers.js';
+import { InMemoryTelemetrySink, MockEmbeddingProvider, tempDir } from '../helpers.js';
 
 function writeRepoFile(root: string, rel: string, body: string): string {
   const abs = path.join(root, rel);
@@ -27,7 +26,6 @@ function makeOrchestrator(repo: string, sink: InMemoryTelemetrySink): {
   store: SqliteArtifactStore;
 } {
   const config = loadConfig({
-    workspaceRoot: repo,
     embeddings: {
       enabled: false,
       provider: 'ollama',
@@ -304,10 +302,9 @@ describe('ADR-0030 indexer latency', () => {
     fs.writeFileSync(nul, Buffer.from([0x00, 0x01, 0x02, 0x03]));
 
     const sink = new InMemoryTelemetrySink();
-    const { orchestrator, store } = makeOrchestrator(repo, sink);
+    const { store } = makeOrchestrator(repo, sink);
     // Lower max via config on a fresh orchestrator
     const config = loadConfig({
-      workspaceRoot: repo,
       embeddings: {
         enabled: false,
         provider: 'ollama',
@@ -318,7 +315,7 @@ describe('ADR-0030 indexer latency', () => {
         maxAttempts: 1,
         batchSize: 8,
       },
-      indexing: { maxFileSize: 1024 * 1024 },
+      indexing: { ...loadConfig().indexing, maxFileSize: 1024 * 1024 },
       telemetry: { enabled: false, retentionDays: 90, flushIntervalMs: 5000, flushBatchSize: 50 },
     });
     const localStore = new SqliteArtifactStore();

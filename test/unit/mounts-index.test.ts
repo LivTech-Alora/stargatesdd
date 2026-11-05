@@ -59,17 +59,9 @@ describe('satellite mounts index (ADR-0032)', () => {
     );
     writeMounts(parent, [{ id: 'AloraBP', path: sat }]);
 
-    const ctx = createTestContext({
-      workspaceRoot: parent,
-      embeddingsEnabled: false,
-      // alora profile enables vbnet
-    });
-    // Override code profile via env for this process
-    const prev = process.env.STARGATE_CODE_PROFILE;
-    process.env.STARGATE_CODE_PROFILE = 'alora';
     try {
-      // Recreate context so profile is picked up
-      const indexed = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+      // alora profile enables vbnet
+      const indexed = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
       await indexed.index.execute(parent, {
         repos: [parent],
         specialistIds: ['code', 'text'],
@@ -96,8 +88,6 @@ describe('satellite mounts index (ADR-0032)', () => {
         );
       }
     } finally {
-      if (prev === undefined) delete process.env.STARGATE_CODE_PROFILE;
-      else process.env.STARGATE_CODE_PROFILE = prev;
     }
   });
 
@@ -108,7 +98,7 @@ describe('satellite mounts index (ADR-0032)', () => {
     fs.writeFileSync(path.join(sat, 'satellite-note.md'), 'satellite beta mountmarker');
     writeMounts(parent, [{ id: 'docs-sat', path: sat }]);
 
-    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
     await ctx.index.execute(parent, {
       repos: [parent],
       specialistIds: ['text'],
@@ -142,7 +132,7 @@ describe('satellite mounts index (ADR-0032)', () => {
     fs.writeFileSync(path.join(sat, 'Deploy', 'skip.md'), 'deploy noise');
     writeMounts(parent, [{ id: 'classic', path: sat }], ['Deploy']);
 
-    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
     await ctx.index.execute(parent, {
       repos: [parent],
       specialistIds: ['text'],
@@ -162,7 +152,7 @@ describe('satellite mounts index (ADR-0032)', () => {
     fs.writeFileSync(path.join(sat, 'b.md'), 'b');
     writeMounts(parent, [{ id: 'sat', path: sat }]);
 
-    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
     const repos = ctx.discover.execute(parent, [sat]);
     expect(repos.some((r) => path.resolve(r.path) === path.resolve(parent))).toBe(true);
     expect(repos.some((r) => path.resolve(r.path) === path.resolve(sat))).toBe(false);
@@ -176,7 +166,7 @@ describe('satellite mounts index (ADR-0032)', () => {
     fs.writeFileSync(path.join(sat, 'note.md'), 'sat only');
     writeMounts(parent, [{ id: 'sat', path: sat }]);
 
-    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+    const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
     const results = await ctx.index.execute(parent, {
       repos: [sat],
       specialistIds: ['text'],

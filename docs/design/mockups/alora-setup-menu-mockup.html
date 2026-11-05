@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Superseded in part by ADR-0057 (user-level install, cwd-derived roots): the template runs in stargate-sdd init and writes discovery.json; machine setup uses its own HTML page. -->
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StarGate — Alora product setup (mockup)</title>
+  <style>
+    :root {
+      --bg: #eef1f4;
+      --panel: #ffffff;
+      --panel-soft: #f6f8fa;
+      --border: #d0d7de;
+      --border-strong: #afb8c1;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --ok: #1a7f37;
+      --ok-soft: #dafbe1;
+      --warn: #9a6700;
+      --warn-soft: #fff8c5;
+      --core: #0550ae;
+      --core-bar: #218bff;
+      --shadow: 0 1px 2px rgba(31, 35, 40, 0.06), 0 8px 24px rgba(31, 35, 40, 0.06);
+      --radius: 10px;
+      --mono: "Cascadia Code", "Segoe UI Mono", "SF Mono", Consolas, monospace;
+      --sans: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #dbeafe 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #e8eef5 0%, transparent 50%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+
+    .caption-es {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 14px;
+      font-style: italic;
+    }
+
+    .window {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(180deg, #fafbfc, #f0f3f6);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots span {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #c9d1d9;
+    }
+    .titlebar strong { color: var(--text); font-weight: 600; }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      padding: 0 12px;
+      background: var(--panel-soft);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 12px 16px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .tab[aria-selected="true"] {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: #fff;
+    }
+    .tab:hover { color: var(--text); }
+
+    .screen { display: none; padding: 20px 22px 22px; }
+    .screen.active { display: block; }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .lede {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 62ch;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-soft);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .chip.on {
+      background: var(--accent-soft);
+      border-color: #b6e3ff;
+      color: var(--core);
+    }
+    .chip .k { font-weight: 650; color: var(--text); }
+
+    /* Core primary card */
+    .core-card {
+      border: 1px solid #9ecbff;
+      background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 55%);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .core-card::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--core-bar);
+    }
+    .core-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--core);
+      background: #ddf4ff;
+      border: 1px solid #b6e3ff;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .role { font-size: 12px; color: var(--muted); margin: 0 0 2px; }
+    .repo-name {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 650;
+      margin: 0;
+    }
+    .path-field {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .path-field label {
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--muted);
+      min-width: 36px;
+    }
+    .path-field input {
+      flex: 1;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+    }
+    .hints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .hint {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid #aceebb;
+      font-weight: 600;
+    }
+    .hint.soft {
+      background: var(--panel-soft);
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .section-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 4px 0 10px;
+    }
+    .section-label h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .section-label span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .companion-list {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #fff;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      align-items: start;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row:nth-child(even) { background: #fafbfc; }
+    .row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+    .row-body { min-width: 0; }
+    .row-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .row-top .repo-name { font-size: 13px; }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--panel-soft);
+    }
+    .tag.warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: #eac54f;
+    }
+    .tag.mount {
+      color: #0550ae;
+      background: #ddf4ff;
+      border-color: #b6e3ff;
+    }
+
+    .db-prompt {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--warn-soft);
+      border: 1px solid #eac54f;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .db-prompt strong { font-weight: 650; }
+    .toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .toggle span {
+      padding: 3px 10px;
+      background: #fff;
+      color: var(--muted);
+    }
+    .toggle span.active {
+      background: var(--ok);
+      color: #fff;
+    }
+
+    .optional-block {
+      margin-top: 16px;
+    }
+    .optional-block .companion-list {
+      border-style: dashed;
+    }
+    .connect-row {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+      background: #fafbfc;
+      align-items: start;
+    }
+    .connect-fields {
+      display: grid;
+      grid-template-columns: 1fr 160px;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 640px) {
+      .connect-fields { grid-template-columns: 1fr; }
+    }
+    .connect-fields input {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+    .note {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn:hover { filter: brightness(0.98); }
+
+    /* Screen 2 */
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 720px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #fff;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .mount-row {
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .mount-row code {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--panel-soft);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .mount-row input {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 100%;
+    }
+
+    .unit-list { list-style: none; margin: 0; padding: 0; }
+    .unit-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .unit-list li:last-child { border-bottom: 0; }
+    .unit-list .name { font-family: var(--mono); font-weight: 650; }
+    .unit-list .spec { color: var(--muted); text-align: right; }
+
+    .confirm-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid #9ecbff;
+      background: #f0f7ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .confirm-box p { margin: 0; font-size: 13px; }
+    .confirm-box .q { font-weight: 700; }
+
+    .footer-note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="caption-es">Captión (ES): menú interactivo de setup Alora — plantilla producto (core + companions + opcionales); sin carpeta epic en este paso.</p>
+
+    <div class="window" role="application" aria-label="StarGate Alora product setup mockup">
+      <div class="titlebar">
+        <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <strong>stargate-sdd setup</strong>
+        <span>· Alora product template v1 · ADR-0048</span>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-1" aria-selected="true" aria-controls="screen-1" type="button">1 · Template &amp; companions</button>
+        <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="screen-2" type="button">2 · Mounts &amp; index now</button>
+      </div>
+
+      <!-- SCREEN 1 -->
+      <section class="screen active" id="screen-1" role="tabpanel" aria-labelledby="tab-1">
+        <h1>Alora product template — review defaults</h1>
+        <p class="lede">
+          Filled template first: confirm or remap paths. Not an empty catalog.
+          Core is <strong>alora-plus</strong>; default companions are sticky (opt-out to exclude).
+          Optional APIs stay unchecked until you add them. Epic folder mapping is not part of this step.
+        </p>
+
+        <div class="meta-row">
+          <span class="chip on"><span class="k">Clients</span> VS Code + Claude Code</span>
+          <span class="chip"><span class="k">Profile</span> codeProfile: alora</span>
+        </div>
+
+        <div class="core-card">
+          <div class="core-head">
+            <div>
+              <p class="role">Primary · workspace root</p>
+              <p class="repo-name">alora-plus</p>
+            </div>
+            <span class="badge">Core</span>
+          </div>
+          <div class="path-field">
+            <label for="path-plus">Path</label>
+            <input id="path-plus" type="text" value="C:\Repo\alora-plus" readonly />
+          </div>
+          <div class="hints">
+            <span class="hint">code + text</span>
+            <span class="hint">profile = alora</span>
+            <span class="hint soft">mounts host for AloraBP / AloraDL</span>
+          </div>
+        </div>
+
+        <div class="section-label">
+          <h2>Add companions</h2>
+          <span>Enter = keep · uncheck = exclude from sticky extras</span>
+        </div>
+
+        <div class="companion-list">
+          <div class="row">
+            <input type="checkbox" checked aria-label="Include aloradatabase" />
+            <div class="row-body">
+              <div class="row-top">
+                <span class="repo-name">aloradatabase</span>
+                <span class="tag">sticky</span>
+              </div>
+              <div class="path-field">
+                <label>Path</label>
+                <input type="text" value="C:\Repo\aloradatabase" readonly />
+              </div>
+              <div class="hints">
+                <span class="hint soft">text (+ code)</span>
+              </div>
+              <div class="db-prompt">
+                <strong>Include db specialist?</strong>
+                <span class="toggle" aria-label="Include db"><span class="active">Yes</span><span>No</span></span>
+                <span style="color: var(--muted);">Detected .sqlproj / dbo · never silent-default for unknown trees</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <input type="checkbox" checked aria-label="Include alora-plus-ui" />
+            <div class="row-body">
+              <div class="row-top">
+                <span class="repo-name">alora-plus-ui</span>
+                <span class="tag">sticky</span>
+              </div>
+              <div class="path-field">
+                <label>Path</label>
+                <input type="text" value="C:\Repo\alora-plus-ui" readonly />
+              </div>
+              <div class="hints">
+                <span class="hint soft">code + text</span>
+                <span class="hint soft">no UI specialist (parked)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <input type="checkbox" checked aria-label="Include alora-central-documentation" />
+            <div class="row-body">
+              <div class="row-top">
+                <span class="repo-name">alora-central-documentation</span>
+                <span class="tag">sticky</span>
+              </div>
+              <div class="path-field">
+                <label>Path</label>
+                <input type="text" value="C:\Repo\alora-central-documentation" readonly />
+              </div>
+              <div class="hints">
+                <span class="hint soft">text (+ weak code)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <input type="checkbox" aria-label="Include aloraclassic as sticky" />
+            <div class="row-body">
+              <div class="row-top">
+                <span class="repo-name">aloraclassic</span>
+                <span class="tag mount">prefer mounts</span>
+                <span class="tag warn">sticky optional</span>
+              </div>
+              <div class="path-field">
+                <label>Path</label>
+                <input type="text" value="C:\Repo\aloraclassic" readonly />
+              </div>
+              <div class="hints">
+                <span class="hint soft">default: mounts AloraBP + AloraDL under plus</span>
+                <span class="hint soft">sticky index only if opted</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="optional-block">
+          <div class="section-label">
+            <h2>Optional / More APIs</h2>
+            <span>Unchecked by default · enable to add sticky extras</span>
+          </div>
+
+          <div class="companion-list">
+            <div class="row">
+              <input type="checkbox" aria-label="Include webservice2" />
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="repo-name">webservice2</span>
+                  <span class="tag">.NET Web Services API</span>
+                  <span class="tag warn">optional</span>
+                </div>
+                <div class="path-field">
+                  <label>Path</label>
+                  <input type="text" value="C:\Repo\webservice2" readonly />
+                </div>
+                <div class="hints">
+                  <span class="hint soft">code + text when enabled</span>
+                  <span class="hint soft">.NET 8</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <input type="checkbox" aria-label="Include alora-gateway" />
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="repo-name">alora-gateway</span>
+                  <span class="tag">Gateway / Integration</span>
+                  <span class="tag warn">optional</span>
+                </div>
+                <div class="path-field">
+                  <label>Path</label>
+                  <input type="text" value="C:\Repo\alora-gateway" readonly />
+                </div>
+                <div class="hints">
+                  <span class="hint soft">code + text when enabled</span>
+                  <span class="hint soft">.NET 8</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <input type="checkbox" aria-label="Include alora-ai-orchestrator-api" />
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="repo-name">alora-ai-orchestrator-api</span>
+                  <span class="tag">AI API</span>
+                  <span class="tag warn">optional</span>
+                </div>
+                <div class="path-field">
+                  <label>Path</label>
+                  <input type="text" value="C:\Repo\alora-ai-orchestrator-api" readonly />
+                </div>
+                <div class="hints">
+                  <span class="hint soft">code + text when enabled</span>
+                  <span class="hint soft">.NET 8</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <input type="checkbox" aria-label="Include oasiscalculator" />
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="repo-name">oasiscalculator</span>
+                  <span class="tag">OASIS calculations</span>
+                  <span class="tag warn">optional</span>
+                </div>
+                <div class="path-field">
+                  <label>Path</label>
+                  <input type="text" value="C:\Repo\oasiscalculator" readonly />
+                </div>
+                <div class="hints">
+                  <span class="hint soft">code + text when enabled</span>
+                  <span class="hint soft">.NET 8</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="connect-row">
+              <input type="checkbox" aria-label="Connect another repo" />
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="repo-name">Connect another repo…</span>
+                  <span class="tag mount">ad-hoc sticky</span>
+                </div>
+                <p class="note" style="margin-top:0;">Pick path + optional label → <code>discovery.json</code> unit. Specialist default: code + text.</p>
+                <div class="connect-fields">
+                  <input type="text" value="C:\Repo\my-other-repo" readonly aria-label="Connected repo path" />
+                  <input type="text" value="label (optional)" readonly aria-label="Optional label" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="button">Custom / non-Alora…</button>
+          <button class="btn primary" type="button" id="goto-2">Continue → mounts &amp; index</button>
+        </div>
+      </section>
+
+      <!-- SCREEN 2 -->
+      <section class="screen" id="screen-2" role="tabpanel" aria-labelledby="tab-2" hidden>
+        <h1>Mounts &amp; Index now</h1>
+        <p class="lede">
+          Confirm classic mounts under alora-plus, then explicitly approve the index-now set.
+          No silent dump-all.
+        </p>
+
+        <div class="split">
+          <div class="card">
+            <h3>Classic mounts on alora-plus</h3>
+            <p class="note" style="margin-top:0;margin-bottom:12px;">Writes <code>alora-plus/.StarGate-SDD/mounts.json</code>. Never mount dbo / aloradatabase under plus.</p>
+            <div class="mount-row">
+              <code>AloraBP</code>
+              <input type="text" value="C:\Repo\aloraclassic\AloraBP" readonly />
+            </div>
+            <div class="mount-row">
+              <code>AloraDL</code>
+              <input type="text" value="C:\Repo\aloraclassic\AloraDL" readonly />
+            </div>
+            <div class="hints" style="margin-top:10px;">
+              <span class="hint">enabled</span>
+              <span class="hint soft">prefer mounts over sticky classic</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Units to index (proposed)</h3>
+            <ul class="unit-list">
+              <li>
+                <span class="name">alora-plus</span>
+                <span class="spec">code+text · profile=alora · +mounts</span>
+              </li>
+              <li>
+                <span class="name">aloradatabase</span>
+                <span class="spec">text (+code) · db = Yes</span>
+              </li>
+              <li>
+                <span class="name">alora-plus-ui</span>
+                <span class="spec">code + text</span>
+              </li>
+              <li>
+                <span class="name">alora-central-documentation</span>
+                <span class="spec">text (+ weak code)</span>
+              </li>
+              <li>
+                <span class="name">aloraclassic</span>
+                <span class="spec">skipped (covered by mounts)</span>
+              </li>
+              <li>
+                <span class="name">optional APIs / Connect…</span>
+                <span class="spec">only if enabled</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="confirm-box">
+          <div>
+            <p class="q">Index now?</p>
+            <p class="note">On No: print pasteable <code>stargate-sdd index …</code> commands. MCP write still proceeds.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" type="button">No — later</button>
+            <button class="btn primary" type="button">Yes — index now</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="button" id="goto-1">← Back</button>
+          <button class="btn primary" type="button">Write MCP &amp; finish</button>
+        </div>
+      </section>
+    </div>
+
+    <p class="footer-note">Mockup only · ADR-0048 Phase 0 · design not runtime · see docs/design/alora-epic-default-template.md · English UI strings</p>
+  </div>
+
+  <script>
+    (function () {
+      var tab1 = document.getElementById("tab-1");
+      var tab2 = document.getElementById("tab-2");
+      var s1 = document.getElementById("screen-1");
+      var s2 = document.getElementById("screen-2");
+
+      function show(which) {
+        var one = which === 1;
+        tab1.setAttribute("aria-selected", one ? "true" : "false");
+        tab2.setAttribute("aria-selected", one ? "false" : "true");
+        s1.classList.toggle("active", one);
+        s2.classList.toggle("active", !one);
+        s1.hidden = !one;
+        s2.hidden = one;
+      }
+
+      tab1.addEventListener("click", function () { show(1); });
+      tab2.addEventListener("click", function () { show(2); });
+      document.getElementById("goto-2").addEventListener("click", function () { show(2); });
+      document.getElementById("goto-1").addEventListener("click", function () { show(1); });
+    })();
+  </script>
+</body>
+</html>

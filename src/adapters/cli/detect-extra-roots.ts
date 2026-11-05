@@ -59,21 +59,27 @@ export function tryFindCodeWorkspaceFile(
 }
 
 /**
- * Resolve sticky companion roots for `init` / `setup` MCP env.
+ * Resolve companion roots for `init` (written into discovery.json).
  *
  * Precedence: explicit `--extra-roots` CSV > folders from `--workspace` /
  * auto-detected `.code-workspace`. Always excludes the primary `target`.
+ *
+ * When resolving from a `.code-workspace`, also excludes the workspace file's
+ * directory (ticket `"."` folder) by default — use `includeWorkspaceDir` to keep it.
  */
 export function resolveCompanionExtraRoots(
   opts: {
     target: string;
     explicitExtraRoots?: string[];
     workspaceFile?: string;
+    /** Keep the `.code-workspace` parent dir as a unit (default: exclude). */
+    includeWorkspaceDir?: boolean;
   },
   deps: DetectExtraRootsDeps = {},
 ): string[] {
   const primary = normalizeRoot(opts.target);
   let candidates: string[];
+  let workspaceDir: string | undefined;
 
   if (opts.explicitExtraRoots && opts.explicitExtraRoots.length > 0) {
     candidates = opts.explicitExtraRoots.map(normalizeRoot);
@@ -88,6 +94,7 @@ export function resolveCompanionExtraRoots(
     if (!existsSync(wsFile)) {
       return [];
     }
+    workspaceDir = normalizeRoot(path.dirname(wsFile));
     candidates = resolveCodeWorkspaceFolders(wsFile).map(normalizeRoot);
   }
 
@@ -96,6 +103,13 @@ export function resolveCompanionExtraRoots(
   for (const candidate of candidates) {
     const key = candidate.toLowerCase();
     if (sameRoot(candidate, primary) || seen.has(key)) {
+      continue;
+    }
+    if (
+      !opts.includeWorkspaceDir &&
+      workspaceDir &&
+      sameRoot(candidate, workspaceDir)
+    ) {
       continue;
     }
     seen.add(key);

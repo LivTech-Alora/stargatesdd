@@ -153,6 +153,18 @@ describe('lean-response (ADR-0024)', () => {
       }) as Record<string, unknown>;
       expect((lean.neighbors as Record<string, unknown>[])[0].path).toBeUndefined();
       expect((lean.neighbors as Record<string, unknown>[])[0].hop).toBe(2);
+      expect(lean.count).toBe(1);
+    });
+
+    it('keeps empty neighbors visible (does not omit [] )', () => {
+      const lean = mapMcpStructured(
+        'stargate_neighbors',
+        { ok: true, neighbors: [] },
+        'lean',
+      ) as Record<string, unknown>;
+      expect(lean.ok).toBe(true);
+      expect(lean.neighbors).toEqual([]);
+      expect(lean.count).toBe(0);
     });
   });
 

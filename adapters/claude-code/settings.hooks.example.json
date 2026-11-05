@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/session-start.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__stargate-sdd__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__stargate-sdd__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "node \"~/.stargate/app/current/adapters/claude-code/scripts/post-tool-telemetry.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

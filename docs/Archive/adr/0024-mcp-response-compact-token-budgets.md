@@ -56,7 +56,7 @@ Cut default MCP retrieval payload size (search / grep / neighbors / status) so a
 
 ## Pending notes
 
-### Phase 0 baseline (2026-07-29, StarGate-SDD @ `C:\Repo\StarGate-SDD`)
+### Phase 0 baseline (2026-07-29, StarGate-SDD @ `<repos>\StarGate-SDD`)
 
 Measured via application use-cases (same objects MCP serializes). Telemetry `resultBytes` uses compact `JSON.stringify(structured)`; MCP `content[].text` historically used pretty-print (`null, 2`).
 

@@ -3,7 +3,12 @@ import type { RepoDiscovery } from '../domain/ports.js';
 import { needsIndexResume, readIndexJob } from '../domain/index-job.js';
 import { findMountOwner } from '../domain/mounts-config.js';
 import { defaultIndexSpecialistIds } from '../infrastructure/discovery/repo-discovery.js';
+import {
+  clampIndexConcurrency,
+  mapPool,
+} from '../infrastructure/indexing/concurrency.js';
 import { IndexOrchestrator } from '../infrastructure/indexing/index-orchestrator.js';
+import type { IndexProgressReport } from '../infrastructure/indexing/progress-log.js';
 import { resolveRepoPath } from '../infrastructure/utils.js';
 
 export class IndexUseCase {
@@ -23,9 +28,22 @@ export class IndexUseCase {
       specialistIds?: string[];
       /** ADR-0030: force edge target_id backfill without dirty code writes. */
       repairTargets?: boolean;
+      onProgress?: (report: IndexProgressReport) => void;
+      /**
+       * Cross-root concurrency (ADR-0050). Default 1; clamped to max 3.
+       * Each root has its own sqlite — safe across units.
+       */
+      concurrency?: number;
+      /** ADR-0053: skip nested `.git` expansion when the contract is the unit set. */
+      skipNestedGit?: boolean;
     } = {},
   ): Promise<IndexProgress[]> {
-    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
+    const discoverOpts = { skipNestedGit: options.skipNestedGit };
+    const discovered = this.discovery.discover(
+      workspaceRoot,
+      options.extraRoots ?? [],
+      discoverOpts,
+    );
     const repos = options.repos?.length
       ? options.repos
       : discovered.map((r) => r.path);
@@ -34,14 +52,11 @@ export class IndexUseCase {
       discovered.map((r) => [resolveRepoPath(r.path).toLowerCase(), r] as const),
     );
 
-    // Ownership: search parents = discovered units + workspace root + STARGATE_WORKSPACE_ROOT.
-    const ownershipParents = [
-      ...discovered.map((r) => r.path),
-      workspaceRoot,
-      ...(process.env.STARGATE_WORKSPACE_ROOT ? [process.env.STARGATE_WORKSPACE_ROOT] : []),
-    ];
+    // Ownership: search parents = discovered units + workspace root.
+    const ownershipParents = [...discovered.map((r) => r.path), workspaceRoot];
 
-    const results: IndexProgress[] = [];
+    type WorkItem = { repo: string; specialistIds: SpecialistId[] };
+    const work: WorkItem[] = [];
     for (const repo of repos) {
       const owner = findMountOwner(repo, ownershipParents);
       if (owner) {
@@ -54,19 +69,22 @@ export class IndexUseCase {
       let specialistIds = options.specialistIds as SpecialistId[] | undefined;
       if (!specialistIds?.length) {
         const key = resolveRepoPath(repo).toLowerCase();
-        const desc = byPath.get(key) ?? this.discovery.discover(repo)[0];
+        const desc = byPath.get(key) ?? this.discovery.discover(repo, [], discoverOpts)[0];
         specialistIds = desc ? defaultIndexSpecialistIds(desc) : ['text'];
       }
-      results.push(
-        await this.orchestrator.indexRepo(repo, {
-          full: options.full,
-          resumeEmbeddings: options.resumeEmbeddings,
-          specialistIds,
-          repairTargets: options.repairTargets,
-        }),
-      );
+      work.push({ repo, specialistIds });
     }
-    return results;
+
+    const concurrency = clampIndexConcurrency(options.concurrency);
+    return mapPool(work, concurrency, async (item) =>
+      this.orchestrator.indexRepo(item.repo, {
+        full: options.full,
+        resumeEmbeddings: options.resumeEmbeddings,
+        specialistIds: item.specialistIds,
+        repairTargets: options.repairTargets,
+        onProgress: options.onProgress,
+      }),
+    );
   }
 
   /**
@@ -75,14 +93,23 @@ export class IndexUseCase {
    */
   async resumeInterrupted(
     workspaceRoot: string,
-    options: { repos?: string[]; extraRoots?: string[] } = {},
+    options: {
+      repos?: string[];
+      extraRoots?: string[];
+      onProgress?: (report: IndexProgressReport) => void;
+      concurrency?: number;
+      skipNestedGit?: boolean;
+    } = {},
   ): Promise<IndexProgress[]> {
-    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? []);
+    const discovered = this.discovery.discover(workspaceRoot, options.extraRoots ?? [], {
+      skipNestedGit: options.skipNestedGit,
+    });
     const filter = options.repos?.length
       ? new Set(options.repos.map((r) => resolveRepoPath(r).toLowerCase()))
       : null;
 
-    const results: IndexProgress[] = [];
+    type WorkItem = { path: string; specialistIds: SpecialistId[]; full?: boolean };
+    const work: WorkItem[] = [];
     for (const desc of discovered) {
       const key = resolveRepoPath(desc.path).toLowerCase();
       if (filter && !filter.has(key)) continue;
@@ -92,15 +119,17 @@ export class IndexUseCase {
       const fromJob = job?.specialistIds?.filter(Boolean) as SpecialistId[] | undefined;
       const specialistIds =
         fromJob && fromJob.length > 0 ? fromJob : defaultIndexSpecialistIds(desc);
-
-      results.push(
-        await this.orchestrator.indexRepo(desc.path, {
-          full: job?.full,
-          specialistIds,
-          resumeEmbeddings: false,
-        }),
-      );
+      work.push({ path: desc.path, specialistIds, full: job?.full });
     }
-    return results;
+
+    const concurrency = clampIndexConcurrency(options.concurrency);
+    return mapPool(work, concurrency, async (item) =>
+      this.orchestrator.indexRepo(item.path, {
+        full: item.full,
+        specialistIds: item.specialistIds,
+        resumeEmbeddings: false,
+        onProgress: options.onProgress,
+      }),
+    );
   }
 }

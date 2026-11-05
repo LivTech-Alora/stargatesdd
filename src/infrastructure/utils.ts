@@ -1,7 +1,4 @@
 import path from 'node:path';
-import { INDEX_DIR, INDEX_DB, MANIFEST_FILE } from '../domain/config.js';
-
-export { INDEX_DIR, INDEX_DB, MANIFEST_FILE };
 
 export function resolveRepoPath(p: string): string {
   return path.resolve(p);
@@ -15,8 +12,10 @@ export function repoName(repoPath: string): string {
   return path.basename(resolveRepoPath(repoPath));
 }
 
+/** Case-insensitive dir-name match (Windows-safe; matches walk + watcher). */
 export function isIgnoredDir(name: string, ignoreDirs: string[]): boolean {
-  return ignoreDirs.includes(name);
+  const lower = name.toLowerCase();
+  return ignoreDirs.some((d) => d.toLowerCase() === lower);
 }
 
 export function hashContent(content: string): string {

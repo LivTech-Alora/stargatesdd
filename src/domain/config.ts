@@ -1,21 +1,24 @@
 import { z } from 'zod';
-import { parseExtraRootsEnv } from './extra-roots-env.js';
+import { DEFAULT_PLUGINS, readPluginSelection } from './plugin-selection.js';
 
 export const StarGateConfigSchema = z.object({
-  workspaceRoot: z.string().optional(),
-  /** Sticky companion roots from `STARGATE_EXTRA_ROOTS` (CSV or JSON array). */
-  extraRoots: z.array(z.string()).default([]),
-  /** Code specialist: languages / enrichers / profile (ADR-0011). */
+  /**
+   * Code specialist: languages / enrichers / profile (ADR-0011). An explicit
+   * profile / list applies to every repo; otherwise the profile is resolved per
+   * repo (ADR-0057).
+   */
   code: z
     .object({
-      /** Named preset (e.g. `alora`) → languages + enrichers sugar. */
+      /** Named preset from an enabled plugin → languages + enrichers sugar. */
       profile: z.string().optional(),
       /** Enabled language ids; omit to use profile or JS/TS/TSX defaults. */
       languages: z.array(z.string()).optional(),
-      /** Optional domain enrichers (e.g. `alora`); omit to use profile or none. */
+      /** Enricher ids (core or enabled plugins); omit to use profile or none. */
       enrichers: z.array(z.string()).optional(),
     })
     .default({}),
+  /** Enabled plugin ids (ADR-0058); see `domain/plugin-selection.ts` for sources. */
+  plugins: z.array(z.string()).default([...DEFAULT_PLUGINS]),
   indexing: z
     .object({
       maxFileSize: z.number().default(2 * 1024 * 1024),
@@ -23,6 +26,7 @@ export const StarGateConfigSchema = z.object({
       batchSize: z.number().default(50),
       ignoreDirs: z.array(z.string()).default([
         'node_modules',
+        'packages', // NuGet restore tree (ADR-0042)
         '.git',
         'dist',
         'build',
@@ -31,6 +35,16 @@ export const StarGateConfigSchema = z.object({
         '.worktrees',
         '.StarGate-SDD',
       ]),
+    })
+    .default({}),
+  /**
+   * MCP FS watcher auto-reindex (ADR-0040). CLI does not start a watcher.
+   * Default enabled; set STARGATE_WATCH=0 to disable.
+   */
+  watch: z
+    .object({
+      enabled: z.boolean().default(true),
+      debounceMs: z.number().int().min(0).default(1500),
     })
     .default({}),
   embeddings: z
@@ -89,15 +103,25 @@ export const StarGateConfigSchema = z.object({
 
 export type StarGateConfig = z.infer<typeof StarGateConfigSchema>;
 
+/** Parse STARGATE_WATCH — default enabled when unset. */
+export function parseWatchEnabledEnv(raw: string | undefined): boolean {
+  if (raw === undefined || raw.trim() === '') return true;
+  const v = raw.trim().toLowerCase();
+  if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
+  if (v === '1' || v === 'true' || v === 'on' || v === 'yes') return true;
+  return true;
+}
+
+export function parseWatchDebounceMsEnv(raw: string | undefined, fallback = 1500): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return n;
+}
+
 export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateConfig {
   const defaults = StarGateConfigSchema.parse({});
-  const envOverrides: Partial<StarGateConfig> = {};
-  if (process.env.STARGATE_WORKSPACE_ROOT) {
-    envOverrides.workspaceRoot = process.env.STARGATE_WORKSPACE_ROOT;
-  }
-  if (process.env.STARGATE_EXTRA_ROOTS) {
-    envOverrides.extraRoots = parseExtraRootsEnv(process.env.STARGATE_EXTRA_ROOTS);
-  }
+  const envOverrides: Partial<StarGateConfig> = { plugins: readPluginSelection().enabled };
   if (process.env.STARGATE_EMBEDDINGS_ENABLED !== undefined) {
     const raw = process.env.STARGATE_EMBEDDINGS_ENABLED.trim().toLowerCase();
     const on = raw === '1' || raw === 'true' || raw === 'yes';
@@ -135,12 +159,6 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
       messiaBaseUrl: base,
     };
   }
-  if (process.env.STARGATE_CODE_PROFILE) {
-    envOverrides.code = {
-      ...(envOverrides.code ?? defaults.code),
-      profile: process.env.STARGATE_CODE_PROFILE,
-    };
-  }
   if (process.env.STARGATE_CODE_LANGUAGES) {
     envOverrides.code = {
       ...(envOverrides.code ?? defaults.code),
@@ -155,6 +173,13 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
       enrichers: process.env.STARGATE_CODE_ENRICHERS.split(',')
         .map((s) => s.trim())
         .filter(Boolean),
+    };
+  }
+  if (process.env.STARGATE_WATCH !== undefined || process.env.STARGATE_WATCH_DEBOUNCE_MS !== undefined) {
+    envOverrides.watch = {
+      ...defaults.watch,
+      enabled: parseWatchEnabledEnv(process.env.STARGATE_WATCH),
+      debounceMs: parseWatchDebounceMsEnv(process.env.STARGATE_WATCH_DEBOUNCE_MS, defaults.watch.debounceMs),
     };
   }
   return StarGateConfigSchema.parse({ ...defaults, ...envOverrides, ...overrides });

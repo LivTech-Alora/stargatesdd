@@ -1,10 +1,10 @@
 {
-  "description": "Mount / satellite lexical + path probes for alora-plus parent index (ADR-0032/0034). Requires mounts.json with AloraBP (and optionally AloraDL) and STARGATE_CODE_PROFILE=alora.",
+  "description": "Mount / satellite lexical + path probes for alora-plus parent index (ADR-0032/0034/0038). Requires mounts.json with AloraBP (and optionally AloraDL) (the alora code profile resolves from the alora-plus folder name or discovery.json).",
   "contract": {
     "mode": "lexical",
     "limit": 10,
     "repo": "C:/Repo/alora-plus",
-    "note": "Parent index must include mounts; expectedPath uses mount/<id>/ encoding."
+    "note": "Parent index must include mounts; expectedPath uses mount/<id>/ encoding. After ADR-0038, VB SQL edges need a parent reindex with profile alora."
   },
   "text": [],
   "code": [
@@ -25,6 +25,12 @@
       "query": "ClaimGeneration_AloraPlus",
       "expectedPath": "mount/AloraBP/ClaimGeneration_AloraPlus.vb",
       "operatorNote": "Path / file token for classic claim generation"
+    },
+    {
+      "goldenId": "M4",
+      "query": "GenECFile",
+      "expectedPath": "mount/AloraBP/ANSI837.vb",
+      "operatorNote": "VB method with SqlCommand PRC_GET_ANSI837 (ADR-0038 SQL edge after reindex)"
     }
   ]
 }

@@ -1,10 +1,10 @@
 {
   "name": "stargate-sdd",
-  "version": "1.0.0",
-  "description": "StarGate-SDD v1 — per-repo MCP indexing and token-first hybrid retrieval",
+  "version": "1.1.0",
+  "description": "StarGate-SDD — user-level MCP indexing and lexical + graph retrieval (one install per machine)",
   "type": "module",
   "license": "UNLICENSED",
-  "private": false,
+  "private": true,
   "engines": {
     "node": ">=20"
   },
@@ -24,9 +24,6 @@
     "sqlite",
     "cursor"
   ],
-  "publishConfig": {
-    "access": "public"
-  },
   "main": "dist/index.js",
   "bin": {
     "stargate-sdd": "dist/adapters/cli/main.js",
@@ -34,20 +31,20 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "tools/uninstall.ps1"
+    "adapters/claude-code",
+    "README.md"
   ],
   "scripts": {
-    "build": "tsc && node ./scripts/copy-queries.mjs",
+    "build": "tsc && node ./scripts/copy-queries.mjs && node ./scripts/prune-dist.mjs",
+    "prepare": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node dist/adapters/mcp/server.js",
     "dev": "tsx src/adapters/mcp/server.ts",
     "cli": "node dist/adapters/cli/main.js",
-    "pack:smoke": "node ./scripts/pack-smoke.mjs",
-    "prepublishOnly": "npm run build && npm test && npm run pack:smoke"
+    "setup": "node dist/adapters/cli/main.js setup",
+    "pack:smoke": "node ./scripts/pack-smoke.mjs"
   },
-
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
     "better-sqlite3": "^11.9.1",

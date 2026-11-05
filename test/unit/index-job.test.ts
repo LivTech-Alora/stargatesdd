@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { indexJobLockPath, indexJobPath } from '../../src/domain/config.js';
 import {
   beginIndexJob,
@@ -127,5 +127,88 @@ describe('index-job (ADR-0020 Phase 1)', () => {
     const interrupted = reconcileInterruptedJob(repo);
     expect(interrupted?.state).toBe('interrupted');
     expect(needsIndexResume(repo)).toBe(true);
+  });
+
+  it('reclaims orphan lock when completed job has different jobId and alive PID', () => {
+    expect(isProcessAlive(process.pid)).toBe(true);
+
+    fs.mkdirSync(path.dirname(indexJobPath(repo)), { recursive: true });
+    fs.writeFileSync(
+      indexJobPath(repo),
+      JSON.stringify({
+        jobId: 'completed-job',
+        state: 'completed',
+        startedAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T01:00:00.000Z',
+        finishedAt: '2026-01-01T01:00:00.000Z',
+        pid: process.pid,
+      }),
+      'utf8',
+    );
+    fs.writeFileSync(
+      indexJobLockPath(repo),
+      JSON.stringify({
+        jobId: 'orphan-lock-job',
+        pid: process.pid,
+        acquiredAt: '2026-01-01T02:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    const reconciled = reconcileInterruptedJob(repo);
+    expect(reconciled).toBeNull();
+    expect(fs.existsSync(indexJobLockPath(repo))).toBe(false);
+    expect(readIndexJob(repo)?.state).toBe('completed');
+    expect(readIndexJob(repo)?.jobId).toBe('completed-job');
+
+    const next = beginIndexJob(repo, { jobId: 'fresh-after-orphan' });
+    expect(next.jobId).toBe('fresh-after-orphan');
+    expect(next.state).toBe('running');
+  });
+
+  it('reclaims leftover lock when completed job has same jobId and alive PID', () => {
+    expect(isProcessAlive(process.pid)).toBe(true);
+
+    fs.mkdirSync(path.dirname(indexJobPath(repo)), { recursive: true });
+    fs.writeFileSync(
+      indexJobPath(repo),
+      JSON.stringify({
+        jobId: 'same-finished',
+        state: 'completed',
+        startedAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T01:00:00.000Z',
+        finishedAt: '2026-01-01T01:00:00.000Z',
+        pid: process.pid,
+      }),
+      'utf8',
+    );
+    fs.writeFileSync(
+      indexJobLockPath(repo),
+      JSON.stringify({
+        jobId: 'same-finished',
+        pid: process.pid,
+        acquiredAt: '2026-01-01T00:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    const next = beginIndexJob(repo, { jobId: 'fresh-after-same' });
+    expect(next.jobId).toBe('fresh-after-same');
+    expect(next.state).toBe('running');
+    expect(readIndexJob(repo)?.jobId).toBe('fresh-after-same');
+  });
+
+  it('releases lock if writeIndexJob fails after lock acquire', () => {
+    const renameSpy = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+      throw new Error('simulated writeIndexJob failure');
+    });
+    try {
+      expect(() => beginIndexJob(repo, { jobId: 'fail-write' })).toThrow(
+        'simulated writeIndexJob failure',
+      );
+      expect(fs.existsSync(indexJobLockPath(repo))).toBe(false);
+    } finally {
+      renameSpy.mockRestore();
+    }
   });
 });

@@ -44,11 +44,8 @@ End Class
       path.join(dir, 'mounts.json'),
       JSON.stringify({ walkRoots: [{ id: 'AloraBP', path: sat }] }),
     );
-
-    const prev = process.env.STARGATE_CODE_PROFILE;
-    process.env.STARGATE_CODE_PROFILE = 'alora';
     try {
-      const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false });
+      const ctx = createTestContext({ workspaceRoot: parent, embeddingsEnabled: false, codeProfile: 'alora' });
       await ctx.index.execute(parent, {
         repos: [parent],
         specialistIds: ['code'],
@@ -82,8 +79,6 @@ End Class
         db.close();
       }
     } finally {
-      if (prev === undefined) delete process.env.STARGATE_CODE_PROFILE;
-      else process.env.STARGATE_CODE_PROFILE = prev;
     }
   });
 });

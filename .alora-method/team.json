@@ -1,0 +1,164 @@
+{
+    "operator":  {
+                     "name":  ""
+                 },
+    "roles":  {
+                  "architect":  {
+                                    "mode":  "blocking"
+                                },
+                  "security":  {
+                                   "mode":  "blocking"
+                               },
+                  "database-administrator":  {
+                                                 "mode":  "blocking"
+                                             },
+                  "architect-integration":  {
+                                                "mode":  "blocking"
+                                            },
+                  "architect-infrastructure":  {
+                                                   "mode":  "blocking"
+                                               },
+                  "debate-360":  {
+                                     "mode":  "advisory"
+                                 },
+                  "po":  {
+                             "mode":  "advisory"
+                         },
+                  "pm":  {
+                             "mode":  "advisory"
+                         },
+                  "designer":  {
+                                   "mode":  "advisory"
+                               },
+                  "architect-backend":  {
+                                            "mode":  "advisory"
+                                        },
+                  "architect-frontend":  {
+                                             "mode":  "advisory"
+                                         },
+                  "architect-ai":  {
+                                       "mode":  "advisory"
+                                   },
+                  "qa":  {
+                             "mode":  "advisory"
+                         },
+                  "ba":  {
+                             "mode":  "advisory"
+                         },
+                  "ui-designer":  {
+                                      "mode":  "advisory"
+                                  },
+                  "release":  {
+                                  "mode":  "advisory"
+                              },
+                  "developer":  {
+                                    "mode":  "advisory"
+                                }
+              },
+    "maxLevel":  "L3",
+    "debates":  "on",
+    "priorityOrder":  [
+                          "Patient data security and tenant isolation",
+                          "Data integrity",
+                          "Published contracts, including satellite products",
+                          "Agreed behavior (acceptance criteria)",
+                          "User experience",
+                          "Performance",
+                          "Simplicity",
+                          "Delivery time"
+                      ],
+    "rounds":  3,
+    "reply":  "on",
+    "checklistEscalateAt":  1,
+    "models":  {
+                   "positions":  "haiku",
+                   "qa":  "haiku",
+                   "arbiters":  "sonnet",
+                   "moderator":  "sonnet"
+               },
+    "stopOptions":  3,
+    "rulingDefault":  "directive",
+    "hats":  [
+                 {
+                     "id":  "dev-backend",
+                     "role":  "developer",
+                     "parent":  "architect-backend",
+                     "product":  [
+                                     "csharp",
+                                     "dbproj"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-frontend",
+                     "role":  "developer",
+                     "parent":  "architect-frontend",
+                     "product":  [
+                                     "ui",
+                                     "restyle-ui"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-database",
+                     "role":  "developer",
+                     "parent":  "database-administrator",
+                     "product":  [
+                                     "dbproj"
+                                 ]
+                 },
+                 {
+                     "id":  "dev-satellite",
+                     "role":  "developer",
+                     "parent":  "architect-integration",
+                     "product":  [
+
+                                 ]
+                 },
+                 {
+                     "id":  "dev-fullstack",
+                     "role":  "developer",
+                     "parent":  "architect",
+                     "product":  [
+                                     "csharp",
+                                     "ui",
+                                     "dbproj"
+                                 ]
+                 }
+             ],
+    "teammates":  [
+                      {
+                          "alias":  "cisharp",
+                          "skill":  "alora-method-skill-tech-csharp",
+                          "example":  "teammate: cisharp, review this controller"
+                      },
+                      {
+                          "alias":  "siqual",
+                          "skill":  "alora-method-skill-tech-sql",
+                          "example":  "teammate: siqual, does this query have an N+1?"
+                      },
+                      {
+                          "alias":  "shava",
+                          "skill":  "alora-method-skill-tech-javascript",
+                          "example":  "teammate: shava, can this file move to TypeScript?"
+                      },
+                      {
+                          "alias":  "taipi",
+                          "skill":  "alora-method-skill-tech-typescript",
+                          "example":  "teammate: taipi, type this API response"
+                      },
+                      {
+                          "alias":  "cieses",
+                          "skill":  "alora-method-skill-tech-css",
+                          "example":  "teammate: cieses, why does this panel overflow?"
+                      },
+                      {
+                          "alias":  "reizor",
+                          "skill":  "alora-method-skill-tech-razor",
+                          "example":  "teammate: reizor, split this view into a partial"
+                      },
+                      {
+                          "alias":  "dotcor",
+                          "skill":  "alora-method-skill-tech-netcore",
+                          "example":  "teammate: dotcor, check this appsettings change"
+                      }
+                  ]
+}

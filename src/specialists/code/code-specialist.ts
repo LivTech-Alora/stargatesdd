@@ -22,7 +22,7 @@ import {
 import { parseSource } from './parsers/index.js';
 import { buildExtMap } from './parsers/languages.js';
 import { resolveCodeOptions } from './profiles.js';
-import { resolveEnrichers } from './enrichers/registry.js';
+import { buildCodeCatalog, type CodeCatalog } from './catalog.js';
 import type { CodeEnricher } from './enrichers/types.js';
 import type { LanguageConfig } from './parsers/languages.js';
 
@@ -31,40 +31,110 @@ export interface CodeSpecialistOptions {
   languages?: string[];
   enrichers?: string[];
   profile?: string;
+  /**
+   * ADR-0057: per-repo profile when no explicit profile / languages / enrichers
+   * were configured. Returns a profile name (e.g. `alora`) or undefined.
+   */
+  resolveRepoProfile?: (repoRoot: string) => string | undefined;
+  /** Enrichers + profiles from the core and enabled plugins (ADR-0058). Default: core only. */
+  catalog?: CodeCatalog;
+  /** Unknown enricher / profile ids (default: stderr, once per message). */
+  warn?: (message: string) => void;
   retrieval?: RetrievalEngine;
   rrfK?: number;
 }
+
+type CodeParseSettings = {
+  extMap: Map<string, LanguageConfig>;
+  enrichers: CodeEnricher[];
+  /** Stable id of languages + enrichers; stored in the index (ADR-0058). */
+  fingerprint: string;
+};
 
 export class CodeSpecialist implements Specialist {
   readonly id = 'code' as const;
   readonly capabilities = { lexical: true, semantic: true, graph: true };
 
   private ignoreDirs: string[];
-  private extMap: Map<string, LanguageConfig>;
-  private enrichers: CodeEnricher[];
+  private catalog: CodeCatalog;
+  private warn: (message: string) => void;
+  private warned = new Set<string>();
+  private fixed?: CodeParseSettings;
+  private resolveRepoProfile?: (repoRoot: string) => string | undefined;
+  private perRepo = new Map<string, CodeParseSettings>();
   private retrieval?: RetrievalEngine;
   private rrfK: number;
 
-  constructor(opts: CodeSpecialistOptions | string[]) {
-    // Back-compat: `new CodeSpecialist(ignoreDirs)`
-    if (Array.isArray(opts)) {
-      this.ignoreDirs = opts;
-      const resolved = resolveCodeOptions({});
-      this.extMap = buildExtMap(resolved.languages);
-      this.enrichers = resolveEnrichers(resolved.enrichers);
-      this.rrfK = 60;
-      return;
-    }
+  constructor(opts: CodeSpecialistOptions) {
     this.ignoreDirs = opts.ignoreDirs;
-    const resolved = resolveCodeOptions({
-      profile: opts.profile,
-      languages: opts.languages,
-      enrichers: opts.enrichers,
-    });
-    this.extMap = buildExtMap(resolved.languages);
-    this.enrichers = resolveEnrichers(resolved.enrichers);
+    this.catalog = opts.catalog ?? buildCodeCatalog();
+    this.warn = opts.warn ?? ((message) => console.error(message));
+    const explicit =
+      opts.profile !== undefined || opts.languages !== undefined || opts.enrichers !== undefined;
+    if (explicit || !opts.resolveRepoProfile) {
+      this.fixed = this.buildParseSettings(
+        { profile: opts.profile, languages: opts.languages, enrichers: opts.enrichers },
+        'config',
+      );
+    } else {
+      this.resolveRepoProfile = opts.resolveRepoProfile;
+    }
     this.retrieval = opts.retrieval;
     this.rrfK = opts.rrfK ?? 60;
+  }
+
+  /** Languages / enrichers for one repo (fixed config, else per-repo profile). */
+  private settingsFor(root: string): CodeParseSettings {
+    if (this.fixed) return this.fixed;
+    const key = root.toLowerCase();
+    let settings = this.perRepo.get(key);
+    if (!settings) {
+      settings = this.buildParseSettings({ profile: this.resolveRepoProfile?.(root) }, root);
+      this.perRepo.set(key, settings);
+    }
+    return settings;
+  }
+
+  /** Parse fingerprint for one repo: changes when its languages or enrichers change. */
+  parseFingerprint(repoPath: string): string {
+    return this.settingsFor(resolveRepoPath(repoPath)).fingerprint;
+  }
+
+  private buildParseSettings(
+    input: { profile?: string; languages?: string[]; enrichers?: string[] },
+    scope: string,
+  ): CodeParseSettings {
+    const resolved = resolveCodeOptions(input, (id) => this.catalog.profile(id));
+    if (resolved.missingProfile) {
+      this.warnOnce(
+        `[StarGate] code profile '${resolved.missingProfile}' (${scope}) is not provided by any enabled plugin; ` +
+          'using default languages. Run `stargate-sdd plugins list`.',
+      );
+    }
+    const enrichers: CodeEnricher[] = [];
+    for (const id of resolved.enrichers) {
+      const enricher = this.catalog.createEnricher(id);
+      if (enricher) enrichers.push(enricher);
+      else {
+        this.warnOnce(
+          `[StarGate] code enricher '${id}' (${scope}) is not available; skipped. Run \`stargate-sdd plugins list\`.`,
+        );
+      }
+    }
+    return {
+      extMap: buildExtMap(resolved.languages),
+      enrichers,
+      fingerprint: `languages=${[...resolved.languages].sort().join(',')};enrichers=${enrichers
+        .map((e) => e.id)
+        .sort()
+        .join(',')}`,
+    };
+  }
+
+  private warnOnce(message: string): void {
+    if (this.warned.has(message)) return;
+    this.warned.add(message);
+    this.warn(message);
   }
 
   setRetrieval(retrieval: RetrievalEngine, rrfK = 60): void {
@@ -157,10 +227,11 @@ export class CodeSpecialist implements Specialist {
     const artifacts: ArtifactRecord[] = [];
     const edges: EdgeRecord[] = [];
     const files = this.listFiles(root, options.changedPaths, mounts);
+    const { extMap, enrichers } = this.settingsFor(root);
 
     for (const abs of files) {
       const ext = path.extname(abs).toLowerCase();
-      if (!this.extMap.has(ext)) continue;
+      if (!extMap.has(ext)) continue;
       let content: string;
       try {
         content = fs.readFileSync(abs, 'utf8');
@@ -171,8 +242,8 @@ export class CodeSpecialist implements Specialist {
       // ADR-0029 / ADR-0032: text-exclude + mount excludes on stored path identity.
       if (skipPath(rel)) continue;
       const { symbols, edges: fileEdges } = await parseSource(content, abs, {
-        extMap: this.extMap,
-        enrichers: this.enrichers,
+        extMap,
+        enrichers,
       });
       for (const sym of symbols) {
         const description = `${sym.type} at line ${sym.startLine}`;

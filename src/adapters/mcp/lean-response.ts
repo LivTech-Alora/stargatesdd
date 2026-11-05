@@ -106,6 +106,8 @@ export function leanSearchLikeResponse(
     translatedQuery: structured.translatedQuery,
     mode: structured.mode,
     specialist: structured.specialist,
+    fused: structured.fused,
+    fuseSpecialists: structured.fuseSpecialists,
     repo: structured.repo,
     results,
     pagination: structured.pagination,
@@ -118,6 +120,11 @@ export function leanSearchLikeResponse(
   });
 }
 
+/**
+ * Lean map for stargate_neighbors.
+ * Always keep `neighbors` (including []) and `count` so zero results are not
+ * indistinguishable from a dropped field. Do not use omitEmpties on the envelope.
+ */
 export function leanNeighborsResponse(
   structured: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -125,12 +132,15 @@ export function leanNeighborsResponse(
     ? structured.neighbors.map((h) =>
         leanNeighborHit((h ?? {}) as Record<string, unknown>),
       )
-    : structured.neighbors;
+    : [];
 
-  return omitEmpties({
-    ok: structured.ok,
+  return {
+    ...omitEmpties({
+      ok: structured.ok,
+    }),
     neighbors,
-  });
+    count: neighbors.length,
+  };
 }
 
 const LEAN_TOOLS = new Set(['stargate_search', 'stargate_grep', 'stargate_neighbors']);

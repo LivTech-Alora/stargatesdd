@@ -15,13 +15,13 @@ Capture a repeatable **before** baseline and an **after** run (index/ranking cha
 
 | Role | Example | Notes |
 |------|---------|--------|
-| Workspace under test | `C:\Repos\MyWorkspace` or a single repo root | Telemetry DB lives here |
+| Workspace under test | `<repos>\MyWorkspace` or a single repo root | Telemetry DB lives here |
 | Telemetry DB | `<workspace>/.StarGate-SDD/telemetry.sqlite` | Workspace-scoped (ADR-0006) |
 | Per-repo index | `<repo>/.StarGate-SDD/index.sqlite` | Not the report source |
-| Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo path prefixes; hard-skip text + code index (ADR-0022 / ADR-0029); see [zero-to-operator-test](./zero-to-operator-test.md#per-repo-text-exclusions-adr-0022) |
+| Text exclusions (optional) | `<repo>/.StarGate-SDD/text-exclude.json` | Per-repo path prefixes; hard-skip text + code index (ADR-0022 / ADR-0029); see [install-from-scratch](./install-from-scratch.md#52-path-excludes) |
 | Disposable kit | `tools/search-quality/` | Goldens, checklist, local `runs/` dumps |
 
-Confirm MCP / CLI `STARGATE_WORKSPACE_ROOT` (or discovery cwd) matches the workspace you will query.
+Confirm the roots match the workspace you will query: run `stargate-sdd status --brief` from it (`roots=<tier>`), or check `stargate_status`.
 
 ## Contract for every golden query
 
@@ -48,7 +48,7 @@ Example MCP args:
 {
   "query": "<golden query text>",
   "specialist": "code",
-  "repo": "C:/Repos/MyRepo",
+  "repo": "<repos>/MyRepo",
   "mode": "lexical",
   "limit": 10,
   "runLabel": "before",
@@ -67,7 +67,7 @@ Example MCP args:
 ```powershell
 node tools/search-quality/run-goldens.mjs --run-label before
 # Alora-plus baseline:
-node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo C:/Repo/alora-plus
+node tools/search-quality/run-goldens.mjs --run-label before --goldens tools/search-quality/goldens-alora.json --repo <repos>/alora-plus
 ```
 
 Flags: `--goldens <path>` (alternate golden file), `--repo <path>` (override `contract.repo`).
@@ -78,8 +78,8 @@ Flags: `--goldens <path>` (alternate golden file), `--repo <path>` (override `co
 ## CLI report (Phase 1)
 
 ```powershell
-stargate-sdd report search --format json --workspace C:\Repos\MyWorkspace --mode lexical --run-label before --limit 100
-stargate-sdd report search --format md --workspace C:\Repos\MyWorkspace --mode lexical --specialist code --limit 50
+stargate-sdd report search --format json --workspace <repos>\MyWorkspace --mode lexical --run-label before --limit 100
+stargate-sdd report search --format md --workspace <repos>\MyWorkspace --mode lexical --specialist code --limit 50
 ```
 
 Flags: `--format json|md`, `--workspace`, `--since <iso>`, `--mode`, `--specialist`, `--run-label`, `--limit`.
@@ -133,7 +133,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 | C2 | `runReportSearch` | `src/adapters/cli/report-search.ts` | CLI report |
 | C3 | `buildRetrievalPayload` | `src/infrastructure/telemetry/retrieval-payload.ts` | Telemetry enrich |
 | C4 | `createStarGateContext` | `src/infrastructure/composition.ts` | Composition root |
-| C5 | `STARGATE_WORKSPACE_ROOT` | `src/domain/config.ts` env override | Config |
+| C5 | `resolveRootsFromLocation` | `src/domain/index-unit.ts` | Location-derived root resolution (ADR-0057) |
 
 **Alora-plus example starters** (optional; replace when testing that repo): use known symbols from ADR-0015 goldens / mounts smoke. Always use lexical search (no answer/embeddings).
 
@@ -142,7 +142,7 @@ Fill placeholders for the workspace under test. Keep the list short (5–10) and
 Requires `sqlite3` on PATH. Adjust the DB path.
 
 ```powershell
-$Tel = "C:\Repos\MyWorkspace\.StarGate-SDD\telemetry.sqlite"
+$Tel = "<repos>\MyWorkspace\.StarGate-SDD\telemetry.sqlite"
 sqlite3 $Tel ".schema events"
 ```
 

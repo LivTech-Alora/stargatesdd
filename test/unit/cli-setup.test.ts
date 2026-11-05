@@ -1,354 +1,305 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { normalizeWorkspaceRootEnv } from '../../src/adapters/cli/init.js';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  parseSetupArgs,
-  quickDefaultClients,
-  resolveSetupClients,
-  runSetup,
-  SetupError,
-  wizardDefaultClients,
-} from '../../src/adapters/cli/setup.js';
-import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
+  appCurrentPath,
+  installApp,
+  readCurrentTarget,
+  writeCliShims,
+} from '../../src/adapters/cli/app-install.js';
+import { userClaudeJsonPath, userCursorMcpPath } from '../../src/adapters/cli/mcp-clients.js';
+import {
+  buildSetupPrompt,
+  defaultSetupConfig,
+  parseSetupConfig,
+  readSetupConfigArg,
+  SetupConfigError,
+} from '../../src/adapters/cli/setup-config.js';
+import { renderSetupPage, startSetupPageServer } from '../../src/adapters/cli/setup-page.js';
+import { parseSetupArgs, runSetup, SetupError } from '../../src/adapters/cli/setup.js';
 
-const tempDirs: string[] = [];
-
-function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stargate-setup-'));
-  tempDirs.push(dir);
+const temps: string[] = [];
+function tmp(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(dir);
   return dir;
 }
+afterEach(() => {
+  for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
-function persistUnderTarget(target: string) {
-  return (
-    policy: 'off' | 'ask' | 'missing-text',
-    scope: 'workspace' | 'user',
-    t: string,
-  ): string => {
-    const file =
-      scope === 'user' ? path.join(target, 'user-auto-index.json') : workspaceConfigPath(t);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ autoIndex: policy }), 'utf8');
-    return file;
-  };
+/** Minimal built stargate-sdd package. */
+function fakePackage(marker = 'v1'): string {
+  const root = tmp('sg-pkg-');
+  fs.writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: 'stargate-sdd',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { prepare: 'npm run build' },
+      dependencies: { zod: '^3' },
+      devDependencies: { typescript: '^5' },
+    }),
+  );
+  for (const rel of ['dist/adapters/mcp/server.js', 'dist/adapters/cli/main.js']) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), `// ${marker}\n`);
+  }
+  const scripts = path.join(root, 'adapters', 'claude-code', 'scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  for (const name of ['session-start.mjs', 'post-tool-telemetry.mjs', 'lib.mjs']) {
+    fs.writeFileSync(path.join(scripts, name), '// stub\n');
+  }
+  return root;
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+const noDeps = () => undefined;
+const quiet = () => undefined;
 
-describe('parseSetupArgs', () => {
-  const cwd = path.resolve('/tmp/project');
-
-  it('defaults to detected clients, ask auto-index, and cwd target', () => {
-    expect(parseSetupArgs([], cwd)).toEqual({
-      yes: false,
-      force: false,
-      quick: false,
-      global: false,
-      clients: 'detected',
-      autoIndex: 'ask',
-      target: cwd,
-      source: undefined,
-      local: undefined,
-      npx: undefined,
-      extraRoots: undefined,
-      workspaceFile: undefined,
-    });
+describe('installApp (ADR-0057 user-level copy)', () => {
+  it('copies the payload, strips scripts/devDependencies, and points current at it', () => {
+    const home = tmp('sg-home-');
+    const pkg = fakePackage();
+    const result = installApp({ sourceRoot: pkg }, { homedir: () => home, installRuntimeDeps: noDeps, log: quiet });
+    expect(result.mode).toBe('copy');
+    expect(result.changed).toBe(true);
+    expect(path.basename(result.target)).toMatch(/^1\.0\.0-[0-9a-f]{8}$/);
+    expect(readCurrentTarget(() => home)?.toLowerCase()).toBe(fs.realpathSync(result.target).toLowerCase());
+    const installed = JSON.parse(fs.readFileSync(path.join(appCurrentPath(() => home), 'package.json'), 'utf8'));
+    expect(installed.scripts).toBeUndefined();
+    expect(installed.devDependencies).toBeUndefined();
+    expect(installed.dependencies).toEqual({ zod: '^3' });
+    expect(fs.existsSync(path.join(appCurrentPath(() => home), 'adapters/claude-code/scripts/lib.mjs'))).toBe(true);
   });
 
-  it('parses setup flags', () => {
-    const parsed = parseSetupArgs(
-      [
-        '--yes',
-        '--force',
-        '--quick',
-        '--global',
-        '--clients',
-        'vscode,claude-code',
-        '--auto-index',
-        'missing-text',
-        '--target',
-        'nested',
-        '--source',
-        '../tool',
-        '--extra-roots',
-        'C:/Repo/alora-plus',
-        '--workspace',
-        'ws.code-workspace',
-      ],
-      cwd,
-    );
-    expect(parsed).toMatchObject({
-      yes: true,
-      force: true,
-      quick: true,
-      global: true,
-      clients: ['vscode', 'claude-code'],
-      autoIndex: 'missing-text',
-      target: path.resolve(cwd, 'nested'),
-      source: path.resolve(cwd, '../tool'),
-      extraRoots: ['C:/Repo/alora-plus'],
-      workspaceFile: path.resolve(cwd, 'ws.code-workspace'),
-    });
+  it('reuses an identical copy and switches + prunes on a new build', () => {
+    const home = tmp('sg-home-');
+    const pkg = fakePackage('v1');
+    const first = installApp({ sourceRoot: pkg }, { homedir: () => home, installRuntimeDeps: noDeps, log: quiet });
+    const again = installApp({ sourceRoot: pkg }, { homedir: () => home, installRuntimeDeps: noDeps, log: quiet });
+    expect(again.changed).toBe(false);
+    fs.writeFileSync(path.join(pkg, 'dist/adapters/mcp/server.js'), '// v2\n');
+    const second = installApp({ sourceRoot: pkg }, { homedir: () => home, installRuntimeDeps: noDeps, log: quiet });
+    expect(second.target).not.toBe(first.target);
+    fs.writeFileSync(path.join(pkg, 'dist/adapters/mcp/server.js'), '// v3\n');
+    installApp({ sourceRoot: pkg }, { homedir: () => home, installRuntimeDeps: noDeps, log: quiet });
+    // Keeps the active copy and the previous one only.
+    expect(fs.existsSync(first.target)).toBe(false);
+    expect(fs.existsSync(second.target)).toBe(true);
   });
 
-  it('accepts detected and all client modes', () => {
-    expect(parseSetupArgs(['--clients', 'detected'], cwd).clients).toBe('detected');
-    expect(parseSetupArgs(['--clients', 'all'], cwd).clients).toBe('all');
+  it('links current to a checkout with --link', () => {
+    const home = tmp('sg-home-');
+    const pkg = fakePackage();
+    const result = installApp({ sourceRoot: pkg, link: true }, { homedir: () => home, log: quiet });
+    expect(result.mode).toBe('link');
+    expect(readCurrentTarget(() => home)?.toLowerCase()).toBe(fs.realpathSync(pkg).toLowerCase());
   });
 
-  it('rejects unknown clients and auto-index values', () => {
-    expect(() => parseSetupArgs(['--clients', 'copilot'], cwd)).toThrow(/Unknown MCP client/i);
-    expect(() => parseSetupArgs(['--auto-index', 'always'], cwd)).toThrow(/Unknown --auto-index/i);
+  it('rejects a package without dist', () => {
+    const home = tmp('sg-home-');
+    const pkg = fakePackage();
+    fs.rmSync(path.join(pkg, 'dist'), { recursive: true });
+    expect(() => installApp({ sourceRoot: pkg }, { homedir: () => home, log: quiet })).toThrow(/npm run build/);
+  });
+
+  it('writes stargate-sdd shims that call the installed CLI', () => {
+    const home = tmp('sg-home-');
+    const [cmd, sh] = writeCliShims('C:/node/node.exe', () => home);
+    expect(fs.readFileSync(cmd!, 'utf8')).toContain('dist');
+    expect(fs.readFileSync(sh!, 'utf8')).toMatch(/^#!\/bin\/sh/);
   });
 });
 
-describe('resolveSetupClients', () => {
-  const target = path.resolve('/repos/app');
-
-  it('returns all clients for --clients all', () => {
-    expect(resolveSetupClients({ clients: 'all', target })).toEqual(['vscode', 'cursor', 'claude-code']);
-  });
-
-  it('uses detection for --clients detected', () => {
+describe('setup config + copy prompt', () => {
+  it('validates and orders clients', () => {
     expect(
-      resolveSetupClients(
-        { clients: 'detected', target },
-        { existsSync: (p) => p === path.join(target, '.cursor') },
-      ),
-    ).toEqual(['cursor']);
-  });
-
-  it('preserves VS Code-first order for explicit lists', () => {
-    expect(resolveSetupClients({ clients: ['claude-code', 'vscode', 'cursor'], target })).toEqual([
+      parseSetupConfig({ clients: ['cursor', 'claude-code'], hooks: true, autoIndex: 'off', removeProjectEntries: false })
+        .clients,
+    ).toEqual(['claude-code', 'cursor']);
+    expect(() => parseSetupConfig({ clients: [], hooks: true, autoIndex: 'off', removeProjectEntries: true })).toThrow(
+      SetupConfigError,
+    );
+    expect(() =>
+      parseSetupConfig({ clients: ['claude-code'], hooks: true, autoIndex: 'off', removeProjectEntries: true, extra: 1 }),
+    ).toThrow(SetupConfigError);
+    expect(readSetupConfigArg('{"clients":["vscode"],"hooks":false,"autoIndex":"ask","removeProjectEntries":true}').clients).toEqual([
       'vscode',
-      'cursor',
-      'claude-code',
     ]);
   });
-});
 
-describe('client defaults', () => {
-  it('quick mode prefers vscode when detected', () => {
-    expect(quickDefaultClients(['cursor', 'vscode'])).toEqual(['vscode']);
-    expect(quickDefaultClients(['cursor'])).toEqual(['cursor']);
-    expect(quickDefaultClients([])).toEqual(['vscode']);
-  });
-
-  it('wizard defaults to vscode only when vscode and cursor are detected', () => {
-    expect(wizardDefaultClients(['vscode', 'cursor'])).toEqual(['vscode']);
-    expect(wizardDefaultClients(['cursor', 'claude-code'])).toEqual(['cursor', 'claude-code']);
-  });
-});
-
-describe('runSetup', () => {
-  it('refuses non-TTY without --yes', async () => {
-    const target = makeTempDir();
-    await expect(
-      runSetup(['--target', target], {
-        isTTY: () => false,
-        log: () => undefined,
-      }),
-    ).rejects.toMatchObject({
-      message: expect.stringMatching(/Refusing to run setup without confirmation/i),
+  it('builds a prompt with the exact apply command and what it does', () => {
+    const prompt = buildSetupPrompt(defaultSetupConfig(['claude-code', 'vscode']), {
+      nodePath: 'C:/node/node.exe',
+      cliMain: 'C:/h/.stargate/app/current/dist/adapters/cli/main.js',
     });
-  });
-
-  it('writes VS Code project config with --yes --quick', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
-    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
-
-    const written = await runSetup(['--yes', '--quick', '--target', target], {
-      isTTY: () => false,
-      log: () => undefined,
-      runInitFn,
-      persistAutoIndex: persistUnderTarget(target),
-    });
-
-    expect(written).toHaveLength(2);
-    expect(written[1]).toBe(workspaceConfigPath(target));
-    expect(JSON.parse(fs.readFileSync(written[1]!, 'utf8')).autoIndex).toBe('ask');
-    expect(runInitFn).toHaveBeenCalledWith(
-      ['--yes', '--client', 'vscode', '--target', target],
-      expect.any(Object),
+    expect(prompt).toContain(
+      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'`,
     );
+    expect(prompt).toContain('Claude Code, VS Code');
+    expect(prompt).toMatch(/restart/i);
   });
 
-  it('forwards --extra-roots to init argv', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
-    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
+  it('renders a page that embeds the same prompt builder and token', () => {
+    const html = renderSetupPage({
+      token: 'tok123',
+      defaults: defaultSetupConfig(['claude-code']),
+      detected: ['claude-code'],
+      projectEntries: ['C:/Repo/x/.mcp.json'],
+      appTarget: 'C:/h/.stargate/app/1.0.0-abc',
+      nodePath: 'C:/node/node.exe',
+      cliMain: 'C:/h/main.js',
+      version: '1.0.0-abc',
+    });
+    expect(html).toContain('tok123');
+    expect(html).toContain('const buildSetupPrompt = function buildSetupPrompt');
+    expect(html).toContain('Copy prompt');
+    expect(html).toContain('claude-cli://open?q=');
+    expect(html).toContain('C:/Repo/x/.mcp.json');
+    expect(html).not.toMatch(/<\/script>[\s\S]*<\/script>[\s\S]*<\/script>/);
+  });
+});
 
-    await runSetup(
-      ['--yes', '--quick', '--target', target, '--extra-roots', 'C:/Repo/alora-plus'],
+describe('setup page server', () => {
+  it('serves the page only with the token and applies one valid config', async () => {
+    const applied: unknown[] = [];
+    const page = await startSetupPageServer(
       {
-        isTTY: () => false,
-        log: () => undefined,
-        runInitFn,
-        persistAutoIndex: persistUnderTarget(target),
+        defaults: defaultSetupConfig(['claude-code']),
+        detected: ['claude-code'],
+        projectEntries: [],
+        appTarget: 'x',
+        nodePath: 'node',
+        cliMain: 'main.js',
+        version: 'v',
       },
+      async (config) => {
+        applied.push(config);
+        return ['Registered Claude Code'];
+      },
+      { timeoutMs: 10_000 },
     );
-
-    expect(runInitFn).toHaveBeenCalledWith(
-      expect.arrayContaining(['--extra-roots', 'C:/Repo/alora-plus']),
-      expect.any(Object),
-    );
-  });
-
-  it('delegates cursor project writes via runInit', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.cursor'), { recursive: true });
-    const runInitFn = vi.fn(async () => path.join(target, '.cursor', 'mcp.json'));
-
-    await runSetup(['--yes', '--clients', 'cursor', '--target', target], {
-      isTTY: () => false,
-      log: () => undefined,
-      runInitFn,
-      persistAutoIndex: persistUnderTarget(target),
+    const url = new URL(page.url);
+    const token = url.searchParams.get('t')!;
+    expect((await fetch(`${url.origin}/?t=wrong`)).status).toBe(403);
+    expect((await fetch(page.url)).status).toBe(200);
+    const bad = await fetch(`${url.origin}/apply`, {
+      method: 'POST',
+      body: JSON.stringify({ token: 'nope', config: {} }),
     });
-
-    expect(runInitFn).toHaveBeenCalledWith(
-      ['--yes', '--client', 'cursor', '--target', target],
-      expect.any(Object),
-    );
-  });
-
-  it('writes claude-code project config using shared merge helpers', async () => {
-    const target = makeTempDir();
-    const runInitFn = vi.fn();
-
-    const written = await runSetup(['--yes', '--clients', 'claude-code', '--target', target], {
-      isTTY: () => false,
-      log: () => undefined,
-      runInitFn,
-      persistAutoIndex: persistUnderTarget(target),
+    expect(bad.status).toBe(403);
+    const invalid = await fetch(`${url.origin}/apply`, {
+      method: 'POST',
+      body: JSON.stringify({ token, config: { clients: [] } }),
     });
+    expect(invalid.status).toBe(400);
+    const ok = await fetch(`${url.origin}/apply`, {
+      method: 'POST',
+      body: JSON.stringify({
+        token,
+        config: { clients: ['claude-code'], hooks: false, autoIndex: 'off', removeProjectEntries: false },
+      }),
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true, log: ['Registered Claude Code'] });
+    await page.done;
+    expect(applied).toHaveLength(1);
+  });
+});
 
-    expect(runInitFn).not.toHaveBeenCalled();
-    expect(written[0]).toBe(path.join(target, '.mcp.json'));
-    expect(written[1]).toBe(workspaceConfigPath(target));
-    const doc = JSON.parse(fs.readFileSync(written[0]!, 'utf8')) as {
-      mcpServers: { 'stargate-sdd': { env: Record<string, string> } };
+describe('runSetup (machine scope)', () => {
+  function env() {
+    const home = tmp('sg-setup-home-');
+    const cwd = tmp('sg-setup-cwd-');
+    const policy: string[] = [];
+    const deps = {
+      homedir: () => home,
+      platform: 'linux' as NodeJS.Platform,
+      env: { PATH: '' } as NodeJS.ProcessEnv,
+      cwd: () => cwd,
+      isTTY: () => false,
+      hasCli: () => false,
+      nodePath: 'C:/node/node.exe',
+      sourceRoot: fakePackage(),
+      installRuntimeDeps: noDeps,
+      persistAutoIndex: (p: string) => {
+        policy.push(p);
+        return path.join(home, '.stargate-sdd', 'config.json');
+      },
+      claudeSettingsPath: path.join(home, '.claude', 'settings.json'),
+      log: quiet,
     };
-    expect(doc.mcpServers['stargate-sdd'].env.STARGATE_WORKSPACE_ROOT).toBe(
-      normalizeWorkspaceRootEnv(target),
+    return { home, cwd, deps, policy };
+  }
+
+  it('rejects per-repo flags and refuses non-TTY without --yes/--config', async () => {
+    expect(() => parseSetupArgs(['--workspace', 'x'])).toThrow(/init/);
+    const { deps } = env();
+    await expect(runSetup([], deps)).rejects.toThrow(SetupError);
+  });
+
+  it('--config registers user-level entries without env, installs hooks, and removes project entries', async () => {
+    const { home, cwd, deps, policy } = env();
+    fs.writeFileSync(
+      path.join(cwd, '.mcp.json'),
+      JSON.stringify({ mcpServers: { 'stargate-sdd': { command: 'node', args: ['C:/Repo/stargatesdd/dist/adapters/mcp/server.js'], env: { STARGATE_WORKSPACE_ROOT: 'C:/Repo/alora-plus' } } } }),
     );
+    const config = '{"clients":["claude-code","cursor"],"hooks":true,"autoIndex":"missing-text","removeProjectEntries":true}';
+    const lines = await runSetup(['--config', config], deps);
+
+    const claude = JSON.parse(fs.readFileSync(userClaudeJsonPath(deps), 'utf8'));
+    const entry = claude.mcpServers['stargate-sdd'];
+    expect(entry.env).toBeUndefined();
+    expect(entry.command).toBe('C:/node/node.exe');
+    expect(entry.args[0]).toBe(path.join(home, '.stargate', 'app', 'current', 'dist', 'adapters', 'mcp', 'server.js').replace(/\\/g, '/'));
+    expect(JSON.parse(fs.readFileSync(userCursorMcpPath(deps), 'utf8')).mcpServers['stargate-sdd']).toBeTruthy();
+
+    const settings = JSON.parse(fs.readFileSync(deps.claudeSettingsPath, 'utf8'));
+    expect(JSON.stringify(settings.hooks.SessionStart)).toContain('/.stargate/app/current/adapters/claude-code/scripts/session-start.mjs');
+    expect(policy).toEqual(['missing-text']);
+    expect(fs.existsSync(path.join(cwd, '.mcp.json'))).toBe(false);
+    expect(lines.some((l) => l.includes('Deleted (only StarGate inside)'))).toBe(true);
+    expect(fs.existsSync(path.join(home, '.stargate', 'bin', 'stargate-sdd.cmd'))).toBe(true);
   });
 
-  it('registers vscode globally via runInit delegation', async () => {
-    const target = makeTempDir();
-    const runInitFn = vi.fn(async () => 'vscode:user-profile (code --add-mcp)');
-
-    const written = await runSetup(['--yes', '--global', '--clients', 'vscode', '--target', target], {
-      isTTY: () => false,
-      log: () => undefined,
-      runInitFn,
-      persistAutoIndex: persistUnderTarget(target),
-    });
-
-    expect(written[0]).toBe('vscode:user-profile (code --add-mcp)');
-    expect(written[1]).toBe(path.join(target, 'user-auto-index.json'));
-    expect(runInitFn).toHaveBeenCalledWith(
-      ['--yes', '--client', 'vscode', '--target', target, '--global'],
-      expect.any(Object),
-    );
+  it('removes entries and hooks for clients turned off on re-run', async () => {
+    const { deps } = env();
+    await runSetup(['--config', '{"clients":["claude-code","cursor"],"hooks":true,"autoIndex":"ask","removeProjectEntries":false}'], deps);
+    await runSetup(['--config', '{"clients":["cursor"],"hooks":false,"autoIndex":"ask","removeProjectEntries":false}'], deps);
+    const claude = JSON.parse(fs.readFileSync(userClaudeJsonPath(deps), 'utf8'));
+    expect(claude.mcpServers['stargate-sdd']).toBeUndefined();
+    const settings = JSON.parse(fs.readFileSync(deps.claudeSettingsPath, 'utf8'));
+    expect(JSON.stringify(settings)).not.toContain('adapters/claude-code/scripts');
   });
 
-  it('rejects claude-code global registration', async () => {
-    const target = makeTempDir();
-    await expect(
-      runSetup(['--yes', '--global', '--clients', 'claude-code', '--target', target], {
-        isTTY: () => false,
-        log: () => undefined,
-        runInitFn: vi.fn(),
-        persistAutoIndex: persistUnderTarget(target),
-      }),
-    ).rejects.toBeInstanceOf(SetupError);
-  });
-
-  it('supports multi-client global setup for vscode and cursor', async () => {
-    const target = makeTempDir();
-    const runInitFn = vi
-      .fn()
-      .mockResolvedValueOnce('vscode:user-profile (code --add-mcp)')
-      .mockResolvedValueOnce(path.join('/home/op', '.cursor', 'mcp.json'));
-
-    const written = await runSetup(
-      ['--yes', '--global', '--clients', 'vscode,cursor', '--target', target],
-      {
-        isTTY: () => false,
-        log: () => undefined,
-        runInitFn,
-        persistAutoIndex: persistUnderTarget(target),
-      },
-    );
-
-    expect(written).toHaveLength(3);
-    expect(runInitFn).toHaveBeenCalledTimes(2);
-    expect(written[2]).toBe(path.join(target, 'user-auto-index.json'));
-  });
-
-  it('aborts when confirmation is declined', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
-    const runInitFn = vi.fn();
-
-    await expect(
-      runSetup(['--quick', '--target', target], {
-        isTTY: () => true,
-        confirm: async () => false,
-        log: () => undefined,
-        runInitFn,
-      }),
-    ).rejects.toMatchObject({ message: expect.stringMatching(/Aborted/i), exitCode: 0 });
-
-    expect(runInitFn).not.toHaveBeenCalled();
-    expect(fs.existsSync(path.join(target, '.vscode', 'mcp.json'))).toBe(false);
-  });
-
-  it('uses wizard default clients when interactive prompt accepts defaults', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
-    fs.mkdirSync(path.join(target, '.cursor'), { recursive: true });
-    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
-
-    await runSetup(['--target', target], {
+  it('page flow applies the config posted by the page', async () => {
+    const { deps } = env();
+    let seenDefaults: unknown;
+    const lines = await runSetup([], {
+      ...deps,
       isTTY: () => true,
-      ask: async () => '',
-      confirm: async () => true,
-      log: () => undefined,
-      runInitFn,
-      persistAutoIndex: persistUnderTarget(target),
+      runPageFlow: async (ctx) => {
+        seenDefaults = ctx.defaults;
+        await ctx.apply({ clients: ['cursor'], hooks: false, autoIndex: 'off', removeProjectEntries: false });
+      },
     });
-
-    expect(runInitFn).toHaveBeenCalledWith(
-      ['--yes', '--client', 'vscode', '--target', target],
-      expect.any(Object),
-    );
+    expect(seenDefaults).toEqual(defaultSetupConfig(['claude-code']));
+    expect(lines.some((l) => l.startsWith('Registered Cursor'))).toBe(true);
   });
 
-  it('persists --auto-index missing-text to workspace policy file', async () => {
-    const target = makeTempDir();
-    fs.mkdirSync(path.join(target, '.vscode'), { recursive: true });
-    const runInitFn = vi.fn(async () => path.join(target, '.vscode', 'mcp.json'));
-
-    const written = await runSetup(
-      ['--yes', '--quick', '--auto-index', 'missing-text', '--target', target],
-      {
-        isTTY: () => false,
-        log: () => undefined,
-        runInitFn,
-      },
-    );
-
-    const policyFile = workspaceConfigPath(target);
-    expect(written).toContain(policyFile);
-    expect(JSON.parse(fs.readFileSync(policyFile, 'utf8')).autoIndex).toBe('missing-text');
+  it('terminal flow asks for clients, hooks, policy', async () => {
+    const { deps } = env();
+    const answers = ['1,3', 'n', 'off'];
+    const lines = await runSetup(['--terminal'], {
+      ...deps,
+      isTTY: () => true,
+      ask: async () => answers.shift() ?? '',
+    });
+    expect(lines.filter((l) => l.startsWith('Registered')).map((l) => l.split(':')[0])).toEqual([
+      'Registered Claude Code',
+      'Registered Cursor',
+    ]);
   });
 });

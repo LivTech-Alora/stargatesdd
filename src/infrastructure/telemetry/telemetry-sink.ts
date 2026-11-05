@@ -7,6 +7,7 @@ import type { TelemetryEvent, TelemetryStatus } from '../../domain/types.js';
 import type { TelemetrySink } from '../../domain/ports.js';
 import { telemetryDbPath, INDEX_DIR } from '../../domain/config.js';
 import { resolveRepoPath } from '../utils.js';
+import { locationHome } from '../../domain/index-unit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = fs.readFileSync(path.join(__dirname, '../sqlite/telemetry-schema.sql'), 'utf8');
@@ -15,20 +16,17 @@ export class NullTelemetrySink implements TelemetrySink {
   record(_event: TelemetryEvent): void {}
 }
 
-export class InMemoryTelemetrySink implements TelemetrySink {
-  events: TelemetryEvent[] = [];
-  record(event: TelemetryEvent): void {
-    this.events.push(event);
-  }
-}
-
 export class SqliteTelemetrySink implements TelemetrySink {
   private buffer: TelemetryEvent[] = [];
   private db: Database.Database | null = null;
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private sessionId = `sess-${Date.now()}`;
 
-  constructor(private config: StarGateConfig) {
+  /** `home`: folder whose `.StarGate-SDD/` holds telemetry (default: location of the cwd). */
+  constructor(
+    private config: StarGateConfig,
+    private home: string = locationHome(),
+  ) {
     if (config.telemetry.enabled) {
       this.startFlusher();
     }
@@ -36,7 +34,7 @@ export class SqliteTelemetrySink implements TelemetrySink {
 
   private ensureDb(): Database.Database {
     if (this.db) return this.db;
-    const ws = resolveRepoPath(this.config.workspaceRoot ?? process.cwd());
+    const ws = resolveRepoPath(this.home);
     const dir = path.join(ws, INDEX_DIR);
     fs.mkdirSync(dir, { recursive: true });
     const dbFile = telemetryDbPath(ws);

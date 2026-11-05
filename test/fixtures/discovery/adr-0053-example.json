@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "inputHash": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "units": [
+    {
+      "id": "alora-plus",
+      "path": "C:/Repo/alora-plus",
+      "specialists": ["code", "text"],
+      "codeProfile": "alora",
+      "mounts": [
+        {
+          "id": "AloraBP",
+          "path": "C:/Repo/aloraclassic/AloraBP",
+          "excludePathPrefixes": ["Deploy", "Alora"]
+        },
+        {
+          "id": "AloraDL",
+          "path": "C:/Repo/aloraclassic/AloraDL",
+          "excludePathPrefixes": ["Deploy", "Alora"]
+        }
+      ]
+    },
+    {
+      "id": "aloradatabase",
+      "path": "C:/Repo/aloradatabase",
+      "specialists": ["code", "text", "db"],
+      "excludePathPrefixes": [
+        "Alora Databases/Scripts",
+        "Alora Databases/Snapshots",
+        "AloraDictionary/AloraDictionary/Scripts",
+        "WebGlobal/Scripts"
+      ]
+    },
+    {
+      "id": "alora-plus-ui",
+      "path": "C:/Repo/alora-plus-ui",
+      "specialists": ["code", "text"]
+    },
+    {
+      "id": "alora-central-documentation",
+      "path": "C:/Repo/alora-central-documentation",
+      "specialists": ["text"],
+      "optional": true
+    }
+  ],
+  "watch": ["alora-plus", "aloradatabase", "alora-plus-ui"]
+}

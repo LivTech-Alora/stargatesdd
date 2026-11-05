@@ -1,7 +1,7 @@
 /**
  * Parent-owned satellite mounts (ADR-0032).
  *
- * Distinct from `extraRoots` / `STARGATE_EXTRA_ROOTS` (sibling index units).
+ * Distinct from discovery.json units / `extraRoots` (sibling index units).
  * Mounts are extra walk roots written into the **parent** sqlite only.
  *
  * Path identity: `mount/<id>/<rel-within-mount>` (posix). Does not collide with
@@ -31,9 +31,9 @@ export const MountsConfigSchema = z.object({
   walkRoots: z.array(WalkRootSchema).default([]),
   /** Global exclude prefixes applied to each mount's relative path. */
   excludePathPrefixes: z.array(z.string()).optional(),
+  /** ADR-0053: discovery.json inputHash this file was generated from. */
+  sourceHash: z.string().optional(),
 });
-
-export type MountsConfigFile = z.infer<typeof MountsConfigSchema>;
 
 export type ResolvedMount = {
   id: string;
@@ -108,10 +108,6 @@ export function decodeMountPath(
   return { mountId: rest.slice(0, slash), rel: rest.slice(slash + 1) };
 }
 
-export function isMountStoredPath(storedPath: string): boolean {
-  return storedPath.replace(/\\/g, '/').startsWith(MOUNT_PATH_PREFIX);
-}
-
 /** True when absPath is under root (case-insensitive on Windows). */
 export function isPathUnderRoot(absPath: string, root: string): boolean {
   const a = resolveAbs(absPath);
@@ -142,26 +138,6 @@ export function toIndexedPath(
     return encodeMountPath(m.id, rel);
   }
   return toPosix(path.relative(resolveAbs(parentRepo), abs));
-}
-
-/** Resolve a stored indexed path back to an absolute filesystem path. */
-export function resolveIndexedPath(
-  parentRepo: string,
-  storedPath: string,
-  mounts: readonly ResolvedMount[],
-): string {
-  const decoded = decodeMountPath(storedPath);
-  if (decoded) {
-    const mount = mounts.find((m) => m.id === decoded.mountId);
-    if (mount) {
-      return decoded.rel
-        ? path.join(mount.path, ...decoded.rel.split('/'))
-        : mount.path;
-    }
-  }
-  return path.isAbsolute(storedPath)
-    ? resolveAbs(storedPath)
-    : path.join(resolveAbs(parentRepo), ...storedPath.split('/'));
 }
 
 /**

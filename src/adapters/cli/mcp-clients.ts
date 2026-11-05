@@ -1,120 +1,110 @@
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hasCodeCliSync, userVscodeMcpPath, type VscodeGlobalDeps } from './vscode-global.js';
 
-/** MCP clients supported by `init` / `setup` (ADR-0018). */
-export type McpClientId = 'cursor' | 'vscode' | 'claude-code';
-
-/** Subset used by `stargate-sdd init` until Phase 4 adds claude-code there. */
-export type InitMcpClientId = 'cursor' | 'vscode';
+/** MCP clients `setup` registers StarGate in (ADR-0057: user scope only). */
+export type McpClientId = 'claude-code' | 'vscode' | 'cursor';
 
 export type ServersBagKey = 'mcpServers' | 'servers';
 
-export type McpConfigScope = 'project' | 'global';
+/** Server key every client uses for StarGate. */
+export const MCP_SERVER_KEY = 'stargate-sdd';
 
-export type McpClientDescriptor = {
-  id: McpClientId;
-  serversBagKey: ServersBagKey;
-  /** Project config path relative to the target workspace root. */
-  projectRelativePath: string;
-  supportsGlobal: boolean;
-  /** User-profile path relative to homedir when `supportsGlobal` (Phase 3+ for VS Code). */
-  globalRelativePath?: string;
+/** Claude Code first: primary operator path (VS Code host + Claude Code extension). */
+export const ALL_MCP_CLIENT_IDS: McpClientId[] = ['claude-code', 'vscode', 'cursor'];
+
+export const MCP_CLIENT_LABELS: Record<McpClientId, string> = {
+  'claude-code': 'Claude Code',
+  vscode: 'VS Code (Copilot agent)',
+  cursor: 'Cursor',
 };
 
-/**
- * Per-client MCP config shape and path table (ADR-0018 §5).
- * VS Code global uses `code --add-mcp` in Phase 3; path documented here for contract only.
- */
-export const MCP_CLIENT_DESCRIPTORS: Record<McpClientId, McpClientDescriptor> = {
-  vscode: {
-    id: 'vscode',
-    serversBagKey: 'servers',
-    projectRelativePath: path.join('.vscode', 'mcp.json'),
-    supportsGlobal: true,
-    globalRelativePath: path.join('Code', 'User', 'mcp.json'),
-  },
-  cursor: {
-    id: 'cursor',
-    serversBagKey: 'mcpServers',
-    projectRelativePath: path.join('.cursor', 'mcp.json'),
-    supportsGlobal: true,
-    globalRelativePath: path.join('.cursor', 'mcp.json'),
-  },
-  'claude-code': {
-    id: 'claude-code',
-    serversBagKey: 'mcpServers',
-    projectRelativePath: '.mcp.json',
-    supportsGlobal: false,
-  },
+export type McpClientPathDeps = {
+  homedir?: () => string;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
 };
-
-export const ALL_MCP_CLIENT_IDS: McpClientId[] = ['vscode', 'cursor', 'claude-code'];
 
 export function isMcpClientId(value: string): value is McpClientId {
-  return value in MCP_CLIENT_DESCRIPTORS;
+  return (ALL_MCP_CLIENT_IDS as string[]).includes(value);
 }
 
 export function serversBagKey(client: McpClientId): ServersBagKey {
-  return MCP_CLIENT_DESCRIPTORS[client].serversBagKey;
+  return client === 'vscode' ? 'servers' : 'mcpServers';
 }
 
-export function projectMcpConfigPath(target: string, client: McpClientId): string {
-  return path.join(target, MCP_CLIENT_DESCRIPTORS[client].projectRelativePath);
+/** Claude Code user config (`claude mcp add --scope user` writes `mcpServers` here). */
+export function userClaudeJsonPath(deps: McpClientPathDeps = {}): string {
+  return path.join((deps.homedir ?? os.homedir)(), '.claude.json');
 }
-
-export function globalMcpConfigPath(
-  client: McpClientId,
-  homedir: string,
-  deps: VscodeGlobalDeps = {},
-): string | null {
-  const descriptor = MCP_CLIENT_DESCRIPTORS[client];
-  if (!descriptor.supportsGlobal) {
-    return null;
-  }
-  if (client === 'vscode') {
-    return userVscodeMcpPath({ ...deps, homedir: () => homedir });
-  }
-  if (!descriptor.globalRelativePath) {
-    return null;
-  }
-  return path.join(homedir, descriptor.globalRelativePath);
-}
-
-export function userCursorMcpPath(homedir: string): string {
-  return path.join(homedir, '.cursor', 'mcp.json');
-}
-
-export type DetectClientsDeps = {
-  existsSync?: (p: string) => boolean;
-  homedir?: () => string;
-  /** When true, VS Code CLI (`code`) is on PATH — used in Phase 3 global registration. */
-  hasCodeCli?: () => boolean;
-};
 
 /**
- * Heuristic client detection for `setup --clients detected`.
- * VS Code-first ordering; when nothing matches, default to VS Code only.
+ * VS Code user-profile MCP config.
+ * Windows: %APPDATA%/Code/User/mcp.json; macOS: ~/Library/Application Support/Code/User/mcp.json;
+ * Linux: ~/.config/Code/User/mcp.json
  */
-export function detectClients(target: string, deps: DetectClientsDeps = {}): McpClientId[] {
-  const existsSync = deps.existsSync ?? fs.existsSync;
+export function userVscodeMcpPath(deps: McpClientPathDeps = {}): string {
+  const platform = deps.platform ?? process.platform;
   const homedir = deps.homedir ?? os.homedir;
-  const found = new Set<McpClientId>();
+  const env = deps.env ?? process.env;
+  if (platform === 'win32') {
+    const appData = env.APPDATA ?? path.join(homedir(), 'AppData', 'Roaming');
+    return path.join(appData, 'Code', 'User', 'mcp.json');
+  }
+  if (platform === 'darwin') {
+    return path.join(homedir(), 'Library', 'Application Support', 'Code', 'User', 'mcp.json');
+  }
+  return path.join(homedir(), '.config', 'Code', 'User', 'mcp.json');
+}
 
-  if (deps.hasCodeCli?.() || hasCodeCliSync(deps) || existsSync(path.join(target, '.vscode'))) {
-    found.add('vscode');
-  }
-  if (existsSync(path.join(target, '.cursor')) || existsSync(userCursorMcpPath(homedir()))) {
-    found.add('cursor');
-  }
-  if (existsSync(path.join(target, '.mcp.json'))) {
-    found.add('claude-code');
-  }
+export function userCursorMcpPath(deps: McpClientPathDeps = {}): string {
+  return path.join((deps.homedir ?? os.homedir)(), '.cursor', 'mcp.json');
+}
 
-  if (found.size === 0) {
-    return ['vscode'];
-  }
+/** User-level config file that holds the StarGate entry for a client. */
+export function userMcpConfigPath(client: McpClientId, deps: McpClientPathDeps = {}): string {
+  if (client === 'claude-code') return userClaudeJsonPath(deps);
+  if (client === 'vscode') return userVscodeMcpPath(deps);
+  return userCursorMcpPath(deps);
+}
 
-  return ALL_MCP_CLIENT_IDS.filter((id) => found.has(id));
+/** Legacy project-scope config paths that may still hold a StarGate entry. */
+export function projectMcpConfigPaths(root: string): string[] {
+  const resolved = path.resolve(root);
+  return [
+    path.join(resolved, '.mcp.json'),
+    path.join(resolved, '.vscode', 'mcp.json'),
+    path.join(resolved, '.cursor', 'mcp.json'),
+  ];
+}
+
+export type DetectClientsDeps = McpClientPathDeps & {
+  existsSync?: (p: string) => boolean;
+  /** Probe a CLI on PATH (`claude`, `code`); injected in tests. */
+  hasCli?: (name: string) => boolean;
+};
+
+function defaultHasCli(name: string): boolean {
+  try {
+    execSync(`${name} --version`, { stdio: 'ignore', timeout: 5000, windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Clients installed on this machine (CLI on PATH or user config present).
+ * Claude Code is always offered first; nothing detected → Claude Code.
+ */
+export function detectClients(deps: DetectClientsDeps = {}): McpClientId[] {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const hasCli = deps.hasCli ?? defaultHasCli;
+  const homedir = deps.homedir ?? os.homedir;
+  const found: McpClientId[] = [];
+  if (hasCli('claude') || existsSync(userClaudeJsonPath(deps))) found.push('claude-code');
+  if (hasCli('code') || existsSync(path.dirname(userVscodeMcpPath(deps)))) found.push('vscode');
+  if (existsSync(path.join(homedir(), '.cursor'))) found.push('cursor');
+  return found.length > 0 ? found : ['claude-code'];
 }

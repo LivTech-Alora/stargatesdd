@@ -89,7 +89,7 @@ export async function runReportSearch(
   defaultWorkspace: string,
 ): Promise<void> {
   const args = parseReportSearchArgs(argv);
-  const workspaceRoot = args.workspace ?? ctx.config.workspaceRoot ?? defaultWorkspace;
+  const workspaceRoot = args.workspace ?? defaultWorkspace;
   const options: ReportSearchOptions = {
     workspaceRoot,
     format: args.format,

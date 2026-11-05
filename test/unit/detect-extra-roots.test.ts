@@ -66,13 +66,58 @@ describe('resolveCompanionExtraRoots', () => {
     ]);
   });
 
-  it('returns empty when workspace has only the primary folder', () => {
+  it('excludes .code-workspace parent dir (ticket ".") by default', () => {
+    const ticket = makeTempDir();
+    const companion = makeTempDir();
     const target = makeTempDir();
+    const ws = path.join(ticket, 'ticket.code-workspace');
     fs.writeFileSync(
-      path.join(target, 'app.code-workspace'),
-      JSON.stringify({ folders: [{ path: '.' }] }),
+      ws,
+      JSON.stringify({
+        folders: [
+          { path: '.' },
+          { path: companion.replace(/\\/g, '/') },
+          { path: target.replace(/\\/g, '/') },
+        ],
+      }),
       'utf8',
     );
-    expect(resolveCompanionExtraRoots({ target })).toEqual([]);
+    expect(
+      resolveCompanionExtraRoots({
+        target,
+        workspaceFile: ws,
+      }),
+    ).toEqual([path.resolve(companion).replace(/\\/g, '/')]);
+  });
+
+  it('keeps workspace parent dir when includeWorkspaceDir is set', () => {
+    const ticket = makeTempDir();
+    const companion = makeTempDir();
+    const target = makeTempDir();
+    const ws = path.join(ticket, 'ticket.code-workspace');
+    fs.writeFileSync(
+      ws,
+      JSON.stringify({
+        folders: [
+          { path: '.' },
+          { path: companion.replace(/\\/g, '/') },
+          { path: target.replace(/\\/g, '/') },
+        ],
+      }),
+      'utf8',
+    );
+    const roots = resolveCompanionExtraRoots({
+      target,
+      workspaceFile: ws,
+      includeWorkspaceDir: true,
+    });
+    expect(roots).toEqual(
+      expect.arrayContaining([
+        path.resolve(ticket).replace(/\\/g, '/'),
+        path.resolve(companion).replace(/\\/g, '/'),
+      ]),
+    );
+    expect(roots).toHaveLength(2);
   });
 });
+
