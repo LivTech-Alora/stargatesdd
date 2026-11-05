@@ -15,6 +15,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | **Pending — EXECUTE 1–3** | Fat-file skeleton snippet + neighbors `pathString` on hops≥2. MarkItDown DEFER. Phase 4 parked. Independent of 0048. |
 | [0056](./0056-alora-crystal-report-graph.md) | **Pending — proposed** | Alora report invocation graph in StarGate (`loads-report` / catalog ingest). Crystal ficha stays CrExtractorMCP. No 7th tool. No `report` specialist. Independent of 0048. |
 | [0057](./0057-user-level-install-cwd-derived-roots.md) | **Accepted — implemented** | One install per machine (`npx github:LivTech-Alora/stargatesdd setup`, HTML page + copy-prompt fallback); user-level MCP without env; roots from location only (discovery.json walk → MCP roots → tool → git toplevel). Supersedes ADR-0041 (active context) and the 0053 epicRoot / env lookup. Archive after operator smoke on a second machine. |
+| [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
 
 **Deferred (not Pending NOW):**
 

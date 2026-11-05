@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { AutoIndexPolicySchema, type AutoIndexPolicy } from '../../domain/auto-index-policy.js';
 import { ALL_MCP_CLIENT_IDS, type McpClientId } from './mcp-clients.js';
@@ -59,6 +60,56 @@ export function readSetupConfigArg(value: string): SetupConfig {
     throw new SetupConfigError(`--config is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
   }
   return parseSetupConfig(raw);
+}
+
+/** Schema version of the saved setup choices (alora-method ADR-082 settings contract). */
+export const SETUP_SCHEMA_VERSION = 1;
+
+/** Last applied choices, so `setup --yes` on an update keeps them (ADR-0059). */
+export function savedSetupConfigPath(home: string): string {
+  return path.join(home, '.stargate', 'setup-config.json');
+}
+
+export function readSavedSetupConfig(home: string): SetupConfig | undefined {
+  const file = savedSetupConfigPath(home);
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')) as {
+      config?: unknown;
+    };
+    return parseSetupConfig(raw.config);
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeSavedSetupConfig(home: string, config: SetupConfig): string {
+  const file = savedSetupConfigPath(home);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    `${JSON.stringify({ schemaVersion: SETUP_SCHEMA_VERSION, config }, null, 2)}\n`,
+    'utf8',
+  );
+  return file;
+}
+
+/** Settings this tool exposes to the alora-method orchestrator (ADR-0059). */
+export function setupSettingsSchema(): {
+  tool: string;
+  schemaVersion: number;
+  settings: { key: string; type: string; default: unknown; required: boolean; description: string }[];
+} {
+  return {
+    tool: 'stargate-sdd',
+    schemaVersion: SETUP_SCHEMA_VERSION,
+    settings: [
+      { key: 'clients', type: 'string[]', default: 'detected clients', required: false, description: 'MCP clients to register.' },
+      { key: 'hooks', type: 'boolean', default: true, required: false, description: 'Claude Code lifecycle hooks.' },
+      { key: 'autoIndex', type: 'off|ask|missing-text', default: 'ask', required: false, description: 'User-level auto-index policy.' },
+      { key: 'removeProjectEntries', type: 'boolean', default: true, required: false, description: 'Strip legacy project-scope entries.' },
+    ],
+  };
 }
 
 export function defaultSetupConfig(detected: McpClientId[]): SetupConfig {

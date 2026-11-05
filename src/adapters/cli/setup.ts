@@ -12,6 +12,7 @@
  *
  * Per-repo artifacts (discovery.json, mounts, excludes, index-now) are `init`.
  */
+import os from 'node:os';
 import readline from 'node:readline';
 import {
   writeUserAutoIndexPolicy,
@@ -53,7 +54,9 @@ import {
 } from './mcp-registration.js';
 import {
   defaultSetupConfig,
+  readSavedSetupConfig,
   readSetupConfigArg,
+  writeSavedSetupConfig,
   SetupConfigError,
   type SetupConfig,
 } from './setup-config.js';
@@ -343,10 +346,14 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     throw new SetupError(e instanceof Error ? e.message : String(e));
   }
   const projectEntries = projectHits.map(describeProjectEntry);
-  const defaults = defaultSetupConfig(detected);
+  const home = (deps.homedir ?? os.homedir)();
+  // A saved choice wins over detection defaults, so a silent `setup --yes` update keeps it (ADR-0059).
+  const defaults = readSavedSetupConfig(home) ?? defaultSetupConfig(detected);
   const apply = async (config: SetupConfig): Promise<string[]> => {
     try {
-      return applySetupConfig(config, { cwd, nodePath }, deps);
+      const applied = applySetupConfig(config, { cwd, nodePath }, deps);
+      writeSavedSetupConfig(home, config);
+      return applied;
     } catch (e) {
       if (e instanceof SetupConfigError) throw new SetupError(e.message);
       throw e;

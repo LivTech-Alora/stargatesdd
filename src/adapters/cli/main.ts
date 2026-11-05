@@ -6,6 +6,7 @@ import { createStarGateContext } from '../../infrastructure/composition.js';
 import { clampIndexConcurrency } from '../../infrastructure/indexing/concurrency.js';
 import { createIndexProgressUi } from '../../infrastructure/indexing/progress-log.js';
 import { startMcpServer } from '../mcp/server.js';
+import { runContractCommand } from './contract.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
 import { runReportCompare } from './report-compare.js';
@@ -84,6 +85,11 @@ async function main(): Promise<void> {
       }
       throw e;
     }
+    return;
+  }
+
+  if (cmd === 'version' || cmd === 'settings-schema' || (cmd === 'doctor' && rest.includes('--json'))) {
+    process.exit(runContractCommand(cmd, rest));
     return;
   }
 
