@@ -122,7 +122,7 @@ describe('MCP tool surface', () => {
     expect(() => NeighborsArgs.parse({ repoPath: '/r', artifactId: '1', hops: 0 })).toThrow();
   });
 
-  it('stargate_answer args schema remains for future re-enable but tool is unlisted', () => {
+  it('stargate_answer args schema remains for the dormant generic LLM port but the tool is unlisted', () => {
     const AnswerArgs = z.object({
       query: z.string().min(1),
       specialist: z.enum(['code', 'text', 'db']),

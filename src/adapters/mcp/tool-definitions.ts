@@ -187,7 +187,7 @@ export const UNLISTED_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'stargate_answer',
     description:
-      'Unlisted (ADR-0025 product cut): messIA synthesis after retrieval. Not operator-facing; CallTool returns a product-cut error.',
+      'Unlisted (ADR-0025 product cut): dormant generic LLM port after retrieval (ADR-0060). Not operator-facing; CallTool returns a product-cut error. messIA is permanently deprecated.',
     inputSchema: {
       type: 'object',
       required: ['query', 'specialist'],

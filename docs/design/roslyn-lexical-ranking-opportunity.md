@@ -28,7 +28,7 @@
 
 Fix (no Roslyn, no new edges, no hops rewrite): hop-1 inbound expands the seed through outbound `implements` to those interface artifacts, unions their inbound with the class's direct inbound, and the lean mapper keeps `neighbors: []` / `count: 0`. JS/SQL seeds with no `implements` edges are unchanged.
 
-Decision filter: *Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM / no messIA)?*
+Decision filter: *Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM)?* messIA is permanently deprecated.
 
 - **Yes, NOW** for class-seed inbound neighbors (existing edges).
 - **Yes, in principle** for C# name-collision / overload identity — **not NOW** (Roslyn sidecar).
@@ -231,7 +231,7 @@ Roslyn is C#-only. JS, SQL, Razor markup, JSON, comments: **do not call Roslyn**
 |-----------------------|----------------------|
 | Extra weights in `applyCodeLexicalRanking` / `lexicalSearch` | Embeddings / vector hybrid polish |
 | Optional C# signals written into existing `edges` | New MCP tools |
-| Adapter behind ranking/graph contract | `stargate_answer` / messIA |
+| Adapter behind ranking/graph contract | `stargate_answer` / a live LLM client (messIA is permanently deprecated) |
 | Measure with existing `tools/search-quality` goldens + telemetry tags | QueryNormalizer translation / search expansion as a substitute for ranking |
 | | Codegraph aliases / renaming StarGate APIs |
 | | Parallel retrieval engine |

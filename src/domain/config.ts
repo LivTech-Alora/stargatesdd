@@ -51,19 +51,26 @@ export const StarGateConfigSchema = z.object({
     .object({
       /** Product cut default off (DEFER); set true / STARGATE_EMBEDDINGS_ENABLED=1 to opt in. */
       enabled: z.boolean().default(false),
-      provider: z.enum(['ollama', 'messia']).default('ollama'),
+      provider: z.enum(['ollama']).default('ollama'),
       model: z.string().default('nomic-embed-text'),
       ollamaBaseUrl: z.string().default('http://127.0.0.1:11434'),
-      messiaBaseUrl: z.string().default('http://127.0.0.1:3000'),
       concurrency: z.number().default(4),
       maxAttempts: z.number().default(5),
       batchSize: z.number().default(32),
     })
     .default({}),
+  /**
+   * Dormant generic LLM port (ADR-0060). Version 2 supplies a provider-agnostic
+   * HTTP client. messIA is permanently deprecated. The product cut does not call this.
+   */
   generation: z
     .object({
-      provider: z.enum(['messia']).default('messia'),
-      messiaBaseUrl: z.string().default('http://127.0.0.1:3000'),
+      provider: z.enum(['generic']).default('generic'),
+      /**
+       * Dormant until version 2. Filled from STARGATE_LLM_BASE_URL when set.
+       * GenericLlmGenerationPort does not call this URL.
+       */
+      llmBaseUrl: z.string().default(''),
       defaultTask: z.enum(['synthesize', 'correct', 'translate']).default('synthesize'),
     })
     .default({}),
@@ -148,15 +155,10 @@ export function loadConfig(overrides: Partial<StarGateConfig> = {}): StarGateCon
       },
     };
   }
-  if (process.env.MESSIA_BASE_URL) {
-    const base = process.env.MESSIA_BASE_URL;
-    envOverrides.embeddings = {
-      ...(envOverrides.embeddings ?? defaults.embeddings),
-      messiaBaseUrl: base,
-    };
+  if (process.env.STARGATE_LLM_BASE_URL) {
     envOverrides.generation = {
       ...defaults.generation,
-      messiaBaseUrl: base,
+      llmBaseUrl: process.env.STARGATE_LLM_BASE_URL,
     };
   }
   if (process.env.STARGATE_CODE_LANGUAGES) {

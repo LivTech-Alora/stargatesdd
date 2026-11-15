@@ -15,6 +15,6 @@ Guides for running and configuring StarGate-SDD.
 | [`code-enrichers.md`](./code-enrichers.md) | Code enricher activation (per-repo code profile, `STARGATE_CODE_ENRICHERS`) |
 | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) | Lexical A/B harness (ADR-0021) |
 
-Package overview: [`../../README.md`](../../README.md). Deferred messIA boundary stub: [`../messia-api-contract.md`](../messia-api-contract.md).
+Package overview: [`../../README.md`](../../README.md). Dormant generic LLM port: [`../llm-provider-port.md`](../llm-provider-port.md). messIA is permanently deprecated: [`../messia-api-contract.md`](../messia-api-contract.md).
 
 Add new operator how-tos here as they appear; keep them English-only. Prefer extending the install guide over duplicating setup steps.

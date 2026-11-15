@@ -136,7 +136,7 @@ Earlier Phase 0 copy treated ui / classic / docs as **grayed** (path optional; n
 - Empty multi-screen “build catalog from scratch” as the default UX (**REJECT** — template first)
 - HTML setup UI in MCP / browser runtime (**REJECT** — mockup is design-only)
 - Cursor-first operator path (**REJECT** — VS Code + Claude Code first)
-- New MCP tools; Codegraph aliases; messIA / embeddings / answer
+- New MCP tools; Codegraph aliases; a live LLM client / embeddings / answer (messIA is permanently deprecated, ADR-0060)
 - Handlebars custom parser, UI specialist, html/css activation, plus graph dogfood, catalog export/goldens (**improvements / parked** — do not absorb unless a tiny slice is required by an exit criterion)
 - Implementing Deferred ADR-0047 / improvements backlog as part of this ADR
 

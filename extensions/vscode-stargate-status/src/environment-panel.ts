@@ -595,7 +595,7 @@ code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
   <div class="header">
     <div>
       <h1>StarGate Environment</h1>
-      <p class="sub">Operator panel (ADR-0045 / 0049) — lexical + graph product cut; no messIA / answer.</p>
+      <p class="sub">Operator panel (ADR-0045 / 0049) — lexical + graph product cut; no LLM answer.</p>
     </div>
     <button type="button" class="btn" id="copyReport" title="Copy at-a-glance report to clipboard">Copy report</button>
   </div>

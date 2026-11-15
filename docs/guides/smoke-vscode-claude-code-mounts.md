@@ -10,7 +10,7 @@ Related guides (do not duplicate full install):
 - Mounts schema / ownership: [`satellite-mounts.md`](./satellite-mounts.md)
 - Regression recipe / evidence notes: [`CONTINUITY.md`](../CONTINUITY.md) (Next-session → Regression recipe)
 
-Lexical smoke needs **neither** Ollama nor messIA. Do not call `stargate_answer`.
+Lexical smoke needs **neither** Ollama nor an LLM. Do not call `stargate_answer`. messIA is permanently deprecated.
 
 ---
 
@@ -206,7 +206,7 @@ Neighbors regression script lives under `tools/search-quality/runs/` (gitignored
 
 ## 6. Out of scope for this smoke
 
-- Ollama embeddings, QueryNormalizer, `stargate_answer` / messIA
+- Ollama embeddings, QueryNormalizer, `stargate_answer`, the generic LLM port (version 2). messIA is permanently deprecated.
 - Mounting classic `Deploy` / `Alora` product trees
 - Committing machine-local `mounts.json` into alora-plus or StarGate (keep as dogfood)
 - DLL / IL reflection (REJECT — source mounts only)

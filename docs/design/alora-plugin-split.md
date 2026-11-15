@@ -83,7 +83,7 @@ Removed:
 - Tests: a test that only exercised a test double, a duplicate of `claude-hooks-setup` coverage, the `force` test absorbed by `--no-template`, dead config keys (`embeddingsEnabled`, `workspaceRoot`) passed to `loadConfig`, unused imports / locals, two latent type errors.
 - 24 orphaned `dist/` outputs (new `scripts/prune-dist.mjs`).
 
-Kept on purpose (DEFER or contract): `MessiaEmbeddingProvider` (deferred, not wired: config accepts `provider: 'messia'` but composition always builds Ollama), the ignored legacy `mode` input on MCP tools (schema for old clients), `@deprecated semantic` on `RetrievalOptions` (still read), test-seam cache resets.
+Kept on purpose (DEFER or contract): `DormantRemoteEmbeddingProvider` (unwired, fails closed; messIA is permanently deprecated — ADR-0060 — and composition always builds Ollama), the ignored legacy `mode` input on MCP tools (schema for old clients), `@deprecated semantic` on `RetrievalOptions` (still read), test-seam cache resets.
 
 Result: 63 files / 442 tests passed (433 baseline − 4 removed or absorbed + 13 new).
 

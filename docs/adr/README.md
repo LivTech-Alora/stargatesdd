@@ -4,7 +4,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **user-level install + cwd-derived roots (ADR-0057)** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid, **no** messIA/`stargate_answer`. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **user-level install + cwd-derived roots (ADR-0057)** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid and **no** listed `stargate_answer`. messIA is permanently deprecated ([ADR-0060](./0060-deprecate-messia-generic-llm-port.md)); the generic LLM port is a version-2 technical pending, not a NOW item. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Remaining |
 |-----|--------|-----------|
@@ -16,6 +16,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0056](./0056-alora-crystal-report-graph.md) | **Pending — proposed** | Alora report invocation graph in StarGate (`loads-report` / catalog ingest). Crystal ficha stays CrExtractorMCP. No 7th tool. No `report` specialist. Independent of 0048. |
 | [0057](./0057-user-level-install-cwd-derived-roots.md) | **Accepted — implemented** | One install per machine (`npx github:LivTech-Alora/stargatesdd setup`, HTML page + copy-prompt fallback); user-level MCP without env; roots from location only (discovery.json walk → MCP roots → tool → git toplevel). Supersedes ADR-0041 (active context) and the 0053 epicRoot / env lookup. Archive after operator smoke on a second machine. |
 | [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
+| [0060](./0060-deprecate-messia-generic-llm-port.md) | **Pending — v2 technical pending** | messIA permanently deprecated. Generic LLM port scaffold is dormant and fail-closed. Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Phase 3 (real client) is version 2. Not a NOW execute item. |
 
 **Deferred (not Pending NOW):**
 
@@ -23,7 +24,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0047](./0047-database-specialist-alora-daily-readiness.md) | Deferred → improvements | `db` daily readiness (catalog export, recipe, goldens) — draft in [`../design/improvements-backlog.md`](../design/improvements-backlog.md) P1; menu may still offer Include db |
 
-**Current portfolio (2026-08-18):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present, found from location with relative paths per ADR-0057; Alora table fallback when absent; `init` derives artifacts; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. LLM/answer/embeddings stay **DEFER**.
+**Current portfolio (2026-11-14):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present, found from location with relative paths per ADR-0057; Alora table fallback when absent; `init` derives artifacts; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. [0060](./0060-deprecate-messia-generic-llm-port.md) records the permanent messIA deprecation; the generic LLM port stays a version-2 technical pending (not in the NOW queue). LLM/answer/embeddings stay **DEFER**.
 
 **Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
@@ -38,7 +39,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0056](./0056-alora-crystal-report-graph.md) | NOW | none | Proposed. Do **not** execute enricher until asked. Independent of 0048. |
 
-**Out of queue:** ADR-0047 (improvements P1); DEFER LLM bucket (Ollama, QueryNormalizer, answer/messIA, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
+**Out of queue:** ADR-0047 (improvements P1); [ADR-0060](./0060-deprecate-messia-generic-llm-port.md) (version-2 generic LLM port; messIA permanently deprecated); DEFER LLM bucket (Ollama, QueryNormalizer, unlisted answer, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
 
 ## Next-cut order (recommended)
 
@@ -54,8 +55,8 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Item | Architect | Reason |
 |------|-----------|--------|
 | Local LLM (Ollama embeddings, QueryNormalizer / TranslateGemma) | **DEFER** | Product cut = lexical + graph |
-| `stargate_answer` / messIA generation | **DEFER** | Unlisted from MCP (ADR-0025); code may remain |
-| messIA remote embeddings port | **DEFER** | Contract only |
+| `stargate_answer` / generic LLM API port | **DEFER (v2)** | Unlisted (ADR-0025). Dormant fail-closed scaffold ([ADR-0060](./0060-deprecate-messia-generic-llm-port.md)). No provider client in this cut. |
+| messIA (generation or embeddings) | **REJECT (permanent)** | ADR-0060. Not a future backend. |
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | Dual Claude / subagent ranking debate | **REJECT** | Token cost, non-deterministic; use ADR-0039 StarGate fusion |

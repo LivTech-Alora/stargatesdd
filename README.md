@@ -14,9 +14,9 @@ Open this package alone (no skills-graph / multi-root clutter):
 ## Requirements
 
 - Node.js 20+ (same `node` for install, `npx`, and your MCP client — `better-sqlite3` is native)
-- **Beta:** lexical text/code search needs neither Ollama nor messIA
+- **Beta:** lexical text/code search needs neither Ollama nor an LLM
 - Optional later (**DEFER**): [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
-- Optional later (**DEFER**): messIA for `stargate_answer` generation (`MESSIA_BASE_URL`) — **unlisted** from MCP after ADR-0025
+- Optional later (**DEFER**, version 2): a generic LLM API port for unlisted `stargate_answer` ([ADR-0060](./docs/adr/0060-deprecate-messia-generic-llm-port.md)). messIA is permanently deprecated. No provider is called in this cut.
 
 ## Install (once per machine)
 
@@ -152,7 +152,7 @@ Without `--link`, setup copies the checkout into `~/.stargate/app` like the npx 
 | `stargate_neighbors` | Code symbol graph neighbors; optional `detail: "lean"\|"full"`, default **lean** |
 | `stargate_status` | Lexical readiness, durable index job (product cut — no provider/embedding health probes) |
 
-`stargate_answer` is **unlisted** from MCP `tools/list` (ADR-0025) — messIA synthesis **DEFER**. Application code may remain for a later re-enable.
+`stargate_answer` is **unlisted** from MCP `tools/list` (ADR-0025). The answer scaffold is a dormant generic LLM port (version 2, [ADR-0060](./docs/adr/0060-deprecate-messia-generic-llm-port.md)). messIA is permanently deprecated. The product cut does not call a provider.
 
 ## CLI
 
@@ -182,13 +182,13 @@ Other MCP servers are preserved. Close MCP clients first so the server releases 
 
 ## Architecture
 
-- **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), `QueryNormalizer`; `TelemetrySink`
+- **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (dormant generic LLM port, version 2; messIA permanently deprecated), `QueryNormalizer`; `TelemetrySink`
 - **Specialists**: Code (structural parsing, core + plugin enrichers, ranked search), Text (FTS snippets + ranked search)
 - **Plugins** (`src/plugins/`): domain enrichers, code profiles, folder hints and `init` templates behind one contract; `src/plugins/builtin.ts` is the only core file that names a plugin
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval (product cut):** BM25/FTS **lexical** only on the MCP path; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 
-Documentation index: [`docs/README.md`](docs/README.md). **Install from scratch:** [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Deferred messIA stub: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
+Documentation index: [`docs/README.md`](docs/README.md). **Install from scratch:** [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Dormant generic LLM port: [`docs/llm-provider-port.md`](docs/llm-provider-port.md). messIA deprecation pointer: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
 
 ## Historical note
 

@@ -2,7 +2,7 @@
 
 **Status:** Pending
 **Date:** 2026-08-17
-**Architect: NOW — product cut is the six-tool lexical MCP; agents waste turns because descriptions, annotations, and errors do not name the next existing tool. No 7th tool. messIA/stargate_answer stay unlisted.**
+**Architect: NOW — product cut is the six-tool lexical MCP; agents waste turns because descriptions, annotations, and errors do not name the next existing tool. No 7th tool. `stargate_answer` stays unlisted. messIA is permanently deprecated (ADR-0060).**
 
 ## Objective
 
@@ -26,7 +26,7 @@ Code, 2026-08-17 (`src/`):
 ### Assumptions
 
 - VS Code + Claude Code honor MCP annotations; hosts that ignore them still benefit from description text and error `message`.
-- No 7th tool. `stargate_answer` / messIA stay unlisted (ADR-0025 product cut).
+- No 7th tool. `stargate_answer` stays unlisted (ADR-0025 product cut). messIA is permanently deprecated (ADR-0060).
 - ADR-0053 owns `doctor` hash / `discovery-stale`; this ADR must not add doctor checks that belong there.
 
 ### Decision drivers

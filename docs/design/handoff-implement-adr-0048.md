@@ -34,7 +34,7 @@ Implementá ADR-0048 en StarGate-SDD (<repos>\StarGate-SDD).
 
 ### Mandatory skills / order
 
-1. **Apply stargate-north-star first** — [`.agents/skills/north-star/SKILL.md`](../../.agents/skills/north-star/SKILL.md). Product cut = lexical + graph; no messIA / embeddings / answer investment; no new MCP tools without ADR; VS Code + Claude Code first.
+1. **Apply stargate-north-star first** — [`.agents/skills/north-star/SKILL.md`](../../.agents/skills/north-star/SKILL.md). Product cut = lexical + graph; messIA is permanently deprecated; no embeddings / answer / LLM-client investment; no new MCP tools without ADR; VS Code + Claude Code first.
 2. **Invoke / follow adr-orchestrator** — [`.cursor/skills/adr-orchestrator/SKILL.md`](../../.cursor/skills/adr-orchestrator/SKILL.md) **EXECUTE** mode for **ADR-0048 only**:
    - `node .cursor/skills/adr-orchestrator/scripts/validate-adr.js 0048`
    - Implement one phase at a time; mark `[~]` then `[x]` only after verification.
@@ -64,7 +64,7 @@ Implementá ADR-0048 en StarGate-SDD (<repos>\StarGate-SDD).
 - Do **not** add MCP tools or Codegraph aliases.
 - Do **not** implement Deferred **ADR-0047** or [`improvements-backlog.md`](./improvements-backlog.md) items unless ADR-0048 exit criteria truly require a **tiny** slice (state that clearly if you do).
 - Do **not** dump all org products into extras; do **not** day-based watcher sleep.
-- Do **not** reopen messIA / embeddings / `stargate_answer`.
+- Do **not** implement the generic LLM port, embeddings, or `stargate_answer`. messIA is permanently deprecated (ADR-0060).
 
 ### Suggested phase start
 

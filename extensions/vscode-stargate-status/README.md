@@ -147,4 +147,4 @@ Publisher id is private placeholder `stargate-local` (vsce pack only — **no** 
 
 ## Non-goals
 
-Marketplace publish, Restart MCP, Claude session detection, messIA / answer / embeddings, skills-graph, sales dashboards / fake token KPIs as primary metrics, new MCP tools.
+Marketplace publish, Restart MCP, Claude session detection, answer / embeddings / generic LLM port, skills-graph, sales dashboards / fake token KPIs as primary metrics, new MCP tools. messIA is permanently deprecated.

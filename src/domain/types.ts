@@ -40,7 +40,7 @@ export interface NormalizedQuery {
   translatedText?: string;
 }
 
-/** Structured repo resolution failure for vertical search (and answer when re-enabled). */
+/** Structured repo resolution failure for vertical search (and the dormant answer path). */
 export interface RepoRequiredError {
   ok: false;
   /**
@@ -174,8 +174,8 @@ export interface StatusReport {
    */
   roots?: StatusRootResolution;
   /**
-   * DEFER — omitted from product-cut status (no Ollama/messIA health probes).
-   * Type retained for a future DEFER re-enable.
+   * DEFER — omitted from product-cut status (no embedding or LLM provider health probes).
+   * Type retained. Not part of the operator surface.
    */
   providers?: ProviderHealth[];
   telemetry?: TelemetryStatus;

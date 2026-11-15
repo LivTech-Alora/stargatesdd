@@ -22,7 +22,7 @@ Use this doc as the first read when starting a new agent/human session on this p
 
 | Operator client priority | **VS Code host + Claude Code extension first** — user-level `~/.claude.json` `mcpServers` written by `setup` (ADR-0057); Cursor and Copilot secondary ([ADR-0023](./Archive/adr/0023-operator-client-claude-code-docs-hygiene.md); distribution [ADR-0017](./Archive/adr/0017-operator-distribution-npx-init.md), [ADR-0018](./Archive/adr/0018-interactive-setup-multi-client-mcp.md)). |
 
-| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + user-level install + cwd-derived roots (ADR-0057) + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA / answer / embeddings **DEFER**. |
+| **Beta scope (NOW)** | Lexical+graph **ADR-0025–0046 + 0051–0052 Implemented** (incl. identifier hop-1 ranking + class-seed inbound neighbors + `db` specialist + EF entity graph + Alora SQL confidence + VB classic mounts + RRF text/code/db fusion + MCP FS watcher + packages/ignore harden + user-level install + cwd-derived roots (ADR-0057) + simple gitignore → text-exclude seed + VS Code status + Environment panel + Claude Code lifecycle hooks O1–O3 + **opt-in hooks in setup**). messIA is **permanently deprecated** ([ADR-0060](./adr/0060-deprecate-messia-generic-llm-port.md)); answer / embeddings / the generic LLM port stay **DEFER**. |
 
 
 
@@ -62,7 +62,7 @@ Implemented decisions live in [`Archive/adr/`](./Archive/adr/). Summary:
 
 | [0004](./Archive/adr/0004-query-normalizer-translategemma.md) | QueryNormalizer / TranslateGemma at **search** query time only |
 
-| [0005](./Archive/adr/0005-provider-ports.md) | Ports: Embed (Ollama), Generate (messIA), Retrieve (StarGate) |
+| [0005](./Archive/adr/0005-provider-ports.md) | Ports: Embed (Ollama), Generate (messIA — generation port superseded by [ADR-0060](./adr/0060-deprecate-messia-generic-llm-port.md)), Retrieve (StarGate) |
 
 | [0006](./Archive/adr/0006-telemetry-sqlite-sink.md) | Local SQLite telemetry + injectable sink |
 
@@ -126,7 +126,7 @@ Closed through [0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md) (opt
 
 - [`design/`](./design/) — living design notes (roots, durable jobs, job map, improvements backlog)
 
-- [`messia-api-contract.md`](./messia-api-contract.md) — deferred messIA stub (not an install requirement)
+- [`llm-provider-port.md`](./llm-provider-port.md) — dormant generic LLM port (version 2, [ADR-0060](./adr/0060-deprecate-messia-generic-llm-port.md); not an install requirement). [`messia-api-contract.md`](./messia-api-contract.md) is a deprecation pointer only.
 
 - Package overview: [`../README.md`](../README.md)
 
@@ -164,7 +164,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**Beta:** lexical search validation needs neither Ollama nor messIA. Optional later (DEFER): Ollama for embeddings / query translate; `MESSIA_BASE_URL` for unlisted `stargate_answer`.
+**Beta:** lexical search validation needs neither Ollama nor an LLM. Optional later (DEFER): Ollama for embeddings / query translate. Unlisted `stargate_answer` is a dormant generic LLM port (version 2, ADR-0060). messIA is permanently deprecated. The dormant base URL env is `STARGATE_LLM_BASE_URL` (`llmBaseUrl`); the port does not call it. The live-tree hardcoded messIA product-wiring cleanup for this pass is done. Remaining live mentions are deprecation records (ADR-0060, `docs/messia-api-contract.md`, north-star, this handoff, and short code comments), plus the status test that forbids `messia` in the status payload.
 
 
 
@@ -184,7 +184,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 
 
-**DEFER (not beta exit):** local LLM (Ollama embeddings, QueryNormalizer / TranslateGemma); `stargate_answer` / messIA generation; embeddings hybrid / semantic polish; npm publish. Pending ADR LLM notes: [`adr/README.md`](./adr/README.md). See [`.agents/skills/north-star/SKILL.md`](../.agents/skills/north-star/SKILL.md).
+**DEFER (not beta exit):** local LLM (Ollama embeddings, QueryNormalizer / TranslateGemma); unlisted `stargate_answer` and the generic LLM API port (version 2, [ADR-0060](./adr/0060-deprecate-messia-generic-llm-port.md)); embeddings hybrid / semantic polish; npm publish. messIA is permanently deprecated, not a deferred backend. Pending ADR notes: [`adr/README.md`](./adr/README.md). See [`.agents/skills/north-star/SKILL.md`](../.agents/skills/north-star/SKILL.md).
 
 
 
@@ -208,7 +208,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 | `stargate_status` | Lexical readiness, durable index job (no provider health / embedding queue) |
 
-| `stargate_answer` | **Unlisted** after ADR-0025 — messIA synthesis **DEFER** |
+| `stargate_answer` | **Unlisted** after ADR-0025 — dormant generic LLM port (version 2, ADR-0060). messIA permanently deprecated. Product cut rejects the call. |
 
 
 
@@ -222,7 +222,7 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 
 **Product cut 0025–0046 Implemented (Archived).** Satellite mounts + ranking/goldens (0032–0034); **`db` specialist** ([0035](./Archive/adr/0035-database-specialist-ssdt-lexical-graph.md)) + EF entity graph ([0036](./Archive/adr/0036-ef6-entity-graph-enricher.md)); Alora SQL confidence ([0037](./Archive/adr/0037-alora-sql-call-site-confidence.md)); VB classic mounts ([0038](./Archive/adr/0038-vbnet-classic-mounts-lexical-graph.md)); **lexical fusion** ([0039](./Archive/adr/0039-lexical-text-code-result-fusion.md)); **FS watcher** ([0040](./Archive/adr/0040-fs-watcher-auto-reindex.md)); **global MCP + active context** ([0041](./Archive/adr/0041-global-mcp-active-workspace-context.md)); **watcher ignore + NuGet `packages/` skip** ([0042](./Archive/adr/0042-watcher-ignore-and-packages-exclude.md)); **simple gitignore → text-exclude seed** ([0043](./Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)); **VS Code status** ([0044](./Archive/adr/0044-vscode-status-extension.md)); **Environment panel** ([0045](./Archive/adr/0045-vscode-environment-panel.md)); **Claude Code lifecycle adapter O1–O3** ([0046](./Archive/adr/0046-claude-code-lifecycle-adapter.md)). Schema mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md). Catalog: [`tools/db-catalog/README.md`](../tools/db-catalog/README.md). Enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md).
 
-**Pending NOW ADRs:** [0048](./adr/0048-interactive-alora-product-setup-index-policies.md) — Alora product-template TTY `setup` (Phases 0–5 coded; **operator test then CLOSEOUT**). [0053](./adr/0053-discovery-configuration-single-source-of-truth.md) — `discovery.json` is the unit set when present (Phases 1/2/4/5/6 coded; Phase 3 = 0048 sign-off; **do not archive**). [0049](./adr/0049-environment-panel-indexing-management.md) — Environment panel 0.3.0 (VSIX smoke). [0054](./adr/0054-operator-mcp-contract.md) / [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) — independent EXECUTE (Phase 4 parked). Twin of 0053: template ADR-024. Alora table remains fallback when no contract. Queue: [`adr/README.md`](./adr/README.md). Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
+**Pending NOW ADRs:** [0048](./adr/0048-interactive-alora-product-setup-index-policies.md) — Alora product-template TTY `setup` (Phases 0–5 coded; **operator test then CLOSEOUT**). [0053](./adr/0053-discovery-configuration-single-source-of-truth.md) — `discovery.json` is the unit set when present (Phases 1/2/4/5/6 coded; Phase 3 = 0048 sign-off; **do not archive**). [0049](./adr/0049-environment-panel-indexing-management.md) — Environment panel 0.4.0 (remote VSIX smoke, operator). [0054](./adr/0054-operator-mcp-contract.md) / [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) — independent EXECUTE (Phase 4 parked). Twin of 0053: template ADR-024. Alora table remains fallback when no contract. Queue: [`adr/README.md`](./adr/README.md). Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
 
 **Deferred:** [0047](./adr/0047-database-specialist-alora-daily-readiness.md) (`db` daily readiness) → improvements backlog **P1** (not a competing NOW ADR). Menu may still offer Include db + index.
 
@@ -240,10 +240,12 @@ Operator install: [`guides/install-from-scratch.md`](./guides/install-from-scrat
 | 1 | [0048](./adr/0048-interactive-alora-product-setup-index-policies.md) | NOW | Phases 0–5 coded — **manual test then CLOSEOUT** | — |
 | 2 | [0053](./adr/0053-discovery-configuration-single-source-of-truth.md) | NOW | Phases 1/2/4/5/6 coded; **Phase 3 = 0048 sign-off** | 0048 sign-off to archive |
 | — | [0049](./adr/0049-environment-panel-indexing-management.md) | NOW (carve-out) | Code in-tree — **VSIX smoke** | operator |
-| — | [0054](./adr/0054-operator-mcp-contract.md) | NOW | Phases 1–3 `[ ]` | none (independent) |
-| — | [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) | NOW | Phases 1–3 `[ ]` | none (independent) |
+| — | [0054](./adr/0054-operator-mcp-contract.md) | NOW | Phases 1–3 `[ ]`; Phase 4 out | after 0048 sign-off; not blocked by 0055 numbers; parallel with 0055 only once 0055 Phase 1 is unblocked |
+| — | [0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md) | NOW | Phases 1–3 `[ ]`; Phase 1 waits for the user to name file threshold, body threshold, child cap, and `pathString` grammar (numbers unset) | after 0048 sign-off; parallel with 0054 only once those four values are named |
 
-Live Pending: **0048** (operator test), **0053** (Phase 3), **0049** (VSIX), **0054**/**0055** (EXECUTE). ADR-0047 Deferred. DEFER LLM/answer/embeddings rows are **not** scheduled.
+Live Pending: **0048** (operator checklist still unsigned — no PASS), **0053** (Phase 3 = that same sign-off), **0049** (remote VSIX smoke still blocked: no remote VS Code session, no `stargate-status-0.4.0.vsix`), **0054** (not blocked by the 0055 numbers; still after the 0048 checklist), **0055** (Phases 1–3 stay in the accepted sequence; Phase 1 waits for the user to name the file threshold, the body threshold, the child cap, and the `pathString` grammar; numbers still unset). ADR-0047 Deferred. ADR-0056 and ADR-0060 Phase 3 are not in this sequence. DEFER LLM/answer/embeddings rows are **not** scheduled.
+
+**Accepted sequence (2026-11-15, user).** Do not reorder. (1) Operator runs the ADR-0048 checklist below; the checklist is still unsigned, and a recorded PASS is what allows CLOSEOUT of 0048 and ADR-0053 Phase 3. (2) In parallel, operator remote VSIX smoke for ADR-0049 (extension **0.4.0**) stays blocked (no remote VS Code session, no `stargate-status-0.4.0.vsix`); it does not block 0048. (3) ADR-0055 Phases 1–3 stay in this sequence. Phase 1 does not start until the user names the file threshold, the body threshold, the child cap, and the `pathString` grammar (L4 `defer-numbers`, 2026-11-15; numbers still unset). (4) ADR-0054 Phases 1–3 are not blocked by those numbers. They still follow this sequence: after the ADR-0048 checklist, and in parallel with 0055 only once 0055 is unblocked. `openWorldHint` true for `stargate_index` is already the ADR lock. Do not start 0054 from this handoff. Phase 4 of 0054 and 0055 stays out. (5) ADR-0056 stays proposed. (6) ADR-0060 Phase 3 stays version 2. Debate record: [`.alora-method/branches/develop/debates/001-adr-0055-phase1-locks.md`](../.alora-method/branches/develop/debates/001-adr-0055-phase1-locks.md). Decision log: [`.alora-method/branches/develop/decisions/decision-log.md`](../.alora-method/branches/develop/decisions/decision-log.md).
 
 ### Improvements (kept drafts — not NOW ADRs)
 
@@ -266,7 +268,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 - Prefer classic BP/DL via **parent mounts** (`alora-plus/.StarGate-SDD/mounts.json`). Never mount `aloradatabase` under plus.
 - **No MCP home per ticket:** one user-level entry; the ticket's companions live in `<ticket>/.StarGate-SDD/discovery.json` (written by `init`). Claude **hooks** ≠ MCP registration.
 - **Clean reinstall:** `stargate-sdd uninstall --yes [--indexes] [--user-config]` from the ticket folder, then `npx github:LivTech-Alora/stargatesdd setup` and `stargate-sdd init --workspace <ticket.code-workspace>`.
-- **Do not reopen** messIA / `stargate_answer` / embeddings (ADR-0025).
+- **Do not reopen** `stargate_answer` or embeddings (ADR-0025). messIA is permanently deprecated (ADR-0060). Do not implement the generic LLM client.
 
 ### Manual testing checklist (ADR-0048 — before closeout)
 
@@ -282,8 +284,8 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### Needs user OK (optional follow-ups)
 
-- **ADR-0048 manual test PASS** → then CLOSEOUT (archive ADR, CONTINUITY, doc-keeper). **Do not archive until user confirms.**
-- **ADR-0049** Environment panel indexing management (0.3.0): exclude dump + CLI mutate (`index` / `exclude` / `init` prefill; companions via `discovery.json`). Smoke VSIX on remote; close ADR after dogfood.
+- **ADR-0048 manual test PASS** → then CLOSEOUT (archive ADR, CONTINUITY, doc-keeper). **Do not archive until the user confirms.** An agent must not mark this PASS. The ADR-0048 checklist is still unsigned. The ADR-0055 number lock is resolved as deferred-to-user; the numbers stay unset.
+- **ADR-0049** Environment panel (in-tree **0.4.0**, ADR-0057 amendment): remote VSIX install + panel smoke (exclude dump, CLI mutate, setup prefill). **Blocked** for an agent session here: not a remote VS Code session; `artifacts/` has no `stargate-status-0.4.0.vsix` (newest packaged file is 0.3.0); the operator result is not recorded. Do not invent a smoke PASS.
 - Optional Environment panel / Dump smoke (ADR-0045 baseline still valid).
 - Optional operator fuse smoke (VS Code + Claude Code) on a ticket workspace.
 - Optional plus **on-box** reindex after enricher upgrades. G6 / LLM / template swap / weak-body `SP_` / tree-sitter VB WASM / Claude O4–O8 remain DEFER.
@@ -307,7 +309,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 - **Same-mtime + same-size content replace** — rare missed dirty after 0030 cheap detection; accept for product cut.
 
-- **LLM bucket:** messIA; Ollama / QueryNormalizer; answer re-enable; semantic/hybrid polish; embedding workers.
+- **LLM bucket:** generic LLM API port is a **version 2 technical pending** (ADR-0060, scaffold wired and dormant, no provider tests). Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Live-tree hardcoded messIA product-wiring cleanup is done. messIA is permanently deprecated. Still deferred: Ollama / QueryNormalizer; listing `stargate_answer`; semantic/hybrid polish; embedding workers.
 
 - **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables; dual Claude / subagent ranking debate (use ADR-0039 StarGate fusion).
 
@@ -329,6 +331,7 @@ See [`design/improvements-backlog.md`](./design/improvements-backlog.md):
 
 ### Done (recent product / dogfood)
 
+- **ADR-0060 (2026-11-14, Pending — not archived):** messIA is permanently deprecated. The answer scaffold is a dormant generic LLM port for version 2 (`STARGATE_LLM_BASE_URL` / `llmBaseUrl`, not called). Live-tree hardcoded messIA product-wiring cleanup is done. No provider client and no provider tests. Older bullets below that say "messIA/answer/embeddings stay DEFER" record the product cut at the time those ADRs closed; they do not keep messIA as a future backend.
 - **ADR-0052 Implemented and Archived** (2026-08-13) — Graph-assisted lexical ranking + class-seed inbound neighbors; no Roslyn; six MCP tools unchanged. Dogfood: [`design/adr-0052-dogfood-aloramvc-35629.md`](./design/adr-0052-dogfood-aloramvc-35629.md).
 - **ADR-0051 Implemented and Archived** (2026-08-12) — Opt-in Claude Code hooks in `setup`/`bootstrap` (`--hooks` / `--no-hooks`; interactive default Y); idempotent `~/.claude/settings.json` merge; lib.mjs path hardcodes removed; PostToolUseFailure → `ok:false`; dual-writer doc; SessionStart single `status --brief --with-coach`; O4–O12 still deferred.
 - **ADR-0046 dogfood PASS** (2026-08-08) — O1 SessionStart OK (after `11ad7a4` plain-JS fix), O2 cwd coach OK, O3 telemetry OK (`host:claude-code` in epic `telemetry.sqlite`). Guide refreshed: disable = remove hooks; opt-in merge; `report hook` writes to Claude cwd.
@@ -410,17 +413,19 @@ Before commit or handoff: use **doc-keeper** (`.cursor/skills/doc-keeper`) and t
 
 ## Next-session prompt
 
-1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** + **[0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md)** + **[0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md)** Implemented/Archived. ADR-0053 code is in-tree (`discovery.json` when present; table fallback when absent). Pending: **[0048](./adr/0048-interactive-alora-product-setup-index-policies.md)** operator test; **[0053](./adr/0053-discovery-configuration-single-source-of-truth.md)** Phase 3; **[0049](./adr/0049-environment-panel-indexing-management.md)** VSIX smoke; **[0054](./adr/0054-operator-mcp-contract.md)** / **[0055](./adr/0055-retrieval-payload-fat-files-graph-paths.md)** EXECUTE. Twin: template ADR-024. **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
+1. **Starting state** — Product cut **0025–0046** + **[0050](./Archive/adr/0050-operator-index-progress-cheap-first-concurrency.md)** + **[0051](./Archive/adr/0051-opt-in-claude-code-hooks-setup.md)** + **[0052](./Archive/adr/0052-graph-assisted-lexical-ranking.md)** Implemented/Archived. No ADR was archived in the 2026-11-15 planning session. ADR-0053 code is in-tree. The user accepted the sequence in the backlog note above. Twin: template ADR-024. **[0047](./adr/0047-database-specialist-alora-daily-readiness.md)** Deferred. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md).
 
-2. **Session objective** — Operator **manual test** of ADR-0048 (checklist below) then CLOSEOUT 0048 + ADR-0053 Phase 3. Do not reopen 0053 schema. Do not EXECUTE 0054/0055 unless asked.
+2. **Session objective** — Operator runs the ADR-0048 checklist (below) and records the result. The checklist is still unsigned. Do not mark PASS, and do not archive 0048 or 0053, without that record. ADR-0049 remote VSIX smoke stays blocked (no remote VS Code session, no `stargate-status-0.4.0.vsix`) and does not block 0048. ADR-0055 Phases 1–3 stay in the accepted sequence. Phase 1 waits until the user names the file threshold, the body threshold, the child cap, and the `pathString` grammar; those numbers are still unset (L4 `defer-numbers`, 2026-11-15). ADR-0054 Phases 1–3 are not blocked by those numbers. They still follow the accepted sequence: after the ADR-0048 checklist, and in parallel with ADR-0055 only once ADR-0055 is unblocked. Do not start ADR-0054 from this handoff. Do not start ADR-0056 or ADR-0060 Phase 3.
 
 3. **Core pending** / **Open questions** / **Nice-to-have**
-   - **0048 manual sign-off** (blocks 0048 archive and 0053 Phase 3).
+   - **0048 manual sign-off** (blocks 0048 archive and 0053 Phase 3). Owner: operator. Not signed.
+   - **0049 smoke** blocked: no remote VS Code session, and no `stargate-status-0.4.0.vsix`. Owner: operator.
+   - **0055 Phase 1** waits for the user to name the file threshold, the body threshold, the child cap, and the `pathString` grammar. Numbers still unset (L4 `defer-numbers`). ADR-0054 is not blocked by those numbers. Owner: user. Debate: [`.alora-method/branches/develop/debates/001-adr-0055-phase1-locks.md`](../.alora-method/branches/develop/debates/001-adr-0055-phase1-locks.md).
    - Without `discovery.json`: git toplevel of the cwd (ADR-0057). With contract: it is the unit set; `stargate-sdd init` derives mounts / excludes from it.
    - **Ops:** never live-index SQLite over SMB/`<remote-drive>\`; absolute repo paths; MCP entries carry no env (ADR-0057).
-   - **DEFER / REJECT:** messIA/embeddings/answer; Cursor-first; new MCP tools; ADR-0047 catalog/goldens.
+   - **DEFER / REJECT:** generic LLM port and embeddings/answer (ADR-0060; messIA permanently deprecated — do not implement a provider; do not call `STARGATE_LLM_BASE_URL`); Cursor-first; new MCP tools; ADR-0047 catalog/goldens; ADR-0056 enricher; Phase 4 of 0054 and 0055.
 
-4. **Exit criteria** — Manual checklist PASS → CLOSEOUT ADR-0048 then 0053 Phase 3; six MCP tools unchanged; CONTINUITY + phase-closure. Do not archive 0053 until Phase 3 is done.
+4. **Exit criteria** — User-recorded ADR-0048 checklist result (PASS with evidence, or a named failure). The checklist is still unsigned. Archive 0048 and close 0053 Phase 3 only after a recorded PASS. Six MCP tools unchanged. ADR-0055 Phase 1 stays unstarted until the user names the file threshold, the body threshold, the child cap, and the `pathString` grammar. ADR-0054 is not blocked by those numbers and stays after the 0048 checklist. No smoke PASS for 0049 without the operator result. CONTINUITY updated. Do not archive 0053 before Phase 3.
 
 ### Regression recipe (mounts + plus)
 
@@ -496,7 +501,7 @@ Mounts config (example only): [`guides/satellite-mounts.md`](./guides/satellite-
 
 4. Prefer MCP `stargate_*` tools (or CLI) over re-deriving behavior from Archive. Operator path: VS Code + Claude Code with the user-level entry from `npx github:LivTech-Alora/stargatesdd setup` (no env). Roots come from location (ADR-0057): `<epic>/.StarGate-SDD/discovery.json` found walking up from the opened folder **is** the unit set (`stargate-sdd init` writes it with relative paths); without it, the git repo of the folder. Cursor secondary. Precedence: [`guides/configuration-precedence.md`](./guides/configuration-precedence.md). Mounts smoke: [`guides/smoke-vscode-claude-code-mounts.md`](./guides/smoke-vscode-claude-code-mounts.md). Claude hooks: [`guides/claude-code-hooks.md`](./guides/claude-code-hooks.md).
 
-5. Pending ADRs: check [`adr/README.md`](./adr/README.md) — **0048** operator test (closeout gate), **0053** Phase 3 (same sign-off), **0049** VSIX, **0054**/**0055** independent. Do not archive 0048/0053 until that test PASS.
+5. Pending ADRs: check [`adr/README.md`](./adr/README.md) and the accepted sequence in the backlog note above. **0048** operator checklist is still unsigned (user signs, not an agent). **0053** Phase 3 is that same sign-off. **0049** remote VSIX smoke stays blocked (no remote VS Code session, no `stargate-status-0.4.0.vsix`). **0054** Phases 1–3 are not blocked by the 0055 numbers; they stay after the 0048 checklist and run in parallel with 0055 only once 0055 is unblocked. **0055** Phase 1 waits for the user to name the file threshold, the body threshold, the child cap, and the `pathString` grammar (numbers still unset). Do not archive 0048/0053 until the operator records PASS. Do not start 0056 or 0060 Phase 3.
 
 
 

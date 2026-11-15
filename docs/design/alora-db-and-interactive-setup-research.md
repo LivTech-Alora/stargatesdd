@@ -4,7 +4,7 @@
 
 **Status:** Living research / critique. **Sole Pending NOW implementation:** [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) (Alora **epic default template** setup menu — confirm/remap). Former [ADR-0047](../adr/0047-database-specialist-alora-daily-readiness.md) is **Deferred** → [`improvements-backlog.md`](./improvements-backlog.md) P1. Not SoT for runtime — trust `src/`. Template shape: [`alora-epic-default-template.md`](./alora-epic-default-template.md).
 
-**Architect filter:** Menu track improves **operator path** for lexical/graph indexing (no LLM / no messIA). Overbuilt UX (calendar watcher sleep, dump-all-org-products MCP) is **REJECT**. Db catalog export / goldens are **improvements**, not a second NOW ADR.
+**Architect filter:** Menu track improves **operator path** for lexical/graph indexing (no LLM). messIA is permanently deprecated. Overbuilt UX (calendar watcher sleep, dump-all-org-products MCP) is **REJECT**. Db catalog export / goldens are **improvements**, not a second NOW ADR.
 
 **Supersession note (2026-08-09):** Early “grayed = only plus+db activate” wording below is **historical critique**. ADR-0048 now defaults to the **filled epic companion template** (ui, docs, classic, database present; specialist activation still prompt-gated for `db`).
 
@@ -93,7 +93,7 @@
 ### North-star / KISS alignment
 
 - Prefer extending `init` / ADR-0019 over new MCP tools.
-- Keep six MCP tools; no Codegraph aliases; no messIA.
+- Keep six MCP tools; no Codegraph aliases; no LLM client. messIA is permanently deprecated.
 - VS Code + Claude Code first.
 
 ---
@@ -125,4 +125,4 @@ See [`improvements-backlog.md`](./improvements-backlog.md):
 - New MCP tools for setup/index policy
 - Second Pending NOW ADR for db daily readiness
 - html/css specialist, text-noise overhaul, plus graph dogfood campaign (parked)
-- messIA / embeddings / answer re-enable
+- LLM client, embeddings, or `stargate_answer` (messIA is permanently deprecated)

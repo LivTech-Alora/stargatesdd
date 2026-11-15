@@ -115,7 +115,6 @@ export function createTestContext(overrides: {
       provider: 'ollama',
       model: 'mock',
       ollamaBaseUrl: 'http://127.0.0.1:11434',
-      messiaBaseUrl: 'http://127.0.0.1:3000',
       concurrency: 2,
       maxAttempts: 3,
       batchSize: 16,

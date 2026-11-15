@@ -2,7 +2,7 @@
 
 Canonical operator install: one machine install, optional per-repo `init`, index, smoke lexical search and neighbors ([ADR-0057](../adr/0057-user-level-install-cwd-derived-roots.md)).
 
-**Product cut:** lexical search/grep + code-graph neighbors. **No** Ollama, messIA, or `stargate_answer` required.
+**Product cut:** lexical search/grep + code-graph neighbors. **No** Ollama, LLM provider, or `stargate_answer` required. messIA is permanently deprecated.
 
 **Primary client:** VS Code host + Claude Code extension. VS Code (Copilot agent) and Cursor are also registered by setup.
 
@@ -25,7 +25,7 @@ Examples use PowerShell on Windows. Paths like `<repos>\…` are **examples** �
 node --version    # v20+
 ```
 
-**Not required:** Ollama, messIA, SQL credentials, embeddings.
+**Not required:** Ollama, an LLM provider, SQL credentials, embeddings. messIA is permanently deprecated.
 
 ---
 
@@ -243,7 +243,7 @@ Write to `<repos>/alora-plus/.StarGate-SDD/mounts.json`, then index the parent. 
 | `stargate_neighbors` | Graph neighbors (`direction` out\|in\|both; `hops` 1–3) |
 | `stargate_status` | Lexical readiness, durable index job, chosen roots |
 
-Confirm with `stargate-sdd tools` (`--all` includes unlisted, e.g. `stargate_answer`). **Not part of install:** `stargate_answer`, messIA, semantic/hybrid, Ollama.
+Confirm with `stargate-sdd tools` (`--all` includes unlisted, e.g. `stargate_answer`). **Not part of install:** `stargate_answer`, an LLM provider, semantic/hybrid, Ollama. messIA is permanently deprecated.
 
 ---
 
@@ -297,7 +297,7 @@ stargate-sdd uninstall --yes --user-config --indexes
 ## 9. Copy-paste agent prompt (Alora)
 
 ```text
-StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP entry, no env). In the Alora ticket folder run: stargate-sdd init --workspace <ticket>.code-workspace (use the shim or node dist/adapters/cli/main.js, not npm run cli --, which swallows --workspace). That writes <ticket>/.StarGate-SDD/discovery.json with relative paths (alora-plus primary with codeProfile alora, companions from the workspace, ticket "." excluded), mounts and text-exclude seeds; it never writes MCP config. Optional: --include-db / --index-now. Reload Window, new chat, then stargate-sdd doctor → status --brief (expect roots=discovery_config) → tools → discover → index (aloradatabase with --specialistIds code,text,db; others as needed). Smoke with search. Do not put aloradatabase/dbo into alora-plus mounts.json. Do not call stargate_answer / messIA / embeddings.
+StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP entry, no env). In the Alora ticket folder run: stargate-sdd init --workspace <ticket>.code-workspace (use the shim or node dist/adapters/cli/main.js, not npm run cli --, which swallows --workspace). That writes <ticket>/.StarGate-SDD/discovery.json with relative paths (alora-plus primary with codeProfile alora, companions from the workspace, ticket "." excluded), mounts and text-exclude seeds; it never writes MCP config. Optional: --include-db / --index-now. Reload Window, new chat, then stargate-sdd doctor → status --brief (expect roots=discovery_config) → tools → discover → index (aloradatabase with --specialistIds code,text,db; others as needed). Smoke with search. Do not put aloradatabase/dbo into alora-plus mounts.json. Do not call stargate_answer or embeddings. messIA is permanently deprecated.
 ```
 
 ---
@@ -313,4 +313,4 @@ StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP en
 - Mounts: [`satellite-mounts.md`](./satellite-mounts.md), [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md)
 - Code enrichers: [`code-enrichers.md`](./code-enrichers.md)
 - Index roots: [`../design/index-unit-roots.md`](../design/index-unit-roots.md)
-- Deferred messIA: [`../messia-api-contract.md`](../messia-api-contract.md)
+- Generic LLM port (version 2, dormant): [`../llm-provider-port.md`](../llm-provider-port.md). messIA deprecation: [`../messia-api-contract.md`](../messia-api-contract.md)

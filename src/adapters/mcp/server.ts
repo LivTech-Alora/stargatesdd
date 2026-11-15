@@ -285,7 +285,7 @@ export async function startMcpServer(): Promise<void> {
           break;
         }
         case 'stargate_answer': {
-          // Keep Zod schema for future re-enable; do not invoke messIA in product cut.
+          // Schema stays for the dormant generic LLM port (ADR-0060). Do not call a provider.
           AnswerArgs.parse(args);
           throw new Error(
             'stargate_answer is not available in this product cut (ADR-0025). Use stargate_search / stargate_grep / stargate_neighbors.',

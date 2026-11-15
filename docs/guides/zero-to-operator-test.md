@@ -4,7 +4,7 @@ Human sign-off and smoke checklist **after** install. For install, per-repo `ini
 
 → **[`install-from-scratch.md`](./install-from-scratch.md)**
 
-**Product cut:** six MCP tools — lexical search/grep + neighbors. No Ollama, messIA, or `stargate_answer`.
+**Product cut:** six MCP tools — lexical search/grep + neighbors. No Ollama or `stargate_answer`. messIA is permanently deprecated.
 
 **Client priority:** VS Code + Claude Code (one user-level MCP entry from `stargate-sdd setup`). Cursor / Copilot secondary.
 
@@ -67,7 +67,7 @@ Paste once per session (preamble):
 - `stargate_status` lexical readiness / index job / chosen roots
 - `stargate_neighbors` on a search hit `id` (`direction: "in"` or `"out"`)
 
-**Pass:** Phases 1–6 green without Ollama/messIA.
+**Pass:** Phases 1–6 green without Ollama or an LLM.
 
 ### Optional — Location-derived roots (ADR-0057)
 

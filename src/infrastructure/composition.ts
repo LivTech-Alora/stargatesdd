@@ -15,7 +15,7 @@ import { CodeSpecialist } from '../specialists/code/code-specialist.js';
 import { TextSpecialist } from '../specialists/text/text-specialist.js';
 import { DbSpecialist } from '../specialists/db/db-specialist.js';
 import { OllamaEmbeddingProvider } from './providers/ollama-embedding.js';
-import { MessiaGenerationProvider } from './providers/messia-generation.js';
+import { GenericLlmGenerationPort } from './providers/generic-llm-generation-port.js';
 import { OllamaTranslateProvider } from './providers/ollama-translate.js';
 import { DefaultQueryNormalizer } from './query/query-normalizer.js';
 import { SqliteRetrievalEngine } from './retrieval/sqlite-retrieval.js';
@@ -94,7 +94,8 @@ export function createStarGateContext(
   const store = new SqliteArtifactStore();
   const discovery = new FilesystemRepoDiscovery(specialists, config.indexing.ignoreDirs);
   const embedder = overrides.embedder ?? new OllamaEmbeddingProvider(config.embeddings);
-  const generator = overrides.generator ?? new MessiaGenerationProvider(config.generation);
+  // ADR-0060: dormant generic LLM port. The product cut does not call it.
+  const generator = overrides.generator ?? new GenericLlmGenerationPort(config.generation);
 
   const workspaceRoot = overrides.home ?? locationHome();
   const translateCache =

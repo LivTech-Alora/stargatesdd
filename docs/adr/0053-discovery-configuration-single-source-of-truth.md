@@ -7,7 +7,7 @@
 **Phase 1:** 2026-08-17 — schema + loader landed (`src/domain/discovery-config.ts`, JSON Schema, unit tests). Runtime still unwired. Status stays Pending.
 **Phase 2+4:** 2026-08-17 — consumer wired (`resolveIndexUnitRoots` / discover skip nested `.git`); global MCP omits topology env; `setup --from-discovery-config` derives MCP/mounts/exclude seeds + hash stamp. Phase 3 (0048 archive) remains open. Status stays Pending.
 **Phase 5+6:** 2026-08-17 — template twin ADR-024 + generator + Step 1 wrap + `discovery-stale` drift. Status stays Pending (Phase 3). Do not archive.
-**Architect:** NOW — correct index units for lexical + graph (product cut). Collapse competing configuration authorities onto one declarative contract; StarGate stops inferring product topology. No new MCP tools; no HTML UI; messIA / answer / embeddings stay DEFER.
+**Architect:** NOW — correct index units for lexical + graph (product cut). Collapse competing configuration authorities onto one declarative contract; StarGate stops inferring product topology. No new MCP tools; no HTML UI; the generic LLM port / answer / embeddings stay DEFER. messIA is permanently deprecated (ADR-0060).
 **Reshapes:** [ADR-0048](./0048-interactive-alora-product-setup-index-policies.md) (code-complete, pending operator sign-off) — its CLI TTY screens survive as UX; its already-shipped hardcoded Alora product table remains a **fallback** until the contract exists (not a "zero Alora strings in `src/`" gate).
 **Related:** [ADR-0016](../Archive/adr/0016-mcp-roots-multi-folder-index-units.md) (roots-first), [ADR-0019](../Archive/adr/0019-workspace-sync-auto-index-policy.md) (policy precedence — stays SoT for auto-index), [ADR-0032](../Archive/adr/0032-satellite-mount-extra-walk-roots.md) (mounts), [ADR-0041](../Archive/adr/0041-global-mcp-active-workspace-context.md) (active context)
 
@@ -228,7 +228,7 @@ Template twin: `ALORAPLUS-MVC5-Template-Claude-V2` `docs/product/ADR/proposed/AD
 - Editing the template repo from this StarGate change set (inventory is read-only on the template)
 - Creating the template twin ADR in this change set
 - Changing index storage, ranking, or the lexical product cut
-- messIA / `stargate_answer` / embeddings
+- A live LLM client, listing `stargate_answer`, or embeddings (messIA is permanently deprecated, ADR-0060)
 - A general-purpose config-merge framework — this is one contract with one precedence chain
 - Deleting Alora fallback tables from `src/` as a Phase 1–2 requirement
 

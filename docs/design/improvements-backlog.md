@@ -2,7 +2,7 @@
 
 **Status:** Living draft. Not a Pending NOW ADR track. Prefer shipping via small PRs or a future ADR only when an item graduates.
 
-**Architect filter:** Keep items that improve **lexical retrieval**, **graph neighbors**, or **operator path** without reopening messIA / embeddings / answer. Discard overbuilt or wrong-repo ideas.
+**Architect filter:** Keep items that improve **lexical retrieval**, **graph neighbors**, or **operator path** without implementing the generic LLM port, embeddings, or answer. messIA is permanently deprecated. Discard overbuilt or wrong-repo ideas.
 
 **Primary NOW ADR:** [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) (interactive Alora product template CLI TTY). Phase 0 locked — implement via adr-orchestrator. Handoff: [`handoff-implement-adr-0048.md`](./handoff-implement-adr-0048.md). Do not absorb these into 0048 phases unless exit criteria truly require them.
 
@@ -94,7 +94,7 @@ Not day-based sleep (**REJECT**). Optional pause after N minutes with no session
 | Silent `db` in global defaults | Violates ADR-0035 |
 | Live SQL Server connection in StarGate indexer | REJECT v1 |
 | New MCP tools for setup / index policy | Extend CLI `setup` / ADR-0019 |
-| messIA / embeddings / `stargate_answer` re-enable | DEFER product cut |
+| messIA client, or re-enabling embeddings / `stargate_answer` | messIA permanently deprecated (ADR-0060). LLM port and embeddings stay DEFER |
 | Codegraph tool aliases | REJECT |
 | Cherry-pick Roslyn compiler source into StarGate | REJECT — NuGet public APIs or nothing; see roslyn opportunity note |
 
