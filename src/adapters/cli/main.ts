@@ -371,14 +371,15 @@ async function main(): Promise<void> {
                    --no-open  (print the page URL)   --link  (current → this checkout)
   init           Per repo / epic artifacts, run inside the folder (no MCP config):
                    discovery.json with relative paths when there are companions,
-                   mounts, text-exclude seeds, workspace auto-index policy, index-now.
+                   text-exclude seeds, workspace auto-index policy, index-now.
+                   Interactive (TTY, no --yes) opens a one-shot localhost page.
+                   --yes stays non-interactive and does not open a browser.
                    --yes  --target <dir>  --workspace <file.code-workspace>
                    --extra-roots <csv>  --include-workspace-dir
                    --auto-index off|ask|missing-text
                    --seed-defaults|--no-seed-defaults  --force-defaults  --no-gitignore-exclude
                    --template <id>|--no-template  (plugin product template, e.g. alora)
                    --include-db|--no-db  --index-now|--no-index-now
-                   --mounts|--no-mounts  --classic-sticky
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
   uninstall      Remove the user install: client entries, hooks, legacy project entries,
                    ~/.stargate  --yes (required)  --user-config  --indexes (cwd roots)

@@ -10,13 +10,7 @@ import {
 } from '../../domain/index-job.js';
 import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
-import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import {
-  loadMountsConfig,
-  mountSkipPredicate,
-  toIndexedPath,
-  type ResolvedMount,
-} from '../../domain/mounts-config.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import type { IndexProgressReport } from './progress-log.js';
@@ -148,15 +142,12 @@ export class IndexOrchestrator {
       // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
       // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
       // into file_state made the next warm treat them as dirty again (~85 WebUI).
-      // ADR-0032: merge satellite mounts into the same walk / parent sqlite.
       const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
-      const mounts = loadMountsConfig(repoPath).walkRoots;
       const existing = this.store.getFileStates(root);
-      const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
+      const skipPath = (storedRel: string) => isTextExcludedPath(storedRel, textExcludePrefixes);
       const walkedResult = this.walkFilesWithHash(root, existing, {
         forceHash: !!options.full,
         skipPath,
-        mounts,
         onProgress: onProgress
           ? (filesDone, currentPath) => {
               onProgress({
@@ -409,7 +400,6 @@ export class IndexOrchestrator {
    * Stat first; content-hash only when mtime/size missing/mismatch or forceHash (full).
    * Skips oversize and NUL-byte binaries (aligned with text specialist caps).
    * Optional skipPath: omit text-exclude paths from walked/hash/stamp (ADR-0022/0029).
-   * Optional mounts: extra walk roots encoded as `mount/<id>/…` (ADR-0032).
    */
   walkFilesWithHash(
     root: string,
@@ -417,7 +407,6 @@ export class IndexOrchestrator {
     options: {
       forceHash?: boolean;
       skipPath?: (relPosix: string) => boolean;
-      mounts?: readonly ResolvedMount[];
       onProgress?: (filesDone: number, currentPath: string) => void;
     } = {},
   ): WalkFilesResult {
@@ -430,7 +419,6 @@ export class IndexOrchestrator {
     const maxFileSize = this.config.indexing.maxFileSize;
     const forceHash = !!options.forceHash;
     const skipPath = options.skipPath;
-    const mounts = options.mounts ?? [];
     const onProgress = options.onProgress;
 
     const walkStart = Date.now();
@@ -507,9 +495,6 @@ export class IndexOrchestrator {
     };
 
     walkTree(root, (abs) => toPosix(path.relative(root, abs)));
-    for (const m of mounts) {
-      walkTree(m.path, (abs) => toIndexedPath(root, abs, [m]));
-    }
 
     walkMs = Date.now() - walkStart - hashMs;
     if (walkMs < 0) walkMs = 0;

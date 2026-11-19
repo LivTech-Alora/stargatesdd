@@ -2,6 +2,8 @@
 
 **Status:** Pending
 **Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the template flow runs under `stargate-sdd init` (repo / epic scope) and writes `discovery.json` with relative paths instead of MCP `STARGATE_*` env; `bootstrap` and project MCP writes are removed; machine `setup` only installs and registers.
+**Amended by [ADR-0061](../Archive/adr/0061-remove-folder-mounts.md) (2026-11-16):** Screen E, `--mounts` / `--no-mounts` / `--classic-sticky`, and `mounts.json` are removed. Sign-off does not ask for classic mounts. `aloraclassic` stays an optional companion (sticky default N; the TTY can opt in). Do not archive this ADR from 0061.
+**Amended by [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) (2026-11-17):** the "HTML mockup is design-only / HTML setup UI REJECT" rule is superseded only for the ticket `init` page. Interactive `init` reuses the existing one-shot localhost page. Machine `setup` stays as it is. The TTY checklist below is not a PASS. Do not archive this ADR from 0062.
 **Date:** 2026-08-09
 **Architect: NOW — operator-test gate for Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping. Sign-off here is also ADR-0053 Phase 3.**
 
@@ -20,6 +22,8 @@ Ship an interactive **Alora product template setup menu** on `setup` (and thin `
 …without silent cross-repo index, silent global `db`, or calendar watcher sleep.
 
 **Runtime:** **CLI TTY** prompts on `setup` / `bootstrap` (plus `--yes` non-interactive flags). The HTML mockup is **design-only** — never ship HTML UI inside MCP or as the setup runtime.
+
+**Superseded for ticket init by [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md):** interactive `init` uses the existing one-shot localhost page. The mockup may be that page's design source. This rejection stays in force for any other HTML UI. Machine `setup` already has its page ([ADR-0057](./0057-user-level-install-cwd-derived-roots.md)). `--yes` stays the non-interactive path. The TTY checklist is not a PASS.
 
 **This UI step does not map the epic/ticket folder.** Epic/ticket MCP home may still be set via `--workspace` / bootstrap elsewhere; Screens B–C here are **CORE + companions + optional connect** only.
 
@@ -123,9 +127,9 @@ Earlier Phase 0 copy treated ui / classic / docs as **grayed** (path optional; n
 
 ### 9. Ownership
 
-- This ADR **owns** setup↔product-template↔index UX. Prior “setup/db hygiene post-hook” framing is superseded.
+- This ADR **owns** the product-template contract (what `init` confirms and writes). [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) owns the ticket-init page runtime.
 - ADR-0047 content is improvements — **not** a dependency gate for any phase.
-- Runtime is **CLI TTY + `--yes`**, not the HTML mockup.
+- `--yes` stays non-interactive. The TTY is no longer the interactive runtime for ticket init ([ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md)). The HTML rejection in this ADR remains for any UI other than that page.
 
 ## Non-goals
 
@@ -134,7 +138,7 @@ Earlier Phase 0 copy treated ui / classic / docs as **grayed** (path optional; n
 - Day-based watcher sleep / always-on OS service (**REJECT**)
 - Silent `db` default for all repos (**REJECT**)
 - Empty multi-screen “build catalog from scratch” as the default UX (**REJECT** — template first)
-- HTML setup UI in MCP / browser runtime (**REJECT** — mockup is design-only)
+- HTML setup UI in MCP, or a second browser UI besides the ticket-init page in [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) (**REJECT** — that page reuses the existing setup server; the mockup is its design source)
 - Cursor-first operator path (**REJECT** — VS Code + Claude Code first)
 - New MCP tools; Codegraph aliases; a live LLM client / embeddings / answer (messIA is permanently deprecated, ADR-0060)
 - Handlebars custom parser, UI specialist, html/css activation, plus graph dogfood, catalog export/goldens (**improvements / parked** — do not absorb unless a tiny slice is required by an exit criterion)
@@ -302,7 +306,7 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 
 - UX SoT locked: Screens A–I + [`alora-epic-default-template.md`](../design/alora-epic-default-template.md) + mockup (design only).
 - No further UX redesign required before Phase 1 coding.
-- Mockup: [`docs/design/mockups/alora-setup-menu-mockup.html`](../design/mockups/alora-setup-menu-mockup.html) — **design only, not runtime**.
+- Mockup: [`docs/design/mockups/alora-setup-menu-mockup.html`](../design/mockups/alora-setup-menu-mockup.html) — design source for the ticket-init page in [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md). Not a second UI, and not an MCP UI.
 
 ## Phases
 
@@ -311,9 +315,9 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 - [x] **Phase 2 — Specialist + index-now** — Persist or pass-through specialistIds for db unit; optional immediate index of **confirmed sticky** units. Verify: aloradatabase index includes `db` when answered yes; plus uses alora profile; companions index per template; `npm test`.
 - [x] **Phase 3 — Attach policy** — Spec + implement smallest extension of ADR-0019 (`ask` default; omit new `missing-index` enum). Verify: no silent full index of unscoped roots; docs updated (`index-unit-roots.md`).
 - [x] **Phase 4 — Watcher roots hygiene** — Ensure watcher setRoots drops removed units; document REJECT of day-sleep; optional status stderr clarity. Verify: unit tests for setRoots; design note update.
-- [x] **Phase 5 — Mounts prompts** — Write mounts.json from Screen E paths. Verify: never suggests aloradatabase as mount; satellite-mounts guide linked; classic prefer-mounts documented.
+- [x] **Phase 5 — Mounts prompts** — Superseded by [ADR-0061](../Archive/adr/0061-remove-folder-mounts.md). Do not verify Screen E or a written `mounts.json` on sign-off.
 
-**Status note:** Implementation complete pending **operator manual testing** — do **not** archive / mark Implemented until user signs off.
+**Status note:** Implementation of the template contract is complete. Do **not** archive / mark Implemented until an operator records the write outcomes. Do **not** continue the TTY checklist and do **not** mark it PASS. Interactive runtime is [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md).
 
 ## Exit criteria
 
@@ -325,14 +329,14 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 6. Index-now is explicit (confirm); attach policy never silently indexes unknown large trees.
 7. Watcher behavior documented as roots/MCP-lifetime bound — no day-based sleep shipped.
 8. VS Code + Claude Code remain first-class client path; bootstrap/setup/alora-defaults extended, not forked.
-9. Runtime is **CLI TTY + `--yes`** (mockup remains design-only); six MCP tools unchanged; `npm test` green; CONTINUITY + install guide updated on closeout.
+9. `--yes` stays the non-interactive path. Interactive ticket init is the localhost page in [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md), not the TTY checklist. Six MCP tools unchanged; `npm test` green; CONTINUITY + install guide updated on closeout. Do not mark the TTY checklist PASS.
 
 ## Pending decisions and gaps
 
 ### Core pending
 
 - ~~Whether bootstrap gains the full interactive menu or stays thin wrapper calling setup after workspace inference.~~ **Resolved:** bootstrap stays thin wrapper → forced `setup --yes --quick` which runs the Alora template non-interactively; TTY menu lives on `setup` without `--yes`.
-- ~~Default for `aloraclassic` sticky: **N** (mounts-first) vs **Y** when path resolves.~~ **Resolved:** default **N** (prefer mounts); `--classic-sticky` / TTY prompt to opt in.
+- ~~Default for `aloraclassic` sticky: **N** (mounts-first) vs **Y** when path resolves.~~ **Superseded by ADR-0061:** sticky default stays **N**. `--classic-sticky` is removed. The TTY can still opt classic in as its own companion unit.
 
 ### Open questions
 
@@ -350,7 +354,7 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 
 ## Next-session prompt
 
-1. **Starting state** — ADR-0048 still **Pending** (not archived). Phases 0–5 implemented. Manual operator testing **not** done. ADR-0053 code is in-tree (table fallback without `discovery.json`). Do **not** close/archive until user signs off.
-2. **Session objective** — Operator manual test of TTY `setup` + `--yes`/`bootstrap` (checklist in CONTINUITY). After PASS: CLOSEOUT 0048, then 0053 Phase 3.
-3. **Core pending** / **Open questions** / **Nice-to-have** — core resolved; remaining open = optional specialist persistence file (nice-to-have / improvements).
-4. **Exit criteria** — Manual checklist PASS; close ADR-0048; six MCP tools unchanged; no HTML MCP UI; no epic row in template screens.
+1. **Starting state** — ADR-0048 still **Pending** (not archived). Phases 0–5 implemented. The TTY checklist is **not** a PASS. [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) supersedes only the HTML-rejection rule for the ticket `init` page. ADR-0053 code is in-tree. Do **not** close/archive from this note.
+2. **Session objective** — Do not continue the manual TTY checklist. Interactive ticket init is the ADR-0062 page (Implemented). `--yes` stays the non-interactive path. An operator record of the write outcomes can close this ADR. That record is not here. Do not mark the TTY checklist PASS.
+3. **Core pending** / **Open questions** / **Nice-to-have** — template decisions stay. Interactive runtime moved to ADR-0062. Do not mark the TTY checklist PASS. Optional specialist persistence file stays nice-to-have.
+4. **Exit criteria** — Operator record of the template outcomes (`discovery.json`, no `mounts.json`, no MCP write) after the ADR-0062 page exists. The old TTY checklist is not that record. Six MCP tools unchanged. No epic row in the template contract.

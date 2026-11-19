@@ -76,7 +76,7 @@ Zod-validated, `schemaVersion: 1`, machine-local (gitignored). Unknown fields fa
 | `units[]` | required; each unit: `id` (string), `path` (absolute, slash `/`), `specialists` (`'code' \| 'text' \| 'db'`[], min 1) |
 | `units[].optional` | optional boolean |
 | `units[].codeProfile` | optional string (e.g. `alora`) |
-| `units[].mounts[]` | optional; parent-owned walk roots (ADR-0032), not sibling units |
+| `units[].mounts[]` | leftover key only ([ADR-0061](../Archive/adr/0061-remove-folder-mounts.md)): ignored, not a walk, not written |
 | `units[].excludePathPrefixes[]` | optional seed prefixes for that unit |
 | `inputHash` | canonical sha256 of **generator inputs** (normalized paths, sorted keys; **no mtimes, no clock**) |
 | `watch` | optional allowlist of **unit ids** — not a second policy |
@@ -94,11 +94,11 @@ Source: `ALORAPLUS-MVC5-Template-Claude-V2/.claude/config.json` `repos.entries[]
 | `id` | template `role` | `optional` | StarGate `specialists` | Other |
 |------|-----------------|------------|------------------------|-------|
 | `workspace` | `governance` | no | **omit unit** | epic folder; denylist-adjacent |
-| `alora-plus` | `code` | no | `code`, `text` | `codeProfile: "alora"`; mounts AloraBP/AloraDL when classic is mapped |
+| `alora-plus` | `code` | no | `code`, `text` | `codeProfile: "alora"` |
 | `aloradatabase` | `database` | no | `code`, `text` (+ `db` when operator include-db / 0048 Yes) | exclude seeds from `alora-defaults.ts` |
 | `alora-plus-ui` | `ui` | no | `code`, `text` | **never** specialist `ui` |
 | `alora-central-documentation` | `documentation` | yes | `text` | optional unit |
-| `aloraclassic` | `classic` | yes | `code`, `text` if indexed as a sticky unit; else omit unit and attach mounts on `alora-plus` | exclude seeds `Alora`, `Deploy`; mounts template ids `AloraBP`, `AloraDL` |
+| `aloraclassic` | `classic` | yes | `code`, `text` when the operator opts the companion in | exclude seeds `Alora`, `Deploy`; not a folder mount (ADR-0061) |
 
 ADR-0048 optional API keys (`webservice2`, `alora-gateway`, `alora-ai-orchestrator-api`, `oasiscalculator`) are **not** in the template registry. They stay 0048 / table fallback until a generator input declares them. Do not invent them in the contract example.
 
@@ -117,19 +117,7 @@ Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic":
       "id": "alora-plus",
       "path": "<repos>/alora-plus",
       "specialists": ["code", "text"],
-      "codeProfile": "alora",
-      "mounts": [
-        {
-          "id": "AloraBP",
-          "path": "<repos>/aloraclassic/AloraBP",
-          "excludePathPrefixes": ["Deploy", "Alora"]
-        },
-        {
-          "id": "AloraDL",
-          "path": "<repos>/aloraclassic/AloraDL",
-          "excludePathPrefixes": ["Deploy", "Alora"]
-        }
-      ]
+      "codeProfile": "alora"
     },
     {
       "id": "aloradatabase",
@@ -158,7 +146,7 @@ Generator inputs: `repos.json` entries above + example remaps `{ "aloraclassic":
 }
 ```
 
-Classic is omitted as a sibling unit here because mounts already claim AloraBP/AloraDL (ADR-0032). If the operator marks classic sticky, emit it as an optional `code`+`text` unit **and** do not also list those walk roots as sibling units.
+Classic is an optional companion. `init` does not emit it unless the operator opts in. It is not a folder mount (ADR-0061).
 
 ### 2. When the contract resolves, it is the unit set
 
@@ -187,7 +175,7 @@ Kinds:
 | `.claude/repos.json` | derived from config | `init-epic-config.ps1` only | shim; do not hand-edit |
 | `.claude/stargate.local.json` | machine remaps | `configure-stargate.ps1` set/remove/clear-remap; `select-epic-repos.ps1` `Set-LocalRemaps` | remaps only; never invent ids |
 | `.mcp.json` / `.vscode/mcp.json` / `.cursor/mcp.json` / `Code/User/mcp.json` / `~/.cursor/mcp.json` | StarGate CLI writes **`stargate-sdd` only** | `init.writeMcpJson` / `writeProjectMcpConfig(s)` via `setup` / `bootstrap` / `init`; verify **wraps** CLI and **preserve-merge `atlassian`**; `purge-duplicate-mcp` / `post-reload` may **strip** `stargate-sdd` from project VS Code copies; IDE/human remain real mutators | never delete `atlassian`; never treat the whole file as StarGate-owned |
-| `<unit>/.StarGate-SDD/mounts.json` | contract `units[].mounts` | `stargate-sdd setup` from contract; until wrap: `writeAloraClassicMountsJson` **or** `configure-stargate.ps1 -Action write-mounts` | machine-local |
+| `<unit>/.StarGate-SDD/mounts.json` | none (ADR-0061) | not written; a leftover file is not read and is not deleted | ignored |
 | `<unit>/.StarGate-SDD/text-exclude.json` | per-unit operator file (ADR-0019/0043) | `stargate-sdd exclude`; setup seeds (`alora-defaults`, `gitignore-exclude-seed`); contract may declare **seeds only** | additive; not a second topology SoT |
 | auto-index policy | ADR-0019 | `stargate-sdd workspace enable` / `setup --auto-index` → `.stargate-sdd.json` or `~/.stargate-sdd/config.json` | not in `discovery.json` |
 | `~/.stargate/active-context.json` | derived from contract (later) / epic map (now) | **preferred:** `stargate-sdd use`. `verify-stargate.ps1` `Write-StarGateActiveContext` already wraps `use` and **admits a JSON fallback** until that wrap is exclusive. `use --coach --auto` is a third path (hooks). | one file; last write wins |

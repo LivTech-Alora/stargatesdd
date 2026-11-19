@@ -1,13 +1,17 @@
 /**
- * Interactive machine setup page (ADR-0057 §6). A one-shot HTTP server on
- * 127.0.0.1 (random port + token) serves the page; **Apply** posts the choices
- * back to the waiting terminal. **Copy prompt** is the fallback: a Claude Code
- * prompt with the configuration and the exact command to apply it.
+ * One-shot localhost pages (ADR-0057 §6, ADR-0062).
+ * Bind 127.0.0.1, random port, random token, one POST, then shut the server down.
+ *
+ * - Machine `setup` configures clients, hooks, and the user auto-index policy.
+ *   Copy prompt is the Claude Code fallback for that page only.
+ * - Ticket `init` configures the product template and repo artifacts. No MCP config.
  */
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { z } from 'zod';
+import { AutoIndexPolicySchema, type AutoIndexPolicy } from '../../domain/auto-index-policy.js';
 import { buildSetupPrompt, parseSetupConfig, type SetupConfig } from './setup-config.js';
 import { ALL_MCP_CLIENT_IDS, MCP_CLIENT_LABELS, type McpClientId } from './mcp-clients.js';
 
@@ -210,19 +214,24 @@ export type SetupPageServer = {
   close: () => void;
 };
 
+interface OneShotPageOptions<T> {
+  readonly render: (token: string) => string;
+  readonly parse: (raw: unknown) => T;
+  readonly apply: (config: T) => Promise<string[]>;
+  readonly timeoutMs?: number;
+  readonly timeoutMessage: string;
+  readonly closedMessage: string;
+}
+
 /**
- * Serve the page until one valid Apply arrives. `apply` runs inside the request
+ * Serve one page until one valid Apply arrives. `apply` runs inside the request
  * so the page shows the result log; the server closes right after.
  */
-export function startSetupPageServer(
-  model: Omit<SetupPageModel, 'token'>,
-  apply: (config: SetupConfig) => Promise<string[]>,
-  opts: { timeoutMs?: number } = {},
-): Promise<SetupPageServer> {
+function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<SetupPageServer> {
   const token = crypto.randomBytes(16).toString('hex');
-  const html = renderSetupPage({ ...model, token });
+  const html = options.render(token);
   let finish!: () => void;
-  let fail!: (e: Error) => void;
+  let fail!: (error: Error) => void;
   const done = new Promise<void>((resolve, reject) => {
     finish = resolve;
     fail = reject;
@@ -245,8 +254,8 @@ export function startSetupPageServer(
     }
     if (req.method === 'POST' && url.pathname === '/apply') {
       const chunks: Buffer[] = [];
-      req.on('data', (c: Buffer) => {
-        chunks.push(c);
+      req.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
       });
       req.on('end', () => {
         void (async () => {
@@ -269,16 +278,16 @@ export function startSetupPageServer(
             reply(409, { ok: false, error: 'Already applying' });
             return;
           }
-          let config: SetupConfig;
+          let config: T;
           try {
-            config = parseSetupConfig(payload.config);
+            config = options.parse(payload.config);
           } catch (e) {
             reply(400, { ok: false, error: e instanceof Error ? e.message : String(e) });
             return;
           }
           applying = true;
           try {
-            const log = await apply(config);
+            const log = await options.apply(config);
             reply(200, { ok: true, log });
             server.close();
             finish();
@@ -295,8 +304,8 @@ export function startSetupPageServer(
 
   const timeout = setTimeout(() => {
     server.close();
-    fail(new Error('Setup page timed out without Apply.'));
-  }, opts.timeoutMs ?? 15 * 60_000);
+    fail(new Error(options.timeoutMessage));
+  }, options.timeoutMs ?? 15 * 60_000);
   timeout.unref();
   void done.finally(() => clearTimeout(timeout)).catch(() => undefined);
 
@@ -309,10 +318,356 @@ export function startSetupPageServer(
         done,
         close: () => {
           server.close();
-          fail(new Error('Setup page closed.'));
+          fail(new Error(options.closedMessage));
         },
       });
     });
+  });
+}
+
+/**
+ * Serve the machine setup page until one valid Apply arrives.
+ */
+export function startSetupPageServer(
+  model: Omit<SetupPageModel, 'token'>,
+  apply: (config: SetupConfig) => Promise<string[]>,
+  opts: { timeoutMs?: number } = {},
+): Promise<SetupPageServer> {
+  return startOneShotPageServer({
+    render: (token) => renderSetupPage({ ...model, token }),
+    parse: (raw) => parseSetupConfig(raw),
+    apply,
+    timeoutMs: opts.timeoutMs,
+    timeoutMessage: 'Setup page timed out without Apply.',
+    closedMessage: 'Setup page closed.',
+  });
+}
+
+export interface InitPageRowModel {
+  readonly key: string;
+  readonly path: string;
+  readonly placeholder: string;
+  readonly group: 'core' | 'companion' | 'optional';
+  readonly enabled: boolean;
+  readonly required: boolean;
+  readonly roleLabel?: string;
+  /** Classic companion: sticky opt-in, default off. */
+  readonly stickyControl?: boolean;
+}
+
+/** Filled ticket form. Flags prefill it; the POST is what init writes. */
+export interface InitPageModel {
+  readonly templateOffered: boolean;
+  readonly notice?: string;
+  readonly rows: readonly InitPageRowModel[];
+  readonly includeDb: boolean;
+  readonly includeDbDetected: boolean;
+  readonly indexNow: boolean;
+  readonly autoIndex: AutoIndexPolicy;
+  readonly connectEnabled: boolean;
+  readonly connectPath: string;
+  readonly connectLabel: string;
+  readonly classicSticky: boolean;
+}
+
+export interface InitPageRowConfig {
+  readonly key: string;
+  readonly path: string;
+  readonly enabled: boolean;
+  readonly exclude: boolean;
+}
+
+/** One Apply from the ticket init page. Same outcomes as `init --yes` plus page-only edits. */
+export interface InitPageConfig {
+  readonly useTemplate: boolean;
+  readonly rows: readonly InitPageRowConfig[];
+  readonly classicSticky: boolean;
+  readonly connectEnabled: boolean;
+  readonly connectPath: string;
+  readonly connectLabel: string;
+  readonly includeDb: boolean;
+  readonly indexNow: boolean;
+  readonly autoIndex: AutoIndexPolicy;
+}
+
+const InitPageConfigSchema = z
+  .object({
+    useTemplate: z.boolean(),
+    rows: z.array(
+      z
+        .object({
+          key: z.string().min(1),
+          path: z.string(),
+          enabled: z.boolean(),
+          exclude: z.boolean(),
+        })
+        .strict(),
+    ),
+    classicSticky: z.boolean(),
+    connectEnabled: z.boolean(),
+    connectPath: z.string(),
+    connectLabel: z.string(),
+    includeDb: z.boolean(),
+    indexNow: z.boolean(),
+    autoIndex: AutoIndexPolicySchema,
+  })
+  .strict();
+
+export class InitPageConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InitPageConfigError';
+  }
+}
+
+export function parseInitPageConfig(raw: unknown): InitPageConfig {
+  const parsed = InitPageConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`);
+    throw new InitPageConfigError(`Invalid init config — ${issues.join('; ')}`);
+  }
+  return parsed.data;
+}
+
+/**
+ * The POST an untouched page sends. Tests use it to prove Apply matches `--yes` / flags.
+ * It mirrors the form controls in `renderInitPage`.
+ */
+export function defaultInitPageConfig(model: InitPageModel): InitPageConfig {
+  return {
+    useTemplate: model.templateOffered,
+    rows: model.rows.map((row) => ({
+      key: row.key,
+      path: row.path,
+      enabled: row.group === 'optional' ? row.enabled : true,
+      exclude: false,
+    })),
+    classicSticky: model.classicSticky,
+    connectEnabled: model.connectEnabled,
+    connectPath: model.connectPath,
+    connectLabel: model.connectLabel,
+    includeDb: model.includeDb,
+    indexNow: model.indexNow,
+    autoIndex: model.autoIndex,
+  };
+}
+
+function renderInitRow(row: InitPageRowModel, classicSticky: boolean): string {
+  const role = row.roleLabel ? ` <span class="muted">${escapeHtml(row.roleLabel)}</span>` : '';
+  const required = row.required ? ' <span class="badge">required</span>' : '';
+  const enable =
+    row.group === 'optional'
+      ? `<label class="row"><input type="checkbox" class="enable"${row.enabled ? ' checked' : ''}> Enable</label>`
+      : '';
+  const exclude =
+    row.group === 'companion'
+      ? '<label class="row"><input type="checkbox" class="exclude"> Exclude from this ticket</label>'
+      : '';
+  const sticky = row.stickyControl
+    ? `<label class="row"><input type="checkbox" id="classic-sticky"${
+        classicSticky ? ' checked' : ''
+      }> Sticky companion (index the whole classic repo). Default off.</label>`
+    : '';
+  return `<div class="unit" data-key="${escapeHtml(row.key)}" data-group="${row.group}"${
+    row.required ? ' data-required="true"' : ''
+  }>
+  <h3><code>${escapeHtml(row.key)}</code>${role}${required}</h3>
+  <label class="row">Path <input class="path" type="text" value="${escapeHtml(row.path)}" placeholder="${escapeHtml(
+    row.placeholder,
+  )}"></label>
+  ${enable}
+  ${exclude}
+  ${sticky}
+</div>`;
+}
+
+function renderInitRows(rows: readonly InitPageRowModel[], classicSticky: boolean): string {
+  let html = '';
+  let last = '';
+  for (const row of rows) {
+    if (row.group !== last) {
+      const title = row.group === 'core' ? 'Core' : row.group === 'companion' ? 'Default companions' : 'Optional APIs';
+      html += `<h2>${title}</h2>`;
+      last = row.group;
+    }
+    html += renderInitRow(row, classicSticky);
+  }
+  return html;
+}
+
+const INIT_PAGE_POLICIES: ReadonlyArray<readonly [AutoIndexPolicy, string]> = [
+  ['off', 'Never index on attach. You run index yourself.'],
+  ['ask', 'Ask before indexing a repo that has no index yet.'],
+  ['missing-text', 'Index the cheap text layer automatically when it is missing.'],
+];
+
+export function renderInitPage(model: InitPageModel & { readonly token: string }): string {
+  const policyRows = INIT_PAGE_POLICIES.map(([value, help]) => {
+    const checked = model.autoIndex === value ? ' checked' : '';
+    return `<label class="row"><input type="radio" name="autoIndex" value="${value}"${checked}> <code>${value}</code> <span class="muted">${escapeHtml(
+      help,
+    )}</span></label>`;
+  }).join('\n');
+  const notice = model.notice ? `<p>${escapeHtml(model.notice)}</p>` : '';
+  const template = model.templateOffered
+    ? `<section>
+  <h2>Alora product template</h2>
+  <label class="row"><input type="checkbox" id="use-template" checked> Use the filled Alora product template</label>
+  <p class="muted">Uncheck to skip the template and write only the generic init artifacts. Core is alora-plus. A path that does not exist is left out. Exclude drops a companion. Classic sticky stays off unless you opt in.</p>
+  ${renderInitRows(model.rows, model.classicSticky)}
+</section>
+<section>
+  <h2>Connect another repo</h2>
+  <label class="row"><input type="checkbox" id="connect-enabled"${
+    model.connectEnabled ? ' checked' : ''
+  }> Add one more repo to this ticket</label>
+  <label class="row">Path <input id="connect-path" type="text" value="${escapeHtml(model.connectPath)}"></label>
+  <label class="row">Label <input id="connect-label" type="text" value="${escapeHtml(
+    model.connectLabel,
+  )}" placeholder="optional label"></label>
+</section>
+<section>
+  <h2>Include db</h2>
+  <label class="row"><input type="checkbox" id="include-db"${
+    model.includeDb ? ' checked' : ''
+  }> Add the db specialist on aloradatabase</label>
+  <p class="muted">${
+    model.includeDbDetected
+      ? 'A SQL project layout was detected. Default is on when aloradatabase stays in the ticket.'
+      : 'No SQL project layout detected. Default is off. Applies only when aloradatabase stays in the ticket.'
+  }</p>
+</section>`
+    : '';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StarGate-SDD init</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --accent: #2f6fde; --ok: #1f8a4c; --err: #c0392b; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+  h3 { font-size: .95rem; margin: .8rem 0 .25rem; }
+  section { border: 1px solid #8884; border-radius: 10px; padding: .75rem 1rem; margin: 1rem 0; }
+  h2 { font-size: 1rem; margin: .25rem 0 .5rem; }
+  .row { display: block; margin: .35rem 0; }
+  .muted { opacity: .7; }
+  .badge { font-size: .75rem; background: #2f6fde22; color: var(--accent); border-radius: 6px; padding: 0 .4rem; margin-left: .3rem; }
+  .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0; }
+  button { font: inherit; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--accent); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; }
+  input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
+  #status { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  code { font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>StarGate-SDD init</h1>
+<p class="muted">Ticket artifacts only. Apply writes discovery.json when this folder has companions, text excludes, and the auto-index policy. It does not write MCP config or mounts.json.</p>
+${notice}
+<form id="init">
+${template}
+<section>
+  <h2>Index now</h2>
+  <label class="row"><input type="checkbox" id="index-now"${
+    model.indexNow ? ' checked' : ''
+  }> Run index after Apply (default off)</label>
+</section>
+<section>
+  <h2>Auto-index policy</h2>
+  ${policyRows}
+</section>
+</form>
+<div class="actions">
+  <button class="primary" id="apply" type="button">Apply</button>
+</div>
+<div id="status" class="muted">The terminal is waiting for Apply. If the browser did not open, use the URL printed in the terminal.</div>
+<script>
+const MODEL = ${scriptJson({ token: model.token })};
+const form = document.getElementById('init');
+const statusEl = document.getElementById('status');
+
+function readConfig() {
+  const useEl = document.getElementById('use-template');
+  const rows = Array.from(document.querySelectorAll('[data-key]')).map(function (el) {
+    const group = el.getAttribute('data-group');
+    const enable = el.querySelector('.enable');
+    const exclude = el.querySelector('.exclude');
+    const pathInput = el.querySelector('.path');
+    return {
+      key: el.getAttribute('data-key'),
+      path: pathInput ? pathInput.value.trim() : '',
+      enabled: group === 'optional' ? Boolean(enable && enable.checked) : true,
+      exclude: Boolean(exclude && exclude.checked),
+    };
+  });
+  const auto = form.querySelector('input[name="autoIndex"]:checked');
+  const connectPath = document.getElementById('connect-path');
+  const connectLabel = document.getElementById('connect-label');
+  return {
+    useTemplate: useEl ? useEl.checked : false,
+    rows: rows,
+    classicSticky: Boolean(document.getElementById('classic-sticky') && document.getElementById('classic-sticky').checked),
+    connectEnabled: Boolean(document.getElementById('connect-enabled') && document.getElementById('connect-enabled').checked),
+    connectPath: connectPath ? connectPath.value.trim() : '',
+    connectLabel: connectLabel ? connectLabel.value.trim() : '',
+    includeDb: Boolean(document.getElementById('include-db') && document.getElementById('include-db').checked),
+    indexNow: Boolean(document.getElementById('index-now') && document.getElementById('index-now').checked),
+    autoIndex: auto ? auto.value : 'ask',
+  };
+}
+
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = cls || '';
+}
+
+document.getElementById('apply').addEventListener('click', async () => {
+  const config = readConfig();
+  if (config.useTemplate) {
+    const required = document.querySelector('[data-required="true"] .path');
+    if (required && !required.value.trim()) {
+      setStatus('The core path is required.', 'err');
+      return;
+    }
+  }
+  setStatus('Applying…', 'muted');
+  try {
+    const res = await fetch('/apply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: MODEL.token, config: config }),
+    });
+    const body = await res.json();
+    if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status));
+    setStatus((body.log || []).join('\\n') + '\\n\\nDone. You can close this tab.', 'ok');
+    document.getElementById('apply').disabled = true;
+  } catch (e) {
+    setStatus('Apply failed: ' + (e && e.message ? e.message : e), 'err');
+  }
+});
+</script>
+</body>
+</html>
+`;
+}
+
+/** Serve the ticket init page until one valid Apply arrives. */
+export function startInitPageServer(
+  model: InitPageModel,
+  apply: (config: InitPageConfig) => Promise<string[]>,
+  opts: { timeoutMs?: number } = {},
+): Promise<SetupPageServer> {
+  return startOneShotPageServer({
+    render: (token) => renderInitPage({ ...model, token }),
+    parse: (raw) => parseInitPageConfig(raw),
+    apply,
+    timeoutMs: opts.timeoutMs,
+    timeoutMessage: 'Init page timed out without Apply.',
+    closedMessage: 'Init page closed.',
   });
 }
 

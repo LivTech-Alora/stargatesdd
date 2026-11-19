@@ -2,6 +2,7 @@
 
 **Status:** Pending (implementation shipped in-tree; close when dogfood + VSIX smoke pass)
 **Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the panel shows per-folder roots from `status.roots` (no active context); add/remove companion and classic-sticky actions are removed — companions live in `discovery.json` (open it from the panel). Extension 0.4.0.
+**Amended by [ADR-0061](../Archive/adr/0061-remove-folder-mounts.md) (2026-11-16):** the Environment panel no longer shows a mounts block or Manage mounts. Exclude dump is builtins + `text-exclude.json`.
 **Date:** 2026-08-12
 **Architect: NOW — exceptional PO carve-out extending ADR-0045: read-only exclude/mount dump + mutate via CLI spawn only; panel never second SoT; no new MCP tools; no HTML-in-MCP; the generic LLM port / answer / embeddings stay DEFER. messIA is permanently deprecated (ADR-0060).**
 
@@ -9,15 +10,15 @@
 
 Extend the VS Code **StarGate Environment** panel so operators can:
 
-1. **See** built-in excludes, per-unit `text-exclude.json`, and mount `excludePathPrefixes` (read-only dump).
-2. **Mutate** companions / index / excludes / mounts only by spawning StarGate CLI (or opening known JSON files), never by silent index or hand-written JSON from the extension.
+1. **See** built-in excludes and per-unit `text-exclude.json` (read-only dump).
+2. **Mutate** companions / index / excludes only by spawning StarGate CLI (or opening known JSON files), never by silent index or hand-written JSON from the extension.
 3. Keep a thin management UX (buttons + QuickPick) — **not** a duplicate Alora TTY HTML wizard.
 
 ## Decision
 
 | Phase | Ship |
 |-------|------|
-| 1 | Per-unit exclude dump (builtins mirror + `text-exclude.json` + `mounts.json` excludes) in HTML + Copy report; extension **0.3.0** |
+| 1 | Per-unit exclude dump (builtins mirror + `text-exclude.json`) in HTML + Copy report; extension **0.3.0**. Mount dump removed by ADR-0061 |
 | 2 | Add/remove companion via `stargate-sdd use`; index selected units with confirm + Output stream; refresh after |
 | 3 | Prefill product `setup --yes`; honest mounts management (open file / setup `--mounts` / reindex); `stargate-sdd exclude list\|add\|remove`; classic mounts-first messaging |
 
@@ -25,7 +26,7 @@ Extend the VS Code **StarGate Environment** panel so operators can:
 
 ## Non-goals
 
-New MCP tools; marketplace; Restart MCP; HTML setup runtime inside MCP; rewriting `mounts.json` from the panel without CLI/file open.
+New MCP tools; marketplace; Restart MCP; HTML setup runtime inside MCP; a mounts manager (removed by ADR-0061).
 
 ## Exit criteria
 

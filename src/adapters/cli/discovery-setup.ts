@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { INDEX_DIR, mountsConfigPath, textExcludeConfigPath } from '../../domain/config.js';
+import { INDEX_DIR, textExcludeConfigPath } from '../../domain/config.js';
 import {
   computeDiscoveryInputHash,
   discoveryConfigPath,
@@ -31,45 +31,6 @@ export function primaryUnitPath(config: DiscoveryConfig, target?: string): strin
   return path.resolve((hit ?? config.units.find((u) => u.codeProfile) ?? config.units[0]!).path);
 }
 
-export function writeDiscoveryMountsJson(
-  config: DiscoveryConfig,
-  deps: DiscoverySetupDeps = {},
-): string[] {
-  const existsSync = deps.existsSync ?? fs.existsSync;
-  const mkdirSync = deps.mkdirSync ?? ((p, o) => fs.mkdirSync(p, o));
-  const writeFileSync =
-    deps.writeFileSync ?? ((p, data, encoding) => fs.writeFileSync(p, data, encoding));
-  const written: string[] = [];
-
-  for (const unit of config.units) {
-    const mounts = unit.mounts ?? [];
-    if (mounts.length === 0) continue;
-    const filePath = mountsConfigPath(unit.path).replace(/\//g, path.sep);
-    const dir = path.dirname(filePath);
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-    const walkRoots = mounts.map((m) => {
-      const row: {
-        id: string;
-        path: string;
-        excludePathPrefixes?: string[];
-      } = {
-        id: m.id,
-        path: m.path,
-      };
-      if (m.excludePathPrefixes?.length) {
-        row.excludePathPrefixes = [...m.excludePathPrefixes];
-      }
-      return row;
-    });
-    const body = `${JSON.stringify({ walkRoots, sourceHash: config.inputHash }, null, 2)}\n`;
-    writeFileSync(filePath, body, 'utf8');
-    written.push(filePath);
-  }
-  return written;
-}
-
 export type SeedDiscoveryExcludeResult = {
   root: string;
   unit: string;
@@ -90,9 +51,6 @@ export function seedDiscoveryExcludePrefixes(
 
   for (const unit of config.units) {
     const prefixes = [...(unit.excludePathPrefixes ?? [])];
-    for (const mount of unit.mounts ?? []) {
-      if (mount.excludePathPrefixes) prefixes.push(...mount.excludePathPrefixes);
-    }
     const unique: string[] = [];
     const seen = new Set<string>();
     for (const p of prefixes) {

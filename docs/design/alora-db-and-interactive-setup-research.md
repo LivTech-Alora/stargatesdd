@@ -75,7 +75,7 @@
 3. Index now (explicit confirm)
 4. Epic companions sticky by default; exclude per row (grayed-only-plus+db **superseded**)
 5. Watcher roots-bound (not day-sleep)
-6. Mounts for classic BP/DL under plus
+6. Classic BP/DL as folder mounts under plus — removed by ADR-0061. Classic is an optional companion.
 
 ### Overbuilt / risky
 
@@ -86,7 +86,7 @@
 | Per-repo specialist multi-picker for every language | Decision fatigue | Template specialist stance + Include db prompt only |
 | Index-on-add for every workspace folder | Silent CPU | `ask` / `missing-index`; never silent full |
 | Watcher “sleep after X days” | Fragile calendar state | Roots-bound; MCP lifetime |
-| Mounts UX as new subsystem | Parallel to `mounts.json` | Menu writes file; file stays SoT |
+| Mounts UX as new subsystem | Removed by ADR-0061 | Companion units keep their own indexes |
 | Setup/db hygiene post-hook | Overlap | **Superseded by ADR-0048** |
 | Dual NOW ADRs (0047 + 0048) | Split focus | **0048 only**; 0047 → improvements |
 

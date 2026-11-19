@@ -4,11 +4,11 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
 **Lifecycle:** propose here (Status: Pending) → implement with phase checkmarks → on exit criteria met, move to Archive (Status: Implemented) and refresh [`../CONTINUITY.md`](../CONTINUITY.md).
 
-**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB classic mounts + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **user-level install + cwd-derived roots (ADR-0057)** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Still **no** operator semantic/hybrid and **no** listed `stargate_answer`. messIA is permanently deprecated ([ADR-0060](./0060-deprecate-messia-generic-llm-port.md)); the generic LLM port is a version-2 technical pending, not a NOW item. See [north-star](../../.agents/skills/north-star/SKILL.md).
+**Product cut (NOW):** lexical search/grep + graph neighbors + **identifier hop-1 ranking (ADR-0052)** + **database specialist** + EF entity graph + Alora SQL confidence + VB.NET SQL pass + **lexical text+code(+db) fusion** + **FS watcher auto-reindex** + **user-level install + cwd-derived roots (ADR-0057)** + **watcher ignore harden / NuGet packages walk skip** + **simple gitignore → text-exclude seed** + **VS Code status + Environment panel** + **Claude Code lifecycle adapter O1–O3** + **opt-in hooks in setup** (**ADR-0025–0046, 0051–0052 Implemented**). Folder mounts are removed ([ADR-0061](../Archive/adr/0061-remove-folder-mounts.md)). Still **no** operator semantic/hybrid and **no** listed `stargate_answer`. messIA is permanently deprecated ([ADR-0060](./0060-deprecate-messia-generic-llm-port.md)); the generic LLM port is a version-2 technical pending, not a NOW item. See [north-star](../../.agents/skills/north-star/SKILL.md).
 
 | ADR | Status | Remaining |
 |-----|--------|-----------|
-| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending — operator test** | Alora product-template TTY flow — now `stargate-sdd init` (ADR-0057 moved it off `setup`; `bootstrap` removed). Phases 0–5 `[x]`. Do **not** archive until manual checklist PASS. |
+| [0048](./0048-interactive-alora-product-setup-index-policies.md) | **Pending — unsigned** | Alora product-template contract — now `stargate-sdd init` (ADR-0057 moved it off `setup`; `bootstrap` removed). Phases 0–5 `[x]`. Interactive runtime is [0062](../Archive/adr/0062-ticket-init-localhost-page.md) (Implemented). Do **not** continue the TTY checklist. Do **not** archive until an operator records the write outcomes. |
 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | **Pending — blocked on 0048** | `discovery.json` is the unit set when present. Phases 1/2/4/5/6 `[x]`. Phase 3 = 0048 sign-off. Twin: template ADR-024. Table stays fallback. Do **not** archive. |
 | [0049](./0049-environment-panel-indexing-management.md) | **Pending — VSIX smoke** | Environment panel indexing management (0.3.0) in-tree. Close after remote VSIX + panel smoke. |
 | [0054](./0054-operator-mcp-contract.md) | **Pending — EXECUTE 1–3** | Six-tool MCP: when-not-to-use, title + four hints, errors name next tool. No 7th tool. Phase 4 parked. Independent of 0048. |
@@ -24,31 +24,32 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |-----|--------|---------|
 | [0047](./0047-database-specialist-alora-daily-readiness.md) | Deferred → improvements | `db` daily readiness (catalog export, recipe, goldens) — draft in [`../design/improvements-backlog.md`](../design/improvements-backlog.md) P1; menu may still offer Include db |
 
-**Current portfolio (2026-11-14):** Operator test of [0048](./0048-interactive-alora-product-setup-index-policies.md) is the closeout gate (also 0053 Phase 3). [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present, found from location with relative paths per ADR-0057; Alora table fallback when absent; `init` derives artifacts; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. [0060](./0060-deprecate-messia-generic-llm-port.md) records the permanent messIA deprecation; the generic LLM port stays a version-2 technical pending (not in the NOW queue). LLM/answer/embeddings stay **DEFER**.
+**Current portfolio (2026-11-17):** [0062](../Archive/adr/0062-ticket-init-localhost-page.md) is Implemented: interactive ticket `init` opens the setup one-shot localhost page. `--yes` stays CLI. Do not continue the ADR-0048 TTY checklist and do not mark it PASS. [0061](../Archive/adr/0061-remove-folder-mounts.md) is Implemented: folder mounts are gone; companion roots stay; a leftover `mounts.json` is unread. [0048](./0048-interactive-alora-product-setup-index-policies.md) stays the template contract and the closeout gate for 0053 Phase 3. The page exists. Closeout still waits for an operator record. The 0048 checklist no longer asks for Screen E. [0053](./0053-discovery-configuration-single-source-of-truth.md) code is in-tree (`discovery.json` when present, found from location with relative paths per ADR-0057; Alora table fallback when absent; `init` derives artifacts; twin template ADR-024). [0049](./0049-environment-panel-indexing-management.md) awaits VSIX smoke. [0054](./0054-operator-mcp-contract.md) / [0055](./0055-retrieval-payload-fat-files-graph-paths.md) are independent EXECUTE tracks (Phase 4 parked on both). [0047](./0047-database-specialist-alora-daily-readiness.md) stays improvements. [0060](./0060-deprecate-messia-generic-llm-port.md) records the permanent messIA deprecation; the generic LLM port stays a version-2 technical pending (not in the NOW queue). LLM/answer/embeddings stay **DEFER**.
 
-**Closed (recent archive):** [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
+**Closed (recent archive):** [0062](../Archive/adr/0062-ticket-init-localhost-page.md) (ticket init localhost page). [0061](../Archive/adr/0061-remove-folder-mounts.md) (folder mounts removed). [0052](../Archive/adr/0052-graph-assisted-lexical-ranking.md) through [0025](../Archive/adr/0025-lexical-only-product-cut.md). Beta exit items 1–5 **done**.
 
 ## Operator / execute order
 
 | Order | ADR | Architect | Depends on | Notes |
 |------:|-----|-----------|------------|-------|
-| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phases 0–5 coded. **Manual test then CLOSEOUT.** Checklist in [`../CONTINUITY.md`](../CONTINUITY.md). |
+| 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phases 0–5 coded. Template contract stays here. **Do not continue the TTY checklist. Do not mark it PASS.** Interactive runtime is [0062](../Archive/adr/0062-ticket-init-localhost-page.md) (Implemented). |
 | 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off = Phase 3 | Phases 1/2/4/5/6 `[x]`. Archive only after Phase 3. Twin: template ADR-024. |
 | — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
 | — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0056](./0056-alora-crystal-report-graph.md) | NOW | none | Proposed. Do **not** execute enricher until asked. Independent of 0048. |
 
-**Out of queue:** ADR-0047 (improvements P1); [ADR-0060](./0060-deprecate-messia-generic-llm-port.md) (version-2 generic LLM port; messIA permanently deprecated); DEFER LLM bucket (Ollama, QueryNormalizer, unlisted answer, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**.
+**Out of queue:** ADR-0047 (improvements P1); [ADR-0060](./0060-deprecate-messia-generic-llm-port.md) (version-2 generic LLM port; messIA permanently deprecated); DEFER LLM bucket (Ollama, QueryNormalizer, unlisted answer, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**. Embedding the ticket-init page inside the alora-method installer stays **DEFER** ([ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md)).
 
 ## Next-cut order (recommended)
 
-1. **ADR-0048 operator manual test** — TTY `setup`, `--yes`, `bootstrap` (checklist in [`../CONTINUITY.md`](../CONTINUITY.md)). Then CLOSEOUT.
+1. **ADR-0048 operator record** — the ticket init page is Implemented ([0062](../Archive/adr/0062-ticket-init-localhost-page.md)). Do not continue the TTY checklist and do not mark it PASS. `--yes` stays CLI. Alora-method integration stays DEFER. An operator record of the write outcomes can CLOSEOUT [0048](./0048-interactive-alora-product-setup-index-policies.md).
 2. **ADR-0053 Phase 3** — closes with 0048 sign-off; then archive 0053. Do not reopen schema/precedence.
 3. **ADR-0049** — remote VSIX + Environment panel smoke, then archive.
 4. Independent (not blocked): **ADR-0054** Phases 1–3, **ADR-0055** Phases 1–3. Phase 4 on both parked.
 5. When asked (not blocking 0048): **ADR-0056** Phase 1 — lock `loads-report` grammar; Crystal inspect stays CrExtractorMCP.
 6. Optional later: improvements P1 (db daily readiness + sqlproj hint).
+7. **ADR-0061** is Implemented and archived. Folder mounts are gone. The ADR-0048 checklist no longer includes Screen E. **ADR-0062** is Implemented and archived. Interactive ticket `init` uses the localhost page.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 
@@ -65,7 +66,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Method overloads / signatures (UNIQUE collapse) | **DEFER** | Dogfood **G6** |
 | Custom FTS tokenizer / camelCase split | **DEFER** | Search-quality backlog |
 | Indexer latency follow-ons | **DEFER** unless metrics regress | ADR-0031 skipped |
-| DLL / IL reflection for classic interop | **REJECT** | Mounts index source only (ADR-0032/0033) |
+| DLL / IL reflection for classic interop | **REJECT** | StarGate does not read DLL or IL (ADR-0061) |
 | Live `Invoke-Sqlcmd` inside StarGate indexer | **REJECT v1** | Use SSDT files; optional offline JSON ingest (0035 Phase 6) |
 | Weak-body `SP_` SQL names | **DEFER** | ADR-0037 — avoid `sp_*` noise; API-first covers execute sites |
 | Tree-sitter VB WASM / full MVC·EF·Ninject VB | **DEFER** | ADR-0038 closed with custom regex + SQL pass only |

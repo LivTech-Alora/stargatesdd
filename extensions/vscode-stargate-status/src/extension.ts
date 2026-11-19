@@ -21,7 +21,6 @@ import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog
 import {
   indexSelectedUnitsViaCli,
   manageExcludesViaCli,
-  manageMountsHonest,
   openDiscoveryConfig,
   openProductSetupTerminal,
 } from './manage-actions';
@@ -72,13 +71,6 @@ export function activate(context: vscode.ExtensionContext): void {
       }),
     ),
     vscode.commands.registerCommand('stargate.openProductSetup', () => openProductSetupTerminal(lastEnvironment)),
-    vscode.commands.registerCommand('stargate.manageMounts', () =>
-      runManage(async () => {
-        const snap = await ensureEnvironment(true);
-        await manageMountsHonest(output, snap);
-        return true;
-      }),
-    ),
     vscode.commands.registerCommand('stargate.manageExcludes', () =>
       runManage(async () => {
         const snap = await ensureEnvironment(true);
@@ -225,7 +217,6 @@ type MenuPick = vscode.QuickPickItem & {
     | 'openDiscovery'
     | 'indexUnits'
     | 'openSetup'
-    | 'manageMounts'
     | 'manageExcludes';
   toolId?: string;
 };
@@ -262,11 +253,6 @@ async function showStarGateMenu(): Promise<void> {
       label: '$(terminal) Open / run product setup',
       description: 'Prefill init --workspace in terminal',
       action: 'openSetup',
-    },
-    {
-      label: '$(folder) Manage mounts',
-      description: 'Open mounts.json / init / reindex',
-      action: 'manageMounts',
     },
     {
       label: '$(exclude) Manage excludes',
@@ -332,13 +318,6 @@ async function showStarGateMenu(): Promise<void> {
     case 'openSetup':
       await openProductSetupTerminal(lastEnvironment);
       break;
-    case 'manageMounts':
-      await runManage(async () => {
-        const snap = await ensureEnvironment(true);
-        await manageMountsHonest(output, snap);
-        return true;
-      });
-      break;
     case 'manageExcludes':
       await runManage(async () => {
         const snap = await ensureEnvironment(true);
@@ -382,13 +361,6 @@ async function handlePanelMessage(msg: { type?: string }): Promise<void> {
       break;
     case 'openSetup':
       await openProductSetupTerminal(lastEnvironment);
-      break;
-    case 'manageMounts':
-      await runManage(async () => {
-        const snap = await ensureEnvironment(true);
-        await manageMountsHonest(output, snap);
-        return true;
-      });
       break;
     case 'manageExcludes':
       await runManage(async () => {

@@ -51,6 +51,14 @@ stargate-sdd doctor        # every check should be [ok]
 
 Restart your MCP clients (VS Code: **Developer: Reload Window**). If `stargate-sdd` is not found, add `~/.stargate/bin` to `PATH`, or run `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`.
 
+Ticket workspace, after the `stargate-sdd` shim is on `PATH`:
+
+```powershell
+stargate-sdd init --workspace <ticket>.code-workspace
+```
+
+`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
+
 ### Option B: let your agent install it
 
 Paste this into Claude Code (or another coding agent with a terminal):
@@ -105,12 +113,12 @@ Two clones of the same branch get two databases. `status` / `doctor` print the c
 Run inside the repo or epic folder:
 
 ```powershell
-stargate-sdd init --yes                                   # mounts, excludes, auto-index policy
-stargate-sdd init --yes --workspace .\MyEpic.code-workspace # discovery.json from a multi-root workspace
-stargate-sdd init --yes --extra-roots ..\alora-plus       # discovery.json with companions
+stargate-sdd init --workspace <ticket>.code-workspace
+stargate-sdd init --yes --workspace <ticket>.code-workspace
+stargate-sdd init --yes --extra-roots ..\alora-plus
 ```
 
-`init` writes `discovery.json` (with paths relative to the epic folder) only when there are companions, plus mounts, text-exclude seeds, the workspace auto-index policy, and optionally `--index-now`. It never writes MCP config and never rewrites an existing `discovery.json`.
+`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. `init` writes `discovery.json` (paths relative to the epic folder) when there are companions, plus text-exclude seeds and the workspace auto-index policy. It does not write MCP config or `mounts.json`, and it does not rewrite an existing `discovery.json`. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
 
 Code profile per repo: the discovery unit `codeProfile`, else the folder hint of an enabled plugin (`alora` for a folder named `alora-plus`), else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
 

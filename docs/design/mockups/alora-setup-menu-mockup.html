@@ -495,7 +495,7 @@
 
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tab-1" aria-selected="true" aria-controls="screen-1" type="button">1 · Template &amp; companions</button>
-        <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="screen-2" type="button">2 · Mounts &amp; index now</button>
+        <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="screen-2" type="button">2 · Index now</button>
       </div>
 
       <!-- SCREEN 1 -->
@@ -527,7 +527,7 @@
           <div class="hints">
             <span class="hint">code + text</span>
             <span class="hint">profile = alora</span>
-            <span class="hint soft">mounts host for AloraBP / AloraDL</span>
+            <span class="hint soft">primary unit · codeProfile alora</span>
           </div>
         </div>
 
@@ -599,7 +599,7 @@
             <div class="row-body">
               <div class="row-top">
                 <span class="repo-name">aloraclassic</span>
-                <span class="tag mount">prefer mounts</span>
+                <span class="tag mount">optional companion</span>
                 <span class="tag warn">sticky optional</span>
               </div>
               <div class="path-field">
@@ -607,7 +607,7 @@
                 <input type="text" value="C:\Repo\aloraclassic" readonly />
               </div>
               <div class="hints">
-                <span class="hint soft">default: mounts AloraBP + AloraDL under plus</span>
+                <span class="hint soft">sticky default N · own index if opted in</span>
                 <span class="hint soft">sticky index only if opted</span>
               </div>
             </div>
@@ -716,33 +716,29 @@
 
         <div class="actions">
           <button class="btn" type="button">Custom / non-Alora…</button>
-          <button class="btn primary" type="button" id="goto-2">Continue → mounts &amp; index</button>
+          <button class="btn primary" type="button" id="goto-2">Continue → index now</button>
         </div>
       </section>
 
       <!-- SCREEN 2 -->
       <section class="screen" id="screen-2" role="tabpanel" aria-labelledby="tab-2" hidden>
-        <h1>Mounts &amp; Index now</h1>
+        <h1>Index now</h1>
         <p class="lede">
-          Confirm classic mounts under alora-plus, then explicitly approve the index-now set.
-          No silent dump-all.
+          Explicitly approve the index-now set. No silent dump-all.
+          Folder mounts are not part of this version (ADR-0061).
         </p>
 
         <div class="split">
           <div class="card">
-            <h3>Classic mounts on alora-plus</h3>
-            <p class="note" style="margin-top:0;margin-bottom:12px;">Writes <code>alora-plus/.StarGate-SDD/mounts.json</code>. Never mount dbo / aloradatabase under plus.</p>
+            <h3>Companions</h3>
+            <p class="note" style="margin-top:0;margin-bottom:12px;">Each companion is its own index unit in <code>discovery.json</code>. <code>init</code> does not write <code>mounts.json</code>.</p>
             <div class="mount-row">
-              <code>AloraBP</code>
-              <input type="text" value="C:\Repo\aloraclassic\AloraBP" readonly />
-            </div>
-            <div class="mount-row">
-              <code>AloraDL</code>
-              <input type="text" value="C:\Repo\aloraclassic\AloraDL" readonly />
+              <code>aloraclassic</code>
+              <input type="text" value="optional companion · sticky default N" readonly />
             </div>
             <div class="hints" style="margin-top:10px;">
-              <span class="hint">enabled</span>
-              <span class="hint soft">prefer mounts over sticky classic</span>
+              <span class="hint">own sqlite if opted in</span>
+              <span class="hint soft">static DLLs stay ordinary dependencies</span>
             </div>
           </div>
 
@@ -751,7 +747,7 @@
             <ul class="unit-list">
               <li>
                 <span class="name">alora-plus</span>
-                <span class="spec">code+text · profile=alora · +mounts</span>
+                <span class="spec">code+text · profile=alora</span>
               </li>
               <li>
                 <span class="name">aloradatabase</span>
@@ -767,7 +763,7 @@
               </li>
               <li>
                 <span class="name">aloraclassic</span>
-                <span class="spec">skipped (covered by mounts)</span>
+                <span class="spec">optional · not sticky by default</span>
               </li>
               <li>
                 <span class="name">optional APIs / Connect…</span>

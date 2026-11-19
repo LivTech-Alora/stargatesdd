@@ -2,24 +2,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defaultInitPageConfig } from '../../../src/adapters/cli/setup-page.js';
 import {
+  buildAloraInitPageModel,
   buildIndexNowUnits,
   buildStickyExtrasFromRows,
   collectPathsByBasename,
   detectAloraDbLayout,
   formatIndexNowPlan,
   formatTemplateSummary,
-  isForbiddenPlusMountPath,
   runAloraProductTemplateFlow,
   shouldOfferAloraTemplate,
-  suggestClassicMountPaths,
-  writeAloraClassicMountsJson,
   type ResolvedTemplatePath,
 } from '../../../src/plugins/alora/cli/alora-product-template.js';
 import { parseInitArgs, runInit } from '../../../src/adapters/cli/init.js';
 import { loadDiscoveryConfig } from '../../../src/domain/discovery-config.js';
 import { workspaceConfigPath } from '../../../src/domain/auto-index-policy.js';
-import { mountsConfigPath } from '../../../src/domain/config.js';
+import { indexDirForRepo } from '../../../src/domain/config.js';
 
 const tempDirs: string[] = [];
 
@@ -59,7 +58,7 @@ describe('shouldOfferAloraTemplate', () => {
   });
 });
 
-describe('detectAloraDbLayout / mounts guards', () => {
+describe('detectAloraDbLayout', () => {
   it('detects sqlproj and dbo', () => {
     const db = makeTempDir();
     fs.writeFileSync(path.join(db, 'Alora.sqlproj'), '<Project />');
@@ -70,12 +69,6 @@ describe('detectAloraDbLayout / mounts guards', () => {
     expect(detectAloraDbLayout(dbo)).toBe(true);
 
     expect(detectAloraDbLayout(makeTempDir())).toBe(false);
-  });
-
-  it('forbids aloradatabase/dbo as plus mounts', () => {
-    expect(isForbiddenPlusMountPath('C:/Repo/aloradatabase')).toBe(true);
-    expect(isForbiddenPlusMountPath('C:/Repo/aloradatabase/dbo')).toBe(true);
-    expect(isForbiddenPlusMountPath('C:/Repo/aloraclassic/AloraBP')).toBe(false);
   });
 });
 
@@ -125,8 +118,10 @@ describe('runAloraProductTemplateFlow --yes', () => {
     expect(selection.stickyExtras.some((p) => p.toLowerCase().includes('aloramvc'))).toBe(false);
     expect(selection.includeDb).toBe(true); // sqlproj detected
     expect(selection.indexNow).toBe(false);
-    expect(selection.mounts.enabled).toBe(true);
-    expect(selection.mounts.aloraBp?.toLowerCase()).toContain('alorabp');
+    expect(selection).not.toHaveProperty('mounts');
+    expect(selection.stickyExtras.some((p) => path.basename(p).toLowerCase() === 'aloraclassic')).toBe(
+      false,
+    );
     expect(selection.autoIndex).toBe('ask');
   });
 
@@ -143,7 +138,6 @@ describe('runAloraProductTemplateFlow --yes', () => {
       yes: true,
       enableOptional: ['webservice2'],
       includeDb: false,
-      mounts: false,
     });
 
     const bases = selection.stickyExtras.map((p) => path.basename(p).toLowerCase()).sort();
@@ -151,7 +145,7 @@ describe('runAloraProductTemplateFlow --yes', () => {
     expect(selection.includeDb).toBe(false);
   });
 
-  it('connect-repo becomes sticky; classic-sticky opts in classic', async () => {
+  it('connect-repo becomes sticky; classic stays an optional companion', async () => {
     const base = makeTempDir();
     const plus = path.join(base, 'alora-plus');
     const classic = path.join(base, 'aloraclassic');
@@ -162,56 +156,83 @@ describe('runAloraProductTemplateFlow --yes', () => {
       target: plus,
       explicitExtraRoots: [classic],
       yes: true,
-      classicSticky: true,
       connectRepo: other,
       connectLabel: 'custom',
-      mounts: false,
     });
 
     const bases = selection.stickyExtras.map((p) => path.basename(p).toLowerCase()).sort();
-    expect(bases).toContain('aloraclassic');
+    expect(bases).not.toContain('aloraclassic');
     expect(bases).toContain('custom-api');
     expect(selection.connectAnother.enabled).toBe(true);
   });
 
-  it('interactive remap can exclude companion and skip epic', async () => {
+  it('page POST of the filled defaults matches --yes for the same flags', async () => {
     const base = makeTempDir();
     const plus = path.join(base, 'alora-plus');
     const db = path.join(base, 'aloradatabase');
     const ui = path.join(base, 'alora-plus-ui');
-    for (const p of [plus, db, ui]) fs.mkdirSync(p, { recursive: true });
+    const api = path.join(base, 'webservice2');
+    const other = path.join(base, 'custom-api');
+    for (const p of [plus, db, ui, api, other]) fs.mkdirSync(p, { recursive: true });
+    fs.writeFileSync(path.join(db, 'db.sqlproj'), '<Project />');
 
-    const answers = [
-      'Y', // continue template
-      '', // keep plus
-      '-', // exclude db
-      '', // keep ui
-      '-', // exclude docs (missing)
-      '-', // exclude classic
-      'n', // opt webservice2
-      'n', // gateway
-      'n', // orchestrator
-      'n', // oasis
-      'n', // connect
-      'n', // mounts
-      'n', // index-now
-      'ask', // policy
-      'Y', // watcher
-    ];
-    let i = 0;
-    const ask = async () => answers[i++] ?? '';
-
-    const selection = await runAloraProductTemplateFlow({
+    const flags = {
       target: plus,
-      explicitExtraRoots: [db, ui],
-      ask,
-      log: () => undefined,
-    });
+      explicitExtraRoots: [db, ui, api],
+      includeDb: false as const,
+      indexNow: true,
+      autoIndex: 'missing-text' as const,
+      enableOptional: ['webservice2'],
+      connectRepo: other,
+      connectLabel: 'custom',
+    };
+    const fromYes = await runAloraProductTemplateFlow({ ...flags, yes: true });
+    const posted = defaultInitPageConfig(buildAloraInitPageModel(flags));
+    const fromPage = await runAloraProductTemplateFlow({ ...flags, page: posted });
 
-    expect(selection.usedTemplate).toBe(true);
-    expect(selection.stickyExtras.map((p) => path.basename(p).toLowerCase())).toEqual([
-      'alora-plus-ui',
-    ]);
+    const names = (paths: string[]) => paths.map((p) => path.basename(p).toLowerCase()).sort();
+    expect(fromPage.usedTemplate).toBe(fromYes.usedTemplate);
+    expect(fromPage.primaryPath.toLowerCase()).toBe(fromYes.primaryPath.toLowerCase());
+    expect(names(fromPage.stickyExtras)).toEqual(names(fromYes.stickyExtras));
+    expect(names(fromPage.stickyExtras)).toEqual(['alora-plus-ui', 'aloradatabase', 'custom-api', 'webservice2']);
+    expect(fromPage.includeDb).toBe(fromYes.includeDb);
+    expect(fromPage.includeDb).toBe(false);
+    expect(fromPage.indexNow).toBe(fromYes.indexNow);
+    expect(fromPage.indexNow).toBe(true);
+    expect(fromPage.autoIndex).toBe(fromYes.autoIndex);
+    expect(fromPage.connectAnother).toEqual(fromYes.connectAnother);
+    expect(fromPage.stickyExtras.some((p) => path.basename(p).toLowerCase() === 'aloraclassic')).toBe(false);
+  });
+
+  it('page POST can exclude a companion and opt classic in; --yes cannot', async () => {
+    const base = makeTempDir();
+    const plus = path.join(base, 'alora-plus');
+    const db = path.join(base, 'aloradatabase');
+    const ui = path.join(base, 'alora-plus-ui');
+    const classic = path.join(base, 'aloraclassic');
+    for (const p of [plus, db, ui, classic]) fs.mkdirSync(p, { recursive: true });
+
+    const flags = { target: plus, explicitExtraRoots: [db, ui, classic] };
+    const fromYes = await runAloraProductTemplateFlow({ ...flags, yes: true });
+    expect(fromYes.stickyExtras.map((p) => path.basename(p).toLowerCase())).not.toContain('aloraclassic');
+
+    const model = buildAloraInitPageModel(flags);
+    expect(model.templateOffered).toBe(true);
+    expect(model.rows.map((r) => r.key)).toEqual(
+      expect.arrayContaining(['alora-plus', 'aloradatabase', 'aloraclassic', 'webservice2']),
+    );
+    expect(model.classicSticky).toBe(false);
+    const posted = defaultInitPageConfig(model);
+    const selection = await runAloraProductTemplateFlow({
+      ...flags,
+      page: {
+        ...posted,
+        classicSticky: true,
+        rows: posted.rows.map((row) => (row.key === 'aloradatabase' ? { ...row, exclude: true } : row)),
+      },
+    });
+    const names = selection.stickyExtras.map((p) => path.basename(p).toLowerCase()).sort();
+    expect(names).toEqual(['alora-plus-ui', 'aloraclassic']);
     expect(selection.rows.every((r) => !/aloramvc|epic/i.test(r.key))).toBe(true);
   });
 });
@@ -242,7 +263,6 @@ describe('buildIndexNowUnits / sticky helpers', () => {
       primaryPath: 'C:/Repo/alora-plus',
       stickyExtras: buildStickyExtrasFromRows(rows, { enabled: false }),
       includeDb: true,
-      mounts: { enabled: false },
       indexNow: true,
       autoIndex: 'ask',
       watchEnabled: true,
@@ -281,7 +301,6 @@ describe('buildIndexNowUnits / sticky helpers', () => {
       primaryPath: 'C:/Repo/alora-plus',
       stickyExtras: buildStickyExtrasFromRows(rows, { enabled: false }),
       includeDb: false,
-      mounts: { enabled: false },
       indexNow: true,
       autoIndex: 'ask',
       watchEnabled: true,
@@ -315,40 +334,7 @@ describe('formatTemplateSummary', () => {
     expect(text).toMatch(/VS Code \+ Claude Code/i);
     expect(text).toMatch(/alora-plus-ui indexes as code\+text/i);
     expect(text).toMatch(/no dedicated ui specialist/i);
-  });
-});
-
-describe('writeAloraClassicMountsJson', () => {
-  it('writes BP/DL under plus and never dbo', () => {
-    const plus = path.join(makeTempDir(), 'alora-plus');
-    const classic = makeTempDir();
-    const bp = path.join(classic, 'AloraBP');
-    const dl = path.join(classic, 'AloraDL');
-    fs.mkdirSync(plus, { recursive: true });
-    fs.mkdirSync(bp, { recursive: true });
-    fs.mkdirSync(dl, { recursive: true });
-
-    const file = writeAloraClassicMountsJson(plus, {
-      enabled: true,
-      aloraBp: bp,
-      aloraDl: dl,
-    });
-    expect(file).toBe(mountsConfigPath(plus));
-    const raw = JSON.parse(fs.readFileSync(file!, 'utf8')) as {
-      walkRoots: Array<{ id: string; path: string }>;
-    };
-    expect(raw.walkRoots.map((w) => w.id).sort()).toEqual(['AloraBP', 'AloraDL']);
-    expect(raw.walkRoots.every((w) => !/aloradatabase|dbo/i.test(w.path))).toBe(true);
-  });
-
-  it('skips forbidden database mounts', () => {
-    const plus = path.join(makeTempDir(), 'alora-plus');
-    const db = path.join(makeTempDir(), 'aloradatabase');
-    fs.mkdirSync(plus, { recursive: true });
-    fs.mkdirSync(db, { recursive: true });
-    expect(
-      writeAloraClassicMountsJson(plus, { enabled: true, aloraBp: db, aloraDl: db }),
-    ).toBeUndefined();
+    expect(text).not.toMatch(/mounts\.json|AloraBP|Classic mounts/i);
   });
 });
 
@@ -362,8 +348,6 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
         'alora',
         '--include-db',
         '--index-now',
-        '--no-mounts',
-        '--classic-sticky',
         '--enable-optional',
         'webservice2,oasiscalculator',
         '--connect-repo',
@@ -380,8 +364,6 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
       template: 'alora',
       includeDb: true,
       indexNow: true,
-      mounts: false,
-      classicSticky: true,
       enableOptional: ['webservice2', 'oasiscalculator'],
       connectLabel: 'other',
     });
@@ -405,7 +387,7 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
 
     const indexed: string[] = [];
     const written = await runInit(
-      ['--yes', '--target', plus, '--workspace', ws, '--index-now', '--include-db', '--no-mounts'],
+      ['--yes', '--target', plus, '--workspace', ws, '--index-now', '--include-db'],
       {
         isTTY: () => false,
         log: () => undefined,
@@ -429,6 +411,8 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
     expect(raw.units.find((u) => u.id === 'alora-plus')?.codeProfile).toBe('alora');
     expect(raw.units.find((u) => u.id === 'aloradatabase')?.specialists).toEqual(['code', 'text', 'db']);
     expect(raw.units.some((u) => u.path === '.')).toBe(false);
+    expect(raw.units.every((u) => !('mounts' in u))).toBe(true);
+    expect(fs.existsSync(path.join(indexDirForRepo(plus), 'mounts.json'))).toBe(false);
 
     const loaded = loadDiscoveryConfig({ cwd: path.join(plus) });
     expect(loaded.status).toBe('resolved');
@@ -438,7 +422,7 @@ describe('init ADR-0048 flags + integration (ADR-0057)', () => {
   });
 });
 
-describe('collectPathsByBasename / suggest mounts', () => {
+describe('collectPathsByBasename', () => {
   it('maps workspace folders by basename', () => {
     const ticket = makeTempDir();
     const plus = path.join(makeTempDir(), 'alora-plus');
@@ -447,13 +431,5 @@ describe('collectPathsByBasename / suggest mounts', () => {
     fs.writeFileSync(ws, JSON.stringify({ folders: [{ path: plus }] }), 'utf8');
     const map = collectPathsByBasename({ target: plus, workspaceFile: ws });
     expect(map.get('alora-plus')?.toLowerCase()).toBe(path.resolve(plus).toLowerCase());
-  });
-
-  it('suggests BP/DL under classic only', () => {
-    const classic = makeTempDir();
-    fs.mkdirSync(path.join(classic, 'AloraBP'), { recursive: true });
-    const suggested = suggestClassicMountPaths(classic);
-    expect(suggested.aloraBp).toBeTruthy();
-    expect(suggested.aloraDl).toBeUndefined();
   });
 });

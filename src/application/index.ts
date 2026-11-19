@@ -1,7 +1,6 @@
 import type { IndexProgress, SpecialistId } from '../domain/types.js';
 import type { RepoDiscovery } from '../domain/ports.js';
 import { needsIndexResume, readIndexJob } from '../domain/index-job.js';
-import { findMountOwner } from '../domain/mounts-config.js';
 import { defaultIndexSpecialistIds } from '../infrastructure/discovery/repo-discovery.js';
 import {
   clampIndexConcurrency,
@@ -52,20 +51,9 @@ export class IndexUseCase {
       discovered.map((r) => [resolveRepoPath(r.path).toLowerCase(), r] as const),
     );
 
-    // Ownership: search parents = discovered units + workspace root.
-    const ownershipParents = [...discovered.map((r) => r.path), workspaceRoot];
-
     type WorkItem = { repo: string; specialistIds: SpecialistId[] };
     const work: WorkItem[] = [];
     for (const repo of repos) {
-      const owner = findMountOwner(repo, ownershipParents);
-      if (owner) {
-        console.warn(
-          `[StarGate] Skipping index of ${resolveRepoPath(repo)}: mounted as '${owner.mountId}' by ${owner.parentRepo}. Index the parent instead.`,
-        );
-        continue;
-      }
-
       let specialistIds = options.specialistIds as SpecialistId[] | undefined;
       if (!specialistIds?.length) {
         const key = resolveRepoPath(repo).toLowerCase();

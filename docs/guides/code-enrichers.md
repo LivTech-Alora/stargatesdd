@@ -70,7 +70,7 @@ Changing which enrichers run for a repo changes its parse fingerprint; the next 
 
 ## Alora SQL pass (precision notes)
 
-The Alora SQL pass prefers AST call-sites on **C#** (`CommandSolver`, `Execute*`, `SqlCommand`, …) plus string literals. For **VB.NET** (`languageId === 'vbnet'`, classic mounts), the same pass uses regex API-first on method/function bodies (`New SqlCommand("…")`, execute helpers with a string arg) plus the shared weak body scan — no tree-sitter VB WASM. Confidence becomes:
+The Alora SQL pass prefers AST call-sites on **C#** (`CommandSolver`, `Execute*`, `SqlCommand`, …) plus string literals. For **VB.NET** (`languageId === 'vbnet'`) in the indexed tree, the same pass uses regex API-first on method/function bodies (`New SqlCommand("…")`, execute helpers with a string arg) plus the shared weak body scan — no tree-sitter VB WASM. Confidence becomes:
 
 - **`calls-sql-strong` (API-first):** known execute API + SQL-looking string literal (`[dbo].[…]`, `dbo.…`, or underscore SQL object names) — including `RPT_*`, bare names like `Payer_Delete`, and `SP_*` at that site
 - **`calls-sql-strong` (prefix):** `PRC_*` / `FN_*` / `RPT_*` (also on the weak body path)

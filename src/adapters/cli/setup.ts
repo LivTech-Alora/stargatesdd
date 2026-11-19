@@ -10,7 +10,7 @@
  *    Claude Code hooks, writes the user auto-index policy, and strips legacy
  *    project-scope entries.
  *
- * Per-repo artifacts (discovery.json, mounts, excludes, index-now) are `init`.
+ * Per-repo artifacts (discovery.json, excludes, index-now) are `init`.
  */
 import os from 'node:os';
 import readline from 'node:readline';
@@ -395,6 +395,6 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   for (const line of lines) log(`  ${line}`);
   log('');
   log('Done. Restart your MCP clients (VS Code: Developer: Reload Window).');
-  log('Per repo / epic (optional): run `stargate-sdd init` inside the folder for discovery.json, mounts and excludes.');
+  log('Per repo / epic (optional): run `stargate-sdd init` inside the folder for discovery.json and excludes.');
   return lines;
 }

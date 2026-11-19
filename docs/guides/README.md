@@ -9,8 +9,7 @@ Guides for running and configuring StarGate-SDD.
 | **[`install-from-scratch.md`](./install-from-scratch.md)** | **Canonical** install, per-repo `init`, indexing, verification, uninstall |
 | [`configuration-precedence.md`](./configuration-precedence.md) | Root tiers and the `discovery.json` contract (ADR-0057 / ADR-0053) |
 | [`zero-to-operator-test.md`](./zero-to-operator-test.md) | Smoke / human sign-off after install |
-| [`satellite-mounts.md`](./satellite-mounts.md) | Parent `mounts.json` / `extraWalkRoots` (ADR-0032) |
-| [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) | Mounts + neighbors smoke (ADR-0032–0034) |
+| [`satellite-mounts.md`](./satellite-mounts.md) | Folder mounts are not in this version (ADR-0061) |
 | [`claude-code-hooks.md`](./claude-code-hooks.md) | Claude Code SessionStart briefing / PostToolUse telemetry (ADR-0046) |
 | [`code-enrichers.md`](./code-enrichers.md) | Code enricher activation (per-repo code profile, `STARGATE_CODE_ENRICHERS`) |
 | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) | Lexical A/B harness (ADR-0021) |

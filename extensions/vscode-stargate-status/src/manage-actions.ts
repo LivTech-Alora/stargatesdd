@@ -231,68 +231,8 @@ export async function openProductSetupTerminal(snap: EnvironmentSnapshot | null 
   term.show(true);
   term.sendText(cmd, false);
   void vscode.window.showInformationMessage(
-    `Terminal opened with init (not auto-run): writes discovery.json, mounts and excludes for this epic. Machine install / MCP registration: ${SETUP_COMMAND}`,
+    `Terminal opened with init (not auto-run): writes discovery.json and excludes for this epic. Machine install / MCP registration: ${SETUP_COMMAND}`,
   );
-}
-
-export async function manageMountsHonest(output: vscode.OutputChannel, snap: EnvironmentSnapshot): Promise<void> {
-  const unit = await pickUnit(snap, 'Manage mounts — pick parent unit');
-  if (!unit) return;
-  const mountsPath = path.join(unit.root, '.StarGate-SDD', 'mounts.json');
-  const mountsPresent = fs.existsSync(mountsPath);
-
-  const choice = await vscode.window.showQuickPick(
-    [
-      {
-        label: '$(file) Open mounts.json',
-        description: mountsPath,
-        action: 'open' as const,
-      },
-      {
-        label: '$(terminal) Prefill init (writes discovery.json + mounts)',
-        description: 'Writes via CLI init from the epic folder',
-        action: 'setup-mounts' as const,
-      },
-      {
-        label: '$(database) Reindex unit (after mounts.json edit)',
-        description: unit.root,
-        action: 'reindex' as const,
-      },
-    ],
-    {
-      title: 'Manage mounts (CLI / file — panel is not SoT)',
-      placeHolder: mountsPresent
-        ? `mounts.json present on ${path.basename(unit.root)}`
-        : 'No mounts.json yet — use init or create file',
-    },
-  );
-  if (!choice) return;
-
-  if (choice.action === 'open') {
-    const uri = vscode.Uri.file(mountsPath);
-    await vscode.window.showTextDocument(uri, { preview: true });
-    return;
-  }
-  if (choice.action === 'setup-mounts') {
-    await openProductSetupTerminal(snap);
-    return;
-  }
-  if (choice.action === 'reindex') {
-    const confirm = await vscode.window.showWarningMessage(
-      `Reindex ${unit.root}?`,
-      { modal: true },
-      'Index now',
-    );
-    if (confirm !== 'Index now') return;
-    await streamCliToOutput({
-      output,
-      home: resolveStargateHome(),
-      subArgs: ['index', unit.root],
-      cwd: unitSpawnCwd(unit),
-      timeoutMs: INDEX_SPAWN_TIMEOUT_MS,
-      label: `index ${path.basename(unit.root)}`,
-    });
-  }
 }
 
 export async function manageExcludesViaCli(

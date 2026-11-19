@@ -33,9 +33,17 @@ Pre-commit / milestone hygiene: project skill **doc-keeper** (`.cursor/skills/do
 - Package overview: [`../README.md`](../README.md)
 - **Install from scratch:** [`guides/install-from-scratch.md`](./guides/install-from-scratch.md)
 - Smoke / sign-off: [`guides/zero-to-operator-test.md`](./guides/zero-to-operator-test.md)
-- Satellite mounts: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md)
+- Folder mounts are not in this version: [`guides/satellite-mounts.md`](./guides/satellite-mounts.md)
 - Code enrichers: [`guides/code-enrichers.md`](./guides/code-enrichers.md)
 - Install is `npx github:LivTech-Alora/stargatesdd setup` (no npm publish; [ADR-0057](./adr/0057-user-level-install-cwd-derived-roots.md))
+
+```powershell
+npx github:LivTech-Alora/stargatesdd setup
+npx github:LivTech-Alora/stargatesdd setup --yes
+stargate-sdd init --workspace <ticket>.code-workspace
+```
+
+`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. Full steps: [`guides/install-from-scratch.md`](./guides/install-from-scratch.md).
 - Dormant generic LLM port: [`llm-provider-port.md`](./llm-provider-port.md). messIA deprecation pointer: [`messia-api-contract.md`](./messia-api-contract.md)
 - Implemented ADRs: [`Archive/adr/`](./Archive/adr/) (closed through **0036**)
 - Pending ADRs: [`adr/`](./adr/) (**0048** operator test; **0053** blocked on that sign-off; **0049** VSIX smoke; **0054**/**0055** independent EXECUTE; 0047 Deferred → [`design/improvements-backlog.md`](./design/improvements-backlog.md); see [`adr/README.md`](./adr/README.md))

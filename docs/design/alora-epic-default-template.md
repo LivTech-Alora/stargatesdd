@@ -15,13 +15,11 @@
 
 | Role | Basename key | Placeholder path (edit/remap) | Sticky companion? | Default specialist stance | Notes |
 |------|--------------|-------------------------------|-------------------|---------------------------|-------|
-| Primary | `alora-plus` | `<repos>\alora-plus` | Primary (first `discovery.json` unit) | `code` + `text`; `codeProfile: alora` | Mounts host for BP/DL · **required** |
+| Primary | `alora-plus` | `<repos>\alora-plus` | Primary (first `discovery.json` unit) | `code` + `text`; `codeProfile: alora` | **required** |
 | Companion | `aloradatabase` | `<repos>\aloradatabase` | **Yes** (checked) | `text` (+ `code` weak/default path); **prompt Include db** | Menu always offers db; never silent-default db for unknown trees |
 | Companion | `alora-plus-ui` | `<repos>\alora-plus-ui` | **Yes** (checked) | `code` + `text` | No dedicated UI/html/css specialist (parked) |
 | Companion | `alora-central-documentation` | `<repos>\alora-central-documentation` | **Yes** (checked) | `text` (+ weak `code` on default path) | Docs-oriented |
-| Companion | `aloraclassic` | `<repos>\aloraclassic` | **Optional sticky** (unchecked sticky; prefer mounts) | Prefer **not** sticky index; use **mounts** | If sticky: `code` + `text`; document mounts-first |
-| Mount (under plus) | `AloraBP` | `<map from aloraclassic>/…/AloraBP` | Via `mounts.json` | Indexed under plus unit | Never mount dbo / aloradatabase under plus |
-| Mount (under plus) | `AloraDL` | `<map from aloraclassic>/…/AloraDL` | Via `mounts.json` | Indexed under plus unit | Same |
+| Companion | `aloraclassic` | `<repos>\aloraclassic` | **Optional sticky** (default N) | `code` + `text` when the operator opts in | Not a folder mount (ADR-0061). Static DLLs stay ordinary dependencies |
 
 ### Optional companions (unchecked by default)
 
@@ -90,7 +88,6 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
       "pathPlaceholder": "<repos>\\aloraclassic",
       "sticky": false,
       "defaultChecked": false,
-      "preferMounts": true,
       "specialists": { "code": true, "text": true, "db": false }
     }
   ],
@@ -125,11 +122,7 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
     "path": null,
     "label": null,
     "specialistsWhenConnected": { "code": true, "text": true }
-  },
-  "mountsOnPrimary": [
-    { "name": "AloraBP", "pathPlaceholder": "<map local path under aloraclassic>" },
-    { "name": "AloraDL", "pathPlaceholder": "<map local path under aloraclassic>" }
-  ]
+  }
 }
 ```
 
@@ -140,11 +133,10 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
 | `init --workspace` / `--extra-roots` | Infer primary + companion paths from `.code-workspace` folders; write `discovery.json` units from **confirmed template companions** (+ enabled optionals / Connect another) |
 | `alora-defaults` (`ALORA_UNIT_DEFAULTS`) | Reuse basename table for recognition + text-exclude seeds; template keys must stay in sync |
 | Template verify | Calls `stargate-sdd init`; primary = plus, `codeProfile: alora`, ticket not a unit unless opted |
-| `mounts.json` on plus | Screen confirms BP/DL paths; never invent dbo mounts |
 
 ## Specialist activation vs product presence
 
-- **Presence:** default companions in the first table are **shown and sticky by default** (except classic prefer-mounts).
+- **Presence:** default companions in the first table are **shown and sticky by default** (classic stays optional).
 - **Optional:** API companions and Connect another are **unchecked**; enable → sticky.
 - **Activation:** per-row specialist defaults above; only **db** requires an explicit Include prompt.
 - Removing a companion from sticky extras is an **opt-out** remap (“exclude this unit”), not a grayed-hidden catalog row.
@@ -153,7 +145,7 @@ Paths are placeholders; resolver fills from `--workspace` folders, `alora-defaul
 
 When operator confirms Index now, propose indexing:
 
-1. `alora-plus` (default specialists / omit list → code+text; profile alora) **including mounts** if configured  
+1. `alora-plus` (default specialists / omit list → code+text; profile alora)  
 2. Sticky default companions with resolved paths (ui, docs, database; classic only if sticky opted)  
 3. Enabled optional APIs / Connect another (code+text)  
 4. `db` on `aloradatabase` **only** if Include db = Yes  

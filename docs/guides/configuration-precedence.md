@@ -28,7 +28,7 @@ Consequence: two clones of the same branch resolve to two different repos, so tw
 
 When it resolves, the contract **is** the unit set: no Alora basename matching, no nested-`.git` expansion, no product table. MCP roots and tool args do not add undeclared units.
 
-Unit and mount `path` values may be **relative**; they resolve against the epic folder (the parent of `.StarGate-SDD/`). Absolute paths stay valid. `init` writes relative paths, so a copied or cloned epic points at its own siblings.
+Unit `path` values may be **relative**; they resolve against the epic folder (the parent of `.StarGate-SDD/`). Absolute paths stay valid. `init` writes relative paths, so a copied or cloned epic points at its own siblings. A leftover `units[].mounts` key is ignored and does not create a walk ([ADR-0061](../Archive/adr/0061-remove-folder-mounts.md)).
 
 ## Who writes what
 
@@ -38,7 +38,7 @@ Unit and mount `path` values may be **relative**; they resolve against the epic 
 | Claude Code hooks (`~/.claude/settings.json`) | Machine | `stargate-sdd setup` |
 | User auto-index policy | Machine | `setup`, or `workspace enable --user` |
 | `<epic>/.StarGate-SDD/discovery.json` | Epic | `stargate-sdd init` when there are companions (Alora template, `--workspace`, `--extra-roots`); an existing file is never rewritten. Not committed. |
-| `mounts.json`, text-exclude seeds | Repo / epic | `init` (derived from `discovery.json` when it exists) |
+| text-exclude seeds | Repo / epic | `init` (unit `excludePathPrefixes` and `.gitignore` when seeding) |
 | Workspace auto-index policy | Repo / epic | `init --auto-index`, or `workspace enable` |
 
 Auto-index policy (ADR-0019) is not part of `discovery.json`.
