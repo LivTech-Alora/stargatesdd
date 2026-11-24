@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { loadConfig } from '../../domain/config.js';
 import { locationHome, resolveRootsFromLocation } from '../../domain/index-unit.js';
+import { loadRepoRegistry, repoRegistryPath } from '../../domain/repo-registry.js';
 import { statusRootsFromResolution } from '../mcp/resolve-tool-roots.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { clampIndexConcurrency } from '../../infrastructure/indexing/concurrency.js';
@@ -9,6 +10,7 @@ import { startMcpServer } from '../mcp/server.js';
 import { runContractCommand } from './contract.js';
 import { runDoctor } from './doctor.js';
 import { InitError, runInit } from './init.js';
+import { ReposError, runRepos } from './repos.js';
 import { runReportCompare } from './report-compare.js';
 import { runReportSearch } from './report-search.js';
 import { ReportHookError, runReportHook } from './report-hook.js';
@@ -38,6 +40,19 @@ async function main(): Promise<void> {
         if (e.message) {
           console.error(e.message);
         }
+        process.exit(e.exitCode);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'repos') {
+    try {
+      await runRepos(rest);
+    } catch (e) {
+      if (e instanceof ReposError) {
+        if (e.message) console.error(e.message);
         process.exit(e.exitCode);
       }
       throw e;
@@ -120,11 +135,16 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const ctx = createStarGateContext(config);
   // ADR-0057: discovery.json walked up from cwd → git toplevel → cwd.
-  const resolution = resolveRootsFromLocation({ cwd: process.cwd() });
+  // The user repo list is read only when those tiers are empty.
+  const resolution = resolveRootsFromLocation({
+    cwd: process.cwd(),
+    loadRepoRegistryPaths: () => loadRepoRegistry(repoRegistryPath()).map((entry) => entry.path),
+  });
   const unitPaths = resolution.units.map((u) => u.path);
   const ws = unitPaths[0] ?? process.cwd();
   const extraRoots = unitPaths.slice(1);
-  const skipNestedGit = Boolean(resolution.discoveryResolved);
+  const skipNestedGit =
+    Boolean(resolution.discoveryResolved) || resolution.resolutionTier === 'repo_registry';
   const roots = statusRootsFromResolution(resolution);
 
   switch (cmd) {
@@ -358,10 +378,11 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|setup|init|uninstall|exclude|doctor|plugins|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|setup|init|repos|uninstall|exclude|doctor|plugins|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server. Roots come from location (ADR-0057):
                    discovery.json walked up from the first MCP root / cwd → MCP roots →
-                   tool args → git repo of the cwd.
+                   tool args → git repo of the cwd → ~/.stargate-sdd/repos.json
+                   when those are empty (does not replace discovery.json).
   setup          One install per machine (ADR-0057): copies the app to ~/.stargate/app,
                    registers user-level MCP for Claude Code / VS Code / Cursor (no env),
                    Claude Code hooks, user auto-index policy, removes legacy project entries.
@@ -369,11 +390,12 @@ async function main(): Promise<void> {
                    npx github:LivTech-Alora/stargatesdd setup
                    --yes  (defaults)   --config <json|file>   --terminal  (ask here)
                    --no-open  (print the page URL)   --link  (current → this checkout)
-  init           Per repo / epic artifacts, run inside the folder (no MCP config):
+  init           Per repo / epic artifacts with --yes (no MCP config):
                    discovery.json with relative paths when there are companions,
                    text-exclude seeds, workspace auto-index policy, index-now.
-                   Interactive (TTY, no --yes) opens a one-shot localhost page.
-                   --yes stays non-interactive and does not open a browser.
+                   Interactive (TTY, no --yes) opens the repos localhost page
+                   (same screen as \`repos\`; no --workspace).
+                   --yes stays non-interactive and does not open that page.
                    --yes  --target <dir>  --workspace <file.code-workspace>
                    --extra-roots <csv>  --include-workspace-dir
                    --auto-index off|ask|missing-text
@@ -381,6 +403,15 @@ async function main(): Promise<void> {
                    --template <id>|--no-template  (plugin product template, e.g. alora)
                    --include-db|--no-db  --index-now|--no-index-now
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
+  repos          Machine registry of clones to index (~/.stargate-sdd/repos.json).
+                   Absolute paths. Not discovery.json. No MCP config. No mounts.json.
+                   (no args, TTY) localhost page on 127.0.0.1: type a path, Add, Remove, Save.
+                   Save writes repos.json only. Fallback when auto-discovery has no roots.
+                   Does not replace discovery.json or folders the client has open.
+                   list
+                   add --kind <kind> --path <path>   (repeat the pair; same kind allowed)
+                   remove --path <path>             (repeatable; registry row only)
+                   kinds: alora-plus, aloradatabase, alora-plus-ui, other-code, plain-text
   uninstall      Remove the user install: client entries, hooks, legacy project entries,
                    ~/.stargate  --yes (required)  --user-config  --indexes (cwd roots)
   exclude        Manage per-repo text-exclude.json (list|add|remove) — not builtins

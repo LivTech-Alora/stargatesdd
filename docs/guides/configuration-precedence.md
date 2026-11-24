@@ -12,11 +12,12 @@ How StarGate decides **which units to index**. Roots come from location only: no
 | 2 | `mcp_roots` | MCP client `roots/list` (plus tool `extraRoots`) |
 | 3 | `tool` | Tool args `workspaceRoot` / `extraRoots` / `repos` |
 | 4 | `cwd_git` | `git rev-parse --show-toplevel` of the cwd |
-| 5 | `cwd` | The cwd itself (**CLI only**) |
+| 5 | `repo_registry` | `~/.stargate-sdd/repos.json`, only when 1–4 are empty. Existing directories only. Does not override `discovery.json` or client roots. |
+| 6 | `cwd` | The cwd itself (**CLI only**) |
 
 **Anchor:** first MCP root, else tool `workspaceRoot`, else cwd.
 
-The MCP server refuses tier 5 with `no_workspace_root`: a user-level server started from the home folder never indexes the home folder.
+The MCP server refuses the `cwd` tier with `no_workspace_root`: a user-level server started from the home folder never indexes the home folder. Designer commands and the stalls around these tiers: [`repo-config-commands.md`](./repo-config-commands.md).
 
 Consequence: two clones of the same branch resolve to two different repos, so two databases.
 

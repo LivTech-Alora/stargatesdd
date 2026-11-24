@@ -106,7 +106,7 @@ export function setupSettingsSchema(): {
     settings: [
       { key: 'clients', type: 'string[]', default: 'detected clients', required: false, description: 'MCP clients to register.' },
       { key: 'hooks', type: 'boolean', default: true, required: false, description: 'Claude Code lifecycle hooks.' },
-      { key: 'autoIndex', type: 'off|ask|missing-text', default: 'ask', required: false, description: 'User-level auto-index policy.' },
+      { key: 'autoIndex', type: 'off|ask|missing-text', default: 'missing-text', required: false, description: 'User-level auto-index policy.' },
       { key: 'removeProjectEntries', type: 'boolean', default: true, required: false, description: 'Strip legacy project-scope entries.' },
     ],
   };
@@ -116,7 +116,7 @@ export function defaultSetupConfig(detected: McpClientId[]): SetupConfig {
   return {
     clients: detected,
     hooks: detected.includes('claude-code'),
-    autoIndex: 'ask',
+    autoIndex: 'missing-text',
     removeProjectEntries: true,
   };
 }

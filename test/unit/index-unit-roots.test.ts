@@ -184,3 +184,118 @@ describe('resolveRootsFromLocation (discovery walk from the anchor)', () => {
     expect(path.resolve(result.units[0]!.path)).toBe(path.join(epic, 'one'));
   });
 });
+
+describe('repos.json fallback (does not override location tiers)', () => {
+  const temps: string[] = [];
+  afterEach(() => {
+    for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  function failIfRead(): string[] {
+    throw new Error('repos.json must not be read when automatic roots exist');
+  }
+
+  it('discovery.json wins over repos.json', () => {
+    const result = resolveIndexUnitRoots({
+      discovery: {
+        status: 'resolved',
+        path: 'C:/epic/.StarGate-SDD/discovery.json',
+        epicRoot: 'C:/epic',
+        config: {
+          schemaVersion: 1,
+          inputHash: HASH,
+          units: [
+            { id: 'alora-plus', path: 'C:/Repo/alora-plus', specialists: ['code', 'text'] },
+            { id: 'notes', path: 'C:/Repo/notes', specialists: ['text'] },
+          ],
+        },
+      },
+      mcpRootUris: ['file:///C:/client/open'],
+      loadRepoRegistryPaths: failIfRead,
+      gitToplevel: noGit,
+    });
+    expect(result.resolutionTier).toBe('discovery_config');
+    expect(result.units.map((u) => path.basename(u.path))).toEqual(['alora-plus', 'notes']);
+    expect(result.missing).toBeUndefined();
+  });
+
+  it('client roots, tool args, and the git checkout ignore repos.json', () => {
+    const client = resolveIndexUnitRoots({
+      mcpRootUris: ['file:///C:/client/open'],
+      loadRepoRegistryPaths: failIfRead,
+      gitToplevel: noGit,
+    });
+    expect(client.resolutionTier).toBe('mcp_roots');
+    expect(client.units.map((u) => path.basename(u.path))).toEqual(['open']);
+
+    const tool = resolveIndexUnitRoots({
+      toolWorkspaceRoot: 'C:/tool/ws',
+      loadRepoRegistryPaths: failIfRead,
+      gitToplevel: noGit,
+    });
+    expect(tool.resolutionTier).toBe('tool');
+
+    const git = resolveIndexUnitRoots({
+      cwd: 'C:/Repo/alora-plus/src',
+      loadRepoRegistryPaths: failIfRead,
+      gitToplevel: () => path.resolve('C:/Repo/alora-plus'),
+    });
+    expect(git.resolutionTier).toBe('cwd_git');
+    expect(git.units[0]!.path).toBe(path.resolve('C:/Repo/alora-plus'));
+  });
+
+  it('uses repos.json when automatic resolution has no roots', () => {
+    const root = tempDir('sg-registry-fallback-');
+    temps.push(root);
+    const later = path.join(root, 'z-repo');
+    const earlier = path.join(root, 'a-repo');
+    fs.mkdirSync(later);
+    fs.mkdirSync(earlier);
+    const scratch = path.join(root, 'scratch');
+    fs.mkdirSync(scratch);
+
+    const result = resolveIndexUnitRoots({
+      cwd: scratch,
+      gitToplevel: noGit,
+      repoRegistryPaths: [later, earlier],
+    });
+    expect(result.resolutionTier).toBe('repo_registry');
+    expect(result.units).toEqual([
+      { path: path.resolve(later), source: 'repo_registry' },
+      { path: path.resolve(earlier), source: 'repo_registry' },
+    ]);
+    expect(result.missing).toBeUndefined();
+    expect(describeRootResolution(result)).toContain('repo registry');
+  });
+
+  it('reports a missing registry directory and does not use it as a root', () => {
+    const root = tempDir('sg-registry-missing-');
+    temps.push(root);
+    const present = path.join(root, 'present');
+    fs.mkdirSync(present);
+    const missing = path.join(root, 'not-here');
+    const scratch = path.join(root, 'scratch');
+    fs.mkdirSync(scratch);
+
+    const mixed = resolveIndexUnitRoots({
+      cwd: scratch,
+      gitToplevel: noGit,
+      repoRegistryPaths: [present, missing],
+    });
+    expect(mixed.resolutionTier).toBe('repo_registry');
+    expect(mixed.units.map((u) => u.path)).toEqual([path.resolve(present)]);
+    expect(mixed.missing).toEqual([path.resolve(missing)]);
+    expect(describeRootResolution(mixed)).toContain('missing');
+    expect(describeRootResolution(mixed)).toContain('not-here');
+
+    const onlyMissing = resolveIndexUnitRoots({
+      cwd: scratch,
+      gitToplevel: noGit,
+      repoRegistryPaths: [missing],
+    });
+    expect(onlyMissing.units.map((u) => u.path)).not.toContain(path.resolve(missing));
+    expect(onlyMissing.missing).toEqual([path.resolve(missing)]);
+    expect(onlyMissing.resolutionTier).toBe('cwd');
+    expect(onlyMissing.units).toEqual([{ path: path.resolve(scratch), source: 'cwd' }]);
+  });
+});

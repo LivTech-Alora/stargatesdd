@@ -58,7 +58,7 @@ The MCP command is the absolute `node` that ran setup plus `~/.stargate/app/curr
 
 | Flag | Meaning |
 |------|---------|
-| `--yes` | Apply defaults (detected clients, hooks when Claude Code is detected, policy `ask`, remove older project entries) without the page |
+| `--yes` | Apply defaults (detected clients, hooks when Claude Code is detected, policy `missing-text`, remove older project entries) without the page |
 | `--config <json\|file>` | Apply an explicit configuration: `{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}` |
 | `--terminal` | Ask in the terminal instead of opening the page |
 | `--no-open` | Print the page URL instead of opening a browser |

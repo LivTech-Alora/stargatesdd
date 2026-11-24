@@ -122,6 +122,8 @@ export type AloraTemplateSelection = {
   /** Watcher opt-in (informational; disable via STARGATE_WATCH=0). */
   watchEnabled: boolean;
   connectAnother: ConnectAnotherSelection;
+  /** Directories added on the init page. Omitted on the flag path. */
+  extraDirectories?: string[];
   /** Rows after remap (for summary / tests). */
   rows: ResolvedTemplatePath[];
 };
@@ -337,11 +339,15 @@ export function formatTemplateSummary(rows: ResolvedTemplatePath[]): string[] {
 export function buildStickyExtrasFromRows(
   rows: ResolvedTemplatePath[],
   connect: ConnectAnotherSelection,
+  extraDirectories: readonly string[] = [],
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    if (row.key === ALORA_PRIMARY_KEY) continue;
+    if (row.key === ALORA_PRIMARY_KEY) {
+      if (row.path) seen.add(normalizePath(row.path).toLowerCase());
+      continue;
+    }
     if (!row.sticky || !row.enabled || !row.path) continue;
     const key = normalizePath(row.path).toLowerCase();
     if (seen.has(key)) continue;
@@ -354,6 +360,13 @@ export function buildStickyExtrasFromRows(
       seen.add(key);
       out.push(path.resolve(connect.path));
     }
+  }
+  for (const extra of extraDirectories) {
+    if (!extra.trim()) continue;
+    const key = normalizePath(extra).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(path.resolve(extra));
   }
   return out;
 }
@@ -397,7 +410,30 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): IndexNowU
       key: selection.connectAnother.label || path.basename(selection.connectAnother.path),
     });
   }
+  appendDirectoryUnits(units, selection.extraDirectories ?? []);
   return units;
+}
+
+/** Append page extra directories. Skips blanks and paths already in `units`. */
+function appendDirectoryUnits(units: IndexNowUnit[], directories: readonly string[]): void {
+  const seenPaths = new Set(units.map((unit) => normalizePath(unit.path).toLowerCase()));
+  const seenKeys = new Set(units.map((unit) => unit.key.toLowerCase()));
+  for (const dir of directories) {
+    if (!dir.trim()) continue;
+    const abs = path.resolve(dir);
+    const pathKey = normalizePath(abs).toLowerCase();
+    if (seenPaths.has(pathKey)) continue;
+    const base = path.basename(abs).trim() || 'extra';
+    let key = base;
+    if (seenKeys.has(key.toLowerCase())) {
+      let n = 2;
+      while (seenKeys.has(`${base}-${n}`.toLowerCase())) n += 1;
+      key = `${base}-${n}`;
+    }
+    seenPaths.add(pathKey);
+    seenKeys.add(key.toLowerCase());
+    units.push({ path: abs, key });
+  }
 }
 
 export function formatIndexNowPlan(units: IndexNowUnit[]): string[] {
@@ -598,6 +634,15 @@ export function selectionFromInitPage(
     connect = { enabled: true, path: abs, label: label || undefined };
   }
 
+  const extraDirectories: string[] = [];
+  for (const raw of config.extraPaths ?? []) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const abs = path.resolve(trimmed);
+    if (!existsSync(abs)) throw new Error(`Extra directory does not exist: ${abs}`);
+    extraDirectories.push(abs);
+  }
+
   const primaryRow = rows.find((r) => r.key === ALORA_PRIMARY_KEY);
   if (!primaryRow?.path) throw new Error('alora-plus path is required and must exist.');
   const dbRow = rows.find((r) => r.key === 'aloradatabase');
@@ -607,12 +652,13 @@ export function selectionFromInitPage(
     templateId: ALORA_PRODUCT_TEMPLATE_ID,
     usedTemplate: true,
     primaryPath: path.resolve(primaryRow.path),
-    stickyExtras: buildStickyExtrasFromRows(rows, connect),
+    stickyExtras: buildStickyExtrasFromRows(rows, connect, extraDirectories),
     includeDb: dbOk && config.includeDb,
     indexNow: config.indexNow,
     autoIndex: config.autoIndex,
     watchEnabled: deps.watchEnabled !== false,
     connectAnother: connect,
+    extraDirectories,
     rows,
   };
 }

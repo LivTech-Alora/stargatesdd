@@ -235,6 +235,39 @@ describe('runAloraProductTemplateFlow --yes', () => {
     expect(names).toEqual(['alora-plus-ui', 'aloraclassic']);
     expect(selection.rows.every((r) => !/aloramvc|epic/i.test(r.key))).toBe(true);
   });
+
+  it('ignores empty extra rows and rejects a missing extra directory', async () => {
+    const base = makeTempDir();
+    const plus = path.join(base, 'alora-plus');
+    const extra = path.join(base, 'notes-repo');
+    const second = path.join(base, 'second-repo');
+    fs.mkdirSync(plus, { recursive: true });
+    fs.mkdirSync(extra, { recursive: true });
+    fs.mkdirSync(second, { recursive: true });
+    const flags = { target: plus };
+    const posted = defaultInitPageConfig(buildAloraInitPageModel(flags));
+    const selection = await runAloraProductTemplateFlow({
+      ...flags,
+      page: { ...posted, extraPaths: ['', '   ', extra, second] },
+    });
+    expect(selection.stickyExtras.map((p) => path.basename(p).toLowerCase()).sort()).toEqual([
+      'notes-repo',
+      'second-repo',
+    ]);
+    expect(buildIndexNowUnits(selection).map((unit) => unit.key).sort()).toEqual([
+      'alora-plus',
+      'notes-repo',
+      'second-repo',
+    ]);
+
+    const missing = path.join(base, 'missing-repo');
+    await expect(
+      runAloraProductTemplateFlow({
+        ...flags,
+        page: { ...posted, extraPaths: [missing] },
+      }),
+    ).rejects.toThrow(/Extra directory does not exist/);
+  });
 });
 
 describe('buildIndexNowUnits / sticky helpers', () => {
@@ -315,6 +348,33 @@ describe('buildIndexNowUnits / sticky helpers', () => {
     const plan = formatIndexNowPlan(units).join('\n');
     expect(plan).toMatch(/alora-plus-ui.*code\+text/i);
     expect(plan).not.toMatch(/specialistIds:\s*ui\b/);
+  });
+
+  it('adds extra directories once and disambiguates a repeated id', () => {
+    const rows: ResolvedTemplatePath[] = [
+      {
+        key: 'alora-plus',
+        path: 'C:/Repo/alora-plus',
+        fromDisk: true,
+        sticky: true,
+        enabled: true,
+        optional: false,
+      },
+    ];
+    const units = buildIndexNowUnits({
+      templateId: 'alora-product-v1',
+      usedTemplate: true,
+      primaryPath: 'C:/Repo/alora-plus',
+      stickyExtras: [],
+      includeDb: false,
+      indexNow: false,
+      autoIndex: 'ask',
+      watchEnabled: true,
+      connectAnother: { enabled: false },
+      extraDirectories: ['C:/Repo/alora-plus', 'C:/Repo/other/alora-plus', 'C:/Repo/notes', ''],
+      rows,
+    });
+    expect(units.map((unit) => unit.key)).toEqual(['alora-plus', 'alora-plus-2', 'notes']);
   });
 });
 

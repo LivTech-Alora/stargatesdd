@@ -174,12 +174,14 @@ export interface StatusReport {
 }
 
 export interface StatusRootResolution {
-  /** `discovery_config` | `mcp_roots` | `tool` | `cwd_git` | `cwd`. */
+  /** `discovery_config` | `mcp_roots` | `tool` | `cwd_git` | `cwd` | `repo_registry`. */
   tier: string;
   /** Directory the resolution started from. */
   anchor: string;
   /** `discovery.json` that supplied the unit set, when one resolved. */
   discoveryPath?: string;
+  /** User-list paths that are not existing directories. Not used as roots. */
+  missing?: string[];
   /** One-line human explanation. */
   reason: string;
 }

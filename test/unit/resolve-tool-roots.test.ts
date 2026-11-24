@@ -65,6 +65,56 @@ describe('resolveToolRoots (ADR-0057)', () => {
     ).toThrow(WorkspaceRootNotFoundError);
   });
 
+  it('uses the repo registry when location tiers are empty and reports a missing path', () => {
+    const root = tempDir('sg-tool-registry-');
+    const present = path.join(root, 'present');
+    fs.mkdirSync(present);
+    const missing = path.join(root, 'not-here');
+    try {
+      const result = resolveToolRoots({
+        cache: emptyCache(),
+        cwd: root,
+        discovery: absent,
+        gitToplevel: noGit,
+        requireRepoRoot: true,
+        loadRepoRegistryPaths: () => [present, missing],
+      });
+      expect(result.resolution.resolutionTier).toBe('repo_registry');
+      expect(result.unitPaths).toEqual([path.resolve(present)]);
+      expect(result.skipNestedGit).toBe(true);
+      const status = statusRootsFromResolution(result.resolution);
+      expect(status.tier).toBe('repo_registry');
+      expect(status.missing).toEqual([path.resolve(missing).replace(/\\/g, '/')]);
+      expect(status.reason).toContain('not-here');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('does not read the repo registry when discovery.json resolved', () => {
+    const result = resolveToolRoots({
+      cache: emptyCache(),
+      cwd: 'C:/Users/someone',
+      requireRepoRoot: true,
+      gitToplevel: noGit,
+      loadRepoRegistryPaths: () => {
+        throw new Error('repos.json must not be read when discovery.json resolved');
+      },
+      discovery: {
+        status: 'resolved',
+        path: 'C:/epic/.StarGate-SDD/discovery.json',
+        epicRoot: 'C:/epic',
+        config: {
+          schemaVersion: 1,
+          inputHash: 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+          units: [{ id: 'alora-plus', path: 'C:/epic/alora-plus', specialists: ['code', 'text'] }],
+        },
+      },
+    });
+    expect(result.resolution.resolutionTier).toBe('discovery_config');
+    expect(result.workspaceRoot).toBe(path.resolve('C:/epic/alora-plus'));
+  });
+
   it('returns contract units and skipNestedGit when discovery resolves', () => {
     const result = resolveToolRoots({
       cache: emptyCache(),

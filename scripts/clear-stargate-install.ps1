@@ -4,6 +4,7 @@
 #
 # Removes:
 #   %USERPROFILE%\.stargate          app copy, bin shims, setup.html, junctions (links only)
+#   %USERPROFILE%\.stargate-sdd      user config and repo registry (config.json, repos.json)
 #   stargate-sdd MCP entry only      key "stargate-sdd", or a command/args path under .stargate/app
 #     %USERPROFILE%\.claude.json     mcpServers and projects[*].mcpServers
 #     %APPDATA%\Code\User\mcp.json   servers / mcpServers
@@ -13,6 +14,7 @@
 #     A command that merely mentions "stargate" is printed and left in place.
 #
 # Does not remove Node, Git, or the source checkout at C:\Repo\stargatesdd.
+# Does not remove workspace files named .stargate-sdd.json. Only the user directory above.
 # Does not walk C:\Repo looking for indexes. -Indexes removes .StarGate-SDD only
 # under -IndexPath, or under C:\Repo\workspaces when -IndexPath is omitted.
 # Junctions are not followed.
@@ -37,6 +39,7 @@ if ([string]::IsNullOrWhiteSpace($UserHome)) {
 }
 
 $StargateHome = Join-Path $UserHome '.stargate'
+$StargateUserConfig = Join-Path $UserHome '.stargate-sdd'
 $ClaudeJson = Join-Path $UserHome '.claude.json'
 $ClaudeSettings = Join-Path $UserHome '.claude\settings.json'
 $CursorMcp = Join-Path $UserHome '.cursor\mcp.json'
@@ -128,6 +131,19 @@ if (Test-Path -LiteralPath $StargateHome) {
     }
 } else {
     Write-Host "NOTICE  missing  $StargateHome"
+}
+
+if (Test-Path -LiteralPath $StargateUserConfig) {
+    Write-Host "REMOVE  $StargateUserConfig  (config.json, repos.json)"
+    Show-Junctions $StargateUserConfig
+    if ($Yes) {
+        Remove-TreeUnlinkJunctions $StargateUserConfig
+        if (Test-Path -LiteralPath $StargateUserConfig) {
+            Write-Host "NOTICE  could not fully remove $StargateUserConfig. Close MCP clients and re-run with -Yes."
+        }
+    }
+} else {
+    Write-Host "NOTICE  missing  $StargateUserConfig"
 }
 
 $JsonScript = @'

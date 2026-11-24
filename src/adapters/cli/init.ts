@@ -8,8 +8,9 @@
  * - text-exclude seeds (`.gitignore` + plugin known-unit defaults),
  *   workspace auto-index policy, optional index-now.
  *
- * Interactive (TTY, no `--yes`) opens the one-shot localhost page (ADR-0062).
- * `--yes` and the flags stay non-interactive and do not open a browser.
+ * Interactive (TTY, no `--yes`) opens the repos localhost page,
+ * not the ticket template. `--yes` stays non-interactive and writes ticket
+ * artifacts without that page.
  */
 import path from 'node:path';
 import {
@@ -47,6 +48,7 @@ import {
   type InitTemplateOptions,
   type InitTemplateResult,
 } from './init-template.js';
+import { runRepoDashboard } from './repos.js';
 import {
   openInBrowser,
   startInitPageServer,
@@ -388,6 +390,11 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const args = parseInitArgs(argv, deps);
   const isTTY = deps.isTTY?.() ?? Boolean(process.stdin.isTTY);
   const interactive = !args.yes && isTTY;
+
+  if (interactive && !deps.runInitPage) {
+    await runRepoDashboard({ log, cwd: deps.cwd, isTTY: () => true });
+    return [];
+  }
 
   log('StarGate-SDD init — repo / epic artifacts (no MCP config; see `setup`)');
   log(`  primary: ${displayPath(args.target)}`);

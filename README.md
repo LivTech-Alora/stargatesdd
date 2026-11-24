@@ -28,7 +28,7 @@ Pick one: run the installer yourself, or paste a prompt and let your coding agen
 # Interactive: opens a local page to choose clients, hooks and auto-index policy
 npx github:LivTech-Alora/stargatesdd setup
 
-# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "ask")
+# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "missing-text")
 npx github:LivTech-Alora/stargatesdd setup --yes
 
 # Ask the questions in the terminal instead of the page
@@ -104,7 +104,8 @@ Nothing is stored about an "active" workspace. Roots are derived from location (
 2. MCP client roots
 3. Tool args (`workspaceRoot` / `extraRoots` / `repos`)
 4. Git toplevel of the cwd
-5. The cwd (CLI only; the MCP server refuses with `no_workspace_root`)
+5. `~/.stargate-sdd/repos.json`, only when 1–4 found nothing (does not override `discovery.json`)
+6. The cwd (CLI only; the MCP server refuses with `no_workspace_root`)
 
 Two clones of the same branch get two databases. `status` / `doctor` print the chosen tier. Details: [`docs/guides/configuration-precedence.md`](./docs/guides/configuration-precedence.md).
 
@@ -118,7 +119,7 @@ stargate-sdd init --yes --workspace <ticket>.code-workspace
 stargate-sdd init --yes --extra-roots ..\alora-plus
 ```
 
-`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. `init` writes `discovery.json` (paths relative to the epic folder) when there are companions, plus text-exclude seeds and the workspace auto-index policy. It does not write MCP config or `mounts.json`, and it does not rewrite an existing `discovery.json`. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
+`stargate-sdd init` without `--yes` opens the machine repo dashboard (same screen as `stargate-sdd repos`). `--yes` stays on the CLI and does not open a browser. `init --yes` writes `discovery.json` (paths relative to the epic folder) when there are companions, plus text-exclude seeds and the workspace auto-index policy. It does not write MCP config or `mounts.json`, and it does not rewrite an existing `discovery.json`. Ticket `init`, root tiers, `repos`, and the stalls alora-method hits: [`docs/guides/repo-config-commands.md`](./docs/guides/repo-config-commands.md). Full install: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
 
 Code profile per repo: the discovery unit `codeProfile`, else the folder hint of an enabled plugin (`alora` for a folder named `alora-plus`), else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
 
