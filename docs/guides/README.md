@@ -8,6 +8,7 @@ Guides for running and configuring StarGate-SDD.
 |-------|------|
 | **[`install-from-scratch.md`](./install-from-scratch.md)** | **Canonical** install, per-repo `init`, indexing, verification, uninstall |
 | [`configuration-precedence.md`](./configuration-precedence.md) | Root tiers and the `discovery.json` contract (ADR-0057 / ADR-0053) |
+| [`repo-config-commands.md`](./repo-config-commands.md) | Designer handoff: ticket `init`, root tiers, `repos`, and the failures that stall alora-method |
 | [`zero-to-operator-test.md`](./zero-to-operator-test.md) | Smoke / human sign-off after install |
 | [`satellite-mounts.md`](./satellite-mounts.md) | Folder mounts are not in this version (ADR-0061) |
 | [`claude-code-hooks.md`](./claude-code-hooks.md) | Claude Code SessionStart briefing / PostToolUse telemetry (ADR-0046) |

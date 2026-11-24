@@ -16,7 +16,7 @@ import {
   readSetupConfigArg,
   SetupConfigError,
 } from '../../src/adapters/cli/setup-config.js';
-import { renderSetupPage, startSetupPageServer } from '../../src/adapters/cli/setup-page.js';
+import { renderSetupPage, startSetupPageServer, windowsBrowserOpenArgs } from '../../src/adapters/cli/setup-page.js';
 import { parseSetupArgs, runSetup, SetupError } from '../../src/adapters/cli/setup.js';
 
 const temps: string[] = [];
@@ -114,6 +114,21 @@ describe('installApp (ADR-0057 user-level copy)', () => {
 });
 
 describe('setup config + copy prompt', () => {
+  it('defaults to detected clients, hooks when Claude Code is detected, missing-text, and cleanup', () => {
+    expect(defaultSetupConfig(['claude-code', 'vscode', 'cursor'])).toEqual({
+      clients: ['claude-code', 'vscode', 'cursor'],
+      hooks: true,
+      autoIndex: 'missing-text',
+      removeProjectEntries: true,
+    });
+    expect(defaultSetupConfig(['vscode'])).toEqual({
+      clients: ['vscode'],
+      hooks: false,
+      autoIndex: 'missing-text',
+      removeProjectEntries: true,
+    });
+  });
+
   it('validates and orders clients', () => {
     expect(
       parseSetupConfig({ clients: ['cursor', 'claude-code'], hooks: true, autoIndex: 'off', removeProjectEntries: false })
@@ -136,7 +151,7 @@ describe('setup config + copy prompt', () => {
       cliMain: 'C:/h/.stargate/app/current/dist/adapters/cli/main.js',
     });
     expect(prompt).toContain(
-      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}'`,
+      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"missing-text","removeProjectEntries":true}'`,
     );
     expect(prompt).toContain('Claude Code, VS Code');
     expect(prompt).toMatch(/restart/i);
@@ -153,12 +168,26 @@ describe('setup config + copy prompt', () => {
       cliMain: 'C:/h/main.js',
       version: '1.0.0-abc',
     });
+    expect(html).toContain('value="claude-code" checked');
+    expect(html).not.toContain('value="vscode" checked');
+    expect(html).not.toContain('value="cursor" checked');
+    expect(html).toContain('name="hooks" checked');
+    expect(html).toContain('value="missing-text" checked');
+    expect(html).toContain('name="removeProjectEntries" checked');
+    expect(html).toContain("data.get('autoIndex') || 'missing-text'");
     expect(html).toContain('tok123');
     expect(html).toContain('const buildSetupPrompt = function buildSetupPrompt');
     expect(html).toContain('Copy prompt');
     expect(html).toContain('claude-cli://open?q=');
     expect(html).toContain('C:/Repo/x/.mcp.json');
     expect(html).not.toMatch(/<\/script>[\s\S]*<\/script>[\s\S]*<\/script>/);
+  });
+});
+
+describe('windows browser open', () => {
+  it('quotes the URL so cmd start keeps ? and & in one argument', () => {
+    const url = 'http://127.0.0.1:9/?t=abc&x=1';
+    expect(windowsBrowserOpenArgs(url)).toEqual(['/c', 'start', '""', `"${url}"`]);
   });
 });
 

@@ -1,6 +1,8 @@
 /**
  * One-shot localhost pages (ADR-0057 §6, ADR-0062).
- * Bind 127.0.0.1, random port, random token, one POST, then shut the server down.
+ * Bind 127.0.0.1, random port, random token. Apply is one POST, then the server shuts down.
+ * Ticket init may also POST /pick-folder (same token) before Apply.
+ * The repos command has its own localhost page (`repos-page.ts`). It does not use this server's folder dialog.
  *
  * - Machine `setup` configures clients, hooks, and the user auto-index policy.
  *   Copy prompt is the Claude Code fallback for that page only.
@@ -12,6 +14,13 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
 import { AutoIndexPolicySchema, type AutoIndexPolicy } from '../../domain/auto-index-policy.js';
+import {
+  folderPickerResponseBody,
+  pickFolderWithPowerShell,
+  sanitizeFolderPickerInitialPath,
+  type FolderPicker,
+} from './folder-picker.js';
+import { parsePickedFolderRequest, type ResolvePickedFolder } from './picked-folder.js';
 import { buildSetupPrompt, parseSetupConfig, type SetupConfig } from './setup-config.js';
 import { ALL_MCP_CLIENT_IDS, MCP_CLIENT_LABELS, type McpClientId } from './mcp-clients.js';
 
@@ -146,7 +155,7 @@ function readConfig() {
   return {
     clients: data.getAll('clients'),
     hooks: data.get('hooks') === 'on',
-    autoIndex: data.get('autoIndex') || 'ask',
+    autoIndex: data.get('autoIndex') || 'missing-text',
     removeProjectEntries: data.get('removeProjectEntries') === 'on',
   };
 }
@@ -218,14 +227,92 @@ interface OneShotPageOptions<T> {
   readonly render: (token: string) => string;
   readonly parse: (raw: unknown) => T;
   readonly apply: (config: T) => Promise<string[]>;
+  /** When set, POST /pick-folder opens a native folder dialog. Same token as Apply. */
+  readonly pickFolder?: FolderPicker;
+  /** When set, POST /resolve-folder maps a browser folder pick to absolute paths. No dialog. */
+  readonly resolveFolder?: ResolvePickedFolder;
   readonly timeoutMs?: number;
   readonly timeoutMessage: string;
   readonly closedMessage: string;
 }
 
+function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return true;
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+/** Folder name and relative paths only. The browser does not upload file bytes. */
+function handleResolveFolder(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  token: string,
+  resolveFolder: ResolvePickedFolder,
+): void {
+  if (!isLoopbackAddress(req.socket.remoteAddress)) {
+    res.writeHead(403).end('Forbidden');
+    return;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  req.on('data', (chunk: Buffer) => {
+    if (res.writableEnded) return;
+    size += chunk.length;
+    if (size > 16 * 1024) {
+      res.writeHead(413, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Request body is too large' }));
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on('end', () => {
+    if (res.writableEnded) return;
+    void (async () => {
+      const reply = (status: number, body: unknown) => {
+        if (res.writableEnded) return;
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(body));
+      };
+      let payload: { token?: unknown; folderName?: unknown; samples?: unknown };
+      try {
+        payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as typeof payload;
+      } catch {
+        reply(400, { ok: false, error: 'Invalid JSON' });
+        return;
+      }
+      if (payload.token !== token) {
+        reply(403, { ok: false, error: 'Invalid token' });
+        return;
+      }
+      let query;
+      try {
+        query = parsePickedFolderRequest({ folderName: payload.folderName, samples: payload.samples });
+      } catch (e) {
+        reply(400, { ok: false, error: e instanceof Error ? e.message : String(e) });
+        return;
+      }
+      try {
+        const result = await resolveFolder(query);
+        const matches: string[] = [];
+        for (const item of result.matches) {
+          if (typeof item !== 'string') continue;
+          const trimmed = item.trim();
+          if (!trimmed || /[\u0000-\u001f]/.test(trimmed)) continue;
+          matches.push(trimmed);
+        }
+        reply(200, { ok: true, matches });
+      } catch (e) {
+        reply(500, { ok: false, error: e instanceof Error ? e.message : String(e) });
+      }
+    })();
+  });
+}
+
 /**
  * Serve one page until one valid Apply arrives. `apply` runs inside the request
  * so the page shows the result log; the server closes right after.
+ * `/pick-folder` may run any number of times before Apply. It uses the same
+ * token and the listener stays on 127.0.0.1.
  */
 function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<SetupPageServer> {
   const token = crypto.randomBytes(16).toString('hex');
@@ -237,6 +324,8 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
     fail = reject;
   });
   let applying = false;
+  /** Serializes dialogs. A pick must not answer 409 or set `applying`. */
+  let pickQueue: Promise<void> = Promise.resolve();
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -297,6 +386,67 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
           }
         })();
       });
+      return;
+    }
+    const pickFolder = options.pickFolder;
+    if (req.method === 'POST' && url.pathname === '/pick-folder' && pickFolder) {
+      if (!isLoopbackAddress(req.socket.remoteAddress)) {
+        res.writeHead(403).end('Forbidden');
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on('data', (chunk: Buffer) => {
+        if (res.writableEnded) return;
+        size += chunk.length;
+        if (size > 64 * 1024) {
+          res.writeHead(413, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Request body is too large' }));
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on('end', () => {
+        if (res.writableEnded) return;
+        void (async () => {
+          const reply = (status: number, body: unknown) => {
+            if (res.writableEnded) return;
+            res.writeHead(status, { 'content-type': 'application/json' });
+            res.end(JSON.stringify(body));
+          };
+          let payload: { token?: unknown; initialPath?: unknown };
+          try {
+            payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as typeof payload;
+          } catch {
+            reply(400, { ok: false, error: 'Invalid JSON' });
+            return;
+          }
+          if (payload.token !== token) {
+            reply(403, { ok: false, error: 'Invalid token' });
+            return;
+          }
+          const initialPath = sanitizeFolderPickerInitialPath(payload.initialPath);
+          const result = pickQueue.then(
+            () => pickFolder({ initialPath }),
+            () => pickFolder({ initialPath }),
+          );
+          pickQueue = result.then(
+            () => undefined,
+            () => undefined,
+          );
+          try {
+            reply(200, folderPickerResponseBody(await result));
+          } catch (e) {
+            reply(500, { ok: false, error: e instanceof Error ? e.message : String(e) });
+          }
+        })();
+      });
+      return;
+    }
+    const resolveFolder = options.resolveFolder;
+    if (req.method === 'POST' && url.pathname === '/resolve-folder' && resolveFolder) {
+      handleResolveFolder(req, res, token, resolveFolder);
       return;
     }
     res.writeHead(404).end('Not found');
@@ -385,6 +535,8 @@ export interface InitPageConfig {
   readonly connectEnabled: boolean;
   readonly connectPath: string;
   readonly connectLabel: string;
+  /** Extra directories from Add. Empty strings are ignored when the template runs. */
+  readonly extraPaths: readonly string[];
   readonly includeDb: boolean;
   readonly indexNow: boolean;
   readonly autoIndex: AutoIndexPolicy;
@@ -407,6 +559,7 @@ const InitPageConfigSchema = z
     connectEnabled: z.boolean(),
     connectPath: z.string(),
     connectLabel: z.string(),
+    extraPaths: z.array(z.string()).default(() => []),
     includeDb: z.boolean(),
     indexNow: z.boolean(),
     autoIndex: AutoIndexPolicySchema,
@@ -446,6 +599,7 @@ export function defaultInitPageConfig(model: InitPageModel): InitPageConfig {
     connectEnabled: model.connectEnabled,
     connectPath: model.connectPath,
     connectLabel: model.connectLabel,
+    extraPaths: [],
     includeDb: model.includeDb,
     indexNow: model.indexNow,
     autoIndex: model.autoIndex,
@@ -472,9 +626,9 @@ function renderInitRow(row: InitPageRowModel, classicSticky: boolean): string {
     row.required ? ' data-required="true"' : ''
   }>
   <h3><code>${escapeHtml(row.key)}</code>${role}${required}</h3>
-  <label class="row">Path <input class="path" type="text" value="${escapeHtml(row.path)}" placeholder="${escapeHtml(
+  <div class="row path-line"><span>Path</span><input class="path" type="text" value="${escapeHtml(row.path)}" placeholder="${escapeHtml(
     row.placeholder,
-  )}"></label>
+  )}"><button type="button" class="browse">Browse</button></div>
   ${enable}
   ${exclude}
   ${sticky}
@@ -521,10 +675,18 @@ export function renderInitPage(model: InitPageModel & { readonly token: string }
   <label class="row"><input type="checkbox" id="connect-enabled"${
     model.connectEnabled ? ' checked' : ''
   }> Add one more repo to this ticket</label>
-  <label class="row">Path <input id="connect-path" type="text" value="${escapeHtml(model.connectPath)}"></label>
+  <div class="row path-line"><span>Path</span><input id="connect-path" type="text" value="${escapeHtml(
+    model.connectPath,
+  )}"><button type="button" class="browse">Browse</button></div>
   <label class="row">Label <input id="connect-label" type="text" value="${escapeHtml(
     model.connectLabel,
   )}" placeholder="optional label"></label>
+</section>
+<section>
+  <h2>Extra directories</h2>
+  <p class="muted">Add more directories to this ticket. Empty rows are ignored on Apply.</p>
+  <div id="extra-roots"></div>
+  <button type="button" id="add-extra">Add</button>
 </section>
 <section>
   <h2>Include db</h2>
@@ -558,7 +720,10 @@ export function renderInitPage(model: InitPageModel & { readonly token: string }
   .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0; }
   button { font: inherit; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--accent); cursor: pointer; }
   button.primary { background: var(--accent); color: #fff; }
+  button.browse, button.remove, #add-extra { background: transparent; }
   input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
+  .path-line { display: flex; gap: .5rem; align-items: center; }
+  .path-line input[type="text"] { flex: 1; min-width: 0; width: auto; }
   #status { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
   .ok { color: var(--ok); } .err { color: var(--err); }
   code { font-size: .9em; }
@@ -617,6 +782,7 @@ function readConfig() {
     includeDb: Boolean(document.getElementById('include-db') && document.getElementById('include-db').checked),
     indexNow: Boolean(document.getElementById('index-now') && document.getElementById('index-now').checked),
     autoIndex: auto ? auto.value : 'ask',
+    extraPaths: Array.from(document.querySelectorAll('.extra-path')).map(function (el) { return el.value.trim(); }).filter(function (p) { return p.length > 0; }),
   };
 }
 
@@ -624,6 +790,84 @@ function setStatus(text, cls) {
   statusEl.textContent = text;
   statusEl.className = cls || '';
 }
+
+function addExtraRow() {
+  const roots = document.getElementById('extra-roots');
+  if (!roots) return;
+  const row = document.createElement('div');
+  row.className = 'extra-row';
+  const line = document.createElement('div');
+  line.className = 'row path-line';
+  const caption = document.createElement('span');
+  caption.textContent = 'Path';
+  const input = document.createElement('input');
+  input.className = 'extra-path';
+  input.type = 'text';
+  const browse = document.createElement('button');
+  browse.type = 'button';
+  browse.className = 'browse';
+  browse.textContent = 'Browse';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'remove';
+  remove.textContent = 'Remove';
+  line.appendChild(caption);
+  line.appendChild(input);
+  line.appendChild(browse);
+  line.appendChild(remove);
+  row.appendChild(line);
+  roots.appendChild(row);
+}
+
+let browseBusy = false;
+async function browseInto(input) {
+  if (browseBusy) {
+    setStatus('Folder dialog is already open.', 'muted');
+    return;
+  }
+  browseBusy = true;
+  setStatus('Opening folder dialog…', 'muted');
+  try {
+    const res = await fetch('/pick-folder', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: MODEL.token, initialPath: input.value.trim() }),
+    });
+    const body = await res.json();
+    if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status));
+    if (body.path) {
+      input.value = body.path;
+      setStatus('Folder selected.', 'ok');
+    } else {
+      setStatus('Folder selection cancelled.', 'muted');
+    }
+  } catch (e) {
+    setStatus('Browse failed: ' + (e && e.message ? e.message : e), 'err');
+  } finally {
+    browseBusy = false;
+  }
+}
+
+const addExtra = document.getElementById('add-extra');
+if (addExtra) addExtra.addEventListener('click', function () { addExtraRow(); });
+
+form.addEventListener('click', function (ev) {
+  const target = ev.target;
+  if (!target || !target.closest) return;
+  const browse = target.closest('.browse');
+  if (browse) {
+    ev.preventDefault();
+    const line = browse.closest('.path-line');
+    const input = line ? line.querySelector('input') : null;
+    if (input) browseInto(input);
+    return;
+  }
+  const remove = target.closest('.remove');
+  if (remove) {
+    const row = remove.closest('.extra-row');
+    if (row && row.parentNode) row.parentNode.removeChild(row);
+  }
+});
 
 document.getElementById('apply').addEventListener('click', async () => {
   const config = readConfig();
@@ -655,20 +899,40 @@ document.getElementById('apply').addEventListener('click', async () => {
 `;
 }
 
+/**
+ * Loopback page server. `/resolve-folder` may run any number of times before
+ * the single Apply. The repos page uses this server without a folder dialog.
+ */
+export function startLoopbackPageServer<T>(options: OneShotPageOptions<T>): Promise<SetupPageServer> {
+  return startOneShotPageServer(options);
+}
+
 /** Serve the ticket init page until one valid Apply arrives. */
 export function startInitPageServer(
   model: InitPageModel,
   apply: (config: InitPageConfig) => Promise<string[]>,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; pickFolder?: FolderPicker } = {},
 ): Promise<SetupPageServer> {
   return startOneShotPageServer({
     render: (token) => renderInitPage({ ...model, token }),
     parse: (raw) => parseInitPageConfig(raw),
     apply,
+    pickFolder: opts.pickFolder ?? pickFolderWithPowerShell,
     timeoutMs: opts.timeoutMs,
     timeoutMessage: 'Init page timed out without Apply.',
     closedMessage: 'Init page closed.',
   });
+}
+
+/**
+ * `cmd.exe /c start` argv for one URL.
+ * Node does not quote `?` or `&` on its own. With `windowsVerbatimArguments`,
+ * the URL is one quoted argument, so cmd does not split it and `start` can open it.
+ * The empty `""` is the window title `start` requires before a quoted command.
+ */
+export function windowsBrowserOpenArgs(url: string): readonly string[] {
+  const quoted = `"${url.replace(/"/g, '')}"`;
+  return ['/c', 'start', '""', quoted];
 }
 
 /** Open `url` in the default browser (best effort; returns false on failure). */
@@ -676,7 +940,12 @@ export function openInBrowser(url: string): boolean {
   try {
     const child =
       process.platform === 'win32'
-        ? spawn('explorer.exe', [url], { detached: true, stdio: 'ignore' })
+        ? spawn('cmd.exe', windowsBrowserOpenArgs(url), {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+            windowsVerbatimArguments: true,
+          })
         : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], {
             detached: true,
             stdio: 'ignore',

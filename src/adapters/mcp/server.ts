@@ -8,6 +8,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { loadConfig } from '../../domain/config.js';
+import { loadRepoRegistry, repoRegistryPath } from '../../domain/repo-registry.js';
 import { IndexJobBusyError } from '../../domain/index-job.js';
 import { createStarGateContext } from '../../infrastructure/composition.js';
 import { FsIndexWatcher } from '../../infrastructure/indexing/fs-index-watcher.js';
@@ -133,6 +134,7 @@ export async function startMcpServer(): Promise<void> {
       cache: rootsCache,
       tool,
       requireRepoRoot: true,
+      loadRepoRegistryPaths: () => loadRepoRegistry(repoRegistryPath()).map((entry) => entry.path),
     });
   };
 
@@ -195,7 +197,8 @@ export async function startMcpServer(): Promise<void> {
             a.repos?.length
               ? a.repos
               : roots.resolution.resolutionTier === 'mcp_roots' ||
-                  roots.resolution.resolutionTier === 'discovery_config'
+                  roots.resolution.resolutionTier === 'discovery_config' ||
+                  roots.resolution.resolutionTier === 'repo_registry'
                 ? roots.unitPaths
                 : undefined;
           const onProgress = createThrottledProgressReporter((line) =>

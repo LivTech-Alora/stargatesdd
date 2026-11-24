@@ -26,15 +26,22 @@ export type ResolvedToolRoots = {
 
 /**
  * Raised by the MCP path when nothing locates a repo: no `discovery.json`, no
- * MCP roots, no tool args, and the cwd is not inside a git work tree (ADR-0057).
- * A user-level server started from the home folder must not index it.
+ * MCP roots, no tool args, the cwd is not inside a git work tree, and the user
+ * repo list has no existing directory (ADR-0057). A user-level server started
+ * from the home folder must not index it.
  */
 export class WorkspaceRootNotFoundError extends Error {
   readonly code = 'no_workspace_root' as const;
 
-  constructor(readonly cwd: string) {
+  constructor(
+    readonly cwd: string,
+    readonly missing: readonly string[] = [],
+  ) {
+    const missingNote = missing.length
+      ? ` Repo registry paths not found: ${missing.map((p) => p.replace(/\\/g, '/')).join(', ')}.`
+      : '';
     super(
-      `No repository found for ${cwd.replace(/\\/g, '/')}. Open the repo (or epic) folder in the ` +
+      `No repository found for ${cwd.replace(/\\/g, '/')}.${missingNote} Open the repo (or epic) folder in the ` +
         'MCP client, or pass workspaceRoot to the tool.',
     );
     this.name = 'WorkspaceRootNotFoundError';
@@ -43,7 +50,8 @@ export class WorkspaceRootNotFoundError extends Error {
 
 /**
  * ADR-0057 root resolution for MCP tools: discovery.json walked up from the
- * anchor → MCP roots → tool args → git toplevel of the cwd. Location only.
+ * anchor → MCP roots → tool args → git toplevel of the cwd. The user repo list
+ * is used only when those tiers are empty.
  */
 export function resolveToolRoots(input: {
   cache: McpRootsCache;
@@ -55,6 +63,13 @@ export function resolveToolRoots(input: {
   discovery?: DiscoveryConfigLoadResult;
   /** Injected git toplevel lookup (tests). */
   gitToplevel?: (dir: string) => string | undefined;
+  /**
+   * User repo list. Loaded only when location tiers are empty.
+   * Existing directories become the roots. Missing paths are not roots.
+   */
+  loadRepoRegistryPaths?: () => readonly string[];
+  /** Existing-directory check (tests). */
+  directoryExists?: (absPath: string) => boolean;
 }): ResolvedToolRoots {
   const tool = input.tool ?? {};
   const resolution = resolveRootsFromLocation({
@@ -65,10 +80,12 @@ export function resolveToolRoots(input: {
     cwd: input.cwd,
     discovery: input.discovery,
     gitToplevel: input.gitToplevel,
+    loadRepoRegistryPaths: input.loadRepoRegistryPaths,
+    directoryExists: input.directoryExists,
   });
 
   if (input.requireRepoRoot && resolution.resolutionTier === 'cwd') {
-    throw new WorkspaceRootNotFoundError(resolution.anchor);
+    throw new WorkspaceRootNotFoundError(resolution.anchor, resolution.missing ?? []);
   }
 
   const unitPaths = resolution.units.map((u) => u.path);
@@ -77,7 +94,8 @@ export function resolveToolRoots(input: {
     extraRoots: unitPaths.slice(1),
     unitPaths,
     resolution,
-    skipNestedGit: Boolean(resolution.discoveryResolved),
+    skipNestedGit:
+      Boolean(resolution.discoveryResolved) || resolution.resolutionTier === 'repo_registry',
   };
 }
 
@@ -87,6 +105,9 @@ export function statusRootsFromResolution(resolution: RootResolutionResult): Sta
     tier: resolution.resolutionTier,
     anchor: resolution.anchor.replace(/\\/g, '/'),
     ...(resolution.discoveryPath ? { discoveryPath: resolution.discoveryPath } : {}),
+    ...(resolution.missing?.length
+      ? { missing: resolution.missing.map((p) => p.replace(/\\/g, '/')) }
+      : {}),
     reason: describeRootResolution(resolution),
   };
 }
