@@ -12,9 +12,9 @@ import type {
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { scoreDbSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
 import {
+  decodeText,
   hashContent,
   isIgnoredDir,
-  isProbablyText,
   resolveRepoPath,
 } from '../../infrastructure/utils.js';
 import { catalogToCollectResult, loadDbCatalog } from './db-catalog-ingest.js';
@@ -98,8 +98,9 @@ export class DbSpecialist implements Specialist {
       } catch {
         continue;
       }
-      if (!isProbablyText(buf)) continue;
-      const content = buf.toString('utf8');
+      const decoded = decodeText(buf);
+      if (!decoded) continue;
+      const content = decoded.text;
       const rel = path.relative(root, abs).replace(/\\/g, '/');
       if (skipPath(rel)) continue;
 

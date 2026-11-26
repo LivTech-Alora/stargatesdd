@@ -18,7 +18,8 @@ import { orderSpecialistsCheapFirst } from '../discovery/repo-discovery.js';
 import {
   hashContent,
   isIgnoredDir,
-  isProbablyText,
+  decodeText,
+  TEXT_DECODER_VERSION,
   resolveRepoPath,
   toPosix,
 } from '../utils.js';
@@ -145,8 +146,16 @@ export class IndexOrchestrator {
       const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
       const existing = this.store.getFileStates(root);
       const skipPath = (storedRel: string) => isTextExcludedPath(storedRel, textExcludePrefixes);
+      // ADR-0064: unchanged mtime/size skips reading, so a new decoder needs one full re-hash.
+      // Only files whose decoded text hashes differently become dirty and are re-parsed.
+      const decoderStale = this.store.getMeta(repoPath, 'text_decoder') !== TEXT_DECODER_VERSION;
+      if (decoderStale && existing.size > 0 && !options.full) {
+        console.error(
+          `[StarGate] text decoder changed for ${root}; re-hashing all files once (ADR-0064)`,
+        );
+      }
       const walkedResult = this.walkFilesWithHash(root, existing, {
-        forceHash: !!options.full,
+        forceHash: !!options.full || decoderStale,
         skipPath,
         onProgress: onProgress
           ? (filesDone, currentPath) => {
@@ -308,6 +317,7 @@ export class IndexOrchestrator {
         })),
       );
       writeMs += Date.now() - stampStart;
+      if (decoderStale) this.store.setMeta(repoPath, 'text_decoder', TEXT_DECODER_VERSION);
 
       this.store.ensureManifest(repoPath, ids);
       progress.artifactsWritten = artifactsWritten;
@@ -452,14 +462,15 @@ export class IndexOrchestrator {
       } catch {
         return;
       }
-      if (!isProbablyText(content)) {
+      const decoded = decodeText(content);
+      if (!decoded) {
         hashMs += Date.now() - hashStart;
         skippedBinary++;
         out.push({ abs, rel: storedRel, hash: BINARY_FILE_SENTINEL, mtime, size });
         onProgress?.(out.length, storedRel);
         return;
       }
-      const hash = hashContent(content.toString('utf8'));
+      const hash = hashContent(decoded.text);
       hashMs += Date.now() - hashStart;
       hashedCount++;
       out.push({ abs, rel: storedRel, hash, mtime, size });

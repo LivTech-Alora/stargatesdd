@@ -28,13 +28,54 @@ export function hashContent(content: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** True when the buffer looks like text (no NUL in the first 8 KiB). Shared with walk + text collect. */
-export function isProbablyText(buf: Buffer): boolean {
-  const len = Math.min(buf.length, 8000);
-  for (let i = 0; i < len; i++) {
-    if (buf[i] === 0) return false;
+export type TextEncoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be';
+
+export interface DecodedText {
+  text: string;
+  encoding: TextEncoding;
+}
+
+const NUL_SCAN_BYTES = 8000;
+
+/**
+ * ADR-0064: stored in index `meta` as `text_decoder`. A different value makes the next
+ * index re-hash every file once, so files whose decoded text changed are re-parsed.
+ * Bump it whenever `decodeText` output changes for existing files.
+ */
+export const TEXT_DECODER_VERSION = '2';
+
+/** UTF-16 body after a 2-byte BOM, trimmed to whole code units. */
+function utf16Body(buf: Buffer): Buffer {
+  const len = (buf.length - 2) & ~1;
+  return buf.subarray(2, 2 + len);
+}
+
+/**
+ * ADR-0064: the one decoder for indexing (walk hash and every specialist).
+ * A BOM picks the encoding and is dropped from the text. Without a BOM, a NUL byte in the
+ * first 8000 bytes means binary (null); otherwise UTF-8. No guessing beyond the BOM.
+ */
+export function decodeText(buf: Buffer): DecodedText | null {
+  // Some files carry the BOM twice; drop every leading U+FEFF, not just the encoded one.
+  const stripBoms = (text: string) => text.replace(/^﻿+/, '');
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    // FF FE 00 00 is a UTF-32 LE BOM, which is not supported.
+    if (buf.length >= 4 && buf[2] === 0 && buf[3] === 0) return null;
+    return { text: stripBoms(utf16Body(buf).toString('utf16le')), encoding: 'utf16le' };
   }
-  return true;
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const body = Buffer.from(utf16Body(buf));
+    body.swap16();
+    return { text: stripBoms(body.toString('utf16le')), encoding: 'utf16be' };
+  }
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    return { text: stripBoms(buf.subarray(3).toString('utf8')), encoding: 'utf8-bom' };
+  }
+  const len = Math.min(buf.length, NUL_SCAN_BYTES);
+  for (let i = 0; i < len; i++) {
+    if (buf[i] === 0) return null;
+  }
+  return { text: buf.toString('utf8'), encoding: 'utf8' };
 }
 
 export function vectorToBlob(vec: number[]): Buffer {

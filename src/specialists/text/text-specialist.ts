@@ -11,7 +11,7 @@ import type {
 } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { scoreTextSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { isIgnoredDir, isProbablyText, resolveRepoPath } from '../../infrastructure/utils.js';
+import { decodeText, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
 
 const DEFAULT_MAX = 2 * 1024 * 1024;
 
@@ -79,12 +79,13 @@ export class TextSpecialist implements Specialist {
       } catch {
         continue;
       }
-      if (!isProbablyText(buf)) continue;
+      const decoded = decodeText(buf);
+      if (!decoded) continue;
       const rel = path.relative(root, abs).replace(/\\/g, '/');
       if (skipPath(rel)) continue;
       textSnippets.push({
         path: rel,
-        content: buf.toString('utf8'),
+        content: decoded.text,
         mtime: Math.floor(stat.mtimeMs),
         size: stat.size,
       });
