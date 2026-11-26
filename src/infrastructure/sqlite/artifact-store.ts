@@ -83,6 +83,7 @@ export class SqliteArtifactStore implements ArtifactStore {
     db.pragma('synchronous = NORMAL');
     db.exec(SCHEMA);
     this.ensureFileStateSizeColumn(db);
+    this.ensureTextFtsRowidColumn(db);
     this.dbs.set(root, db);
     this.ensureManifest(root, []);
   }
@@ -93,6 +94,30 @@ export class SqliteArtifactStore implements ArtifactStore {
     if (!cols.some((c) => c.name === 'size')) {
       db.exec('ALTER TABLE file_state ADD COLUMN size INTEGER');
     }
+  }
+
+  /**
+   * ADR-0065: link each text_files row to its text_fts rowid. FTS5 cannot index `path`,
+   * so deleting by path scans every stored text. One pass over text_fts fills the column,
+   * keeps the newest row per path, and drops duplicate or orphan FTS rows. The column itself
+   * marks the migration, so migrated and fresh indexes keep identical `meta` rows.
+   */
+  private ensureTextFtsRowidColumn(db: Database.Database): void {
+    const cols = db.prepare('PRAGMA table_info(text_files)').all() as Array<{ name: string }>;
+    if (cols.some((c) => c.name === 'fts_rowid')) return;
+    db.transaction(() => {
+      db.exec('ALTER TABLE text_files ADD COLUMN fts_rowid INTEGER');
+      db.exec(`
+        CREATE TEMP TABLE text_fts_keep AS
+          SELECT path, MAX(rowid) AS fts_rowid FROM text_fts GROUP BY path;
+        CREATE INDEX temp.text_fts_keep_path ON text_fts_keep(path);
+        UPDATE text_files SET fts_rowid =
+          (SELECT k.fts_rowid FROM text_fts_keep k WHERE k.path = text_files.path);
+        DELETE FROM text_fts WHERE rowid NOT IN
+          (SELECT fts_rowid FROM text_files WHERE fts_rowid IS NOT NULL);
+        DROP TABLE temp.text_fts_keep;
+      `);
+    })();
   }
 
   close(repoPath: string): void {
@@ -459,17 +484,22 @@ export class SqliteArtifactStore implements ArtifactStore {
       }
 
       if (batch.textSnippets?.length) {
+        // ADR-0065: delete the previous FTS row by its stored rowid (FTS5 has no path index).
         const upsertText = db.prepare(`
-          INSERT INTO text_files(path, mtime, size) VALUES (?, ?, ?)
-          ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, size = excluded.size
+          INSERT INTO text_files(path, mtime, size, fts_rowid) VALUES (?, ?, ?, ?)
+          ON CONFLICT(path) DO UPDATE SET
+            mtime = excluded.mtime, size = excluded.size, fts_rowid = excluded.fts_rowid
         `);
-        const delFts = db.prepare('DELETE FROM text_fts WHERE path = ?');
+        const selFtsRowid = db.prepare('SELECT fts_rowid FROM text_files WHERE path = ?');
+        const delFts = db.prepare('DELETE FROM text_fts WHERE rowid = ?');
         const insFts = db.prepare('INSERT INTO text_fts(path, content) VALUES (?, ?)');
 
         for (const t of batch.textSnippets) {
-          upsertText.run(toPosix(t.path), t.mtime, t.size);
-          delFts.run(toPosix(t.path));
-          insFts.run(toPosix(t.path), t.content);
+          const p = toPosix(t.path);
+          const prev = selFtsRowid.get(p) as { fts_rowid: number | null } | undefined;
+          if (prev?.fts_rowid != null) delFts.run(prev.fts_rowid);
+          const ftsRowid = insFts.run(p, t.content).lastInsertRowid;
+          upsertText.run(p, t.mtime, t.size, ftsRowid);
         }
       }
 
@@ -719,7 +749,8 @@ export class SqliteArtifactStore implements ArtifactStore {
     const db = this.db(repoPath);
     const delArtifacts = db.prepare('DELETE FROM artifacts WHERE path = ?');
     const delTextFiles = db.prepare('DELETE FROM text_files WHERE path = ?');
-    const delTextFts = db.prepare('DELETE FROM text_fts WHERE path = ?');
+    const selFtsRowid = db.prepare('SELECT fts_rowid FROM text_files WHERE path = ?');
+    const delTextFts = db.prepare('DELETE FROM text_fts WHERE rowid = ?');
     const delFileState = db.prepare('DELETE FROM file_state WHERE path = ?');
 
     let removed = 0;
@@ -727,7 +758,8 @@ export class SqliteArtifactStore implements ArtifactStore {
       for (const raw of paths) {
         const p = toPosix(raw);
         const art = delArtifacts.run(p);
-        delTextFts.run(p);
+        const fts = selFtsRowid.get(p) as { fts_rowid: number | null } | undefined;
+        if (fts?.fts_rowid != null) delTextFts.run(fts.fts_rowid);
         delTextFiles.run(p);
         const st = delFileState.run(p);
         removed += Number(art.changes) + Number(st.changes);
