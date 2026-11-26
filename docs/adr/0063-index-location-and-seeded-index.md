@@ -28,7 +28,7 @@ Method: fresh clones with `git clone --shared`, the built CLI (`node dist/adapte
 - The parse fingerprint (ADR-0058) works as intended. A base built with an older parser re-parses every code file.
 - Edges, unresolved edges, `file_state`, `text_files`, `text_fts`, and `meta` are identical between seeded and cold indexes.
 - Artifact rows are identical except for one field. Each artifact body starts with the folder name of the clone that parsed it (`shortRepoName(root)`, `code-specialist.ts:218`). The unchanged rows of a seeded index keep the base folder's name, and that text is in `artifacts_fts`.
-- One extra artifact appeared in one run: a UTF-16 file that a full code pass parses and an incremental pass skips. The cause predates this ADR. It is recorded in [ADR-0064](./0064-shared-text-decoding-for-indexing.md).
+- One extra artifact appeared in one run: a UTF-16 file that a full code pass parses and an incremental pass skips. The cause predates this ADR. It is recorded in [ADR-0064](../Archive/adr/0064-shared-text-decoding-for-indexing.md).
 
 **Timing on alora-plus** (`9af30925ee`, about 11,950 tracked files, 11,066 text files, 24,417 artifacts):
 
@@ -90,7 +90,7 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 - Cache size and cleanup policy for base indexes (how many releases to keep).
 - Whether `init` finds the base by merge base, by branch name, or by an explicit flag.
 - Repo label: rewrite after copy (decision 3), or remove the label from the stored body. Removing it changes search output and needs its own check.
-- ADR-0064 should land before phase 3, so full and incremental passes agree on UTF-16 files.
+- ADR-0064 is implemented, so full and incremental passes agree on UTF-16 and BOM files. A base index must carry the same `meta.text_decoder` as the running build, like the parser fingerprint.
 - A run on the actual release base used by the Central Docs pilot is a separate benchmark input. Until phases 1 to 3 land, the pilot uses the normal index path.
 
 ## Next-session prompt

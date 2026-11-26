@@ -1,6 +1,6 @@
 # ADR-0064 - Shared text decoding for indexing (UTF-16 and UTF-8 BOM)
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-11-26
 
 ## Objective
@@ -33,7 +33,8 @@ Read every indexed file through one decoder, so the walk and the text, db, and c
    - No BOM: today's rule. A NUL byte in the first 8000 bytes means binary. Otherwise UTF-8.
 2. **Every reader uses it.** The walk (hash), the text specialist, the db specialist, and the code specialist call `decodeText`. The code specialist skips files it returns `null` for, as the others already do. `isProbablyText` stays only as a thin wrapper, or it goes away.
 3. **Content hash is on the decoded text.** The walk hashes `decodeText(buf).text`. The specialists hash the same string.
-4. **Upgrade by content, not by a forced full run.** UTF-16 files are stamped binary today, so their new hash differs and the next normal pass parses only them. UTF-8 BOM files get a new hash once (BOM removed) and are parsed again once. No `INDEX_VERSION` bump.
+4. **Upgrade by content, after one forced re-hash.** The walk does not read a file whose `mtime` and size match `file_state`, so a new decoder alone changes nothing on an existing index (measured: 0 dirty files). `TEXT_DECODER_VERSION` is stored in `meta.text_decoder`. When it differs, the next index re-hashes every file once. Only files whose decoded text hashes differently (UTF-16 files, which were stamped binary, and BOM files) become dirty and are parsed again. No `INDEX_VERSION` bump and no `--full`. Bump `TEXT_DECODER_VERSION` whenever `decodeText` output changes for existing files.
+6. **Repeated BOMs.** Every leading U+FEFF is dropped, not only the encoded BOM. Some files carry the BOM twice (`EF BB BF EF BB BF`). A U+FEFF inside the text is kept.
 5. **No encoding sniffing beyond the BOM.** Files without a BOM that are not valid UTF-8 (for example Windows-1252) keep today's behavior. That is out of scope.
 
 ## Non-goals
@@ -45,9 +46,9 @@ Read every indexed file through one decoder, so the walk and the text, db, and c
 
 ## Phases
 
-- [ ] Phase 1 - `decodeText` in `utils.ts` with unit tests: UTF-16 LE, UTF-16 BE, UTF-8 with BOM, plain UTF-8, a real binary (NUL, no BOM), an empty file, and an odd-length UTF-16 buffer.
-- [ ] Phase 2 - Use it in the walk, text, db, and code specialists. The code specialist skips binary. Proof: a fixture repo with one file of each encoding, where `index --full` and a first incremental `index` give identical artifacts, edges, `file_state`, and `text_files`, and the UTF-16 `.js` file gives a readable artifact.
-- [ ] Phase 3 - Upgrade check on an existing index: after the change, a normal `index` parses only the UTF-16 and BOM files and needs no `--full`. Record the dirty count on alora-plus here.
+- [x] Phase 1 - `decodeText` in `utils.ts` with unit tests: UTF-16 LE, UTF-16 BE, UTF-8 with BOM, plain UTF-8, a real binary (NUL, no BOM), an empty file, and an odd-length UTF-16 buffer. Verified 2026-11-26: `test/unit/decode-text.test.ts` (8 unit cases, plus a UTF-32 LE BOM returning null).
+- [x] Phase 2 - Use it in the walk, text, db, and code specialists. The code specialist skips binary. Proof: a fixture repo with one file of each encoding, where `index --full` and a first incremental `index` give identical artifacts, edges, `file_state`, and `text_files`, and the UTF-16 `.js` file gives a readable artifact. Verified 2026-11-26: the parity case in `test/unit/decode-text.test.ts` (artifacts, edges, `file_state`, `text_fts` identical; UTF-16 LE/BE and BOM probes found; the NUL `.js` file skipped by code and text; no `﻿` in bodies or text). `isProbablyText` removed; `tsc --noEmit` and the full suite (66 files, 487 tests) pass.
+- [x] Phase 3 - Upgrade check on an existing index: after the change, a normal `index` parses only the UTF-16 and BOM files and needs no `--full`. Record the dirty count on alora-plus here. Verified 2026-11-26 on an alora-plus clone at `9af30925ee`. The first attempt (decoder only) found 0 dirty files and left the old rows, which led to decision 4. With `meta.text_decoder`, upgrading an index built by the previous release took 54 s once (8,764 dirty files, 7,426 artifacts rewritten); the next run took 2 s with 0 dirty. The upgraded index equals a cold index built with this code (same artifacts, edges, `file_state`, and `text_fts`; 11,151 text files instead of 11,149, because UTF-16 files are now included). No text row starts with U+FEFF. 4 rows keep a U+FEFF inside the text, as in the source files. The upgrade case is covered by `test/unit/decode-text.test.ts`; the full suite (66 files, 489 tests) passes.
 
 ## Exit criteria
 
@@ -59,12 +60,14 @@ Read every indexed file through one decoder, so the walk and the text, db, and c
 
 ## Pending decisions and gaps
 
-- Whether `isProbablyText` is removed or kept as a wrapper.
-- The one-time re-parse of 8769 BOM files on alora-plus: time it in phase 3. If it is too slow, keep the walk hash on the raw bytes and strip the BOM only for parsing.
+- Resolved 2026-11-26: `isProbablyText` is removed. It had no callers outside the three readers. A `FF FE 00 00` prefix (UTF-32 LE BOM) is treated as binary, not as UTF-16.
+- Resolved 2026-11-26: the one-time re-parse on alora-plus takes 54 s, so the walk hash stays on the decoded text.
 - BOM-less non-UTF-8 files (Windows-1252) stay as today. Count them if a later ADR needs them.
 
-## Next-session prompt
+## Result
 
-```text
-Work on StarGate-SDD ADR-0064 (shared text decoding for indexing). Follow the north star and the ADR orchestrator. Run validate-adr.js 0064 first. Implement phase 1 (decodeText in src/infrastructure/utils.ts with unit tests for UTF-16 LE/BE, UTF-8 BOM, plain UTF-8, binary, empty, odd-length). Then phase 2: use it in index-orchestrator walk, text, db, and code specialists, and prove with a fixture that index --full and a first incremental index give identical rows. Mark a phase [x] only after its proof passes. Stop before phase 3 if the BOM re-parse cost needs a decision.
-```
+Shipped 2026-11-26. `decodeText` and `TEXT_DECODER_VERSION` in `src/infrastructure/utils.ts`. The walk and the code, text, and db specialists all read through it, and the code specialist now skips binary files. `isProbablyText` is removed.
+
+Divergence from the plan: decision 4 changed. A new decoder alone left existing indexes stale, so `meta.text_decoder` forces one full re-hash. Decision 6 was added for files with a repeated BOM. A UTF-32 LE BOM is treated as binary.
+
+Evidence: phases 1 to 3 above. On alora-plus the upgrade takes 54 s once, and the upgraded index equals a cold index.

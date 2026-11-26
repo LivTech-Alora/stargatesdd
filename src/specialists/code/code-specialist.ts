@@ -10,7 +10,7 @@ import type {
   SpecialistDetectContext,
 } from '../../domain/ports.js';
 import { scoreCodeSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { hashContent, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
+import { decodeText, hashContent, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
 import { buildEmbeddingText, shortRepoName } from '../../infrastructure/indexing/embedding-text.js';
 import { fuseRankings } from '../../infrastructure/retrieval/fusion.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
@@ -226,12 +226,16 @@ export class CodeSpecialist implements Specialist {
     for (const abs of files) {
       const ext = path.extname(abs).toLowerCase();
       if (!extMap.has(ext)) continue;
-      let content: string;
+      let buf: Buffer;
       try {
-        content = fs.readFileSync(abs, 'utf8');
+        buf = fs.readFileSync(abs);
       } catch {
         continue;
       }
+      // ADR-0064: same decoder as the walk, so full and incremental passes agree.
+      const decoded = decodeText(buf);
+      if (!decoded) continue;
+      const content = decoded.text;
       const rel = path.relative(root, abs).replace(/\\/g, '/');
       // ADR-0029: text-exclude on the stored path identity.
       if (skipPath(rel)) continue;
