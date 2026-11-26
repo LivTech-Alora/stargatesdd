@@ -317,6 +317,8 @@ ADR-0062 is Implemented. Interactive ticket `init` is the one-shot localhost pag
 
 - **LLM bucket:** generic LLM API port is a **version 2 technical pending** (ADR-0060, scaffold wired and dormant, no provider tests). Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Live-tree hardcoded messIA product-wiring cleanup is done. messIA is permanently deprecated. Still deferred: Ollama / QueryNormalizer; listing `stargate_answer`; semantic/hybrid polish; embedding workers.
 
+- **Central docs → code graph edges (`alora-central-documentation`)** — no dedicated plugin, and StarGate never writes to that repo (writes belong to its own tools and alora-method `alora-method-operation-central-docs`). **Trigger:** once several feature cards (`F-<APP>-XXXXX`) carry `codePaths` (2026-11-26: 0 cards, 0 `codePaths`), open an ADR to extend the existing `alora` plugin with doc → code edges (feature id → files matching `codePaths`). Needs a contract change: today enrichers only see the code unit, so cross-unit edges are new. Do not duplicate the hub's own `_index/` catalog.
+
 - **REJECT for product cut:** IndexCoordinator-style renames; SQL job-claim tables; dual Claude / subagent ranking debate (use ADR-0039 StarGate fusion).
 
 - Parking: UI / Docs specialists; **html/css opt-in**; plus graph dogfood; text-noise tuning; ADR-0013 leftovers; enricher plugin loader; ADR-0016 Phase 6 / ADR-0020 Phase 5 detach — unless product asks. **ADR-0020 Phase 4 watcher** closed as **0040**. **Global MCP + active context** closed as **0041**. **DB specialist v1** closed as **0035/0036**; **daily readiness** = Deferred **0047** → improvements P1. Setup/db post-hook framing superseded by **0048**.
