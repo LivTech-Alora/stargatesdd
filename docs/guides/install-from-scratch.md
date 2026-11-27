@@ -51,7 +51,9 @@ The MCP command is the absolute `node` that ran setup plus `~/.stargate/app/curr
 
 ### The setup page
 
-- **Apply** posts the choices to the waiting terminal, which applies them and exits.
+- **Folders to index** edits the machine repo list (`~/.stargate-sdd/repos.json`), the same list as `stargate-sdd repos`. Each row is a kind and a typed path. **Add folder** adds a row, **Remove** drops one. Empty paths are skipped. A repeated folder blocks Apply.
+- **Apply** posts the choices to the waiting terminal, which applies them and exits. Apply replaces `repos.json` with the rows on the page.
+
 - **Copy prompt** is the fallback: it copies a prompt for Claude Code containing the exact `stargate-sdd setup --config '<json>'` command (with a `claude-cli://` link when short enough, and a selectable text box when the clipboard is blocked).
 
 ### Flags
@@ -59,7 +61,7 @@ The MCP command is the absolute `node` that ran setup plus `~/.stargate/app/curr
 | Flag | Meaning |
 |------|---------|
 | `--yes` | Apply defaults (detected clients, hooks when Claude Code is detected, policy `missing-text`, remove older project entries) without the page |
-| `--config <json\|file>` | Apply an explicit configuration: `{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}` |
+| `--config <json\|file>` | Apply an explicit configuration: `{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}`. Optional `"repos":[{"kind":"other-code","path":"C:/Repo/x"}]` replaces `repos.json`; without it the list is left as is |
 | `--terminal` | Ask in the terminal instead of opening the page |
 | `--no-open` | Print the page URL instead of opening a browser |
 | `--link` | Developer: point `~/.stargate/app/current` at the current checkout |

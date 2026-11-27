@@ -386,7 +386,8 @@ async function main(): Promise<void> {
   setup          One install per machine (ADR-0057): copies the app to ~/.stargate/app,
                    registers user-level MCP for Claude Code / VS Code / Cursor (no env),
                    Claude Code hooks, user auto-index policy, removes legacy project entries.
-                   Opens an HTML page (Apply, or Copy prompt for Claude Code).
+                   Opens an HTML page (Apply, or Copy prompt for Claude Code). The page
+                   also edits the folders to index (~/.stargate-sdd/repos.json) on Apply.
                    npx github:LivTech-Alora/stargatesdd setup
                    --yes  (defaults)   --config <json|file>   --terminal  (ask here)
                    --no-open  (print the page URL)   --link  (current → this checkout)
