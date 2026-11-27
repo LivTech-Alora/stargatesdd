@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
@@ -36,7 +37,7 @@ export class SqliteTelemetrySink implements TelemetrySink {
     if (this.db) return this.db;
     const ws = resolveRepoPath(this.home);
     const dir = path.join(ws, INDEX_DIR);
-    fs.mkdirSync(dir, { recursive: true });
+    ensureIndexDir(dir);
     const dbFile = telemetryDbPath(ws);
     this.db = new Database(dbFile);
     this.db.exec(SCHEMA);

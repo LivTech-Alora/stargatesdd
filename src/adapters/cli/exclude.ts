@@ -3,6 +3,7 @@
  * Built-in junk segments stay in code (not editable via this file).
  */
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import { INDEX_DIR, textExcludeConfigPath } from '../../domain/config.js';
 import {
@@ -123,7 +124,7 @@ function readRepoPrefixes(filePath: string): string[] {
 
 function writeRepoPrefixes(repo: string, prefixes: string[]): string {
   const indexDir = path.join(repo, INDEX_DIR);
-  fs.mkdirSync(indexDir, { recursive: true });
+  ensureIndexDir(indexDir);
   const filePath = textExcludeConfigPath(repo).replace(/\//g, path.sep);
   const body = `${JSON.stringify({ pathPrefixes: prefixes }, null, 2)}\n`;
   fs.writeFileSync(filePath, body, 'utf8');
