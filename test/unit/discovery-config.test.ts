@@ -71,7 +71,7 @@ describe('discovery-config schema (ADR-0053 Phase 1)', () => {
     expect(parsed.units.map((u) => u.id)).toEqual([...ADR_EXAMPLE_IDS]);
     expect(parsed.units.some((u) => u.id === 'workspace')).toBe(false);
     expect(parsed.units.find((u) => u.id === 'alora-plus')?.codeProfile).toBe('alora');
-    expect(parsed.units.find((u) => u.id === 'alora-plus')?.mounts).toHaveLength(2);
+    expect(parsed.units.find((u) => u.id === 'alora-plus')).not.toHaveProperty('mounts');
     expect(parsed.units.find((u) => u.id === 'aloradatabase')?.specialists).toEqual([
       'code',
       'text',
@@ -135,7 +135,7 @@ describe('discovery-config schema (ADR-0053 Phase 1)', () => {
     ).toThrow(/relative/i);
   });
 
-  it('resolves relative unit and mount paths against the epic directory (ADR-0057)', () => {
+  it('resolves relative unit paths against the epic directory and ignores leftover mounts (ADR-0057, ADR-0061)', () => {
     const epic = path.resolve('/work/ALORAMVC-1');
     const parsed = parseDiscoveryConfig(
       validConfig({
@@ -152,9 +152,7 @@ describe('discovery-config schema (ADR-0053 Phase 1)', () => {
       epic,
     );
     expect(parsed.units[0]!.path).toBe(canonicalizeDiscoveryPath(path.join(epic, 'alora-plus')));
-    expect(parsed.units[0]!.mounts![0]!.path).toBe(
-      canonicalizeDiscoveryPath(path.resolve(epic, '../classic/AloraBP')),
-    );
+    expect(parsed.units[0]).not.toHaveProperty('mounts');
     expect(parsed.units[1]!.path).toBe(
       canonicalizeDiscoveryPath(path.resolve(epic, '../../Repo/aloradatabase')),
     );

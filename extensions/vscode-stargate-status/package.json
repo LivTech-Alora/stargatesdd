@@ -48,12 +48,6 @@
         "icon": "$(terminal)"
       },
       {
-        "command": "stargate.manageMounts",
-        "title": "Manage Mounts",
-        "category": "StarGate",
-        "icon": "$(folder)"
-      },
-      {
         "command": "stargate.manageExcludes",
         "title": "Manage Excludes",
         "category": "StarGate",

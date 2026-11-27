@@ -5,6 +5,7 @@
  */
 import type { AutoIndexPolicy } from '../../domain/auto-index-policy.js';
 import type { GeneratedDiscoveryUnit } from './discovery-setup.js';
+import type { InitPageConfig, InitPageModel } from './setup-page.js';
 
 /** One unit for the optional index-now step. */
 export type IndexNowUnit = {
@@ -20,17 +21,16 @@ export type InitTemplateOptions = {
   target: string;
   workspaceFile?: string;
   explicitExtraRoots?: string[];
-  /** Non-interactive. */
+  /** Non-interactive flags. False when a page POST is supplied. */
   yes: boolean;
   includeDb?: boolean;
   indexNow?: boolean;
-  mounts?: boolean;
-  classicSticky?: boolean;
   enableOptional?: string[];
   connectRepo?: string;
   connectLabel?: string;
   autoIndex: AutoIndexPolicy;
-  ask?: (prompt: string) => Promise<string>;
+  /** Ticket page POST (ADR-0062). When set, the template does not prompt. */
+  page?: InitPageConfig;
   log: (message: string) => void;
 };
 
@@ -40,7 +40,7 @@ export type InitTemplateResult = {
   indexNowUnits: IndexNowUnit[];
   indexNow: boolean;
   autoIndex: AutoIndexPolicy;
-  /** Template-owned per-repo artifacts (mounts, seeds). Returns the files written. */
+  /** Template-owned per-repo artifacts (seeds). Returns the files written. */
   writeArtifacts(ctx: { roots: string[]; forceDefaults?: boolean; log: (message: string) => void }): string[];
 };
 
@@ -49,6 +49,8 @@ export interface InitTemplate {
   readonly id: string;
   /** Whether `init` offers this template for the folder without `--template`. */
   shouldOffer(opts: { target: string; workspaceFile?: string }): boolean;
+  /** Filled defaults for the ticket init page. */
+  pageModel?(opts: InitTemplateOptions): InitPageModel;
   /** Run the template; undefined when the operator chose the generic flow. */
   run(opts: InitTemplateOptions): Promise<InitTemplateResult | undefined>;
   /** Known-unit defaults for the generic flow (`--seed-defaults`). Returns the files written. */

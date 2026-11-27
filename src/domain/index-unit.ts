@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import {
   loadDiscoveryConfig,
@@ -14,6 +15,7 @@ export type IndexUnitSource =
   | 'tool_explicit_repo'
   | 'cwd_git'
   | 'cwd'
+  | 'repo_registry'
   | 'nested_git';
 
 /** One workspace folder that may own `<path>/.StarGate-SDD/index.sqlite`. */
@@ -40,9 +42,29 @@ export interface RootResolutionInput {
   discovery?: DiscoveryConfigLoadResult;
   /** `git rev-parse --show-toplevel` for a directory (injected for tests). */
   gitToplevel?: (dir: string) => string | undefined;
+  /**
+   * Absolute paths from the user repo list (`~/.stargate-sdd/repos.json`).
+   * Read only when location tiers 1–4 are empty. Existing directories become
+   * the unit set. Missing paths are reported and are not roots.
+   * Omitted: leave the cwd tier unchanged.
+   */
+  repoRegistryPaths?: readonly string[];
+  /**
+   * Same as {@link repoRegistryPaths}, loaded only when tiers 1–4 are empty
+   * so a malformed list cannot override `discovery.json` or client roots.
+   */
+  loadRepoRegistryPaths?: () => readonly string[];
+  /** True when `absPath` is an existing directory (injected for tests). */
+  directoryExists?: (absPath: string) => boolean;
 }
 
-export type RootResolutionTier = 'discovery_config' | 'mcp_roots' | 'tool' | 'cwd_git' | 'cwd';
+export type RootResolutionTier =
+  | 'discovery_config'
+  | 'mcp_roots'
+  | 'tool'
+  | 'cwd_git'
+  | 'cwd'
+  | 'repo_registry';
 
 export interface RootResolutionResult {
   units: IndexUnitDescriptor[];
@@ -53,6 +75,11 @@ export interface RootResolutionResult {
   discoveryResolved?: boolean;
   /** Path of the `discovery.json` that supplied the unit set. */
   discoveryPath?: string;
+  /**
+   * User-list paths that are not existing directories.
+   * Reported only when the list was consulted. Not used as roots.
+   */
+  missing?: string[];
 }
 
 export function defaultUriToPath(uri: string): string {
@@ -114,6 +141,46 @@ function sortUnits(units: IndexUnitDescriptor[]): IndexUnitDescriptor[] {
   return [...units].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** Existing directory. A file, a broken path, or a permissions error is not a root. */
+export function defaultDirectoryExists(absPath: string): boolean {
+  try {
+    return fs.statSync(absPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * User-list paths that exist become index units, in list order.
+ * Paths that are not directories are returned in `missing` and are not roots.
+ * An empty existing set means the caller should keep the cwd tier.
+ */
+export function repoRegistryUnits(
+  paths: readonly string[],
+  directoryExists: (absPath: string) => boolean = defaultDirectoryExists,
+): { units: IndexUnitDescriptor[]; missing: string[] } {
+  const seen = new Set<string>();
+  const units: IndexUnitDescriptor[] = [];
+  const missing: string[] = [];
+  for (const raw of paths) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      missing.push(raw);
+      continue;
+    }
+    const abs = path.resolve(trimmed);
+    const key = abs.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!directoryExists(abs)) {
+      missing.push(abs);
+      continue;
+    }
+    units.push({ path: abs, source: 'repo_registry' });
+  }
+  return { units, missing };
+}
+
 /**
  * Directory the resolution starts from: first MCP root, else tool
  * `workspaceRoot`, else cwd. The `discovery.json` walk starts here.
@@ -127,13 +194,17 @@ export function resolutionAnchor(input: RootResolutionInput): string {
 }
 
 /**
- * Resolve index-unit candidate paths (ADR-0057). Location only — no stored
- * state, no topology env:
+ * Resolve index-unit candidate paths (ADR-0057). Location first — no topology
+ * env. The user repo list is not a location tier; it fills in only when 1–4
+ * are empty:
  * 1. `discovery.json` found by walking up from the anchor (contract = unit set)
  * 2. MCP client roots (`roots/list`) when non-empty
  * 3. Tool args: workspaceRoot, extraRoots, explicit repos
  * 4. Git toplevel of the cwd
- * 5. The cwd itself (CLI only; the MCP server refuses this tier)
+ * 5. User repo list, only when the caller supplies it and 1–4 found nothing.
+ *    Existing directories are the roots (`repo_registry`). Missing paths are
+ *    reported and are not roots. The list never replaces a higher tier.
+ * 6. The cwd itself (CLI only; the MCP server refuses this tier)
  *
  * Nested `.git` expansion is a secondary heuristic applied in discovery, not here.
  */
@@ -187,6 +258,30 @@ export function resolveIndexUnitRoots(input: RootResolutionInput): RootResolutio
     addUnit(seen, units, toplevel, 'cwd_git');
     return { units, resolutionTier: 'cwd_git', anchor: cwd };
   }
+
+  // Location tiers are empty. The user list is a fallback, not a second contract.
+  const registryPaths = input.loadRepoRegistryPaths
+    ? input.loadRepoRegistryPaths()
+    : input.repoRegistryPaths;
+  if (registryPaths) {
+    const { units: registered, missing } = repoRegistryUnits(
+      registryPaths,
+      input.directoryExists ?? defaultDirectoryExists,
+    );
+    if (registered.length > 0) {
+      return {
+        units: registered,
+        resolutionTier: 'repo_registry',
+        anchor: cwd,
+        ...(missing.length > 0 ? { missing } : {}),
+      };
+    }
+    if (missing.length > 0) {
+      addUnit(seen, units, cwd, 'cwd');
+      return { units, resolutionTier: 'cwd', anchor: cwd, missing };
+    }
+  }
+
   addUnit(seen, units, cwd, 'cwd');
   return { units, resolutionTier: 'cwd', anchor: cwd };
 }
@@ -218,9 +313,16 @@ export function describeRootResolution(result: RootResolutionResult): string {
       return `tool arguments → ${paths}`;
     case 'cwd_git':
       return `git repo of ${result.anchor.replace(/\\/g, '/')} → ${paths}`;
+    case 'repo_registry':
+      return `repo registry → ${paths}${formatMissingPaths(result.missing)}`;
     case 'cwd':
-      return `current folder (not a git repo) → ${paths}`;
+      return `current folder (not a git repo) → ${paths}${formatMissingPaths(result.missing)}`;
   }
+}
+
+function formatMissingPaths(missing: readonly string[] | undefined): string {
+  if (!missing?.length) return '';
+  return `; missing ${missing.map((p) => p.replace(/\\/g, '/')).join(', ')}`;
 }
 
 /**

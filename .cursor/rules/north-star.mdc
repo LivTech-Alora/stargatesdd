@@ -9,7 +9,7 @@ alwaysApply: true
 
 ## Mission (one line)
 
-Token-first **lexical** local retrieval + **code graph neighbors**. StarGate owns indexing, retrieval, and MCP orchestration. messIA / answer / embeddings are **DEFER** (not operator-facing in the product cut).
+Token-first **lexical** local retrieval + **code graph neighbors**. StarGate owns indexing, retrieval, and MCP orchestration. Answer, embeddings, and the generic LLM API port are **DEFER** (not operator-facing). messIA is permanently deprecated (ADR-0060).
 
 ## Product cut — NOW
 
@@ -20,15 +20,15 @@ Internal productive release (org): **lexical search/grep + graph neighbors** —
 | 1 | Lexical-only MCP; unlist `stargate_answer` | [0025](../../docs/Archive/adr/0025-lexical-only-product-cut.md) **done** |
 | 2 | alora-plus edges + inbound neighbors | [0026](../../docs/Archive/adr/0026-alora-plus-lexical-graph-relations.md) **done** |
 
-Beta exit items 1–5 (MCP install, multi-repo, text/code lexical, ops) are **done**. ADR-0025 and ADR-0026 Implemented. Do not reopen semantic/hybrid/answer/messIA unless the user explicitly reprioritizes.
+Beta exit items 1–5 (MCP install, multi-repo, text/code lexical, ops) are **done**. ADR-0025 and ADR-0026 Implemented. Do not reopen semantic/hybrid search or list `stargate_answer`. messIA is permanently deprecated (ADR-0060). The generic LLM port stays version 2 unless the user explicitly reprioritizes that port.
 
-**Defer:** Ollama embeddings, QueryNormalizer, `stargate_answer`, hybrid/semantic polish, npm publish, Codegraph tool aliases, ALORA template swap, explore-lite/impact (follow-on), skills-graph, Archive as SoT.
+**Defer:** Ollama embeddings, QueryNormalizer, `stargate_answer`, generic LLM API port (v2), hybrid/semantic polish, npm publish, Codegraph tool aliases, ALORA template swap, explore-lite/impact (follow-on), skills-graph, Archive as SoT.
 
 ## Decision filter (mandatory)
 
 Before proposing or implementing work:
 
-> **Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM / no messIA)?**
+> **Does this improve lexical retrieval or code-graph neighbors for the product cut (no LLM)?**
 
 | Answer | Action |
 |--------|--------|
@@ -50,8 +50,7 @@ If blocked, **stop** — propose the minimal aligned alternative or defer.
 ## Non-negotiable
 
 - Apply **stargate-north-star** before other project skills.
-- Wrong-repo work (flow execution, chat UI, second index stack) → messIA, not StarGate-SDD.
+- Wrong-repo work (flow execution, chat UI, second index stack) stays out of StarGate-SDD. Generation, if version 2 builds it, is a generic LLM API port in this repo. messIA is permanently deprecated.
 - Do **not** rename or deprecate StarGate APIs for Codegraph 1:1 compatibility; Codegraph is usage context only.
-- messIA mirror: **messia-north-star** at `<repos>/MESSIA/.agents/skills/messia-north-star/SKILL.md`.
 - Repo artifacts English-only; user conversation may follow the user's language.
 - Primary operator path: **VS Code + Claude Code** (user-level MCP entry, roots from location — ADR-0057); Cursor secondary.

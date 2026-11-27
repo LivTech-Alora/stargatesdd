@@ -8,7 +8,7 @@ StarGate-SDD is installed per machine (stargate-sdd setup; one user-level MCP en
 Workspace: <repos>\workspaces\ALORAMVC-37165\ALORAMVC-37165.code-workspace
 Index units come from <repos>\workspaces\ALORAMVC-37165\.StarGate-SDD\discovery.json (written by stargate-sdd init --workspace):
 alora-plus (primary, codeProfile alora), aloradatabase, alora-central-documentation, alora-plus-ui, aloraclassic (text).
-Product cut: lexical + neighbors. Do NOT reopen messIA / stargate_answer / embeddings.
+Product cut: lexical + neighbors. Do NOT list stargate_answer or implement embeddings. messIA is permanently deprecated (ADR-0060). Do not implement the generic LLM client.
 
 ## Required reading (StarGate-SDD repo)
 1. docs/guides/install-from-scratch.md
@@ -36,6 +36,6 @@ Guide / run hands-on manual checks (CLI and/or MCP in the IDE). Do not reinstall
 ## Constraints
 - Pass the exact repo from discover — never invent nested paths
 - Do not mount dbo under alora-plus
-- Do not call stargate_answer / messIA / embeddings
+- Do not call stargate_answer or embeddings. messIA is permanently deprecated.
 - Document gaps if a probe fails; do not expand scope to LLM
 ```

@@ -5,10 +5,10 @@ import type { InitTemplate } from '../../../adapters/cli/init-template.js';
 import { seedAloraDefaultsForRoots } from './alora-defaults.js';
 import {
   ALORA_PRIMARY_KEY,
+  buildAloraInitPageModel,
   buildIndexNowUnits,
   runAloraProductTemplateFlow,
   shouldOfferAloraTemplate,
-  writeAloraClassicMountsJson,
   type AloraTemplateSelection,
 } from './alora-product-template.js';
 import { ALORA_PROFILE_ID } from '../profile.js';
@@ -37,6 +37,9 @@ function seededFiles(results: ReturnType<typeof seedAloraDefaultsForRoots>): str
 export const aloraInitTemplate: InitTemplate = {
   id: 'alora',
   shouldOffer: ({ target, workspaceFile }) => shouldOfferAloraTemplate({ target, workspaceFile }),
+  pageModel(opts) {
+    return buildAloraInitPageModel(opts);
+  },
   async run(opts) {
     opts.log('  Alora product template (ADR-0048)');
     const selection = await runAloraProductTemplateFlow({ ...opts, watchEnabled: true });
@@ -48,15 +51,7 @@ export const aloraInitTemplate: InitTemplate = {
       indexNow: selection.indexNow,
       autoIndex: selection.autoIndex,
       writeArtifacts({ roots, forceDefaults, log }) {
-        const written = seededFiles(seedAloraDefaultsForRoots(roots, { force: forceDefaults, log }));
-        if (selection.mounts.enabled) {
-          const mountsFile = writeAloraClassicMountsJson(selection.primaryPath, selection.mounts);
-          if (mountsFile) {
-            log(`Wrote mounts: ${mountsFile.replace(/\\/g, '/')}`);
-            written.push(mountsFile);
-          }
-        }
-        return written;
+        return seededFiles(seedAloraDefaultsForRoots(roots, { force: forceDefaults, log }));
       },
     };
   },

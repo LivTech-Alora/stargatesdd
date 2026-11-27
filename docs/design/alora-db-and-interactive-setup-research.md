@@ -4,7 +4,7 @@
 
 **Status:** Living research / critique. **Sole Pending NOW implementation:** [ADR-0048](../adr/0048-interactive-alora-product-setup-index-policies.md) (Alora **epic default template** setup menu — confirm/remap). Former [ADR-0047](../adr/0047-database-specialist-alora-daily-readiness.md) is **Deferred** → [`improvements-backlog.md`](./improvements-backlog.md) P1. Not SoT for runtime — trust `src/`. Template shape: [`alora-epic-default-template.md`](./alora-epic-default-template.md).
 
-**Architect filter:** Menu track improves **operator path** for lexical/graph indexing (no LLM / no messIA). Overbuilt UX (calendar watcher sleep, dump-all-org-products MCP) is **REJECT**. Db catalog export / goldens are **improvements**, not a second NOW ADR.
+**Architect filter:** Menu track improves **operator path** for lexical/graph indexing (no LLM). messIA is permanently deprecated. Overbuilt UX (calendar watcher sleep, dump-all-org-products MCP) is **REJECT**. Db catalog export / goldens are **improvements**, not a second NOW ADR.
 
 **Supersession note (2026-08-09):** Early “grayed = only plus+db activate” wording below is **historical critique**. ADR-0048 now defaults to the **filled epic companion template** (ui, docs, classic, database present; specialist activation still prompt-gated for `db`).
 
@@ -75,7 +75,7 @@
 3. Index now (explicit confirm)
 4. Epic companions sticky by default; exclude per row (grayed-only-plus+db **superseded**)
 5. Watcher roots-bound (not day-sleep)
-6. Mounts for classic BP/DL under plus
+6. Classic BP/DL as folder mounts under plus — removed by ADR-0061. Classic is an optional companion.
 
 ### Overbuilt / risky
 
@@ -86,14 +86,14 @@
 | Per-repo specialist multi-picker for every language | Decision fatigue | Template specialist stance + Include db prompt only |
 | Index-on-add for every workspace folder | Silent CPU | `ask` / `missing-index`; never silent full |
 | Watcher “sleep after X days” | Fragile calendar state | Roots-bound; MCP lifetime |
-| Mounts UX as new subsystem | Parallel to `mounts.json` | Menu writes file; file stays SoT |
+| Mounts UX as new subsystem | Removed by ADR-0061 | Companion units keep their own indexes |
 | Setup/db hygiene post-hook | Overlap | **Superseded by ADR-0048** |
 | Dual NOW ADRs (0047 + 0048) | Split focus | **0048 only**; 0047 → improvements |
 
 ### North-star / KISS alignment
 
 - Prefer extending `init` / ADR-0019 over new MCP tools.
-- Keep six MCP tools; no Codegraph aliases; no messIA.
+- Keep six MCP tools; no Codegraph aliases; no LLM client. messIA is permanently deprecated.
 - VS Code + Claude Code first.
 
 ---
@@ -125,4 +125,4 @@ See [`improvements-backlog.md`](./improvements-backlog.md):
 - New MCP tools for setup/index policy
 - Second Pending NOW ADR for db daily readiness
 - html/css specialist, text-noise overhaul, plus graph dogfood campaign (parked)
-- messIA / embeddings / answer re-enable
+- LLM client, embeddings, or `stargate_answer` (messIA is permanently deprecated)

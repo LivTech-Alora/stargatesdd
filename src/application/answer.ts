@@ -23,8 +23,9 @@ export interface AnswerRequest {
 }
 
 /**
- * Opt-in retrieval + generation. Same vertical contract as search:
- * specialist + single repo + QueryNormalizer (no multi-repo fan-out).
+ * Retrieval plus the dormant generic LLM port (ADR-0060). Same vertical contract
+ * as search: specialist + single repo + QueryNormalizer (no multi-repo fan-out).
+ * The product cut does not call this use case. The port fails closed.
  */
 export class AnswerUseCase {
   constructor(

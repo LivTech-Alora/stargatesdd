@@ -57,13 +57,6 @@ export type FolderStatusView = {
   statusError: string | null;
 };
 
-export type MountView = {
-  id: string;
-  path: string;
-  /** From mounts.json / status when present (relative to mount root). */
-  excludePathPrefixes?: string[];
-};
-
 export type IndexUnitView = {
   root: string;
   indexSqlite: string;
@@ -75,9 +68,7 @@ export type IndexUnitView = {
   inScope?: boolean;
   /** Workspace folders whose status run returned this unit. */
   scopeFolders?: string[];
-  /** Parent-owned satellite mounts (same sqlite as this unit). */
-  mounts?: MountView[];
-  /** Built-ins + text-exclude.json + mounts.json excludes (read-only dump). */
+  /** Built-ins + text-exclude.json (read-only dump). */
   excludes?: import('./excludes-report').UnitExcludesView;
 };
 
@@ -634,36 +625,6 @@ async function runDoctorQuiet(
   };
 }
 
-function parseMountsField(raw: unknown): MountView[] | undefined {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return undefined;
-  }
-  const mounts: MountView[] = [];
-  for (const m of raw) {
-    if (!m || typeof m !== 'object') {
-      continue;
-    }
-    const row = m as Record<string, unknown>;
-    const id = typeof row.id === 'string' ? row.id.trim() : '';
-    const mountPath = typeof row.path === 'string' ? row.path.trim() : '';
-    if (!id || !mountPath) {
-      continue;
-    }
-    const excludePathPrefixes = Array.isArray(row.excludePathPrefixes)
-      ? row.excludePathPrefixes
-          .filter((x): x is string => typeof x === 'string')
-          .map((p) => p.replace(/\\/g, '/'))
-          .filter(Boolean)
-      : undefined;
-    mounts.push({
-      id,
-      path: mountPath.replace(/\\/g, '/'),
-      ...(excludePathPrefixes?.length ? { excludePathPrefixes } : {}),
-    });
-  }
-  return mounts.length ? mounts : undefined;
-}
-
 export function parseStatusRepos(
   statusJson: unknown,
   fallbackRoots: string[],
@@ -695,7 +656,6 @@ export function parseStatusRepos(
         const key = normalizeRootKey(resolved);
         const sqlite = indexPathFor(resolved);
         const prev = byRoot.get(key);
-        const mounts = parseMountsField(row.mounts) ?? prev?.mounts;
         byRoot.set(key, {
           root: prev?.root ?? resolved,
           indexSqlite: sqlite,
@@ -705,7 +665,6 @@ export function parseStatusRepos(
             typeof row.artifactCount === 'number' ? row.artifactCount : prev?.artifactCount,
           lexicalReady:
             typeof row.lexicalReady === 'boolean' ? row.lexicalReady : prev?.lexicalReady,
-          ...(mounts ? { mounts } : {}),
         });
       }
     }
@@ -1072,14 +1031,6 @@ export function formatEnvironmentDump(snap: EnvironmentSnapshot): string {
         `  index: ${u.indexSqlite} (${u.present ? 'present' : 'missing'})`,
         `  fileCount=${u.fileCount ?? 'n/a'} artifactCount=${u.artifactCount ?? 'n/a'} lexicalReady=${u.lexicalReady ?? 'n/a'}`,
       );
-      if (u.mounts?.length) {
-        for (const m of u.mounts) {
-          const excl = m.excludePathPrefixes?.length
-            ? ` excludes=[${m.excludePathPrefixes.join(', ')}]`
-            : '';
-          lines.push(`  mount ${m.id}: ${m.path}${excl}`);
-        }
-      }
       for (const exclLine of formatUnitExcludesPlain(u)) {
         lines.push(exclLine);
       }

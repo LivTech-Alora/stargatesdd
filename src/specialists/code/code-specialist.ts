@@ -10,15 +10,10 @@ import type {
   SpecialistDetectContext,
 } from '../../domain/ports.js';
 import { scoreCodeSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { hashContent, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
+import { decodeText, hashContent, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
 import { buildEmbeddingText, shortRepoName } from '../../infrastructure/indexing/embedding-text.js';
 import { fuseRankings } from '../../infrastructure/retrieval/fusion.js';
-import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import {
-  loadMountsConfig,
-  mountSkipPredicate,
-  toIndexedPath,
-} from '../../domain/mounts-config.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { parseSource } from './parsers/index.js';
 import { buildExtMap } from './parsers/languages.js';
 import { resolveCodeOptions } from './profiles.js';
@@ -222,24 +217,27 @@ export class CodeSpecialist implements Specialist {
     const root = resolveRepoPath(repoPath);
     const repo = shortRepoName(root);
     const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
-    const mounts = loadMountsConfig(repoPath).walkRoots;
-    const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
+    const skipPath = (storedRel: string) => isTextExcludedPath(storedRel, textExcludePrefixes);
     const artifacts: ArtifactRecord[] = [];
     const edges: EdgeRecord[] = [];
-    const files = this.listFiles(root, options.changedPaths, mounts);
+    const files = this.listFiles(root, options.changedPaths);
     const { extMap, enrichers } = this.settingsFor(root);
 
     for (const abs of files) {
       const ext = path.extname(abs).toLowerCase();
       if (!extMap.has(ext)) continue;
-      let content: string;
+      let buf: Buffer;
       try {
-        content = fs.readFileSync(abs, 'utf8');
+        buf = fs.readFileSync(abs);
       } catch {
         continue;
       }
-      const rel = toIndexedPath(root, abs, mounts);
-      // ADR-0029 / ADR-0032: text-exclude + mount excludes on stored path identity.
+      // ADR-0064: same decoder as the walk, so full and incremental passes agree.
+      const decoded = decodeText(buf);
+      if (!decoded) continue;
+      const content = decoded.text;
+      const rel = path.relative(root, abs).replace(/\\/g, '/');
+      // ADR-0029: text-exclude on the stored path identity.
       if (skipPath(rel)) continue;
       const { symbols, edges: fileEdges } = await parseSource(content, abs, {
         extMap,
@@ -275,11 +273,7 @@ export class CodeSpecialist implements Specialist {
     return { artifacts, edges };
   }
 
-  private listFiles(
-    root: string,
-    changedPaths?: string[],
-    mounts: { id: string; path: string }[] = [],
-  ): string[] {
+  private listFiles(root: string, changedPaths?: string[]): string[] {
     if (changedPaths?.length) {
       return changedPaths.map((p) => (path.isAbsolute(p) ? p : path.join(root, p)));
     }
@@ -302,9 +296,6 @@ export class CodeSpecialist implements Specialist {
       }
     };
     walk(root);
-    for (const m of mounts) {
-      walk(m.path);
-    }
     return out;
   }
 }

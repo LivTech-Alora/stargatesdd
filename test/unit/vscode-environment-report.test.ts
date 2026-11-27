@@ -121,7 +121,7 @@ describe('parseStatusRepos', () => {
     expect(units[0]!.artifactCount).toBeUndefined();
   });
 
-  it('parses satellite mounts on a parent unit', () => {
+  it('ignores a leftover mounts field on a status repo', () => {
     const units = parseStatusRepos(
       {
         repos: [
@@ -140,10 +140,8 @@ describe('parseStatusRepos', () => {
       ['C:/Repo/alora-plus'],
     );
     const plus = units[0]!;
-    expect(plus.mounts).toEqual([
-      { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
-      { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
-    ]);
+    expect(plus.fileCount).toBe(10);
+    expect(plus).not.toHaveProperty('mounts');
   });
 });
 
@@ -264,10 +262,6 @@ describe('buildPlainTextReport totals', () => {
           lexicalReady: true,
           inScope: true,
           scopeFolders: ['C:/Repo/workspaces/EPIC'],
-          mounts: [
-            { id: 'AloraBP', path: 'C:/Repo/aloraclassic/AloraBP' },
-            { id: 'AloraDL', path: 'C:/Repo/aloraclassic/AloraDL' },
-          ],
         },
         {
           root: 'C:/Repo/aloradatabase',
@@ -288,7 +282,7 @@ describe('buildPlainTextReport totals', () => {
     expect(report).toContain('tier discovery_config — discovery.json found walking up from cwd');
     expect(report).toContain('discovery: C:/Repo/workspaces/EPIC/.StarGate-SDD/discovery.json');
     expect(report).toContain('[IN SCOPE]');
-    expect(report).toContain('MOUNT `AloraBP`');
+    expect(report).not.toMatch(/MOUNT|mounts\.json|Manage mounts/i);
     expect(report).toContain('### Raw status JSON');
     expect(report).toContain('no global shared index');
     expect(report.match(/alora-plus/g)?.length).toBeGreaterThanOrEqual(1);

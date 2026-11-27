@@ -152,26 +152,6 @@ function indexMembershipNote(u: IndexUnitView): string {
   return `<p class="membership out">Not returned by any status run — probe of a workspace folder only.</p>`;
 }
 
-function mountsBlock(u: IndexUnitView): string {
-  if (!u.mounts || u.mounts.length === 0) {
-    return '';
-  }
-  return `<div class="mount-box">
-  <div class="mount-title">Satellite mounts (${u.mounts.length}) — indexed into <em>this</em> unit’s sqlite</div>
-  <ul>${u.mounts
-    .map((m) => {
-      const excl =
-        m.excludePathPrefixes && m.excludePathPrefixes.length
-          ? `<br/><span class="hint">excludePathPrefixes: ${m.excludePathPrefixes
-              .map((p) => `<code>${esc(p)}</code>`)
-              .join(', ')}</span>`
-          : '';
-      return `<li><span class="badge badge-mount">MOUNT</span> <strong>${esc(m.id)}</strong><br/><code>${esc(m.path)}</code><br/><span class="hint">Search paths look like <code>mount/${esc(m.id)}/…</code></span>${excl}</li>`;
-    })
-    .join('')}</ul>
-</div>`;
-}
-
 function excludesBlock(u: IndexUnitView): string {
   const ex = u.excludes;
   if (!ex) return '';
@@ -188,21 +168,11 @@ function excludesBlock(u: IndexUnitView): string {
       .map((p) => `<code>${esc(p)}</code>`)
       .join(', ')}`;
   }
-  const mountsFile = ex.mountsFile.present
-    ? `<li>mounts.json: <code>${esc(ex.mountsFile.path)}</code>${
-        ex.mountsFile.globalExcludePathPrefixes.length
-          ? ` — global excludes: ${ex.mountsFile.globalExcludePathPrefixes
-              .map((p) => `<code>${esc(p)}</code>`)
-              .join(', ')}`
-          : ''
-      }</li>`
-    : `<li class="muted">mounts.json: (none)</li>`;
   return `<div class="exclude-box">
-  <div class="mount-title">Indexing excludes</div>
+  <div class="box-title">Indexing excludes</div>
   <ul>
     <li><strong>Built-ins (not editable)</strong>: ${builtins}</li>
     <li><strong>text-exclude.json</strong>: ${textEx}</li>
-    ${mountsFile}
   </ul>
 </div>`;
 }
@@ -216,7 +186,6 @@ function buildIndex(snap: EnvironmentSnapshot): string {
   <ul>
     <li><span class="badge badge-scope">IN SCOPE</span> = returned by a per-folder <code>status</code> run (see Index roots).</li>
     <li><span class="badge badge-probe">PROBE</span> = workspace folder whose status run returned no units.</li>
-    <li><span class="badge badge-mount">MOUNT</span> = folder walked into the <em>parent</em> index (not its own companion unit).</li>
     <li>Companions come from <code>.StarGate-SDD/discovery.json</code> in the epic folder; MCP registration does not choose roots.</li>
   </ul>
 </div>`;
@@ -231,13 +200,7 @@ function buildIndex(snap: EnvironmentSnapshot): string {
       const badges = u.inScope
         ? `<span class="badge badge-scope">IN SCOPE</span>`
         : `<span class="badge badge-probe">PROBE</span>`;
-      const cardClass = [
-        'card',
-        u.inScope ? 'card-in-scope' : 'card-outside',
-        u.mounts && u.mounts.length ? 'card-has-mounts' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+      const cardClass = ['card', u.inScope ? 'card-in-scope' : 'card-outside'].join(' ');
       return `<div class="${cardClass}">
   <div class="card-title">${badges} <code>${esc(u.root)}</code></div>
   ${indexMembershipNote(u)}
@@ -247,7 +210,6 @@ function buildIndex(snap: EnvironmentSnapshot): string {
     <li>artifactCount: ${u.artifactCount ?? 'n/a'}</li>
     <li>lexicalReady: ${u.lexicalReady ?? 'n/a'}</li>
   </ul>
-  ${mountsBlock(u)}
   ${excludesBlock(u)}
 </div>`;
     })
@@ -277,10 +239,9 @@ function buildManage(): string {
 </div>
 <div class="btn-row">
   <button type="button" class="btn secondary" data-action="openSetup">Open / run product setup</button>
-  <button type="button" class="btn secondary" data-action="manageMounts">Manage mounts</button>
   <button type="button" class="btn secondary" data-action="manageExcludes">Manage excludes</button>
 </div>
-<p class="hint">Companions are units in the epic's <code>discovery.json</code>. Classic: prefer <code>mounts.json</code> (AloraBP/AloraDL under plus). Never mount <code>aloradatabase/dbo</code> under plus.</p>`;
+<p class="hint">Companions are units in the epic's <code>discovery.json</code>. Each companion keeps its own index.</p>`;
 }
 
 function buildTelemetry(snap: EnvironmentSnapshot): string {
@@ -391,7 +352,7 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
 
   lines.push(``, `## Index / status`);
   lines.push(
-    `Note: no global shared index — each root has its own .StarGate-SDD/index.sqlite. IN SCOPE = returned by a per-folder status run; MOUNT = walked into parent sqlite.`,
+    `Note: no global shared index — each root has its own .StarGate-SDD/index.sqlite. IN SCOPE = returned by a per-folder status run.`,
   );
   if (snap.indexUnits.length === 0) {
     lines.push(`(no workspace folders to probe)`);
@@ -410,16 +371,6 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
         `  - artifactCount: ${u.artifactCount ?? 'n/a'}`,
         `  - lexicalReady: ${u.lexicalReady ?? 'n/a'}`,
       );
-      if (u.mounts?.length) {
-        lines.push(`  - Mounts (into this unit's sqlite):`);
-        for (const m of u.mounts) {
-          const excl =
-            m.excludePathPrefixes && m.excludePathPrefixes.length
-              ? ` excludes=[${m.excludePathPrefixes.join(', ')}]`
-              : '';
-          lines.push(`    - MOUNT \`${m.id}\` → \`${m.path}\` (paths: mount/${m.id}/…)${excl}`);
-        }
-      }
       if (u.excludes) {
         lines.push(`  - Built-in excludes (not editable): ${u.excludes.builtins.join(', ')}`);
         if (!u.excludes.textExclude.present) {
@@ -434,16 +385,6 @@ export function buildPlainTextReport(snap: EnvironmentSnapshot): string {
                 : '(empty)'
             }`,
           );
-        }
-        if (u.excludes.mountsFile.present) {
-          lines.push(`  - mounts.json: \`${u.excludes.mountsFile.path}\``);
-          if (u.excludes.mountsFile.globalExcludePathPrefixes.length) {
-            lines.push(
-              `    - global excludePathPrefixes: ${u.excludes.mountsFile.globalExcludePathPrefixes
-                .map((p) => `\`${p}\``)
-                .join(', ')}`,
-            );
-          }
         }
       }
     }
@@ -558,7 +499,6 @@ dd { margin: 0; word-break: break-word; }
 .card { border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
 .card-title { margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .card-in-scope { border-style: solid; border-width: 2px; border-color: var(--accent); }
-.card-has-mounts { box-shadow: inset 3px 0 0 var(--accent); }
 .card-outside { opacity: 0.88; }
 .legend { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 0 0 12px; background: rgba(127,127,127,.06); }
 .legend ul { margin: 6px 0 0; }
@@ -570,12 +510,7 @@ dd { margin: 0; word-break: break-word; }
 .badge-scope { background: #388a34; }
 .badge-probe { background: #8a6d3b; }
 .badge-tier { background: #0e639c; }
-.badge-mount { background: #c27c0e; color: #1a1a1a; }
-.mount-box {
-  margin: 10px 0 4px; padding: 10px 12px; border-radius: 6px;
-  border: 2px solid #c27c0e; background: rgba(194, 124, 14, 0.12);
-}
-.mount-title { font-weight: 700; margin-bottom: 6px; }
+.box-title { font-weight: 700; margin-bottom: 6px; }
 .membership { font-size: 0.92em; margin: 4px 0 8px; }
 .membership.in { color: var(--accent); }
 .membership.out { color: var(--warn); }
@@ -595,7 +530,7 @@ code { font-family: var(--vscode-editor-font-family, Consolas, monospace); }
   <div class="header">
     <div>
       <h1>StarGate Environment</h1>
-      <p class="sub">Operator panel (ADR-0045 / 0049) — lexical + graph product cut; no messIA / answer.</p>
+      <p class="sub">Operator panel (ADR-0045 / 0049) — lexical + graph product cut; no LLM answer.</p>
     </div>
     <button type="button" class="btn" id="copyReport" title="Copy at-a-glance report to clipboard">Copy report</button>
   </div>

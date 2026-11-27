@@ -2,8 +2,8 @@
  * Known Alora companion unit defaults for `init` seeding.
  *
  * Match by folder basename (case-insensitive). Seed `text-exclude.json` only when
- * a clear default exists — never invent mounts.json; discovery.json already makes
- * separate index units. Never overwrite without `force`.
+ * a clear default exists. discovery.json already makes separate index units.
+ * Never overwrite without `force`.
  */
 import fs from 'node:fs';
 import path from 'node:path';

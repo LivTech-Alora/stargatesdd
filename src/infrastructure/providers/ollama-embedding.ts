@@ -58,57 +58,35 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
   }
 }
 
-/** Future drop-in adapter for messIA POST /api/v1/embeddings */
-export class MessiaEmbeddingProvider implements EmbeddingProvider {
-  readonly name = 'messia';
+/**
+ * Unwired leftover. Fails closed and does not call a provider.
+ * messIA is permanently deprecated (ADR-0060). This is not the version-2
+ * generic LLM port. Embeddings stay deferred; composition builds OllamaEmbeddingProvider.
+ */
+export class DormantRemoteEmbeddingProvider implements EmbeddingProvider {
+  readonly name = 'dormant-remote-embedding';
 
   constructor(private cfg: StarGateConfig['embeddings']) {}
 
-  async embedDocuments(texts: string[]): Promise<EmbeddingResult> {
-    return this.batch(texts, 'document');
+  async embedDocuments(_texts: string[]): Promise<EmbeddingResult> {
+    return this.unavailable();
   }
 
-  async embedQuery(text: string): Promise<EmbeddingResult> {
-    return this.batch([text], 'query');
+  async embedQuery(_text: string): Promise<EmbeddingResult> {
+    return this.unavailable();
   }
 
-  private async batch(texts: string[], kind: 'document' | 'query'): Promise<EmbeddingResult> {
-    const url = `${this.cfg.messiaBaseUrl.replace(/\/$/, '')}/api/v1/embeddings`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts, kind, model: this.cfg.model }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (res.status === 503) {
-      throw new ProviderUnavailableError('messia', 'provider down');
-    }
-    if (!res.ok) {
-      throw new ProviderUnavailableError('messia', `HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as {
-      success: boolean;
-      model: string;
-      dim: number;
-      embeddings: number[][];
-    };
-    return {
-      embeddings: data.embeddings,
-      model: data.model,
-      dim: data.dim,
-      provider: this.name,
-    };
+  private unavailable(): Promise<EmbeddingResult> {
+    throw new ProviderUnavailableError(
+      this.name,
+      `dormant (ADR-0060). Remote embeddings are permanently deprecated. Configured embeddings provider is "${this.cfg.provider}".`,
+    );
   }
 
   async healthCheck(): Promise<{ available: boolean; model?: string; error?: string }> {
-    try {
-      const url = `${this.cfg.messiaBaseUrl.replace(/\/$/, '')}/api/status`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return { available: false, error: `HTTP ${res.status}` };
-      const data = (await res.json()) as { model?: string };
-      return { available: true, model: data.model ?? this.cfg.model };
-    } catch (e) {
-      return { available: false, error: e instanceof Error ? e.message : String(e) };
-    }
+    return {
+      available: false,
+      error: `Remote embeddings are dormant (ADR-0060). Configured embeddings provider is "${this.cfg.provider}".`,
+    };
   }
 }

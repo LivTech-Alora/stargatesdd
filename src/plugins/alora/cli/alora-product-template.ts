@@ -1,18 +1,16 @@
 /**
- * Alora product template for interactive `init` (ADR-0048).
+ * Alora product template for `init` (ADR-0048, ADR-0062).
  *
  * Confirms/remaps a filled product shape (CORE + default companions + optional
  * APIs + Connect another). Does **not** map the epic/ticket folder.
- * Runtime is CLI TTY + `--yes` — never HTML UI in MCP.
+ * Interactive runtime is the one-shot localhost page. `--yes` stays flags.
+ * Never an HTML UI inside MCP.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveCodeWorkspaceFolders } from '../../../domain/code-workspace.js';
-import { mountsConfigPath } from '../../../domain/config.js';
-import {
-  formatPasteableIndexCommands,
-  type IndexNowUnit,
-} from '../../../adapters/cli/init-template.js';
+import type { InitPageConfig, InitPageModel, InitPageRowModel } from '../../../adapters/cli/setup-page.js';
+import type { IndexNowUnit } from '../../../adapters/cli/init-template.js';
 
 export const ALORA_PRODUCT_TEMPLATE_ID = 'alora-product-v1';
 
@@ -23,7 +21,6 @@ export type AloraTemplateCompanionRole = {
   pathPlaceholder: string;
   /** Sticky by default when path resolves (classic defaults false). */
   defaultSticky: boolean;
-  preferMounts?: boolean;
   optional?: boolean;
   roleLabel?: string;
 };
@@ -33,7 +30,6 @@ export const ALORA_PRODUCT_TEMPLATE: {
   primary: AloraTemplateCompanionRole;
   companions: AloraTemplateCompanionRole[];
   optionalCompanions: AloraTemplateCompanionRole[];
-  mountsOnPrimary: ReadonlyArray<{ name: string; relativeHint: string }>;
 } = {
   templateId: ALORA_PRODUCT_TEMPLATE_ID,
   primary: {
@@ -61,7 +57,6 @@ export const ALORA_PRODUCT_TEMPLATE: {
       key: 'aloraclassic',
       pathPlaceholder: 'C:\\Repo\\aloraclassic',
       defaultSticky: false,
-      preferMounts: true,
     },
   ],
   optionalCompanions: [
@@ -94,10 +89,6 @@ export const ALORA_PRODUCT_TEMPLATE: {
       roleLabel: 'OASIS calculations',
     },
   ],
-  mountsOnPrimary: [
-    { name: 'AloraBP', relativeHint: 'AloraBP' },
-    { name: 'AloraDL', relativeHint: 'AloraDL' },
-  ],
 };
 
 export type ResolvedTemplatePath = {
@@ -108,7 +99,6 @@ export type ResolvedTemplatePath = {
   sticky: boolean;
   enabled: boolean;
   optional: boolean;
-  preferMounts?: boolean;
   roleLabel?: string;
 };
 
@@ -118,12 +108,6 @@ export type ConnectAnotherSelection = {
   label?: string;
 };
 
-export type AloraMountSelection = {
-  enabled: boolean;
-  aloraBp?: string;
-  aloraDl?: string;
-};
-
 export type AloraTemplateSelection = {
   templateId: string;
   /** False when operator escaped to the generic (non-Alora) init flow. */
@@ -131,43 +115,39 @@ export type AloraTemplateSelection = {
   primaryPath: string;
   /** Sticky companion roots (excludes primary; never includes epic folder). */
   stickyExtras: string[];
-  /** Classic root when known (even if not sticky) — for mounts recipe. */
-  classicPath?: string;
   includeDb: boolean;
-  mounts: AloraMountSelection;
   indexNow: boolean;
   /** Attach policy — ADR-0019 levels (+ ask default). */
   autoIndex: 'off' | 'ask' | 'missing-text';
   /** Watcher opt-in (informational; disable via STARGATE_WATCH=0). */
   watchEnabled: boolean;
   connectAnother: ConnectAnotherSelection;
+  /** Directories added on the init page. Omitted on the flag path. */
+  extraDirectories?: string[];
   /** Rows after remap (for summary / tests). */
   rows: ResolvedTemplatePath[];
 };
 
-export type AloraTemplateAsk = (prompt: string) => Promise<string>;
-
-export type AloraTemplateFlowOpts = {
+export interface AloraTemplateFlowOpts {
   /** Primary / --target path (may be remapped). */
-  target: string;
-  workspaceFile?: string;
-  explicitExtraRoots?: string[];
-  /** Non-interactive. */
-  yes?: boolean;
-  includeDb?: boolean;
-  indexNow?: boolean;
-  mounts?: boolean;
-  classicSticky?: boolean;
-  enableOptional?: string[];
-  connectRepo?: string;
-  connectLabel?: string;
-  autoIndex?: 'off' | 'ask' | 'missing-text';
-  watchEnabled?: boolean;
-  ask?: AloraTemplateAsk;
-  log?: (message: string) => void;
-  existsSync?: (p: string) => boolean;
-  readdirSync?: (p: string) => string[];
-};
+  readonly target: string;
+  readonly workspaceFile?: string;
+  readonly explicitExtraRoots?: string[];
+  /** Non-interactive flags. The page path ignores this. */
+  readonly yes?: boolean;
+  readonly includeDb?: boolean;
+  readonly indexNow?: boolean;
+  readonly enableOptional?: string[];
+  readonly connectRepo?: string;
+  readonly connectLabel?: string;
+  readonly autoIndex?: 'off' | 'ask' | 'missing-text';
+  readonly watchEnabled?: boolean;
+  /** Ticket page POST (ADR-0062). When set, this is the interactive result. */
+  readonly page?: InitPageConfig;
+  readonly log?: (message: string) => void;
+  readonly existsSync?: (p: string) => boolean;
+  readonly readdirSync?: (p: string) => string[];
+}
 
 function normalizePath(p: string): string {
   return path.resolve(p).replace(/\\/g, '/');
@@ -271,10 +251,7 @@ export function collectPathsByBasename(
   return byBase;
 }
 
-function initialRows(
-  byBase: Map<string, string>,
-  classicStickyDefault: boolean,
-): ResolvedTemplatePath[] {
+function initialRows(byBase: Map<string, string>): ResolvedTemplatePath[] {
   const rows: ResolvedTemplatePath[] = [];
   const primaryHit = byBase.get(ALORA_PRIMARY_KEY);
   rows.push({
@@ -288,8 +265,7 @@ function initialRows(
 
   for (const c of ALORA_PRODUCT_TEMPLATE.companions) {
     const hit = byBase.get(c.key);
-    const sticky =
-      c.key === 'aloraclassic' ? classicStickyDefault && Boolean(hit) : c.defaultSticky && Boolean(hit);
+    const sticky = c.defaultSticky && Boolean(hit);
     rows.push({
       key: c.key,
       path: hit,
@@ -297,9 +273,8 @@ function initialRows(
       sticky,
       enabled: sticky || Boolean(hit && c.defaultSticky),
       optional: false,
-      preferMounts: c.preferMounts,
     });
-    // Default companions with path: sticky unless classic prefer-mounts
+    // Default companions with a resolved path are sticky. Classic stays optional.
     if (hit && c.key !== 'aloraclassic') {
       const last = rows[rows.length - 1]!;
       last.sticky = true;
@@ -308,7 +283,7 @@ function initialRows(
     if (hit && c.key === 'aloraclassic') {
       const last = rows[rows.length - 1]!;
       last.enabled = true;
-      last.sticky = classicStickyDefault;
+      last.sticky = false;
     }
   }
 
@@ -325,14 +300,6 @@ function initialRows(
     });
   }
   return rows;
-}
-
-function parseYesNo(raw: string, defaultYes: boolean): boolean {
-  const t = raw.trim().toLowerCase();
-  if (!t) return defaultYes;
-  if (/^(y|yes)$/.test(t)) return true;
-  if (/^(n|no)$/.test(t)) return false;
-  return defaultYes;
 }
 
 function displayPath(row: ResolvedTemplatePath): string {
@@ -355,11 +322,10 @@ export function formatTemplateSummary(rows: ResolvedTemplatePath[]): string[] {
     '',
     `  Primary:  ${displayPath(primary ?? { key: ALORA_PRIMARY_KEY, path: undefined, fromDisk: false, sticky: true, enabled: true, optional: false })}                   code+text, profile=alora`,
     `  Extras:   ${stickyDefaults.filter((k) => k !== 'aloraclassic').join(', ') || '(none resolved yet)'}`,
-    `            aloraclassic (prefer mounts; sticky ${classic?.sticky ? 'Y' : 'optional/N'})`,
+    `            aloraclassic (companion; sticky ${classic?.sticky ? 'Y' : 'optional/N'})`,
     '  Optional: (none checked) webservice2, alora-gateway,',
     '            alora-ai-orchestrator-api, oasiscalculator',
     '            + Connect another repo…',
-    '  Mounts:   AloraBP + AloraDL under alora-plus',
     '  Clients:  VS Code + Claude Code (default; detection is only a suggestion)',
     '  UI note:  alora-plus-ui indexes as code+text (no dedicated ui specialist yet)',
     '',
@@ -370,43 +336,18 @@ export function formatTemplateSummary(rows: ResolvedTemplatePath[]): string[] {
   return lines;
 }
 
-/**
- * Suggest AloraBP / AloraDL under a classic root when present on disk.
- * Never suggests aloradatabase / dbo.
- */
-export function suggestClassicMountPaths(
-  classicRoot: string | undefined,
-  deps: { existsSync?: (p: string) => boolean } = {},
-): { aloraBp?: string; aloraDl?: string } {
-  const existsSync = deps.existsSync ?? fs.existsSync;
-  if (!classicRoot) return {};
-  const root = path.resolve(classicRoot);
-  const bp = path.join(root, 'AloraBP');
-  const dl = path.join(root, 'AloraDL');
-  return {
-    aloraBp: existsSync(bp) ? bp : undefined,
-    aloraDl: existsSync(dl) ? dl : undefined,
-  };
-}
-
-/** Reject mount paths that look like database / dbo under plus. */
-export function isForbiddenPlusMountPath(mountPath: string): boolean {
-  const base = basenameKey(mountPath);
-  if (base === 'aloradatabase' || base === 'dbo') return true;
-  const norm = normalizePath(mountPath).toLowerCase();
-  if (norm.includes('/aloradatabase/') || norm.endsWith('/aloradatabase')) return true;
-  if (/(^|\/)dbo(\/|$)/.test(norm) && norm.includes('aloradatabase')) return true;
-  return false;
-}
-
 export function buildStickyExtrasFromRows(
   rows: ResolvedTemplatePath[],
   connect: ConnectAnotherSelection,
+  extraDirectories: readonly string[] = [],
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    if (row.key === ALORA_PRIMARY_KEY) continue;
+    if (row.key === ALORA_PRIMARY_KEY) {
+      if (row.path) seen.add(normalizePath(row.path).toLowerCase());
+      continue;
+    }
     if (!row.sticky || !row.enabled || !row.path) continue;
     const key = normalizePath(row.path).toLowerCase();
     if (seen.has(key)) continue;
@@ -420,6 +361,13 @@ export function buildStickyExtrasFromRows(
       out.push(path.resolve(connect.path));
     }
   }
+  for (const extra of extraDirectories) {
+    if (!extra.trim()) continue;
+    const key = normalizePath(extra).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(path.resolve(extra));
+  }
   return out;
 }
 
@@ -429,10 +377,6 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): IndexNowU
     path: selection.primaryPath,
     key: ALORA_PRIMARY_KEY,
     codeProfile: 'alora',
-    note:
-      selection.mounts.enabled && (selection.mounts.aloraBp || selection.mounts.aloraDl)
-        ? 'mounts: AloraBP/AloraDL (if configured)'
-        : undefined,
   });
 
   for (const row of selection.rows) {
@@ -466,7 +410,30 @@ export function buildIndexNowUnits(selection: AloraTemplateSelection): IndexNowU
       key: selection.connectAnother.label || path.basename(selection.connectAnother.path),
     });
   }
+  appendDirectoryUnits(units, selection.extraDirectories ?? []);
   return units;
+}
+
+/** Append page extra directories. Skips blanks and paths already in `units`. */
+function appendDirectoryUnits(units: IndexNowUnit[], directories: readonly string[]): void {
+  const seenPaths = new Set(units.map((unit) => normalizePath(unit.path).toLowerCase()));
+  const seenKeys = new Set(units.map((unit) => unit.key.toLowerCase()));
+  for (const dir of directories) {
+    if (!dir.trim()) continue;
+    const abs = path.resolve(dir);
+    const pathKey = normalizePath(abs).toLowerCase();
+    if (seenPaths.has(pathKey)) continue;
+    const base = path.basename(abs).trim() || 'extra';
+    let key = base;
+    if (seenKeys.has(key.toLowerCase())) {
+      let n = 2;
+      while (seenKeys.has(`${base}-${n}`.toLowerCase())) n += 1;
+      key = `${base}-${n}`;
+    }
+    seenPaths.add(pathKey);
+    seenKeys.add(key.toLowerCase());
+    units.push({ path: abs, key });
+  }
 }
 
 export function formatIndexNowPlan(units: IndexNowUnit[]): string[] {
@@ -487,148 +454,24 @@ export function formatIndexNowPlan(units: IndexNowUnit[]): string[] {
   return lines;
 }
 
-async function remapInteractive(
-  rows: ResolvedTemplatePath[],
-  ask: AloraTemplateAsk,
-  log: (m: string) => void,
-  existsSync: (p: string) => boolean,
-): Promise<ResolvedTemplatePath[]> {
-  log('');
-  log('Remap local paths (Enter = keep; "-" = exclude from sticky extras)');
-  log('');
-  log('  CORE');
-  const out = rows.map((r) => ({ ...r }));
-
-  for (let i = 0; i < out.length; i++) {
-    const row = out[i]!;
-    if (i === 0) {
-      // primary
-    } else if (!row.optional && out[i - 1] && !out[i - 1]!.optional && out[i - 1]!.key === ALORA_PRIMARY_KEY) {
-      log('');
-      log('  DEFAULT COMPANIONS');
-    } else if (row.optional && !(out[i - 1]?.optional)) {
-      log('');
-      log('  OPTIONAL / MORE APIs (unchecked by default)');
-    }
-
-    const n = i + 1;
-    if (row.optional) {
-      const label = row.roleLabel ?? row.key;
-      const en = await ask(
-        `  ${String(n).padStart(2)}. ${row.key.padEnd(30)} [${label}]  enable? [y/N] `,
-      );
-      if (!parseYesNo(en, false)) {
-        row.enabled = false;
-        row.sticky = false;
-        continue;
-      }
-      row.enabled = true;
-      const pathAns = await ask(
-        `       path [${row.path?.replace(/\\/g, '/') ?? '<map local path>'}]: `,
-      );
-      const trimmed = pathAns.trim();
-      if (trimmed === '-') {
-        row.enabled = false;
-        row.sticky = false;
-        row.path = undefined;
-        continue;
-      }
-      if (trimmed) row.path = path.resolve(trimmed);
-      if (!row.path || !existsSync(row.path)) {
-        log(`       WARN: path missing or unset — optional skipped (${row.key})`);
-        row.enabled = false;
-        row.sticky = false;
-        continue;
-      }
-      if (basenameKey(row.path) !== row.key) {
-        log(
-          `       WARN: basename "${path.basename(row.path)}" ≠ expected "${row.key}" (override allowed)`,
-        );
-      }
-      row.sticky = true;
-      row.fromDisk = true;
-      continue;
-    }
-
-    const req = row.key === ALORA_PRIMARY_KEY ? '  required' : '';
-    const stickyHint =
-      row.key === 'aloraclassic'
-        ? '  (sticky? default N — prefer mounts)'
-        : row.key === 'alora-plus-ui'
-          ? '  (code+text; "-" = exclude companion — no ui specialist)'
-          : '';
-    const pathAns = await ask(
-      `  ${String(n).padStart(2)}. ${row.key.padEnd(30)} [${displayPath(row)}]${req}${stickyHint}: `,
-    );
-    const trimmed = pathAns.trim();
-    if (trimmed === '-') {
-      if (row.key === ALORA_PRIMARY_KEY) {
-        throw new Error('alora-plus (CORE) is required in Alora template mode; cannot exclude.');
-      }
-      row.sticky = false;
-      row.enabled = false;
-      continue;
-    }
-    if (trimmed) {
-      row.path = path.resolve(trimmed);
-      row.fromDisk = true;
-    }
-    if (row.key === ALORA_PRIMARY_KEY) {
-      if (!row.path || !existsSync(row.path)) {
-        throw new Error(
-          `alora-plus path is required and must exist (got ${row.path ?? '(empty)'}).`,
-        );
-      }
-      if (basenameKey(row.path) !== ALORA_PRIMARY_KEY) {
-        log(
-          `       WARN: basename "${path.basename(row.path)}" ≠ "alora-plus" (override allowed)`,
-        );
-      }
-      row.sticky = true;
-      row.enabled = true;
-      continue;
-    }
-
-    if (row.path && !existsSync(row.path)) {
-      log(`       WARN: path does not exist: ${row.path} — excluded from sticky`);
-      row.sticky = false;
-      row.enabled = false;
-      continue;
-    }
-    if (row.path && basenameKey(row.path) !== row.key) {
-      log(
-        `       WARN: basename "${path.basename(row.path)}" ≠ expected "${row.key}" (override allowed)`,
-      );
-    }
-
-    if (row.key === 'aloraclassic' && row.path) {
-      const stickyAns = await ask('       sticky companion (index whole classic)? [y/N] ');
-      row.sticky = parseYesNo(stickyAns, false);
-      row.enabled = true;
-    } else if (row.path) {
-      row.sticky = true;
-      row.enabled = true;
-    } else {
-      row.sticky = false;
-      row.enabled = false;
-    }
-  }
-
-  return out;
+export interface AloraTemplateDraft {
+  readonly rows: ResolvedTemplatePath[];
+  readonly connect: ConnectAnotherSelection;
+  readonly dbDetected: boolean;
 }
 
-/**
- * Run Alora product template flow (Screens B–H core decisions).
- * Returns selection used to drive sticky extras, mounts, specialists, index-now.
- */
-export async function runAloraProductTemplateFlow(
-  opts: AloraTemplateFlowOpts,
-): Promise<AloraTemplateSelection> {
-  const log = opts.log ?? (() => undefined);
-  const existsSync = opts.existsSync ?? fs.existsSync;
-  const ask = opts.ask;
-  const yes = opts.yes === true;
+function placeholderFor(key: string): string {
+  if (key === ALORA_PRIMARY_KEY) return ALORA_PRODUCT_TEMPLATE.primary.pathPlaceholder;
+  return (
+    ALORA_PRODUCT_TEMPLATE.companions.find((c) => c.key === key)?.pathPlaceholder ??
+    ALORA_PRODUCT_TEMPLATE.optionalCompanions.find((c) => c.key === key)?.pathPlaceholder ??
+    ''
+  );
+}
 
+/** Filled rows, flag-enabled optionals, and connect-another before yes-mode or the page. */
+export function prepareAloraTemplateDraft(opts: AloraTemplateFlowOpts): AloraTemplateDraft {
+  const existsSync = opts.existsSync ?? fs.existsSync;
   const byBase = collectPathsByBasename(
     {
       target: opts.target,
@@ -637,16 +480,11 @@ export async function runAloraProductTemplateFlow(
     },
     { existsSync },
   );
-
-  // Prefer target as primary when basename matches; else workspace alora-plus.
   if (basenameKey(opts.target) === ALORA_PRIMARY_KEY) {
     byBase.set(ALORA_PRIMARY_KEY, path.resolve(opts.target));
   }
 
-  const classicStickyDefault = opts.classicSticky === true;
-  let rows = initialRows(byBase, classicStickyDefault);
-
-  // Enable optionals from --yes flags
+  let rows = initialRows(byBase);
   if (opts.enableOptional && opts.enableOptional.length > 0) {
     const enable = new Set(opts.enableOptional.map((k) => k.toLowerCase()));
     rows = rows.map((r) => {
@@ -656,282 +494,251 @@ export async function runAloraProductTemplateFlow(
     });
   }
 
-  let connect: ConnectAnotherSelection = {
-    enabled: false,
-  };
+  const primary = rows.find((r) => r.key === ALORA_PRIMARY_KEY);
+  if (primary && !primary.path) {
+    primary.path = path.resolve(opts.target);
+    primary.fromDisk = existsSync(primary.path);
+  }
+
+  let connect: ConnectAnotherSelection = { enabled: false };
   if (opts.connectRepo) {
-    const p = path.resolve(opts.connectRepo);
-    if (existsSync(p)) {
-      connect = { enabled: true, path: p, label: opts.connectLabel };
+    const resolved = path.resolve(opts.connectRepo);
+    if (existsSync(resolved)) {
+      connect = { enabled: true, path: resolved, label: opts.connectLabel };
     }
   }
 
-  if (!yes && ask) {
-    for (const line of formatTemplateSummary(rows)) log(line);
-    const cont = await ask('  Continue with Alora product template? [Y/n] (n = custom/non-Alora) ');
-    if (!parseYesNo(cont, true)) {
-      return {
-        templateId: ALORA_PRODUCT_TEMPLATE_ID,
-        usedTemplate: false,
-        primaryPath: path.resolve(opts.target),
-        stickyExtras: [],
-        includeDb: false,
-        mounts: { enabled: false },
-        indexNow: false,
-        autoIndex: opts.autoIndex ?? 'ask',
-        watchEnabled: opts.watchEnabled !== false,
-        connectAnother: { enabled: false },
-        rows,
-      };
-    }
-
-    rows = await remapInteractive(rows, ask, log, existsSync);
-
-    const connectEnable = await ask('  Connect another repo…? [y/N] ');
-    if (parseYesNo(connectEnable, false)) {
-      const pAns = await ask('       path: ');
-      const p = pAns.trim();
-      if (!p) {
-        log('       WARN: Connect another skipped (empty path)');
-      } else {
-        const abs = path.resolve(p);
-        if (!existsSync(abs)) {
-          log(`       WARN: path missing — Connect another skipped (${abs})`);
-        } else {
-          const labelAns = await ask('       optional label: ');
-          connect = {
-            enabled: true,
-            path: abs,
-            label: labelAns.trim() || undefined,
-          };
-        }
-      }
-    }
-  } else {
-    // Non-interactive: require primary
-    const primary = rows.find((r) => r.key === ALORA_PRIMARY_KEY);
-    if (!primary?.path) {
-      primary!.path = path.resolve(opts.target);
-      primary!.fromDisk = existsSync(primary!.path);
-    }
-    if (!primary?.path || !existsSync(primary.path)) {
-      throw new Error(
-        `Alora template --yes requires an existing alora-plus path (target=${opts.target}).`,
-      );
-    }
-    // Ensure default companions with resolved paths are sticky (classic N unless flag)
-    rows = rows.map((r) => {
-      if (r.key === ALORA_PRIMARY_KEY) {
-        return { ...r, sticky: true, enabled: true };
-      }
-      if (r.optional) return r;
-      if (r.key === 'aloraclassic') {
-        return {
-          ...r,
-          sticky: classicStickyDefault && Boolean(r.path && existsSync(r.path)),
-          enabled: Boolean(r.path && existsSync(r.path)),
-        };
-      }
-      if (r.path && existsSync(r.path)) {
-        return { ...r, sticky: true, enabled: true };
-      }
-      return { ...r, sticky: false, enabled: false };
-    });
-  }
-
-  const primaryRow = rows.find((r) => r.key === ALORA_PRIMARY_KEY)!;
-  const primaryPath = path.resolve(primaryRow.path!);
-  const classicRow = rows.find((r) => r.key === 'aloraclassic');
-  const classicPath =
-    classicRow?.path && existsSync(classicRow.path) ? path.resolve(classicRow.path) : undefined;
   const dbRow = rows.find((r) => r.key === 'aloradatabase');
   const dbPath = dbRow?.path && existsSync(dbRow.path) ? path.resolve(dbRow.path) : undefined;
+  const dbDetected = dbPath
+    ? detectAloraDbLayout(dbPath, { existsSync, readdirSync: opts.readdirSync })
+    : false;
+  return { rows, connect, dbDetected };
+}
 
-  // Screen D — Include db
+/** Page model for interactive init. Defaults match `--yes` plus the same flags. */
+export function buildAloraInitPageModel(opts: AloraTemplateFlowOpts): InitPageModel {
+  const existsSync = opts.existsSync ?? fs.existsSync;
+  const draft = prepareAloraTemplateDraft(opts);
+  const rows: InitPageRowModel[] = draft.rows.map((r) => ({
+    key: r.key,
+    path: r.path ? r.path.replace(/\\/g, '/') : '',
+    placeholder: placeholderFor(r.key),
+    group: r.key === ALORA_PRIMARY_KEY ? 'core' : r.optional ? 'optional' : 'companion',
+    enabled: r.optional ? r.enabled : Boolean(r.path && existsSync(r.path)),
+    required: r.key === ALORA_PRIMARY_KEY,
+    ...(r.roleLabel ? { roleLabel: r.roleLabel } : {}),
+    ...(r.key === 'aloraclassic' ? { stickyControl: true as const } : {}),
+  }));
+  const db = draft.rows.find((r) => r.key === 'aloradatabase');
+  const dbUsable = Boolean(db?.path && existsSync(db.path));
   let includeDb = false;
-  if (dbPath && dbRow?.sticky) {
-    const detected = detectAloraDbLayout(dbPath, {
-      existsSync,
-      readdirSync: opts.readdirSync,
-    });
-    if (yes) {
-      if (opts.includeDb === true) includeDb = true;
-      else if (opts.includeDb === false) includeDb = false;
-      else includeDb = detected; // default Y when layout detected, else N
-    } else if (ask) {
-      log('');
-      log('Specialists');
-      log('  alora-plus: code profile=alora (auto); text ON (default path)');
-      log(
-        '  alora-plus-ui: indexed as code+text (no dedicated ui specialist yet — exclude companion with "-" on remap)',
-      );
-      log('  aloradatabase: Include db adds specialistIds code,text,db on index (needed for SQL search)');
-      const ans = await ask(
-        `  aloradatabase: Include db specialist? [${detected ? 'Y/n' : 'y/N'}] `,
-      );
-      includeDb = parseYesNo(ans, detected);
-    }
+  if (dbUsable) {
+    if (opts.includeDb === true) includeDb = true;
+    else if (opts.includeDb === false) includeDb = false;
+    else includeDb = draft.dbDetected;
   }
+  return {
+    templateOffered: true,
+    rows,
+    includeDb,
+    includeDbDetected: draft.dbDetected,
+    indexNow: opts.indexNow === true,
+    autoIndex: opts.autoIndex ?? 'ask',
+    connectEnabled: draft.connect.enabled,
+    connectPath: draft.connect.path ? draft.connect.path.replace(/\\/g, '/') : '',
+    connectLabel: draft.connect.label ?? '',
+    classicSticky: false,
+  };
+}
 
-  // Screen E — Mounts
-  let mounts: AloraMountSelection = { enabled: false };
-  const suggested = suggestClassicMountPaths(classicPath, { existsSync });
-  if (yes) {
-    if (opts.mounts === false) {
-      mounts = { enabled: false };
-    } else if (opts.mounts === true || (opts.mounts !== false && (suggested.aloraBp || suggested.aloraDl))) {
-      mounts = {
-        enabled: Boolean(suggested.aloraBp || suggested.aloraDl),
-        aloraBp: suggested.aloraBp,
-        aloraDl: suggested.aloraDl,
-      };
-    }
-  } else if (ask) {
-    log('');
-    const defY = Boolean(suggested.aloraBp || suggested.aloraDl);
-    const mountAns = await ask(`Classic mounts on alora-plus? [${defY ? 'Y/n' : 'y/N'}] `);
-    if (parseYesNo(mountAns, defY)) {
-      const bpAns = await ask(
-        `  AloraBP path: [${suggested.aloraBp?.replace(/\\/g, '/') ?? '<map local path>'}]: `,
-      );
-      const dlAns = await ask(
-        `  AloraDL path: [${suggested.aloraDl?.replace(/\\/g, '/') ?? '<map local path>'}]: `,
-      );
-      const bp = bpAns.trim() ? path.resolve(bpAns.trim()) : suggested.aloraBp;
-      const dl = dlAns.trim() ? path.resolve(dlAns.trim()) : suggested.aloraDl;
-      if (bp && isForbiddenPlusMountPath(bp)) {
-        log('  REJECT: never mount aloradatabase/dbo under plus — AloraBP skipped');
+/**
+ * Map one page POST onto the template selection. An untouched POST matches `--yes`.
+ * Classic sticky is page-only and defaults off.
+ */
+export function selectionFromInitPage(
+  draft: AloraTemplateDraft,
+  config: InitPageConfig,
+  deps: { existsSync?: (p: string) => boolean; watchEnabled?: boolean } = {},
+): AloraTemplateSelection {
+  const existsSync = deps.existsSync ?? fs.existsSync;
+  const posted = new Map(config.rows.map((r) => [r.key, r]));
+  const rows = draft.rows.map((r) => ({ ...r }));
+
+  for (const row of rows) {
+    const edit = posted.get(row.key);
+    const raw = (edit?.path ?? '').trim();
+    const exclude = edit?.exclude === true || raw === '-';
+
+    if (row.key === ALORA_PRIMARY_KEY) {
+      if (exclude || !raw) {
+        throw new Error('alora-plus (CORE) is required in Alora template mode; cannot exclude.');
       }
-      if (dl && isForbiddenPlusMountPath(dl)) {
-        log('  REJECT: never mount aloradatabase/dbo under plus — AloraDL skipped');
+      const abs = path.resolve(raw);
+      if (!existsSync(abs)) {
+        throw new Error(`alora-plus path is required and must exist (got ${abs}).`);
       }
-      const safeBp = bp && !isForbiddenPlusMountPath(bp) && existsSync(bp) ? bp : undefined;
-      const safeDl = dl && !isForbiddenPlusMountPath(dl) && existsSync(dl) ? dl : undefined;
-      mounts = {
-        enabled: Boolean(safeBp || safeDl),
-        aloraBp: safeBp,
-        aloraDl: safeDl,
-      };
-      log(`  Writes: ${mountsConfigPath(primaryPath).replace(/\\/g, '/')}`);
-      log('  Prefer mounts over sticky-indexing whole aloraclassic.');
+      row.path = abs;
+      row.fromDisk = true;
+      row.sticky = true;
+      row.enabled = true;
+      continue;
     }
-  }
 
-  // Screen F — Index now (default N — no silent dump-all)
-  let indexNow = false;
-  if (yes) {
-    indexNow = opts.indexNow === true;
-  } else if (ask) {
-    log('');
-    const draft: AloraTemplateSelection = {
-      templateId: ALORA_PRODUCT_TEMPLATE_ID,
-      usedTemplate: true,
-      primaryPath,
-      stickyExtras: buildStickyExtrasFromRows(rows, connect),
-      classicPath,
-      includeDb,
-      mounts,
-      indexNow: false,
-      autoIndex: 'ask',
-      watchEnabled: true,
-      connectAnother: connect,
-      rows,
-    };
-    for (const line of formatIndexNowPlan(buildIndexNowUnits(draft))) log(line);
-    const idxAns = await ask('  Proceed? [y/N] ');
-    indexNow = parseYesNo(idxAns, false);
-    if (!indexNow) {
-      log('');
-      log('Pasteable index commands (run later):');
-      for (const line of formatPasteableIndexCommands(buildIndexNowUnits(draft))) {
-        log(line);
+    if (row.optional) {
+      const enabled = edit?.enabled === true && !exclude;
+      if (!enabled) {
+        row.enabled = false;
+        row.sticky = false;
+        continue;
       }
+      if (!raw) throw new Error(`Optional ${row.key} is enabled but has no path.`);
+      const abs = path.resolve(raw);
+      if (!existsSync(abs)) throw new Error(`Optional ${row.key} path does not exist: ${abs}`);
+      row.path = abs;
+      row.fromDisk = true;
+      row.enabled = true;
+      row.sticky = true;
+      continue;
+    }
+
+    if (exclude || !raw) {
+      row.sticky = false;
+      row.enabled = false;
+      continue;
+    }
+    const abs = path.resolve(raw);
+    row.path = abs;
+    row.fromDisk = true;
+    if (!existsSync(abs)) {
+      row.sticky = false;
+      row.enabled = false;
+      continue;
+    }
+    if (row.key === 'aloraclassic') {
+      row.enabled = true;
+      row.sticky = config.classicSticky;
+    } else {
+      row.enabled = true;
+      row.sticky = true;
     }
   }
 
-  // Screen G — Attach policy
-  let autoIndex: 'off' | 'ask' | 'missing-text' = opts.autoIndex ?? 'ask';
-  if (!yes && ask && opts.autoIndex === undefined) {
-    log('');
-    log('When a unit is attached / activated later:');
-    log('  ( ) off');
-    log('  (•) ask          ← default recommended');
-    log('  ( ) missing-text');
-    log('  (missing-index omitted — use ask; never silent full index of unscoped roots)');
-    const pol = await ask('  Policy [ask]: ');
-    const t = pol.trim().toLowerCase();
-    if (t === 'off' || t === 'missing-text' || t === 'ask') {
-      autoIndex = t;
-    }
+  let connect: ConnectAnotherSelection = { enabled: false };
+  if (config.connectEnabled) {
+    const raw = config.connectPath.trim();
+    if (!raw) throw new Error('Connect another repo needs a path.');
+    const abs = path.resolve(raw);
+    if (!existsSync(abs)) throw new Error(`Connect another path does not exist: ${abs}`);
+    const label = config.connectLabel.trim();
+    connect = { enabled: true, path: abs, label: label || undefined };
   }
 
-  // Screen H — Watcher
-  let watchEnabled = opts.watchEnabled !== false;
-  if (!yes && ask && opts.watchEnabled === undefined) {
-    log('');
-    log('File watcher: ON for resolved index-unit roots while MCP runs.');
-    log('  - Not day-based sleep (REJECT)');
-    log('  - Unit dropped from the resolved roots → watcher removed');
-    log('  Disable: STARGATE_WATCH=0');
-    const w = await ask('  Continue with watcher enabled? [Y/n] ');
-    watchEnabled = parseYesNo(w, true);
+  const extraDirectories: string[] = [];
+  for (const raw of config.extraPaths ?? []) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const abs = path.resolve(trimmed);
+    if (!existsSync(abs)) throw new Error(`Extra directory does not exist: ${abs}`);
+    extraDirectories.push(abs);
   }
 
-  const stickyExtras = buildStickyExtrasFromRows(rows, connect);
+  const primaryRow = rows.find((r) => r.key === ALORA_PRIMARY_KEY);
+  if (!primaryRow?.path) throw new Error('alora-plus path is required and must exist.');
+  const dbRow = rows.find((r) => r.key === 'aloradatabase');
+  const dbOk = Boolean(dbRow?.path && dbRow.sticky && dbRow.enabled && existsSync(dbRow.path));
 
   return {
     templateId: ALORA_PRODUCT_TEMPLATE_ID,
     usedTemplate: true,
-    primaryPath,
-    stickyExtras,
-    classicPath,
-    includeDb,
-    mounts,
-    indexNow,
-    autoIndex,
-    watchEnabled,
+    primaryPath: path.resolve(primaryRow.path),
+    stickyExtras: buildStickyExtrasFromRows(rows, connect, extraDirectories),
+    includeDb: dbOk && config.includeDb,
+    indexNow: config.indexNow,
+    autoIndex: config.autoIndex,
+    watchEnabled: deps.watchEnabled !== false,
     connectAnother: connect,
+    extraDirectories,
     rows,
   };
 }
 
-/** Write classic BP/DL mounts under plus. Never writes dbo/aloradatabase. */
-export function writeAloraClassicMountsJson(
-  primaryPath: string,
-  mounts: AloraMountSelection,
-  deps: {
-    existsSync?: (p: string) => boolean;
-    mkdirSync?: (p: string, opts?: { recursive?: boolean }) => void;
-    writeFileSync?: (p: string, data: string, encoding: BufferEncoding) => void;
-  } = {},
-): string | undefined {
-  if (!mounts.enabled) return undefined;
-  const existsSync = deps.existsSync ?? fs.existsSync;
-  const mkdirSync = deps.mkdirSync ?? ((p, o) => fs.mkdirSync(p, o));
-  const writeFileSync =
-    deps.writeFileSync ?? ((p, data, encoding) => fs.writeFileSync(p, data, encoding));
-
-  const walkRoots: Array<{ id: string; path: string; excludePathPrefixes: string[] }> = [];
-  const push = (id: string, p: string | undefined) => {
-    if (!p) return;
-    if (isForbiddenPlusMountPath(p)) return;
-    if (!existsSync(p)) return;
-    walkRoots.push({
-      id,
-      path: path.resolve(p).replace(/\\/g, '/'),
-      excludePathPrefixes: ['Deploy', 'Alora'],
-    });
-  };
-  push('AloraBP', mounts.aloraBp);
-  push('AloraDL', mounts.aloraDl);
-  if (walkRoots.length === 0) return undefined;
-
-  const filePath = mountsConfigPath(primaryPath);
-  const dir = path.dirname(filePath);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+function selectionFromYesFlags(
+  draft: AloraTemplateDraft,
+  opts: AloraTemplateFlowOpts,
+  existsSync: (p: string) => boolean,
+): AloraTemplateSelection {
+  let rows = draft.rows.map((r) => ({ ...r }));
+  const primary = rows.find((r) => r.key === ALORA_PRIMARY_KEY);
+  if (!primary?.path || !existsSync(primary.path)) {
+    throw new Error(`Alora template --yes requires an existing alora-plus path (target=${opts.target}).`);
   }
-  const body = `${JSON.stringify({ walkRoots }, null, 2)}\n`;
-  writeFileSync(filePath, body, 'utf8');
-  return filePath;
+  rows = rows.map((r) => {
+    if (r.key === ALORA_PRIMARY_KEY) return { ...r, sticky: true, enabled: true };
+    if (r.optional) return r;
+    if (r.key === 'aloraclassic') {
+      return { ...r, sticky: false, enabled: Boolean(r.path && existsSync(r.path)) };
+    }
+    if (r.path && existsSync(r.path)) return { ...r, sticky: true, enabled: true };
+    return { ...r, sticky: false, enabled: false };
+  });
+
+  const dbRow = rows.find((r) => r.key === 'aloradatabase');
+  const dbPath = dbRow?.path && dbRow.sticky && existsSync(dbRow.path) ? path.resolve(dbRow.path) : undefined;
+  let includeDb = false;
+  if (dbPath) {
+    if (opts.includeDb === true) includeDb = true;
+    else if (opts.includeDb === false) includeDb = false;
+    else includeDb = draft.dbDetected;
+  }
+
+  return {
+    templateId: ALORA_PRODUCT_TEMPLATE_ID,
+    usedTemplate: true,
+    primaryPath: path.resolve(primary.path),
+    stickyExtras: buildStickyExtrasFromRows(rows, draft.connect),
+    includeDb,
+    indexNow: opts.indexNow === true,
+    autoIndex: opts.autoIndex ?? 'ask',
+    watchEnabled: opts.watchEnabled !== false,
+    connectAnother: draft.connect,
+    rows,
+  };
+}
+
+/**
+ * Run the Alora product template.
+ * `--yes` uses flags. A page POST is the interactive path. There is no TTY prompt.
+ */
+export async function runAloraProductTemplateFlow(
+  opts: AloraTemplateFlowOpts,
+): Promise<AloraTemplateSelection> {
+  const existsSync = opts.existsSync ?? fs.existsSync;
+  const draft = prepareAloraTemplateDraft(opts);
+  if (opts.page && !opts.page.useTemplate) {
+    return {
+      templateId: ALORA_PRODUCT_TEMPLATE_ID,
+      usedTemplate: false,
+      primaryPath: path.resolve(opts.target),
+      stickyExtras: [],
+      includeDb: false,
+      indexNow: opts.page.indexNow,
+      autoIndex: opts.page.autoIndex,
+      watchEnabled: opts.watchEnabled !== false,
+      connectAnother: { enabled: false },
+      rows: draft.rows.map((r) => ({ ...r })),
+    };
+  }
+  if (opts.page) {
+    return selectionFromInitPage(draft, opts.page, {
+      existsSync,
+      watchEnabled: opts.watchEnabled !== false,
+    });
+  }
+  if (opts.yes !== true) {
+    throw new Error(
+      'Interactive Alora init uses the one-shot localhost page. Re-run stargate-sdd init in a terminal, or pass --yes.',
+    );
+  }
+  return selectionFromYesFlags(draft, opts, existsSync);
 }

@@ -5,11 +5,14 @@
  * - `discovery.json` with relative paths when the folder has companions
  *   (a plugin `init` template, `--workspace`, `--extra-roots`). An existing
  *   contract is read, never rewritten.
- * - mounts, text-exclude seeds (`.gitignore` + plugin known-unit defaults),
+ * - text-exclude seeds (`.gitignore` + plugin known-unit defaults),
  *   workspace auto-index policy, optional index-now.
+ *
+ * Interactive (TTY, no `--yes`) opens the repos localhost page,
+ * not the ticket template. `--yes` stays non-interactive and writes ticket
+ * artifacts without that page.
  */
 import path from 'node:path';
-import readline from 'node:readline';
 import {
   writeWorkspaceAutoIndexPolicy,
   type AutoIndexPolicy,
@@ -35,7 +38,6 @@ import {
   primaryUnitPath,
   seedDiscoveryExcludePrefixes,
   writeDiscoveryDocument,
-  writeDiscoveryMountsJson,
   type GeneratedDiscoveryUnit,
 } from './discovery-setup.js';
 import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
@@ -43,8 +45,16 @@ import {
   formatPasteableIndexCommands,
   type IndexNowUnit,
   type InitTemplate,
+  type InitTemplateOptions,
   type InitTemplateResult,
 } from './init-template.js';
+import { runRepoDashboard } from './repos.js';
+import {
+  openInBrowser,
+  startInitPageServer,
+  type InitPageConfig,
+  type InitPageModel,
+} from './setup-page.js';
 
 export class InitError extends Error {
   constructor(
@@ -72,8 +82,6 @@ export type InitArgs = {
   template?: string | false;
   includeDb?: boolean;
   indexNow?: boolean;
-  mounts?: boolean;
-  classicSticky?: boolean;
   enableOptional?: string[];
   connectRepo?: string;
   connectLabel?: string;
@@ -87,16 +95,23 @@ export type IndexNowUnitResult = {
   durationMs: number;
 };
 
+export interface InitPageFlowContext {
+  readonly model: InitPageModel;
+  readonly apply: (config: InitPageConfig) => Promise<string[]>;
+  readonly log: (message: string) => void;
+}
+
 export type InitDeps = {
   cwd?: () => string;
   isTTY?: () => boolean;
-  ask?: (prompt: string) => Promise<string>;
   log?: (message: string) => void;
   gitToplevel?: (dir: string) => string | undefined;
   runIndexNow?: (units: IndexNowUnit[]) => Promise<IndexNowUnitResult[]>;
   persistAutoIndex?: (policy: AutoIndexPolicy, root: string) => string;
   /** Enabled plugins (default: from `loadConfig().plugins`). */
   plugins?: PluginRegistry;
+  /** Test seam for the ticket page. Default opens the localhost server. */
+  runInitPage?: (ctx: InitPageFlowContext) => Promise<void>;
 };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -128,8 +143,6 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
   let template: string | false | undefined;
   let includeDb: boolean | undefined;
   let indexNow: boolean | undefined;
-  let mounts: boolean | undefined;
-  let classicSticky = false;
   let enableOptional: string[] | undefined;
   let connectRepo: string | undefined;
   let connectLabel: string | undefined;
@@ -191,15 +204,6 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
       case '--no-index-now':
         indexNow = false;
         break;
-      case '--mounts':
-        mounts = true;
-        break;
-      case '--no-mounts':
-        mounts = false;
-        break;
-      case '--classic-sticky':
-        classicSticky = true;
-        break;
       case '--enable-optional':
         enableOptional = splitCsv(takeValue(argv, i++, arg));
         break;
@@ -238,21 +242,10 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
     template,
     includeDb,
     indexNow,
-    mounts,
-    classicSticky: classicSticky || undefined,
     enableOptional,
     connectRepo,
     connectLabel,
   };
-}
-
-async function defaultAsk(prompt: string): Promise<string> {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await new Promise<string>((resolve) => rl.question(prompt, resolve));
-  } finally {
-    rl.close();
-  }
 }
 
 function displayPath(p: string): string {
@@ -397,8 +390,11 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const args = parseInitArgs(argv, deps);
   const isTTY = deps.isTTY?.() ?? Boolean(process.stdin.isTTY);
   const interactive = !args.yes && isTTY;
-  const ask = interactive ? (deps.ask ?? defaultAsk) : undefined;
-  const written: string[] = [];
+
+  if (interactive && !deps.runInitPage) {
+    await runRepoDashboard({ log, cwd: deps.cwd, isTTY: () => true });
+    return [];
+  }
 
   log('StarGate-SDD init — repo / epic artifacts (no MCP config; see `setup`)');
   log(`  primary: ${displayPath(args.target)}`);
@@ -408,6 +404,9 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   // 1. Existing contract wins; it is generator-owned and never rewritten here.
   const lookupFrom = args.workspaceFile ? path.dirname(args.workspaceFile) : args.target;
   const existing = loadDiscoveryConfig({ cwd: lookupFrom });
+
+  const finish = async (pageConfig?: InitPageConfig): Promise<string[]> => {
+  const written: string[] = [];
   let discovery: DiscoveryConfig | undefined;
   let templated: InitTemplateResult | undefined;
   let discoveryPath: string | undefined;
@@ -424,16 +423,14 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
           target: args.target,
           workspaceFile: args.workspaceFile,
           explicitExtraRoots: args.extraRoots,
-          yes: !interactive,
+          yes: pageConfig === undefined,
           includeDb: args.includeDb,
           indexNow: args.indexNow,
-          mounts: args.mounts,
-          classicSticky: args.classicSticky,
           enableOptional: args.enableOptional,
           connectRepo: args.connectRepo,
           connectLabel: args.connectLabel,
           autoIndex: args.autoIndex,
-          ask,
+          ...(pageConfig ? { page: pageConfig } : {}),
           log,
         });
       } catch (e) {
@@ -484,10 +481,6 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     for (const r of seedDiscoveryExcludePrefixes(discovery, { force: args.forceDefaults, log })) {
       if (r.file && r.action === 'seeded') written.push(r.file);
     }
-    for (const file of writeDiscoveryMountsJson(discovery)) {
-      log(`Wrote mounts: ${displayPath(file)}`);
-      written.push(file);
-    }
   } else if (templated) {
     written.push(...templated.writeArtifacts({ roots, forceDefaults: args.forceDefaults, log }));
   } else if (args.seedDefaults) {
@@ -502,7 +495,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   }
 
   const policyRoot = epicRootFor({ workspaceFile: args.workspaceFile, target: primary });
-  const autoIndex = templated?.autoIndex ?? args.autoIndex;
+  const autoIndex = templated?.autoIndex ?? pageConfig?.autoIndex ?? args.autoIndex;
   const policyPath = (
     deps.persistAutoIndex ?? ((p: AutoIndexPolicy, root: string) => writeWorkspaceAutoIndexPolicy(root, p))
   )(autoIndex, policyRoot);
@@ -510,7 +503,7 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   written.push(policyPath);
 
   // 4. Optional index-now.
-  const indexNow = templated?.indexNow ?? args.indexNow === true;
+  const indexNow = templated ? templated.indexNow : pageConfig ? pageConfig.indexNow : args.indexNow === true;
   if (indexNow) {
     const units: IndexNowUnit[] =
       templated?.indexNowUnits ??
@@ -545,4 +538,87 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   }
   if (!indexNow) log('  index: stargate-sdd index (from this folder), or stargate_index in the MCP client');
   return written;
+  };
+
+  if (!interactive) return finish();
+
+  const model = buildInitPageModel(
+    args,
+    plugins,
+    existing.status === 'resolved' ? existing.path : undefined,
+    log,
+  );
+  let written: string[] = [];
+  await (deps.runInitPage ?? defaultRunInitPage)({
+    model,
+    log,
+    apply: async (config) => {
+      written = await finish(config);
+      return written.map((file) => displayPath(file));
+    },
+  });
+  return written;
+}
+
+function templateOptions(args: InitArgs, log: (message: string) => void): InitTemplateOptions {
+  return {
+    target: args.target,
+    workspaceFile: args.workspaceFile,
+    explicitExtraRoots: args.extraRoots,
+    yes: args.yes,
+    includeDb: args.includeDb,
+    indexNow: args.indexNow,
+    enableOptional: args.enableOptional,
+    connectRepo: args.connectRepo,
+    connectLabel: args.connectLabel,
+    autoIndex: args.autoIndex,
+    log,
+  };
+}
+
+function genericInitPageModel(args: InitArgs, notice?: string): InitPageModel {
+  return {
+    templateOffered: false,
+    ...(notice ? { notice } : {}),
+    rows: [],
+    includeDb: false,
+    includeDbDetected: false,
+    indexNow: args.indexNow === true,
+    autoIndex: args.autoIndex,
+    connectEnabled: false,
+    connectPath: '',
+    connectLabel: '',
+    classicSticky: false,
+  };
+}
+
+function buildInitPageModel(
+  args: InitArgs,
+  plugins: PluginRegistry,
+  existingPath: string | undefined,
+  log: (message: string) => void,
+): InitPageModel {
+  if (existingPath) {
+    return genericInitPageModel(
+      args,
+      `Existing discovery.json is kept (${displayPath(existingPath)}). This page sets the auto-index policy and index-now only.`,
+    );
+  }
+  const template = pickInitTemplate(args, plugins);
+  if (template?.pageModel) return template.pageModel(templateOptions(args, log));
+  return genericInitPageModel(
+    args,
+    'No product template for this folder. Apply sets the auto-index policy and index-now.',
+  );
+}
+
+async function defaultRunInitPage(ctx: InitPageFlowContext): Promise<void> {
+  const page = await startInitPageServer(ctx.model, ctx.apply);
+  ctx.log('');
+  ctx.log(`Init page: ${page.url}`);
+  if (!openInBrowser(page.url)) {
+    ctx.log('Open the URL above in a browser.');
+  }
+  ctx.log('Waiting for Apply on the init page (Ctrl+C to abort). If the browser did not open, use the URL above.');
+  await page.done;
 }

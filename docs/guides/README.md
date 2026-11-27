@@ -8,13 +8,13 @@ Guides for running and configuring StarGate-SDD.
 |-------|------|
 | **[`install-from-scratch.md`](./install-from-scratch.md)** | **Canonical** install, per-repo `init`, indexing, verification, uninstall |
 | [`configuration-precedence.md`](./configuration-precedence.md) | Root tiers and the `discovery.json` contract (ADR-0057 / ADR-0053) |
+| [`repo-config-commands.md`](./repo-config-commands.md) | Designer handoff: ticket `init`, root tiers, `repos`, and the failures that stall alora-method |
 | [`zero-to-operator-test.md`](./zero-to-operator-test.md) | Smoke / human sign-off after install |
-| [`satellite-mounts.md`](./satellite-mounts.md) | Parent `mounts.json` / `extraWalkRoots` (ADR-0032) |
-| [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md) | Mounts + neighbors smoke (ADR-0032–0034) |
+| [`satellite-mounts.md`](./satellite-mounts.md) | Folder mounts are not in this version (ADR-0061) |
 | [`claude-code-hooks.md`](./claude-code-hooks.md) | Claude Code SessionStart briefing / PostToolUse telemetry (ADR-0046) |
 | [`code-enrichers.md`](./code-enrichers.md) | Code enricher activation (per-repo code profile, `STARGATE_CODE_ENRICHERS`) |
 | [`search-quality-manual-tests.md`](./search-quality-manual-tests.md) | Lexical A/B harness (ADR-0021) |
 
-Package overview: [`../../README.md`](../../README.md). Deferred messIA boundary stub: [`../messia-api-contract.md`](../messia-api-contract.md).
+Package overview: [`../../README.md`](../../README.md). Dormant generic LLM port: [`../llm-provider-port.md`](../llm-provider-port.md). messIA is permanently deprecated: [`../messia-api-contract.md`](../messia-api-contract.md).
 
 Add new operator how-tos here as they appear; keep them English-only. Prefer extending the install guide over duplicating setup steps.

@@ -30,5 +30,5 @@ stargate-sdd index <repos>\alora-plus
 ## Constraints
 
 - Six listed MCP tools; no Codegraph tool renames.  
-- `stargate_answer` / messIA / embeddings remain **DEFER** (unlisted).  
+- `stargate_answer`, the generic LLM port, and embeddings remain **DEFER** (unlisted). messIA is permanently deprecated (ADR-0060).  
 - Graph quality KPI is **alora-plus**; StarGate-SDD self-dogfood is MCP regression only.

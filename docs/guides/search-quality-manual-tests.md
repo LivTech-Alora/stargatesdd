@@ -5,7 +5,7 @@ Operator harness for **manual A/B** of lexical text and code search. Phase 0 (sq
 **ADR:** [ADR-0021](../Archive/adr/0021-search-telemetry-reports.md)  
 **Disposable campaign kit:** [`../../tools/search-quality/`](../../tools/search-quality/) (safe to delete after A/B)  
 **Prerequisite install/smoke:** [`install-from-scratch.md`](./install-from-scratch.md) · [`zero-to-operator-test.md`](./zero-to-operator-test.md)  
-**Beta rule:** search **without LLM** — no Ollama, messIA, or `stargate_answer` required. MCP search is **lexical only** (ADR-0025).
+**Beta rule:** search **without LLM** — no Ollama or `stargate_answer` required. MCP search is **lexical only** (ADR-0025). messIA is permanently deprecated.
 
 ## Goal
 

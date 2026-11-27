@@ -5,8 +5,9 @@
  * `<dir>/.StarGate-SDD/discovery.json` (same epic only). No stored state and no
  * env override: the contract is found from where the operator stands.
  *
- * Unit / mount paths may be relative; they resolve against the epic directory
+ * Unit paths may be relative; they resolve against the epic directory
  * (the parent of `.StarGate-SDD/`), so a cloned epic points at its own siblings.
+ * A leftover `units[].mounts` key is ignored and does not create a walk (ADR-0061).
  *
  * Missing file → `{ status: 'absent' }`. Present but malformed → throw
  * `DiscoveryConfigError` (no silent infer fallback).
@@ -57,25 +58,28 @@ const DiscoverySpecialistSchema = z.enum(DISCOVERY_SPECIALISTS, {
   errorMap: specialistErrorMap,
 });
 
-const DiscoveryMountSchema = z
-  .object({
-    id: z.string().min(1),
-    path: z.string().min(1),
-    excludePathPrefixes: z.array(z.string()).optional(),
-  })
-  .strict();
+/** Drop a leftover `mounts` key so an old contract still parses (ADR-0061). Not a supported field. */
+function omitLeftoverMounts(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  if (!Object.prototype.hasOwnProperty.call(value, 'mounts')) return value;
+  const copy = { ...(value as Record<string, unknown>) };
+  delete copy.mounts;
+  return copy;
+}
 
-const DiscoveryUnitSchema = z
-  .object({
-    id: z.string().min(1),
-    path: z.string().min(1),
-    specialists: z.array(DiscoverySpecialistSchema).min(1),
-    optional: z.boolean().optional(),
-    codeProfile: z.string().min(1).optional(),
-    mounts: z.array(DiscoveryMountSchema).optional(),
-    excludePathPrefixes: z.array(z.string()).optional(),
-  })
-  .strict();
+const DiscoveryUnitSchema = z.preprocess(
+  omitLeftoverMounts,
+  z
+    .object({
+      id: z.string().min(1),
+      path: z.string().min(1),
+      specialists: z.array(DiscoverySpecialistSchema).min(1),
+      optional: z.boolean().optional(),
+      codeProfile: z.string().min(1).optional(),
+      excludePathPrefixes: z.array(z.string()).optional(),
+    })
+    .strict(),
+);
 
 export const DiscoveryConfigSchema = z
   .object({
@@ -117,13 +121,6 @@ export const DiscoveryConfigSchema = z
     }
   });
 
-export type DiscoveryMount = {
-  id: string;
-  /** Absolute path (resolved from the epic dir when relative), slash `/` canonical. */
-  path: string;
-  excludePathPrefixes?: string[];
-};
-
 export type DiscoveryUnit = {
   id: string;
   /** Absolute path (resolved from the epic dir when relative), slash `/` canonical. */
@@ -131,7 +128,6 @@ export type DiscoveryUnit = {
   specialists: DiscoverySpecialist[];
   optional?: boolean;
   codeProfile?: string;
-  mounts?: DiscoveryMount[];
   excludePathPrefixes?: string[];
 };
 
@@ -254,17 +250,13 @@ function formatZodIssues(error: z.ZodError): string[] {
   });
 }
 
-function resolveDiscoveryEntryPath(
-  raw: string,
-  baseDir: string | undefined,
-  label: 'Unit' | 'Mount',
-): string {
+function resolveDiscoveryEntryPath(raw: string, baseDir: string | undefined): string {
   if (isAbsoluteDiscoveryPath(raw)) {
     return canonicalizeDiscoveryPath(raw);
   }
   if (!baseDir) {
     throw new DiscoveryConfigError(
-      `${label} path is relative but no epic directory is known: ${raw}`,
+      `Unit path is relative but no epic directory is known: ${raw}`,
     );
   }
   return canonicalizeDiscoveryPath(path.resolve(baseDir, raw.trim()));
@@ -274,28 +266,20 @@ function canonicalizeUnit(
   unit: z.infer<typeof DiscoveryUnitSchema>,
   baseDir: string | undefined,
 ): DiscoveryUnit {
-  const mounts = unit.mounts?.map((m) => {
-    const out: DiscoveryMount = {
-      id: m.id,
-      path: resolveDiscoveryEntryPath(m.path, baseDir, 'Mount'),
-    };
-    if (m.excludePathPrefixes) out.excludePathPrefixes = m.excludePathPrefixes;
-    return out;
-  });
   const out: DiscoveryUnit = {
     id: unit.id,
-    path: resolveDiscoveryEntryPath(unit.path, baseDir, 'Unit'),
+    path: resolveDiscoveryEntryPath(unit.path, baseDir),
     specialists: [...unit.specialists],
   };
   if (unit.optional !== undefined) out.optional = unit.optional;
   if (unit.codeProfile !== undefined) out.codeProfile = unit.codeProfile;
-  if (mounts) out.mounts = mounts;
   if (unit.excludePathPrefixes) out.excludePathPrefixes = unit.excludePathPrefixes;
   return out;
 }
 
 /**
- * Parse and validate a discovery.json payload. Unknown fields fail closed.
+ * Parse and validate a discovery.json payload.
+ * A leftover `units[].mounts` key is ignored (ADR-0061). Other unknown fields fail closed.
  * Relative paths resolve against `epicRoot`; all paths end slash-absolute.
  */
 export function parseDiscoveryConfig(raw: unknown, epicRoot?: string): DiscoveryConfig {

@@ -14,9 +14,9 @@ Open this package alone (no skills-graph / multi-root clutter):
 ## Requirements
 
 - Node.js 20+ (same `node` for install, `npx`, and your MCP client — `better-sqlite3` is native)
-- **Beta:** lexical text/code search needs neither Ollama nor messIA
+- **Beta:** lexical text/code search needs neither Ollama nor an LLM
 - Optional later (**DEFER**): [Ollama](https://ollama.com/) for embeddings (`nomic-embed-text` by default) and optional TranslateGemma query normalize
-- Optional later (**DEFER**): messIA for `stargate_answer` generation (`MESSIA_BASE_URL`) — **unlisted** from MCP after ADR-0025
+- Optional later (**DEFER**, version 2): a generic LLM API port for unlisted `stargate_answer` ([ADR-0060](./docs/adr/0060-deprecate-messia-generic-llm-port.md)). messIA is permanently deprecated. No provider is called in this cut.
 
 ## Install (once per machine)
 
@@ -28,7 +28,7 @@ Pick one: run the installer yourself, or paste a prompt and let your coding agen
 # Interactive: opens a local page to choose clients, hooks and auto-index policy
 npx github:LivTech-Alora/stargatesdd setup
 
-# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "ask")
+# Defaults, no page (every detected client, Claude Code hooks if Claude Code is detected, auto-index "missing-text")
 npx github:LivTech-Alora/stargatesdd setup --yes
 
 # Ask the questions in the terminal instead of the page
@@ -50,6 +50,14 @@ stargate-sdd doctor        # every check should be [ok]
 ```
 
 Restart your MCP clients (VS Code: **Developer: Reload Window**). If `stargate-sdd` is not found, add `~/.stargate/bin` to `PATH`, or run `node ~/.stargate/app/current/dist/adapters/cli/main.js doctor`.
+
+Ticket workspace, after the `stargate-sdd` shim is on `PATH`:
+
+```powershell
+stargate-sdd init --workspace <ticket>.code-workspace
+```
+
+`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
 
 ### Option B: let your agent install it
 
@@ -96,7 +104,8 @@ Nothing is stored about an "active" workspace. Roots are derived from location (
 2. MCP client roots
 3. Tool args (`workspaceRoot` / `extraRoots` / `repos`)
 4. Git toplevel of the cwd
-5. The cwd (CLI only; the MCP server refuses with `no_workspace_root`)
+5. `~/.stargate-sdd/repos.json`, only when 1–4 found nothing (does not override `discovery.json`)
+6. The cwd (CLI only; the MCP server refuses with `no_workspace_root`)
 
 Two clones of the same branch get two databases. `status` / `doctor` print the chosen tier. Details: [`docs/guides/configuration-precedence.md`](./docs/guides/configuration-precedence.md).
 
@@ -105,12 +114,12 @@ Two clones of the same branch get two databases. `status` / `doctor` print the c
 Run inside the repo or epic folder:
 
 ```powershell
-stargate-sdd init --yes                                   # mounts, excludes, auto-index policy
-stargate-sdd init --yes --workspace .\MyEpic.code-workspace # discovery.json from a multi-root workspace
-stargate-sdd init --yes --extra-roots ..\alora-plus       # discovery.json with companions
+stargate-sdd init --workspace <ticket>.code-workspace
+stargate-sdd init --yes --workspace <ticket>.code-workspace
+stargate-sdd init --yes --extra-roots ..\alora-plus
 ```
 
-`init` writes `discovery.json` (with paths relative to the epic folder) only when there are companions, plus mounts, text-exclude seeds, the workspace auto-index policy, and optionally `--index-now`. It never writes MCP config and never rewrites an existing `discovery.json`.
+`stargate-sdd init` without `--yes` opens the machine repo dashboard (same screen as `stargate-sdd repos`). `--yes` stays on the CLI and does not open a browser. `init --yes` writes `discovery.json` (paths relative to the epic folder) when there are companions, plus text-exclude seeds and the workspace auto-index policy. It does not write MCP config or `mounts.json`, and it does not rewrite an existing `discovery.json`. Ticket `init`, root tiers, `repos`, and the stalls alora-method hits: [`docs/guides/repo-config-commands.md`](./docs/guides/repo-config-commands.md). Full install: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
 
 Code profile per repo: the discovery unit `codeProfile`, else the folder hint of an enabled plugin (`alora` for a folder named `alora-plus`), else defaults. `STARGATE_CODE_LANGUAGES` / `STARGATE_CODE_ENRICHERS` override globally.
 
@@ -152,7 +161,7 @@ Without `--link`, setup copies the checkout into `~/.stargate/app` like the npx 
 | `stargate_neighbors` | Code symbol graph neighbors; optional `detail: "lean"\|"full"`, default **lean** |
 | `stargate_status` | Lexical readiness, durable index job (product cut — no provider/embedding health probes) |
 
-`stargate_answer` is **unlisted** from MCP `tools/list` (ADR-0025) — messIA synthesis **DEFER**. Application code may remain for a later re-enable.
+`stargate_answer` is **unlisted** from MCP `tools/list` (ADR-0025). The answer scaffold is a dormant generic LLM port (version 2, [ADR-0060](./docs/adr/0060-deprecate-messia-generic-llm-port.md)). messIA is permanently deprecated. The product cut does not call a provider.
 
 ## CLI
 
@@ -182,13 +191,13 @@ Other MCP servers are preserved. Close MCP clients first so the server releases 
 
 ## Architecture
 
-- **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (messIA), `QueryNormalizer`; `TelemetrySink`
+- **Domain ports**: specialists/`RetrievalEngine` (StarGate); optional (**DEFER**) `EmbeddingProvider` (Ollama), `GenerationProvider` (dormant generic LLM port, version 2; messIA permanently deprecated), `QueryNormalizer`; `TelemetrySink`
 - **Specialists**: Code (structural parsing, core + plugin enrichers, ranked search), Text (FTS snippets + ranked search)
 - **Plugins** (`src/plugins/`): domain enrichers, code profiles, folder hints and `init` templates behind one contract; `src/plugins/builtin.ts` is the only core file that names a plugin
 - **Storage**: per-repo SQLite; workspace telemetry and translate cache under `<workspace>/.StarGate-SDD/`
 - **Retrieval (product cut):** BM25/FTS **lexical** only on the MCP path; optional semantic + RRF fusion **DEFER**; no silent cross-repo fan-out
 
-Documentation index: [`docs/README.md`](docs/README.md). **Install from scratch:** [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Deferred messIA stub: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
+Documentation index: [`docs/README.md`](docs/README.md). **Install from scratch:** [`docs/guides/install-from-scratch.md`](docs/guides/install-from-scratch.md). Smoke: [`docs/guides/zero-to-operator-test.md`](docs/guides/zero-to-operator-test.md). Code enricher guide: [`docs/guides/code-enrichers.md`](docs/guides/code-enrichers.md). Dormant generic LLM port: [`docs/llm-provider-port.md`](docs/llm-provider-port.md). messIA deprecation pointer: [`docs/messia-api-contract.md`](docs/messia-api-contract.md). Implemented ADRs: [`docs/Archive/adr/`](docs/Archive/adr/).
 
 ## Historical note
 

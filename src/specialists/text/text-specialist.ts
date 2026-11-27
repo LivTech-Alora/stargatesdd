@@ -9,14 +9,9 @@ import type {
   Specialist,
   SpecialistDetectContext,
 } from '../../domain/ports.js';
-import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import {
-  loadMountsConfig,
-  mountSkipPredicate,
-  toIndexedPath,
-} from '../../domain/mounts-config.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { scoreTextSpecialist } from '../../infrastructure/discovery/repo-discovery.js';
-import { isIgnoredDir, isProbablyText, resolveRepoPath } from '../../infrastructure/utils.js';
+import { decodeText, isIgnoredDir, resolveRepoPath } from '../../infrastructure/utils.js';
 
 const DEFAULT_MAX = 2 * 1024 * 1024;
 
@@ -66,10 +61,9 @@ export class TextSpecialist implements Specialist {
   async collect(repoPath: string, options: CollectOptions = {}): Promise<CollectResult> {
     const root = resolveRepoPath(repoPath);
     const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
-    const mounts = loadMountsConfig(repoPath).walkRoots;
-    const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
+    const skipPath = (storedRel: string) => isTextExcludedPath(storedRel, textExcludePrefixes);
     const textSnippets: TextSnippetRecord[] = [];
-    const files = this.listFiles(root, options.changedPaths, mounts);
+    const files = this.listFiles(root, options.changedPaths);
 
     for (const abs of files) {
       let stat: fs.Stats;
@@ -85,13 +79,13 @@ export class TextSpecialist implements Specialist {
       } catch {
         continue;
       }
-      if (!isProbablyText(buf)) continue;
-      const rel = toIndexedPath(root, abs, mounts);
-      // ADR-0032: text specialist indexes mount artifacts into the same parent DB.
+      const decoded = decodeText(buf);
+      if (!decoded) continue;
+      const rel = path.relative(root, abs).replace(/\\/g, '/');
       if (skipPath(rel)) continue;
       textSnippets.push({
         path: rel,
-        content: buf.toString('utf8'),
+        content: decoded.text,
         mtime: Math.floor(stat.mtimeMs),
         size: stat.size,
       });
@@ -100,11 +94,7 @@ export class TextSpecialist implements Specialist {
     return { artifacts: [], edges: [], textSnippets };
   }
 
-  private listFiles(
-    root: string,
-    changedPaths?: string[],
-    mounts: { id: string; path: string }[] = [],
-  ): string[] {
+  private listFiles(root: string, changedPaths?: string[]): string[] {
     if (changedPaths?.length) {
       return changedPaths.map((p) => (path.isAbsolute(p) ? p : path.join(root, p)));
     }
@@ -127,9 +117,6 @@ export class TextSpecialist implements Specialist {
       }
     };
     walk(root);
-    for (const m of mounts) {
-      walk(m.path);
-    }
     return out;
   }
 }

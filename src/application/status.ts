@@ -25,7 +25,7 @@ export function hintForIndexJobError(error: string | undefined): string | undefi
 
 /**
  * Lexical product-cut status: index readiness + durable job (ADR-0020).
- * Does not probe Ollama/messIA or expose embedding-queue / semanticReady (DEFER).
+ * Does not probe embedding or LLM providers, or expose embedding-queue / semanticReady (DEFER).
  */
 export class StatusUseCase {
   constructor(
@@ -67,7 +67,6 @@ export class StatusUseCase {
           fileCount: 0,
           artifactCount: 0,
           lexicalReady: false,
-          ...(r.mounts?.length ? { mounts: r.mounts } : {}),
           indexJob,
         };
       }
@@ -81,7 +80,6 @@ export class StatusUseCase {
         fileCount: stats.fileCount,
         artifactCount: stats.artifactCount,
         lexicalReady: stats.artifactCount > 0 || stats.fileCount > 0,
-        ...(r.mounts?.length ? { mounts: r.mounts } : {}),
         indexJob,
       };
     });

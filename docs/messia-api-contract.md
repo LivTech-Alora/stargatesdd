@@ -1,19 +1,9 @@
-# messIA API contract (deferred)
+# messIA API contract (permanently deprecated)
 
-**Status:** Live stub only. Full HTTP shapes live in [`Archive/messia-api-contract.md`](./Archive/messia-api-contract.md).
+**Status:** Retired. [ADR-0060](./adr/0060-deprecate-messia-generic-llm-port.md).
 
-## Product-cut stance
+messIA is not the future answer or LLM backend of StarGate-SDD. Do not implement a messIA client. The dormant base URL name is `STARGATE_LLM_BASE_URL` (`llmBaseUrl`); this cut does not call it.
 
-StarGate-SDD’s operator product cut is **lexical search/grep + code-graph neighbors** (six MCP tools). messIA, Ollama embeddings, QueryNormalizer, and `stargate_answer` are **DEFER** — not required to install or run StarGate.
+The dormant generation scaffold is a **generic LLM API port** for version 2 (any HTTP provider). It is documented in [`llm-provider-port.md`](./llm-provider-port.md). It is not wired to a live provider. `stargate_answer` stays unlisted.
 
-| Need | Action |
-|------|--------|
-| Install / index / search / neighbors | Follow [`guides/install-from-scratch.md`](./guides/install-from-scratch.md). **Do not** install messIA. |
-| Boundary contract (generation / future embeddings) | Read the [archived contract](./Archive/messia-api-contract.md) only when working the deferred integration. |
-| Ownership split | StarGate owns per-repo SQLite indexes and retrieval. messIA owns flow execution / generation when re-enabled. |
-
-## Non-goals for operators
-
-- Do not set `MESSIA_BASE_URL` for the product cut.
-- Do not expect `stargate_answer` in MCP `tools/list` (unlisted after ADR-0025).
-- Do not treat the archived contract as an install prerequisite.
+Historical messIA HTTP shapes are not a roadmap and are not an install requirement. Operator install stays [`guides/install-from-scratch.md`](./guides/install-from-scratch.md).

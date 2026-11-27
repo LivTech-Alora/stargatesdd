@@ -12,11 +12,12 @@ How StarGate decides **which units to index**. Roots come from location only: no
 | 2 | `mcp_roots` | MCP client `roots/list` (plus tool `extraRoots`) |
 | 3 | `tool` | Tool args `workspaceRoot` / `extraRoots` / `repos` |
 | 4 | `cwd_git` | `git rev-parse --show-toplevel` of the cwd |
-| 5 | `cwd` | The cwd itself (**CLI only**) |
+| 5 | `repo_registry` | `~/.stargate-sdd/repos.json`, only when 1–4 are empty. Existing directories only. Does not override `discovery.json` or client roots. |
+| 6 | `cwd` | The cwd itself (**CLI only**) |
 
 **Anchor:** first MCP root, else tool `workspaceRoot`, else cwd.
 
-The MCP server refuses tier 5 with `no_workspace_root`: a user-level server started from the home folder never indexes the home folder.
+The MCP server refuses the `cwd` tier with `no_workspace_root`: a user-level server started from the home folder never indexes the home folder. Designer commands and the stalls around these tiers: [`repo-config-commands.md`](./repo-config-commands.md).
 
 Consequence: two clones of the same branch resolve to two different repos, so two databases.
 
@@ -28,7 +29,7 @@ Consequence: two clones of the same branch resolve to two different repos, so tw
 
 When it resolves, the contract **is** the unit set: no Alora basename matching, no nested-`.git` expansion, no product table. MCP roots and tool args do not add undeclared units.
 
-Unit and mount `path` values may be **relative**; they resolve against the epic folder (the parent of `.StarGate-SDD/`). Absolute paths stay valid. `init` writes relative paths, so a copied or cloned epic points at its own siblings.
+Unit `path` values may be **relative**; they resolve against the epic folder (the parent of `.StarGate-SDD/`). Absolute paths stay valid. `init` writes relative paths, so a copied or cloned epic points at its own siblings. A leftover `units[].mounts` key is ignored and does not create a walk ([ADR-0061](../Archive/adr/0061-remove-folder-mounts.md)).
 
 ## Who writes what
 
@@ -38,7 +39,7 @@ Unit and mount `path` values may be **relative**; they resolve against the epic 
 | Claude Code hooks (`~/.claude/settings.json`) | Machine | `stargate-sdd setup` |
 | User auto-index policy | Machine | `setup`, or `workspace enable --user` |
 | `<epic>/.StarGate-SDD/discovery.json` | Epic | `stargate-sdd init` when there are companions (Alora template, `--workspace`, `--extra-roots`); an existing file is never rewritten. Not committed. |
-| `mounts.json`, text-exclude seeds | Repo / epic | `init` (derived from `discovery.json` when it exists) |
+| text-exclude seeds | Repo / epic | `init` (unit `excludePathPrefixes` and `.gitignore` when seeding) |
 | Workspace auto-index policy | Repo / epic | `init --auto-index`, or `workspace enable` |
 
 Auto-index policy (ADR-0019) is not part of `discovery.json`.

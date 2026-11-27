@@ -1,11 +1,11 @@
 /**
- * Read-only indexing exclude / mounts dump helpers for Environment panel.
+ * Read-only indexing exclude dump helpers for Environment panel.
  * Built-ins mirrored from StarGate SoT (src/domain/text-exclude-config.ts) —
  * extension cannot import package dist at runtime; keep this list frozen.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { IndexUnitView, MountView } from './environment';
+import type { IndexUnitView } from './environment';
 
 /**
  * StarGate builtins (not editable).
@@ -31,22 +31,9 @@ export type TextExcludeFileView = {
   invalid?: boolean;
 };
 
-export type MountsFileView = {
-  path: string;
-  present: boolean;
-  globalExcludePathPrefixes: string[];
-  walkRoots: Array<{
-    id: string;
-    path: string;
-    excludePathPrefixes: string[];
-  }>;
-  invalid?: boolean;
-};
-
 export type UnitExcludesView = {
   builtins: readonly string[];
   textExclude: TextExcludeFileView;
-  mountsFile: MountsFileView;
 };
 
 function normalizePrefix(prefix: string): string {
@@ -78,140 +65,16 @@ export function loadTextExcludeFileView(root: string): TextExcludeFileView {
   }
 }
 
-/** Load `<root>/.StarGate-SDD/mounts.json` for excludePathPrefixes (read-only). */
-export function loadMountsFileView(root: string): MountsFileView {
-  const filePath = path.join(root, '.StarGate-SDD', 'mounts.json');
-  if (!fs.existsSync(filePath)) {
-    return {
-      path: filePath,
-      present: false,
-      globalExcludePathPrefixes: [],
-      walkRoots: [],
-    };
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')) as {
-      excludePathPrefixes?: unknown;
-      walkRoots?: unknown;
-    };
-    const globalExcludePathPrefixes = Array.isArray(raw.excludePathPrefixes)
-      ? raw.excludePathPrefixes
-          .filter((x): x is string => typeof x === 'string')
-          .map(normalizePrefix)
-          .filter(Boolean)
-      : [];
-    const walkRoots: MountsFileView['walkRoots'] = [];
-    if (Array.isArray(raw.walkRoots)) {
-      for (const row of raw.walkRoots) {
-        if (!row || typeof row !== 'object') continue;
-        const r = row as Record<string, unknown>;
-        const mountPath = typeof r.path === 'string' ? r.path.trim() : '';
-        if (!mountPath) continue;
-        const id =
-          typeof r.id === 'string' && r.id.trim()
-            ? r.id.trim()
-            : path.basename(mountPath.replace(/\\/g, '/'));
-        const excludePathPrefixes = Array.isArray(r.excludePathPrefixes)
-          ? r.excludePathPrefixes
-              .filter((x): x is string => typeof x === 'string')
-              .map(normalizePrefix)
-              .filter(Boolean)
-          : [];
-        walkRoots.push({
-          id,
-          path: mountPath.replace(/\\/g, '/'),
-          excludePathPrefixes: [...globalExcludePathPrefixes, ...excludePathPrefixes],
-        });
-      }
-    }
-    return {
-      path: filePath,
-      present: true,
-      globalExcludePathPrefixes,
-      walkRoots,
-    };
-  } catch {
-    return {
-      path: filePath,
-      present: true,
-      globalExcludePathPrefixes: [],
-      walkRoots: [],
-      invalid: true,
-    };
-  }
-}
-
-/**
- * Merge status mounts (id/path) with mounts.json excludes when status omits them.
- */
-export function mergeMountsWithExcludes(
-  statusMounts: MountView[] | undefined,
-  mountsFile: MountsFileView,
-): MountView[] | undefined {
-  const byId = new Map<string, MountView>();
-  for (const m of statusMounts ?? []) {
-    byId.set(m.id.toLowerCase(), {
-      ...m,
-      excludePathPrefixes: m.excludePathPrefixes ?? [],
-    });
-  }
-  for (const w of mountsFile.walkRoots) {
-    const key = w.id.toLowerCase();
-    const prev = byId.get(key);
-    if (prev) {
-      byId.set(key, {
-        ...prev,
-        path: prev.path || w.path,
-        excludePathPrefixes:
-          prev.excludePathPrefixes && prev.excludePathPrefixes.length > 0
-            ? prev.excludePathPrefixes
-            : w.excludePathPrefixes,
-      });
-    } else if (!statusMounts?.length) {
-      byId.set(key, {
-        id: w.id,
-        path: w.path,
-        excludePathPrefixes: w.excludePathPrefixes,
-      });
-    }
-  }
-  const out = [...byId.values()];
-  return out.length ? out : statusMounts;
-}
-
-/** Attach builtins + text-exclude + mounts.json excludes to each index unit. */
+/** Attach builtins + text-exclude.json to each index unit. */
 export function enrichIndexUnitsWithExcludes(units: IndexUnitView[]): IndexUnitView[] {
   return units.map((u) => {
     const textExclude = loadTextExcludeFileView(u.root);
-    const mountsFile = loadMountsFileView(u.root);
-    const mounts = mergeMountsWithExcludes(u.mounts, mountsFile);
     const excludes: UnitExcludesView = {
       builtins: STARGATE_BUILTIN_TEXT_EXCLUDE_SEGMENTS,
       textExclude,
-      mountsFile,
     };
-    return {
-      ...u,
-      ...(mounts ? { mounts } : {}),
-      excludes,
-    };
+    return { ...u, excludes };
   });
-}
-
-/** True when a path looks like aloradatabase/dbo (never mount under plus). */
-export function looksLikeDatabaseDboMountCandidate(candidatePath: string): boolean {
-  const norm = candidatePath.replace(/\\/g, '/').toLowerCase();
-  if (norm.includes('/aloradatabase/') && (norm.endsWith('/dbo') || norm.includes('/dbo/'))) {
-    return true;
-  }
-  if (/(^|\/)dbo$/i.test(norm) && norm.includes('aloradatabase')) {
-    return true;
-  }
-  const base = path.basename(norm);
-  if (base === 'dbo' && norm.includes('aloradatabase')) {
-    return true;
-  }
-  return false;
 }
 
 /** Format excludes block for plain-text report / dump. */
@@ -232,25 +95,6 @@ export function formatUnitExcludesPlain(u: IndexUnitView): string[] {
           : '(empty pathPrefixes)'
       }`,
     );
-  }
-  if (ex.mountsFile.present) {
-    lines.push(`  - mounts.json: \`${ex.mountsFile.path}\``);
-    if (ex.mountsFile.globalExcludePathPrefixes.length) {
-      lines.push(
-        `    - global excludePathPrefixes: ${ex.mountsFile.globalExcludePathPrefixes
-          .map((p) => `\`${p}\``)
-          .join(', ')}`,
-      );
-    }
-  }
-  if (u.mounts?.length) {
-    for (const m of u.mounts) {
-      const excl =
-        m.excludePathPrefixes && m.excludePathPrefixes.length
-          ? m.excludePathPrefixes.map((p) => `\`${p}\``).join(', ')
-          : '(none)';
-      lines.push(`    - MOUNT \`${m.id}\` excludePathPrefixes: ${excl}`);
-    }
   }
   return lines;
 }

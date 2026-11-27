@@ -4,7 +4,7 @@ Human sign-off and smoke checklist **after** install. For install, per-repo `ini
 
 → **[`install-from-scratch.md`](./install-from-scratch.md)**
 
-**Product cut:** six MCP tools — lexical search/grep + neighbors. No Ollama, messIA, or `stargate_answer`.
+**Product cut:** six MCP tools — lexical search/grep + neighbors. No Ollama or `stargate_answer`. messIA is permanently deprecated.
 
 **Client priority:** VS Code + Claude Code (one user-level MCP entry from `stargate-sdd setup`). Cursor / Copilot secondary.
 
@@ -67,7 +67,7 @@ Paste once per session (preamble):
 - `stargate_status` lexical readiness / index job / chosen roots
 - `stargate_neighbors` on a search hit `id` (`direction: "in"` or `"out"`)
 
-**Pass:** Phases 1–6 green without Ollama/messIA.
+**Pass:** Phases 1–6 green without Ollama or an LLM.
 
 ### Optional — Location-derived roots (ADR-0057)
 
@@ -98,7 +98,6 @@ stargate-sdd workspace enable missing-text <repos>\MyWorkspace
 ```text
 <repo>/.StarGate-SDD/index.sqlite
 <repo>/.StarGate-SDD/index-job.json          # durable job (ADR-0020)
-<repo>/.StarGate-SDD/mounts.json             # optional satellite mounts
 <repo>/.StarGate-SDD/text-exclude.json       # optional path skips
 <repo>/.StarGate-SDD/db-catalog.json         # optional offline FK catalog
 ```
@@ -117,15 +116,15 @@ stargate-sdd index <repos>\alora-plus
 stargate-sdd discover
 ```
 
-Then MCP: search a known interface → neighbors `direction: "in"`. Mounts: [`smoke-vscode-claude-code-mounts.md`](./smoke-vscode-claude-code-mounts.md).
+Then MCP: search a known interface → neighbors `direction: "in"`.
 
-**Never** put dbo / `aloradatabase` in plus `mounts.json`. Index `<repos>\aloradatabase` as its own unit with `--specialistIds code,text,db`.
+Index `<repos>\aloradatabase` as its own unit with `--specialistIds code,text,db`. Folder mounts are not part of this version.
 
 ---
 
 ## Troubleshooting
 
-See [`install-from-scratch.md` §8](./install-from-scratch.md#8-troubleshooting). Common: unexpected roots tier (check `stargate-sdd status`), MCP not reloaded, missing mounts, stale `db` enum, Windows JSON paths.
+See [`install-from-scratch.md` §8](./install-from-scratch.md#8-troubleshooting). Common: unexpected roots tier (check `stargate-sdd status`), MCP not reloaded, stale `db` enum, Windows JSON paths.
 
 ---
 

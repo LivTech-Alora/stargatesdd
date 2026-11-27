@@ -10,13 +10,7 @@ import {
 } from '../../domain/index-job.js';
 import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
-import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import {
-  loadMountsConfig,
-  mountSkipPredicate,
-  toIndexedPath,
-  type ResolvedMount,
-} from '../../domain/mounts-config.js';
+import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
 import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import type { IndexProgressReport } from './progress-log.js';
@@ -24,7 +18,8 @@ import { orderSpecialistsCheapFirst } from '../discovery/repo-discovery.js';
 import {
   hashContent,
   isIgnoredDir,
-  isProbablyText,
+  decodeText,
+  TEXT_DECODER_VERSION,
   resolveRepoPath,
   toPosix,
 } from '../utils.js';
@@ -148,15 +143,20 @@ export class IndexOrchestrator {
       // ADR-0022 / ADR-0029: load excludes before walk so generated churn is not
       // hashed/stamped. Purge alone is not enough — re-stamping excluded paths
       // into file_state made the next warm treat them as dirty again (~85 WebUI).
-      // ADR-0032: merge satellite mounts into the same walk / parent sqlite.
       const textExcludePrefixes = loadTextExcludePrefixes(repoPath);
-      const mounts = loadMountsConfig(repoPath).walkRoots;
       const existing = this.store.getFileStates(root);
-      const skipPath = mountSkipPredicate(mounts, textExcludePrefixes);
+      const skipPath = (storedRel: string) => isTextExcludedPath(storedRel, textExcludePrefixes);
+      // ADR-0064: unchanged mtime/size skips reading, so a new decoder needs one full re-hash.
+      // Only files whose decoded text hashes differently become dirty and are re-parsed.
+      const decoderStale = this.store.getMeta(repoPath, 'text_decoder') !== TEXT_DECODER_VERSION;
+      if (decoderStale && existing.size > 0 && !options.full) {
+        console.error(
+          `[StarGate] text decoder changed for ${root}; re-hashing all files once (ADR-0064)`,
+        );
+      }
       const walkedResult = this.walkFilesWithHash(root, existing, {
-        forceHash: !!options.full,
+        forceHash: !!options.full || decoderStale,
         skipPath,
-        mounts,
         onProgress: onProgress
           ? (filesDone, currentPath) => {
               onProgress({
@@ -317,6 +317,7 @@ export class IndexOrchestrator {
         })),
       );
       writeMs += Date.now() - stampStart;
+      if (decoderStale) this.store.setMeta(repoPath, 'text_decoder', TEXT_DECODER_VERSION);
 
       this.store.ensureManifest(repoPath, ids);
       progress.artifactsWritten = artifactsWritten;
@@ -409,7 +410,6 @@ export class IndexOrchestrator {
    * Stat first; content-hash only when mtime/size missing/mismatch or forceHash (full).
    * Skips oversize and NUL-byte binaries (aligned with text specialist caps).
    * Optional skipPath: omit text-exclude paths from walked/hash/stamp (ADR-0022/0029).
-   * Optional mounts: extra walk roots encoded as `mount/<id>/…` (ADR-0032).
    */
   walkFilesWithHash(
     root: string,
@@ -417,7 +417,6 @@ export class IndexOrchestrator {
     options: {
       forceHash?: boolean;
       skipPath?: (relPosix: string) => boolean;
-      mounts?: readonly ResolvedMount[];
       onProgress?: (filesDone: number, currentPath: string) => void;
     } = {},
   ): WalkFilesResult {
@@ -430,7 +429,6 @@ export class IndexOrchestrator {
     const maxFileSize = this.config.indexing.maxFileSize;
     const forceHash = !!options.forceHash;
     const skipPath = options.skipPath;
-    const mounts = options.mounts ?? [];
     const onProgress = options.onProgress;
 
     const walkStart = Date.now();
@@ -464,14 +462,15 @@ export class IndexOrchestrator {
       } catch {
         return;
       }
-      if (!isProbablyText(content)) {
+      const decoded = decodeText(content);
+      if (!decoded) {
         hashMs += Date.now() - hashStart;
         skippedBinary++;
         out.push({ abs, rel: storedRel, hash: BINARY_FILE_SENTINEL, mtime, size });
         onProgress?.(out.length, storedRel);
         return;
       }
-      const hash = hashContent(content.toString('utf8'));
+      const hash = hashContent(decoded.text);
       hashMs += Date.now() - hashStart;
       hashedCount++;
       out.push({ abs, rel: storedRel, hash, mtime, size });
@@ -507,9 +506,6 @@ export class IndexOrchestrator {
     };
 
     walkTree(root, (abs) => toPosix(path.relative(root, abs)));
-    for (const m of mounts) {
-      walkTree(m.path, (abs) => toIndexedPath(root, abs, [m]));
-    }
 
     walkMs = Date.now() - walkStart - hashMs;
     if (walkMs < 0) walkMs = 0;
