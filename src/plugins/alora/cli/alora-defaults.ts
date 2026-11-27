@@ -6,6 +6,7 @@
  * Never overwrite without `force`.
  */
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../../domain/index-dir.js';
 import path from 'node:path';
 import { INDEX_DIR, textExcludeConfigPath } from '../../../domain/config.js';
 
@@ -138,9 +139,7 @@ export function seedAloraDefaultsForRoots(
       continue;
     }
 
-    if (!existsSync(indexDir)) {
-      mkdirSync(indexDir, { recursive: true });
-    }
+    ensureIndexDir(indexDir, { existsSync, mkdirSync, writeFileSync });
 
     const body = `${JSON.stringify({ pathPrefixes: [...unit.textExcludePrefixes] }, null, 2)}\n`;
     writeFileSync(filePath, body, 'utf8');

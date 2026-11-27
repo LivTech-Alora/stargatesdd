@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
@@ -74,7 +75,7 @@ export class SqliteArtifactStore implements ArtifactStore {
   open(repoPath: string): void {
     const root = resolveRepoPath(repoPath);
     const dir = indexDirForRepo(root);
-    fs.mkdirSync(dir, { recursive: true });
+    ensureIndexDir(dir);
     const dbFile = indexDbPath(root);
     if (this.dbs.has(root)) return;
     const db = new Database(dbFile);
