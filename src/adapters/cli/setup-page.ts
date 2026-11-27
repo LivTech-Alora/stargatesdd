@@ -3,6 +3,7 @@
  * Bind 127.0.0.1, random port, random token. Apply is one POST, then the server shuts down.
  * Ticket init may also POST /pick-folder (same token) before Apply.
  * The repos command has its own localhost page (`repos-page.ts`). It does not use this server's folder dialog.
+ * The setup page edits the same repo list as `repos` (shared rows script); Apply writes repos.json.
  *
  * - Machine `setup` configures clients, hooks, and the user auto-index policy.
  *   Copy prompt is the Claude Code fallback for that page only.
@@ -23,6 +24,7 @@ import {
 import { parsePickedFolderRequest, type ResolvePickedFolder } from './picked-folder.js';
 import { buildSetupPrompt, parseSetupConfig, type SetupConfig } from './setup-config.js';
 import { ALL_MCP_CLIENT_IDS, MCP_CLIENT_LABELS, type McpClientId } from './mcp-clients.js';
+import { REPO_ROWS_CSS, REPO_ROWS_SCRIPT, repoKindOptions } from './repo-rows-script.js';
 
 export type SetupPageModel = {
   token: string;
@@ -35,6 +37,12 @@ export type SetupPageModel = {
   nodePath: string;
   cliMain: string;
   version: string;
+  /** Rows for "Folders to index", prefilled from `repos.json`. */
+  repoRows: readonly { kind: string; path: string }[];
+  /** Display path of `repos.json`. */
+  repoRegistryLabel: string;
+  /** True on Windows so the page folds case the same way as `normalizeRepoDirKey`. */
+  caseInsensitive: boolean;
 };
 
 /** Claude Code deeplinks beyond this length are unreliable; copy only. */
@@ -103,6 +111,9 @@ export function renderSetupPage(model: SetupPageModel): string {
   textarea { width: 100%; min-height: 14rem; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
   ul.paths { margin: .25rem 0; padding-left: 1.2rem; font-size: .85rem; }
   code { font-size: .9em; }
+${REPO_ROWS_CSS}
+  .repo-row button { padding: .3rem .65rem; }
+  #repoMessage { color: var(--err); }
 </style>
 </head>
 <body>
@@ -125,6 +136,13 @@ export function renderSetupPage(model: SetupPageModel): string {
   ${policyRows}
 </section>
 <section>
+  <h2>Folders to index</h2>
+  <p class="muted">Machine list in <code>${escapeHtml(model.repoRegistryLabel)}</code>. The MCP server uses it when the folder your client opens has no <code>discovery.json</code> and no git repo. Apply replaces the list with these rows; empty paths are skipped.</p>
+  <div id="repoRows"></div>
+  <p id="repoMessage" hidden></p>
+  <button type="button" class="secondary" id="addRepo">Add folder</button>
+</section>
+<section>
   <h2>Legacy project entries</h2>
   <label class="row"><input type="checkbox" name="removeProjectEntries"${
     model.defaults.removeProjectEntries ? ' checked' : ''
@@ -145,10 +163,36 @@ export function renderSetupPage(model: SetupPageModel): string {
 </div>
 
 <script>
-const MODEL = ${scriptJson({ token: model.token, nodePath: model.nodePath, cliMain: model.cliMain, deeplinkMax: DEEPLINK_MAX_CHARS })};
+const MODEL = ${scriptJson({
+    token: model.token,
+    nodePath: model.nodePath,
+    cliMain: model.cliMain,
+    deeplinkMax: DEEPLINK_MAX_CHARS,
+    repoRows: model.repoRows.map((row) => ({ kind: row.kind, path: row.path })),
+    repoKinds: repoKindOptions(),
+    caseInsensitive: model.caseInsensitive,
+  })};
 const buildSetupPrompt = ${buildSetupPrompt.toString()};
+${REPO_ROWS_SCRIPT}
 const form = document.getElementById('setup');
 const statusEl = document.getElementById('status');
+const repoRowsEl = document.getElementById('repoRows');
+for (let i = 0; i < MODEL.repoRows.length; i++) {
+  addRepoRow(repoRowsEl, MODEL.repoKinds, MODEL.repoRows[i].kind, MODEL.repoRows[i].path, refreshDeeplink);
+}
+document.getElementById('addRepo').addEventListener('click', () => {
+  addRepoRow(repoRowsEl, MODEL.repoKinds, 'other-code', '', refreshDeeplink).focus();
+  refreshDeeplink();
+});
+form.addEventListener('input', refreshDeeplink);
+
+function repoProblem(config) {
+  const problem = repoPathProblem(config.repos, MODEL.caseInsensitive);
+  const el = document.getElementById('repoMessage');
+  el.hidden = !problem;
+  el.textContent = problem;
+  return problem;
+}
 
 function readConfig() {
   const data = new FormData(form);
@@ -157,6 +201,7 @@ function readConfig() {
     hooks: data.get('hooks') === 'on',
     autoIndex: data.get('autoIndex') || 'missing-text',
     removeProjectEntries: data.get('removeProjectEntries') === 'on',
+    repos: readRepoRows(repoRowsEl),
   };
 }
 
@@ -178,6 +223,7 @@ refreshDeeplink();
 document.getElementById('apply').addEventListener('click', async () => {
   const config = readConfig();
   if (config.clients.length === 0) { setStatus('Select at least one MCP client.', 'err'); return; }
+  if (repoProblem(config)) { setStatus('Fix the folder list before Apply.', 'err'); return; }
   setStatus('Applying…', 'muted');
   try {
     const res = await fetch('/apply', {
@@ -197,6 +243,7 @@ document.getElementById('apply').addEventListener('click', async () => {
 document.getElementById('copy').addEventListener('click', async () => {
   const config = readConfig();
   if (config.clients.length === 0) { setStatus('Select at least one MCP client.', 'err'); return; }
+  if (repoProblem(config)) { setStatus('Fix the folder list before Copy prompt.', 'err'); return; }
   const prompt = buildSetupPrompt(config, MODEL);
   try {
     await navigator.clipboard.writeText(prompt);

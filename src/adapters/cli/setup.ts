@@ -8,16 +8,27 @@
  *    (`--terminal`), `--config <json|file>`, or `--yes` defaults.
  * 3. Registers one user-level MCP entry per client (no env), merges or removes
  *    Claude Code hooks, writes the user auto-index policy, and strips legacy
- *    project-scope entries.
+ *    project-scope entries. The page also sends the folders to index, written
+ *    to ~/.stargate-sdd/repos.json (`--config` may carry `repos`; absent leaves it).
  *
  * Per-repo artifacts (discovery.json, excludes, index-now) are `init`.
  */
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import readline from 'node:readline';
 import {
   writeUserAutoIndexPolicy,
   type AutoIndexPolicy,
 } from '../../domain/auto-index-policy.js';
+import {
+  commitRepoPageRows,
+  DEFAULT_REPO_PATHS,
+  loadRepoRegistry,
+  PREDEFINED_REPO_KINDS,
+  REPO_REGISTRY_FILE,
+  RepoRegistryError,
+} from '../../domain/repo-registry.js';
 import {
   appCliMain,
   appCurrentPath,
@@ -59,6 +70,7 @@ import {
   writeSavedSetupConfig,
   SetupConfigError,
   type SetupConfig,
+  type SetupRepoRow,
 } from './setup-config.js';
 import { openInBrowser, startSetupPageServer } from './setup-page.js';
 
@@ -97,6 +109,8 @@ export type SetupDeps = AppInstallDeps &
     installHooksFn?: typeof installClaudeCodeHooks;
     removeHooksFn?: typeof removeClaudeCodeHooks;
     claudeSettingsPath?: string;
+    /** Machine repo list (default: ~/.stargate-sdd/repos.json under `homedir`). */
+    repoRegistryFile?: string;
     /** HTML flow (injected in tests): returns once the page applied. */
     runPageFlow?: (ctx: PageFlowContext) => Promise<void>;
   };
@@ -105,6 +119,9 @@ export type PageFlowContext = {
   defaults: SetupConfig;
   detected: McpClientId[];
   projectEntries: string[];
+  /** "Folders to index" rows for the page. */
+  repoRows: SetupRepoRow[];
+  repoRegistryFile: string;
   app: AppInstallResult;
   nodePath: string;
   noOpen: boolean;
@@ -219,6 +236,46 @@ export async function askSetupConfig(
   return { clients, hooks, autoIndex, removeProjectEntries };
 }
 
+function setupRepoRegistryFile(deps: SetupDeps): string {
+  if (deps.repoRegistryFile) return deps.repoRegistryFile;
+  const home = (deps.homedir ?? os.homedir)();
+  return path.join(home, '.stargate-sdd', REPO_REGISTRY_FILE);
+}
+
+/**
+ * Page rows: the saved list, or (no saved list) the predefined kinds with
+ * their default path only when that folder exists on this machine.
+ */
+export function setupRepoRows(
+  registryFile: string,
+  exists: (p: string) => boolean = fs.existsSync,
+): SetupRepoRow[] {
+  const saved = loadRepoRegistry(registryFile);
+  if (saved.length > 0) return saved.map((entry) => ({ kind: entry.kind, path: entry.path }));
+  return PREDEFINED_REPO_KINDS.map((kind) => {
+    const candidate = DEFAULT_REPO_PATHS[kind];
+    return { kind, path: exists(candidate) ? candidate : '' };
+  });
+}
+
+/** Write repos.json from the page rows. No file and nothing to save: leave it absent. */
+function applySetupRepos(
+  rows: readonly SetupRepoRow[],
+  ctx: { cwd: string },
+  deps: SetupDeps,
+): string {
+  const registryFile = setupRepoRegistryFile(deps);
+  const hasPath = rows.some((row) => row.path.trim().length > 0);
+  if (!hasPath && !fs.existsSync(registryFile)) return 'No folders to index registered.';
+  try {
+    const entries = commitRepoPageRows(rows, ctx.cwd, registryFile, deps.platform ?? process.platform);
+    return `Folders to index (${entries.length}): ${displayPath(registryFile)}`;
+  } catch (e) {
+    if (e instanceof RepoRegistryError) throw new SetupError(e.message);
+    throw e;
+  }
+}
+
 /** Apply one setup config. Returns human log lines (also shown in the page). */
 export function applySetupConfig(
   config: SetupConfig,
@@ -272,6 +329,8 @@ export function applySetupConfig(
   );
   lines.push(`Auto-index policy ${config.autoIndex}: ${displayPath(policyPath)}`);
 
+  if (config.repos) lines.push(applySetupRepos(config.repos, ctx, deps));
+
   if (config.removeProjectEntries) {
     const hits = findProjectRegistrations([ctx.cwd], deps);
     const removed = removeProjectRegistrations(hits, deps);
@@ -291,6 +350,9 @@ async function defaultRunPageFlow(ctx: PageFlowContext): Promise<void> {
       defaults: ctx.defaults,
       detected: ctx.detected,
       projectEntries: ctx.projectEntries,
+      repoRows: ctx.repoRows,
+      repoRegistryLabel: displayPath(ctx.repoRegistryFile),
+      caseInsensitive: process.platform === 'win32',
       appTarget: displayPath(ctx.app.target),
       nodePath: displayPath(ctx.nodePath),
       cliMain: displayPath(appCliMain()),
@@ -376,10 +438,13 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     lines = await apply(config);
   } else {
     let applied: string[] = [];
+    const repoRegistryFile = setupRepoRegistryFile(deps);
     await (deps.runPageFlow ?? defaultRunPageFlow)({
       defaults,
       detected,
       projectEntries,
+      repoRows: setupRepoRows(repoRegistryFile),
+      repoRegistryFile,
       app,
       nodePath,
       noOpen: args.noOpen,
@@ -396,5 +461,8 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   log('');
   log('Done. Restart your MCP clients (VS Code: Developer: Reload Window).');
   log('Per repo / epic (optional): run `stargate-sdd init` inside the folder for discovery.json and excludes.');
+  if (!lines.some((line) => line.startsWith('Folders to index') || line.startsWith('No folders to index'))) {
+    log('Folders to index: `stargate-sdd repos` (or the setup page) edits ~/.stargate-sdd/repos.json.');
+  }
   return lines;
 }

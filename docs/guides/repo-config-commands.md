@@ -52,6 +52,8 @@ With the default `alora` plugin, a workspace that contains a folder named `alora
 
 `repos` with no subcommand opens a localhost page on `127.0.0.1`. Paths are typed. The process must stay up; stopping it closes the page. Save writes the file and then the process exits. There is no MCP tool that opens this page. From a prompt, run the CLI and leave it running.
 
+The machine `setup` page has the same list under **Folders to index**. Its Apply writes `repos.json` together with the other setup choices. `setup --yes`, `--terminal`, and a `--config` without `repos` leave the file as is.
+
 ```powershell
 stargate-sdd repos
 stargate-sdd repos list

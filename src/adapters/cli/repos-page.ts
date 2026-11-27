@@ -7,12 +7,10 @@
 import { z } from 'zod';
 import {
   parseRepoKind,
-  REPO_KIND_LABELS,
-  REPO_KINDS,
   RepoRegistryError,
   validateRepoPagePaths,
-  type RepoKind,
 } from '../../domain/repo-registry.js';
+import { REPO_ROWS_CSS, REPO_ROWS_SCRIPT, repoKindOptions } from './repo-rows-script.js';
 import { startLoopbackPageServer, type SetupPageServer } from './setup-page.js';
 
 export interface RepoPageRowInput {
@@ -69,7 +67,7 @@ function scriptJson(value: unknown): string {
 }
 
 export function renderReposPage(model: ReposPageModel): string {
-  const kinds = REPO_KINDS.map((id: RepoKind) => ({ id, label: REPO_KIND_LABELS[id] }));
+  const kinds = repoKindOptions();
   const payload = {
     token: model.token,
     rows: model.rows.map((row) => ({ kind: row.kind, path: row.path })),
@@ -87,10 +85,7 @@ export function renderReposPage(model: ReposPageModel): string {
   body { font: 15px/1.45 system-ui, "Segoe UI", sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.35rem; margin-bottom: .25rem; }
   .muted { opacity: .72; }
-  .repo-row { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; }
-  select { font: inherit; min-width: 9.5rem; }
-  input[type="text"] { font: inherit; flex: 1; min-width: 0; padding: .35rem .5rem; }
-  button { font: inherit; padding: .4rem .75rem; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+${REPO_ROWS_CSS}  button { font: inherit; padding: .4rem .75rem; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
   button.primary { background: var(--accent); color: #fff; }
   .actions { display: flex; gap: .75rem; margin: 1rem 0; }
   .err { color: var(--err); }
@@ -110,32 +105,7 @@ export function renderReposPage(model: ReposPageModel): string {
 <script>
 const MODEL = ${scriptJson(payload)};
 
-function dirKey(raw) {
-  var value = String(raw).trim().split('\\\\').join('/');
-  while (value.length > 1 && value.charAt(value.length - 1) === '/') value = value.slice(0, -1);
-  if (MODEL.caseInsensitive) value = value.toLowerCase();
-  return value;
-}
-
-function pathProblem(rows) {
-  var seen = {};
-  for (var i = 0; i < rows.length; i++) {
-    var text = String(rows[i].path);
-    if (!text.trim()) continue;
-    for (var c = 0; c < text.length; c++) {
-      var code = text.charCodeAt(c);
-      var ch = text.charAt(c);
-      if (code < 32 || code === 127 || ch === '<' || ch === '>' || ch === '"' || ch === '|' || ch === '?' || ch === '*') {
-        return 'Path contains a character that is not allowed.';
-      }
-    }
-    var key = dirKey(text);
-    if (seen[key]) return 'That directory is already in the list.';
-    seen[key] = true;
-  }
-  return '';
-}
-
+${REPO_ROWS_SCRIPT}
 function setMessage(text, kind) {
   var el = document.getElementById('message');
   el.hidden = !text;
@@ -143,55 +113,17 @@ function setMessage(text, kind) {
   el.className = kind === 'ok' ? 'ok' : 'err';
 }
 
-function addRow(kind, pathValue) {
-  var row = document.createElement('div');
-  row.className = 'repo-row';
-  var select = document.createElement('select');
-  var matched = false;
-  for (var i = 0; i < MODEL.kinds.length; i++) {
-    var item = MODEL.kinds[i];
-    var option = document.createElement('option');
-    option.value = item.id;
-    option.textContent = item.label;
-    if (item.id === kind) {
-      option.selected = true;
-      matched = true;
-    }
-    select.appendChild(option);
-  }
-  if (!matched && select.options.length) select.selectedIndex = 0;
-  var input = document.createElement('input');
-  input.type = 'text';
-  input.value = pathValue || '';
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  var remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = 'Remove';
-  remove.addEventListener('click', function () { row.remove(); });
-  row.appendChild(select);
-  row.appendChild(input);
-  row.appendChild(remove);
-  document.getElementById('rows').appendChild(row);
-}
-
-for (var r = 0; r < MODEL.rows.length; r++) addRow(MODEL.rows[r].kind, MODEL.rows[r].path);
+var ROWS = document.getElementById('rows');
+for (var r = 0; r < MODEL.rows.length; r++) addRepoRow(ROWS, MODEL.kinds, MODEL.rows[r].kind, MODEL.rows[r].path);
 
 document.getElementById('add').addEventListener('click', function () {
-  addRow('alora-plus', '');
+  addRepoRow(ROWS, MODEL.kinds, 'alora-plus', '');
   setMessage('', 'err');
 });
 
 document.getElementById('save').addEventListener('click', function () {
-  var nodes = document.querySelectorAll('.repo-row');
-  var rows = [];
-  for (var i = 0; i < nodes.length; i++) {
-    rows.push({
-      kind: nodes[i].querySelector('select').value,
-      path: nodes[i].querySelector('input').value,
-    });
-  }
-  var problem = pathProblem(rows);
+  var rows = readRepoRows(ROWS);
+  var problem = repoPathProblem(rows, MODEL.caseInsensitive);
   if (problem) {
     setMessage(problem, 'err');
     return;
