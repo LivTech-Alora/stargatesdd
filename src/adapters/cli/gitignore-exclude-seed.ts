@@ -3,6 +3,7 @@
  * Additive only — never deletes existing prefixes (plugin seeds / operator edits).
  */
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import { INDEX_DIR, textExcludeConfigPath } from '../../domain/config.js';
 import { extractSimpleGitignoreDirPrefixes } from '../../domain/gitignore-simple-dirs.js';
@@ -129,9 +130,7 @@ export function seedGitignoreExcludesForRoots(
       continue;
     }
 
-    if (!existsSync(indexDir)) {
-      mkdirSync(indexDir, { recursive: true });
-    }
+    ensureIndexDir(indexDir, { existsSync, mkdirSync, writeFileSync });
 
     const merged = [...existing, ...added];
     const payload: { pathPrefixes: string[]; sourceHash?: string } = {

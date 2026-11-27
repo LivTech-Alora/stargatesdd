@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { INDEX_DIR } from '../../domain/config.js';
@@ -28,7 +29,7 @@ export class SqliteTranslateCache {
     if (this.db) return this.db;
     const root = resolveRepoPath(this.workspaceRoot);
     const dir = path.join(root, INDEX_DIR);
-    fs.mkdirSync(dir, { recursive: true });
+    ensureIndexDir(dir);
     const dbFile = path.join(dir, 'translate-cache.sqlite');
     this.db = new Database(dbFile);
     this.db.pragma('journal_mode = WAL');

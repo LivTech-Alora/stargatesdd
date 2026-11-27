@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ensureIndexDir as ensureIgnoredIndexDir } from './index-dir.js';
 import fs from 'node:fs';
 import { z } from 'zod';
 import { indexDirForRepo, indexJobLockPath, indexJobPath } from './config.js';
@@ -44,8 +45,7 @@ function nowIso(): string {
 }
 
 function ensureIndexDir(repoPath: string): void {
-  const dir = indexDirForRepo(repoPath);
-  fs.mkdirSync(dir, { recursive: true });
+  ensureIgnoredIndexDir(indexDirForRepo(repoPath));
 }
 
 /** True when `pid` is still alive in this OS (best-effort). */

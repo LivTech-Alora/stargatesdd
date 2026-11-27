@@ -6,6 +6,7 @@
  * the companions of an epic.
  */
 import fs from 'node:fs';
+import { ensureIndexDir } from '../../domain/index-dir.js';
 import path from 'node:path';
 import { INDEX_DIR, textExcludeConfigPath } from '../../domain/config.js';
 import {
@@ -77,9 +78,7 @@ export function seedDiscoveryExcludePrefixes(
       continue;
     }
     const indexDir = path.join(path.resolve(unit.path), INDEX_DIR);
-    if (!existsSync(indexDir)) {
-      mkdirSync(indexDir, { recursive: true });
-    }
+    ensureIndexDir(indexDir, { existsSync, mkdirSync, writeFileSync });
     const body = `${JSON.stringify(
       { pathPrefixes: unique, sourceHash: config.inputHash },
       null,
@@ -148,7 +147,7 @@ export function writeDiscoveryDocument(
     deps.writeFileSync ?? ((p, data, encoding) => fs.writeFileSync(p, data, encoding));
   const filePath = discoveryConfigPath(epicRoot).replace(/\//g, path.sep);
   const dir = path.dirname(filePath);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  ensureIndexDir(dir, { existsSync, mkdirSync, writeFileSync });
   const doc = buildDiscoveryDocument(epicRoot, units);
   writeFileSync(filePath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
   return filePath;
