@@ -127,6 +127,8 @@ function copyPayload(sourceRoot: string, targetDir: string): void {
     fs.cpSync(from, to, { recursive: true });
   }
   // Runtime-only manifest: no scripts (no `prepare` build) and no devDependencies.
+  // `allowScripts` is the project-scoped npm policy for install scripts; the
+  // better-sqlite3 native binding needs its `install` script.
   const pkg = readPackageJson(sourceRoot);
   const runtime: PackageJson = {
     name: pkg.name,
@@ -134,8 +136,27 @@ function copyPayload(sourceRoot: string, targetDir: string): void {
     type: pkg.type,
     private: true,
     dependencies: pkg.dependencies,
+    allowScripts: RUNTIME_ALLOW_SCRIPTS,
   };
   fs.writeFileSync(path.join(targetDir, 'package.json'), `${JSON.stringify(runtime, null, 2)}\n`);
+}
+
+/** Install-script policy written into the app folder's package.json. */
+export const RUNTIME_ALLOW_SCRIPTS: Readonly<Record<string, boolean>> = { 'better-sqlite3': true };
+
+/**
+ * Environment for the nested `npm install`. `npx --allow-scripts=...` exports
+ * `npm_config_allow_scripts` to the child; npm >= 11.18 reads that as a CLI
+ * flag and fails a project-scoped install with EALLOWSCRIPTS. The app folder
+ * carries its own `allowScripts`, so the inherited value is dropped.
+ */
+export function runtimeInstallEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (/^npm_config_allow[-_]scripts$/i.test(key)) continue;
+    out[key] = value;
+  }
+  return out;
 }
 
 /**
@@ -145,13 +166,15 @@ function copyPayload(sourceRoot: string, targetDir: string): void {
 export function defaultInstallRuntimeDeps(appDir: string, log: (message: string) => void): void {
   const npmCli = process.env.npm_execpath;
   const args = ['install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'];
+  const env = runtimeInstallEnv(process.env);
   log('  installing runtime dependencies (npm install --omit=dev)…');
   const result =
     npmCli && /npm-cli\.js$/i.test(npmCli)
-      ? spawnSync(process.execPath, [npmCli, ...args], { cwd: appDir, stdio: 'inherit' })
+      ? spawnSync(process.execPath, [npmCli, ...args], { cwd: appDir, stdio: 'inherit', env })
       : spawnSync('npm', args, {
           cwd: appDir,
           stdio: 'inherit',
+          env,
           shell: process.platform === 'win32',
         });
   if (result.status !== 0) {

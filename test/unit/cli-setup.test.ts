@@ -6,6 +6,7 @@ import {
   appCurrentPath,
   installApp,
   readCurrentTarget,
+  runtimeInstallEnv,
   writeCliShims,
 } from '../../src/adapters/cli/app-install.js';
 import { userClaudeJsonPath, userCursorMcpPath } from '../../src/adapters/cli/mcp-clients.js';
@@ -72,6 +73,7 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     expect(installed.scripts).toBeUndefined();
     expect(installed.devDependencies).toBeUndefined();
     expect(installed.dependencies).toEqual({ zod: '^3' });
+    expect(installed.allowScripts).toEqual({ 'better-sqlite3': true });
     expect(fs.existsSync(path.join(appCurrentPath(() => home), 'adapters/claude-code/scripts/lib.mjs'))).toBe(true);
   });
 
@@ -104,6 +106,16 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     const pkg = fakePackage();
     fs.rmSync(path.join(pkg, 'dist'), { recursive: true });
     expect(() => installApp({ sourceRoot: pkg }, { homedir: () => home, log: quiet })).toThrow(/npm run build/);
+  });
+
+  it('drops the inherited npx allow-scripts value from the nested npm install env', () => {
+    const env = runtimeInstallEnv({
+      PATH: '/bin',
+      npm_config_allow_scripts: 'better-sqlite3',
+      NPM_CONFIG_ALLOW_SCRIPTS: '',
+      npm_config_cache: '/cache',
+    });
+    expect(env).toEqual({ PATH: '/bin', npm_config_cache: '/cache' });
   });
 
   it('writes stargate-sdd shims that call the installed CLI', () => {
