@@ -19,7 +19,7 @@ Provide operators an intuitive way to exclude folders and files from **text-only
 ## Context
 
 - Text indexing (`missing-text` / `missing-code` auto-index policies) pulls all readable files unless excluded
-- Today: no exclusion mechanism; repo roots get fully indexed regardless of irrelevant folders
+- Today: per-repo `.StarGate-SDD/text-exclude.json` ([ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md)), seeded at setup from simple `.gitignore` folders ([ADR-0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md)); the watcher also skips ignored folders ([ADR-0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md)). There is no interactive way to review or edit it. Phase 0 must decide whether the picker writes that file or a new one
 - Operators must manually edit config or use `--specialistIds text` with hand-picked paths
 - `.gitignore` often already defines what's "not project code" — reuse it as a suggestion
 - Text indexing is lighter weight than code indexing; excluding trash improves relevance without hiding project structure
