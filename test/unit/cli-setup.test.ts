@@ -127,17 +127,17 @@ describe('installApp (ADR-0057 user-level copy)', () => {
 });
 
 describe('setup config + copy prompt', () => {
-  it('defaults to detected clients, hooks when Claude Code is detected, missing-text, and cleanup', () => {
+  it('defaults to detected clients, hooks when Claude Code is detected, missing-code, and cleanup', () => {
     expect(defaultSetupConfig(['claude-code', 'vscode', 'cursor'])).toEqual({
       clients: ['claude-code', 'vscode', 'cursor'],
       hooks: true,
-      autoIndex: 'missing-text',
+      autoIndex: 'missing-code',
       removeProjectEntries: true,
     });
     expect(defaultSetupConfig(['vscode'])).toEqual({
       clients: ['vscode'],
       hooks: false,
-      autoIndex: 'missing-text',
+      autoIndex: 'missing-code',
       removeProjectEntries: true,
     });
   });
@@ -164,7 +164,7 @@ describe('setup config + copy prompt', () => {
       cliMain: 'C:/h/.stargate/app/current/dist/adapters/cli/main.js',
     });
     expect(prompt).toContain(
-      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"missing-text","removeProjectEntries":true}'`,
+      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"missing-code","removeProjectEntries":true}'`,
     );
     expect(prompt).toContain('Claude Code, VS Code');
     expect(prompt).toMatch(/restart/i);
@@ -188,9 +188,9 @@ describe('setup config + copy prompt', () => {
     expect(html).not.toContain('value="vscode" checked');
     expect(html).not.toContain('value="cursor" checked');
     expect(html).toContain('name="hooks" checked');
-    expect(html).toContain('value="missing-text" checked');
+    expect(html).toContain('value="missing-code" checked');
     expect(html).toContain('name="removeProjectEntries" checked');
-    expect(html).toContain("data.get('autoIndex') || 'missing-text'");
+    expect(html).toContain("data.get('autoIndex') || 'missing-code'");
     expect(html).toContain('tok123');
     expect(html).toContain('const buildSetupPrompt = function buildSetupPrompt');
     expect(html).toContain('Copy prompt');

@@ -73,6 +73,7 @@ export function renderSetupPage(model: SetupPageModel): string {
     ['off', 'Never index on attach. You run index yourself.'],
     ['ask', 'Ask before indexing a repo that has no index yet.'],
     ['missing-text', 'Index the cheap text layer automatically when it is missing.'],
+    ['missing-code', 'Index lexical + code graph automatically when missing (recommended).'],
   ];
   const policyRows = policies
     .map(([value, help]) => {
@@ -199,7 +200,7 @@ function readConfig() {
   return {
     clients: data.getAll('clients'),
     hooks: data.get('hooks') === 'on',
-    autoIndex: data.get('autoIndex') || 'missing-text',
+    autoIndex: data.get('autoIndex') || 'missing-code',
     removeProjectEntries: data.get('removeProjectEntries') === 'on',
     repos: readRepoRows(repoRowsEl),
   };
