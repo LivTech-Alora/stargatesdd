@@ -4,7 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 /** Auto-index policy levels (ADR-0019). */
-export const AutoIndexPolicySchema = z.enum(['off', 'ask', 'missing-text']);
+export const AutoIndexPolicySchema = z.enum(['off', 'ask', 'missing-text', 'missing-code']);
 export type AutoIndexPolicy = z.infer<typeof AutoIndexPolicySchema>;
 
 export const StarGateUserConfigSchema = z.object({
@@ -18,7 +18,7 @@ export const StarGateWorkspaceConfigSchema = z.object({
 export type StarGateWorkspaceConfig = z.infer<typeof StarGateWorkspaceConfigSchema>;
 
 /** Implicit default when neither workspace nor user file sets a policy. */
-export const DEFAULT_AUTO_INDEX_POLICY: AutoIndexPolicy = 'off';
+export const DEFAULT_AUTO_INDEX_POLICY: AutoIndexPolicy = 'missing-code';
 
 export type AutoIndexPolicySource = 'workspace' | 'user' | 'default';
 

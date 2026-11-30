@@ -5,7 +5,7 @@ import { createTestContext, tempDir } from '../helpers.js';
 import { workspaceConfigPath } from '../../src/domain/auto-index-policy.js';
 import { WorkspaceSyncNeedsConfirmError } from '../../src/application/workspace-sync.js';
 
-function makeWorkspaceFixture(policy: 'off' | 'ask' | 'missing-text'): {
+function makeWorkspaceFixture(policy: 'off' | 'ask' | 'missing-text' | 'missing-code'): {
   root: string;
   wsFile: string;
   repoA: string;
@@ -93,6 +93,19 @@ describe('workspace sync (ADR-0019 Phase 4)', () => {
     const byName = Object.fromEntries(result.units.map((u) => [u.name, u]));
     expect(byName['repo-a']?.action).toBe('already-indexed');
     expect(byName['repo-b']?.action).toBe('indexed');
+    expect(fs.existsSync(path.join(repoB, '.StarGate-SDD', 'index.sqlite'))).toBe(true);
+  });
+
+  it('missing-code indexes text + code graph for missing indexes', async () => {
+    const { root, wsFile, repoA, repoB } = makeWorkspaceFixture('missing-code');
+    const ctx = createTestContext({ workspaceRoot: root, embeddingsEnabled: false });
+
+    const result = await ctx.workspaceSync.execute(wsFile);
+    expect(result.confirmed).toBe(false);
+    expect(result.policy.policy).toBe('missing-code');
+    expect(result.units).toHaveLength(2);
+    expect(result.units.every((u) => u.action === 'indexed')).toBe(true);
+    expect(fs.existsSync(path.join(repoA, '.StarGate-SDD', 'index.sqlite'))).toBe(true);
     expect(fs.existsSync(path.join(repoB, '.StarGate-SDD', 'index.sqlite'))).toBe(true);
   });
 });

@@ -38,7 +38,8 @@ export class WorkspaceSyncNeedsConfirmError extends Error {
 
 /**
  * Apply auto-index policy to a `.code-workspace` plan (ADR-0019 Phase 4).
- * Indexes **lexical text only**; sequential (concurrency 1) via IndexUseCase + ADR-0020 job lock.
+ * Indexes **lexical text** (`missing-text`) or **lexical + code** (`missing-code`);
+ * sequential (concurrency 1) via IndexUseCase + ADR-0020 job lock.
  */
 export class WorkspaceSyncUseCase {
   constructor(
@@ -64,13 +65,14 @@ export class WorkspaceSyncUseCase {
 
     if (level === 'ask' && !options.yes) {
       throw new WorkspaceSyncNeedsConfirmError(
-        'Auto-index policy is ask; re-run with --yes to confirm indexing missing text indexes, ' +
-          'or set policy to missing-text/off via workspace enable.',
+        'Auto-index policy is ask; re-run with --yes to confirm indexing, ' +
+          'or set policy to missing-text/missing-code/off via workspace enable.',
       );
     }
 
     const confirmed = level === 'ask';
     const units: WorkspaceSyncUnitResult[] = [];
+    const specialists = level === 'missing-code' ? ['code', 'text'] : ['text'];
 
     // Concurrency 1: one unit at a time (ADR-0019 / ADR-0020).
     for (const unit of plan.units) {
@@ -85,7 +87,7 @@ export class WorkspaceSyncUseCase {
 
       const [progress] = await this.index.execute(unit.path, {
         repos: [unit.path],
-        specialistIds: ['text'],
+        specialistIds: specialists,
       });
       units.push({
         path: unit.path,

@@ -6,6 +6,7 @@ import {
   appCurrentPath,
   installApp,
   readCurrentTarget,
+  runtimeInstallEnv,
   writeCliShims,
 } from '../../src/adapters/cli/app-install.js';
 import { userClaudeJsonPath, userCursorMcpPath } from '../../src/adapters/cli/mcp-clients.js';
@@ -17,7 +18,8 @@ import {
   SetupConfigError,
 } from '../../src/adapters/cli/setup-config.js';
 import { renderSetupPage, startSetupPageServer, windowsBrowserOpenArgs } from '../../src/adapters/cli/setup-page.js';
-import { parseSetupArgs, runSetup, SetupError } from '../../src/adapters/cli/setup.js';
+import { parseSetupArgs, runSetup, SetupError, setupRepoRows } from '../../src/adapters/cli/setup.js';
+import { loadRepoRegistry } from '../../src/domain/repo-registry.js';
 
 const temps: string[] = [];
 function tmp(prefix: string): string {
@@ -71,6 +73,7 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     expect(installed.scripts).toBeUndefined();
     expect(installed.devDependencies).toBeUndefined();
     expect(installed.dependencies).toEqual({ zod: '^3' });
+    expect(installed.allowScripts).toEqual({ 'better-sqlite3': true });
     expect(fs.existsSync(path.join(appCurrentPath(() => home), 'adapters/claude-code/scripts/lib.mjs'))).toBe(true);
   });
 
@@ -105,6 +108,16 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     expect(() => installApp({ sourceRoot: pkg }, { homedir: () => home, log: quiet })).toThrow(/npm run build/);
   });
 
+  it('drops the inherited npx allow-scripts value from the nested npm install env', () => {
+    const env = runtimeInstallEnv({
+      PATH: '/bin',
+      npm_config_allow_scripts: 'better-sqlite3',
+      NPM_CONFIG_ALLOW_SCRIPTS: '',
+      npm_config_cache: '/cache',
+    });
+    expect(env).toEqual({ PATH: '/bin', npm_config_cache: '/cache' });
+  });
+
   it('writes stargate-sdd shims that call the installed CLI', () => {
     const home = tmp('sg-home-');
     const [cmd, sh] = writeCliShims('C:/node/node.exe', () => home);
@@ -114,17 +127,17 @@ describe('installApp (ADR-0057 user-level copy)', () => {
 });
 
 describe('setup config + copy prompt', () => {
-  it('defaults to detected clients, hooks when Claude Code is detected, missing-text, and cleanup', () => {
+  it('defaults to detected clients, hooks when Claude Code is detected, missing-code, and cleanup', () => {
     expect(defaultSetupConfig(['claude-code', 'vscode', 'cursor'])).toEqual({
       clients: ['claude-code', 'vscode', 'cursor'],
       hooks: true,
-      autoIndex: 'missing-text',
+      autoIndex: 'missing-code',
       removeProjectEntries: true,
     });
     expect(defaultSetupConfig(['vscode'])).toEqual({
       clients: ['vscode'],
       hooks: false,
-      autoIndex: 'missing-text',
+      autoIndex: 'missing-code',
       removeProjectEntries: true,
     });
   });
@@ -151,7 +164,7 @@ describe('setup config + copy prompt', () => {
       cliMain: 'C:/h/.stargate/app/current/dist/adapters/cli/main.js',
     });
     expect(prompt).toContain(
-      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"missing-text","removeProjectEntries":true}'`,
+      `"C:/node/node.exe" "C:/h/.stargate/app/current/dist/adapters/cli/main.js" setup --config '{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"missing-code","removeProjectEntries":true}'`,
     );
     expect(prompt).toContain('Claude Code, VS Code');
     expect(prompt).toMatch(/restart/i);
@@ -167,20 +180,50 @@ describe('setup config + copy prompt', () => {
       nodePath: 'C:/node/node.exe',
       cliMain: 'C:/h/main.js',
       version: '1.0.0-abc',
+      repoRows: [{ kind: 'alora-plus', path: 'C:\\Repo\\alora-plus' }],
+      repoRegistryLabel: 'C:/h/.stargate-sdd/repos.json',
+      caseInsensitive: true,
     });
     expect(html).toContain('value="claude-code" checked');
     expect(html).not.toContain('value="vscode" checked');
     expect(html).not.toContain('value="cursor" checked');
     expect(html).toContain('name="hooks" checked');
-    expect(html).toContain('value="missing-text" checked');
+    expect(html).toContain('value="missing-code" checked');
     expect(html).toContain('name="removeProjectEntries" checked');
-    expect(html).toContain("data.get('autoIndex') || 'missing-text'");
+    expect(html).toContain("data.get('autoIndex') || 'missing-code'");
     expect(html).toContain('tok123');
     expect(html).toContain('const buildSetupPrompt = function buildSetupPrompt');
     expect(html).toContain('Copy prompt');
     expect(html).toContain('claude-cli://open?q=');
     expect(html).toContain('C:/Repo/x/.mcp.json');
     expect(html).not.toMatch(/<\/script>[\s\S]*<\/script>[\s\S]*<\/script>/);
+    expect(html).toContain('Folders to index');
+    expect(html).toContain('Add folder');
+    expect(html).toContain('C:/h/.stargate-sdd/repos.json');
+    expect(html).toContain('C:\\\\Repo\\\\alora-plus');
+    expect(html).toContain('repos: readRepoRows(repoRowsEl)');
+  });
+
+  it('adds repos to the prompt only when the page sent them', () => {
+    const base = defaultSetupConfig(['claude-code']);
+    const ctx = { nodePath: 'node', cliMain: 'main.js' };
+    expect(buildSetupPrompt(base, ctx)).not.toContain('repos');
+    const withRepos = buildSetupPrompt(
+      { ...base, repos: [{ kind: 'other-code', path: "C:/Repo/o'neil" }, { kind: 'plain-text', path: '' }] },
+      ctx,
+    );
+    expect(withRepos).toContain(`"repos":[{"kind":"other-code","path":"C:/Repo/o'\\''neil"}`);
+    expect(withRepos).toContain("repos.json with: C:/Repo/o'neil.");
+    expect(buildSetupPrompt({ ...base, repos: [] }, ctx)).toContain('Clears the folders to index');
+  });
+
+  it('rejects a repeated folder or an unknown kind in repos', () => {
+    const base = { clients: ['cursor'], hooks: false, autoIndex: 'off', removeProjectEntries: false };
+    expect(() =>
+      parseSetupConfig({ ...base, repos: [{ kind: 'other-code', path: 'C:/A' }, { kind: 'plain-text', path: 'c:\\a\\' }] }, 'win32'),
+    ).toThrow(/already in the list/);
+    expect(() => parseSetupConfig({ ...base, repos: [{ kind: 'nope', path: 'C:/A' }] })).toThrow(/Unknown repo kind/);
+    expect(parseSetupConfig({ ...base, repos: [{ kind: 'nope', path: ' ' }] }).repos).toHaveLength(1);
   });
 });
 
@@ -203,6 +246,9 @@ describe('setup page server', () => {
         nodePath: 'node',
         cliMain: 'main.js',
         version: 'v',
+        repoRows: [],
+        repoRegistryLabel: 'repos.json',
+        caseInsensitive: false,
       },
       async (config) => {
         applied.push(config);
@@ -316,6 +362,61 @@ describe('runSetup (machine scope)', () => {
     });
     expect(seenDefaults).toEqual(defaultSetupConfig(['claude-code']));
     expect(lines.some((l) => l.startsWith('Registered Cursor'))).toBe(true);
+  });
+
+  it('page Apply writes the folders to index to repos.json and keeps them out of setup-config.json', async () => {
+    const { home, deps } = env();
+    const repoDir = tmp('sg-setup-repo-');
+    const registryFile = path.join(home, '.stargate-sdd', 'repos.json');
+    let seenRows: unknown;
+    const lines = await runSetup([], {
+      ...deps,
+      isTTY: () => true,
+      runPageFlow: async (ctx) => {
+        seenRows = ctx.repoRows;
+        expect(ctx.repoRegistryFile).toBe(registryFile);
+        await ctx.apply({
+          clients: ['cursor'],
+          hooks: false,
+          autoIndex: 'off',
+          removeProjectEntries: false,
+          repos: [
+            { kind: 'other-code', path: repoDir },
+            { kind: 'plain-text', path: '' },
+          ],
+        });
+      },
+    });
+    expect((seenRows as { path: string }[]).every((row) => typeof row.path === 'string')).toBe(true);
+    const stored = loadRepoRegistry(registryFile);
+    expect(stored.map((e) => e.kind)).toEqual(['other-code']);
+    expect(stored[0]!.path).toBe(path.resolve(repoDir).replace(/\\/g, '/').replace(/^([a-z]):/, (m) => m.toUpperCase()));
+    expect(lines.some((l) => l.startsWith('Folders to index (1)'))).toBe(true);
+    const saved = JSON.parse(fs.readFileSync(path.join(home, '.stargate', 'setup-config.json'), 'utf8'));
+    expect(saved.config.repos).toBeUndefined();
+  });
+
+  it('page Apply with no folders and no repos.json does not create the file', async () => {
+    const { home, deps } = env();
+    const lines = await runSetup([], {
+      ...deps,
+      isTTY: () => true,
+      runPageFlow: async (ctx) => {
+        await ctx.apply({ ...defaultSetupConfig(['cursor']), repos: [{ kind: 'alora-plus', path: '' }] });
+      },
+    });
+    expect(fs.existsSync(path.join(home, '.stargate-sdd', 'repos.json'))).toBe(false);
+    expect(lines).toContain('No folders to index registered.');
+  });
+
+  it('setupRepoRows prefills defaults only for folders that exist', () => {
+    const registryFile = path.join(tmp('sg-setup-reg-'), 'repos.json');
+    const rows = setupRepoRows(registryFile, (p) => p === 'C:\\Repo\\aloradatabase');
+    expect(rows).toEqual([
+      { kind: 'alora-plus', path: '' },
+      { kind: 'aloradatabase', path: 'C:\\Repo\\aloradatabase' },
+      { kind: 'alora-plus-ui', path: '' },
+    ]);
   });
 
   it('terminal flow asks for clients, hooks, policy', async () => {

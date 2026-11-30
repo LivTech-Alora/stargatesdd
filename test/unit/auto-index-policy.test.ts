@@ -11,7 +11,7 @@ import {
 import { tempDir } from '../helpers.js';
 
 describe('auto-index policy (ADR-0019 Phase 1)', () => {
-  it('defaults to off when no config files exist', () => {
+  it('defaults to missing-code when no config files exist', () => {
     const root = tempDir('policy-empty-');
     const userFile = path.join(root, 'user-config.json');
     const resolved = resolveAutoIndexPolicy({
@@ -19,7 +19,7 @@ describe('auto-index policy (ADR-0019 Phase 1)', () => {
       userConfigFile: userFile,
     });
     expect(resolved.policy).toBe(DEFAULT_AUTO_INDEX_POLICY);
-    expect(resolved.policy).toBe('off');
+    expect(resolved.policy).toBe('missing-code');
     expect(resolved.source).toBe('default');
   });
 
