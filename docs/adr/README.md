@@ -18,6 +18,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
 | [0060](./0060-deprecate-messia-generic-llm-port.md) | **Pending — v2 technical pending** | messIA permanently deprecated. Generic LLM port scaffold is dormant and fail-closed. Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Phase 3 (real client) is version 2. Not a NOW execute item. |
 | [0063](./0063-index-location-and-seeded-index.md) | **Pending - phase 0 done** | Index location per ticket and a seeded index from a release base. Phase 0 `[x]`: a seeded alora-plus index takes 32-75 s against 878 s cold, same rows except the repo label. After [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) the gain is 137 s to 27 s; coordination decides on phases 1-3. Requested by alora-method ADR-169. |
+| [0064](./0064-text-indexing-exclusion-configuration.md) | **Pending — proposed** | Interactive text indexing exclusion config: tree picker with `.gitignore` import. Phase 0 open: lock the UX flow, and decide whether it writes the existing `text-exclude.json` (ADR-0022/0043) or a new `.stargate-sdd-config.json`. Phase 1: tree UI + import. Phase 2: indexer integration. Phase 3: CLI flags. |
 
 **Deferred (not Pending NOW):**
 
@@ -35,6 +36,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 |------:|-----|-----------|------------|-------|
 | 1 | [0048](./0048-interactive-alora-product-setup-index-policies.md) | NOW | — | Phases 0–5 coded. Template contract stays here. **Do not continue the TTY checklist. Do not mark it PASS.** Interactive runtime is [0062](../Archive/adr/0062-ticket-init-localhost-page.md) (Implemented). |
 | 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off = Phase 3 | Phases 1/2/4/5/6 `[x]`. Archive only after Phase 3. Twin: template ADR-024. |
+| 3 | [0064](./0064-text-indexing-exclusion-configuration.md) | NOW | — | Interactive text exclusion tree picker + `.gitignore` import. Phase 0 open (UX and target file). Phase 1–3 when capacity. Independent of 0048/0053. |
 | — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
 | — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |

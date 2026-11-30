@@ -144,7 +144,7 @@ export function setupSettingsSchema(): {
     settings: [
       { key: 'clients', type: 'string[]', default: 'detected clients', required: false, description: 'MCP clients to register.' },
       { key: 'hooks', type: 'boolean', default: true, required: false, description: 'Claude Code lifecycle hooks.' },
-      { key: 'autoIndex', type: 'off|ask|missing-text', default: 'missing-text', required: false, description: 'User-level auto-index policy.' },
+      { key: 'autoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'User-level auto-index policy.' },
       { key: 'removeProjectEntries', type: 'boolean', default: true, required: false, description: 'Strip legacy project-scope entries.' },
       { key: 'repos', type: '{kind,path}[]', default: 'unchanged', required: false, description: 'Machine list of folders to index (~/.stargate-sdd/repos.json). Absent: left as is.' },
     ],
@@ -155,7 +155,7 @@ export function defaultSetupConfig(detected: McpClientId[]): SetupConfig {
   return {
     clients: detected,
     hooks: detected.includes('claude-code'),
-    autoIndex: 'missing-text',
+    autoIndex: 'missing-code',
     removeProjectEntries: true,
   };
 }

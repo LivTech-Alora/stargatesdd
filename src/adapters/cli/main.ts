@@ -305,7 +305,7 @@ async function main(): Promise<void> {
         );
         const policyArg = positional[0];
         const target = positional[1] ?? ws;
-        if (!policyArg || !['off', 'ask', 'missing-text'].includes(policyArg)) {
+        if (!policyArg || !['off', 'ask', 'missing-text', 'missing-code'].includes(policyArg)) {
           console.error(
             'Usage: stargate-sdd workspace enable <off|ask|missing-text> [--user] [path]',
           );
