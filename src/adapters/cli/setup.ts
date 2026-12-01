@@ -11,7 +11,10 @@
  *    project-scope entries. The page also sends the folders to index, written
  *    to ~/.stargate-sdd/repos.json (`--config` may carry `repos`; absent leaves it).
  *
- * Per-repo artifacts (discovery.json, excludes, index-now) are `init`.
+ * 4. ADR-0066: the page also edits each listed repo's `.StarGate-SDD/text-exclude.json`
+ *    (folders the index skips); `--text-exclude` and `--import-gitignore` add to it.
+ *
+ * Per-repo artifacts (discovery.json, index-now) are `init`.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -73,6 +76,12 @@ import {
   type SetupRepoRow,
 } from './setup-config.js';
 import { openInBrowser, startSetupPageServer } from './setup-page.js';
+import {
+  applyCliExclusions,
+  applyTextExcludeEdits,
+  parseTextExcludeFlag,
+  TextExcludeSetupError,
+} from './text-exclude-setup.js';
 
 export class SetupError extends Error {
   constructor(
@@ -93,6 +102,10 @@ export type SetupArgs = {
   noOpen: boolean;
   /** Point ~/.stargate/app/current at the running checkout instead of copying. */
   link: boolean;
+  /** `--text-exclude <repo>=<folder>[,<folder>...]` (ADR-0066 Phase 3). Additive. */
+  textExclude: { repo: string; prefixes: string[] }[];
+  /** `--import-gitignore <repo>`: adds the simple root `.gitignore` folders (ADR-0043 rule). */
+  importGitignore: string[];
 };
 
 export type SetupDeps = AppInstallDeps &
@@ -130,7 +143,14 @@ export type PageFlowContext = {
 };
 
 export function parseSetupArgs(argv: string[]): SetupArgs {
-  const args: SetupArgs = { yes: false, terminal: false, noOpen: false, link: false };
+  const args: SetupArgs = {
+    yes: false,
+    terminal: false,
+    noOpen: false,
+    link: false,
+    textExclude: [],
+    importGitignore: [],
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === '--yes' || arg === '-y') args.yes = true;
@@ -145,6 +165,18 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
       } catch (e) {
         throw new SetupError(e instanceof Error ? e.message : String(e));
       }
+    } else if (arg === '--text-exclude') {
+      const value = argv[++i];
+      if (!value) throw new SetupError('Missing value after --text-exclude (<repo>=<folder>[,<folder>...]).');
+      try {
+        args.textExclude.push(parseTextExcludeFlag(value));
+      } catch (e) {
+        throw new SetupError(e instanceof Error ? e.message : String(e));
+      }
+    } else if (arg === '--import-gitignore') {
+      const value = argv[++i];
+      if (!value) throw new SetupError('Missing repo folder after --import-gitignore.');
+      args.importGitignore.push(value);
     } else if (arg.startsWith('-')) {
       throw new SetupError(`Unknown setup flag: ${arg}. Per-repo options moved to \`stargate-sdd init\`.`);
     } else {
@@ -330,6 +362,17 @@ export function applySetupConfig(
   lines.push(`Auto-index policy ${config.autoIndex}: ${displayPath(policyPath)}`);
 
   if (config.repos) lines.push(applySetupRepos(config.repos, ctx, deps));
+  if (config.textExcludes && config.textExcludes.length) {
+    const allowed = config.repos
+      ? config.repos.map((row) => row.path.trim()).filter(Boolean)
+      : loadRepoRegistry(setupRepoRegistryFile(deps)).map((entry) => entry.path);
+    try {
+      lines.push(...applyTextExcludeEdits(config.textExcludes, allowed));
+    } catch (e) {
+      if (e instanceof TextExcludeSetupError) throw new SetupError(e.message);
+      throw e;
+    }
+  }
 
   if (config.removeProjectEntries) {
     const hits = findProjectRegistrations([ctx.cwd], deps);
@@ -455,6 +498,21 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       log,
     });
     lines = applied;
+  }
+
+  if (args.textExclude.length || args.importGitignore.length) {
+    try {
+      lines = [
+        ...lines,
+        ...applyCliExclusions(args, {
+          cwd,
+          allowedRepos: loadRepoRegistry(setupRepoRegistryFile(deps)).map((entry) => entry.path),
+        }),
+      ];
+    } catch (e) {
+      if (e instanceof TextExcludeSetupError || e instanceof RepoRegistryError) throw new SetupError(e.message);
+      throw e;
+    }
   }
 
   for (const line of lines) log(`  ${line}`);

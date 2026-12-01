@@ -29,6 +29,17 @@ export type SetupConfig = {
    * Absent: repos.json is left as is. Not stored in setup-config.json.
    */
   repos?: SetupRepoRow[];
+  /**
+   * ADR-0066: the full `pathPrefixes` of each repo whose exclusions changed.
+   * Absent repos keep their `text-exclude.json`. Not stored in setup-config.json.
+   */
+  textExcludes?: SetupTextExclude[];
+};
+
+/** One changed `text-exclude.json`: the entries it must hold after Apply. */
+export type SetupTextExclude = {
+  repo: string;
+  pathPrefixes: string[];
 };
 
 const SetupConfigSchema = z
@@ -40,6 +51,9 @@ const SetupConfigSchema = z
     autoIndex: AutoIndexPolicySchema,
     removeProjectEntries: z.boolean(),
     repos: z.array(z.object({ kind: z.string(), path: z.string() }).strict()).optional(),
+    textExcludes: z
+      .array(z.object({ repo: z.string().min(1), pathPrefixes: z.array(z.string()) }).strict())
+      .optional(),
   })
   .strict();
 
@@ -122,8 +136,8 @@ export function readSavedSetupConfig(home: string): SetupConfig | undefined {
 export function writeSavedSetupConfig(home: string, config: SetupConfig): string {
   const file = savedSetupConfigPath(home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // repos.json is the source of truth for the folder list; do not copy it here.
-  const { repos: _repos, ...stored } = config;
+  // repos.json and each text-exclude.json are the source of truth; do not copy them here.
+  const { repos: _repos, textExcludes: _textExcludes, ...stored } = config;
   fs.writeFileSync(
     file,
     `${JSON.stringify({ schemaVersion: SETUP_SCHEMA_VERSION, config: stored }, null, 2)}\n`,
@@ -179,6 +193,7 @@ export function buildSetupPrompt(
     autoIndex: config.autoIndex,
     removeProjectEntries: config.removeProjectEntries,
     ...(config.repos ? { repos: config.repos } : {}),
+    ...(config.textExcludes && config.textExcludes.length ? { textExcludes: config.textExcludes } : {}),
   });
   const repoPaths = (config.repos || [])
     .map((row) => row.path.trim())
@@ -207,6 +222,13 @@ export function buildSetupPrompt(
           repoPaths.length > 0
             ? `- Replaces the folders to index in ~/.stargate-sdd/repos.json with: ${repoPaths.join(', ')}.`
             : '- Clears the folders to index in ~/.stargate-sdd/repos.json.',
+        ]
+      : []),
+    ...(config.textExcludes && config.textExcludes.length
+      ? [
+          `- Rewrites .StarGate-SDD/text-exclude.json (folders the index skips) in: ${config.textExcludes
+            .map((edit) => edit.repo)
+            .join(', ')}.`,
         ]
       : []),
     '',
