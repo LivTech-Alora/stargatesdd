@@ -108,6 +108,31 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     expect(() => installApp({ sourceRoot: pkg }, { homedir: () => home, log: quiet })).toThrow(/npm run build/);
   });
 
+  it('falls back to a sibling slot on EPERM/EBUSY and replaces a legacy non-link current folder', () => {
+    const home = tmp('sg-home-lock-');
+    const pkg = fakePackage('v1');
+    const current = appCurrentPath(() => home);
+    fs.mkdirSync(current, { recursive: true });
+    fs.writeFileSync(path.join(current, 'stale.txt'), 'old');
+    const result = installApp(
+      { sourceRoot: pkg },
+      {
+        homedir: () => home,
+        installRuntimeDeps: noDeps,
+        log: quiet,
+        rmDirSync: () => {
+          const e = new Error('EPERM: resource busy') as NodeJS.ErrnoException;
+          e.code = 'EPERM';
+          throw e;
+        },
+      },
+    );
+    expect(result.changed).toBe(true);
+    expect(path.basename(result.target)).toMatch(/^1\.0\.0-[0-9a-f]{8}-\d+$/);
+    expect(readCurrentTarget(() => home)?.toLowerCase()).toBe(fs.realpathSync(result.target).toLowerCase());
+    expect(fs.existsSync(path.join(result.target, 'package.json'))).toBe(true);
+  });
+
   it('drops the inherited npx allow-scripts value from the nested npm install env', () => {
     const env = runtimeInstallEnv({
       PATH: '/bin',
