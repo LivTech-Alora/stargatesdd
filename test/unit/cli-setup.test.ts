@@ -396,6 +396,65 @@ describe('runSetup (machine scope)', () => {
     expect(saved.config.repos).toBeUndefined();
   });
 
+  it('page Apply writes the changed text-exclude.json of a listed repo only (ADR-0066)', async () => {
+    const { deps } = env();
+    const repoDir = tmp('sg-setup-repo-');
+    fs.mkdirSync(path.join(repoDir, 'docs'));
+    const lines = await runSetup([], {
+      ...deps,
+      isTTY: () => true,
+      runPageFlow: async (ctx) => {
+        await ctx.apply({
+          clients: ['cursor'],
+          hooks: false,
+          autoIndex: 'off',
+          removeProjectEntries: false,
+          repos: [{ kind: 'other-code', path: repoDir }],
+          textExcludes: [{ repo: repoDir, pathPrefixes: ['docs'] }],
+        });
+      },
+    });
+    const file = path.join(repoDir, '.StarGate-SDD', 'text-exclude.json');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ pathPrefixes: ['docs'] });
+    expect(lines.some((l) => l.startsWith('Text exclusions (+1 excluded)'))).toBe(true);
+
+    const other = tmp('sg-setup-other-');
+    await expect(
+      runSetup([], {
+        ...deps,
+        isTTY: () => true,
+        runPageFlow: async (ctx) => {
+          await ctx.apply({
+            clients: ['cursor'],
+            hooks: false,
+            autoIndex: 'off',
+            removeProjectEntries: false,
+            repos: [{ kind: 'other-code', path: repoDir }],
+            textExcludes: [{ repo: other, pathPrefixes: ['docs'] }],
+          });
+        },
+      }),
+    ).rejects.toThrow(/not in the folders to index/);
+  });
+
+  it('--yes with --text-exclude and --import-gitignore adds to a listed repo (ADR-0066 Phase 3)', async () => {
+    const { home, deps } = env();
+    const repoDir = tmp('sg-setup-repo-');
+    fs.mkdirSync(path.join(repoDir, 'docs'));
+    fs.mkdirSync(path.join(repoDir, 'coverage'));
+    fs.writeFileSync(path.join(repoDir, '.gitignore'), 'coverage/\nnode_modules/\n');
+    const registry = path.join(home, '.stargate-sdd', 'repos.json');
+    fs.mkdirSync(path.dirname(registry), { recursive: true });
+    fs.writeFileSync(registry, JSON.stringify({ schemaVersion: 1, repos: [{ kind: 'other-code', path: repoDir, specialists: ['code', 'text'] }] }));
+    expect(parseSetupArgs(['--text-exclude', `${repoDir}=docs`, '--import-gitignore', repoDir]).importGitignore).toEqual([repoDir]);
+    expect(() => parseSetupArgs(['--text-exclude'])).toThrow(/Missing value/);
+    const lines = await runSetup(['--yes', '--text-exclude', `${repoDir}=docs`, '--import-gitignore', repoDir], deps);
+    const file = path.join(repoDir, '.StarGate-SDD', 'text-exclude.json');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).pathPrefixes).toEqual(['coverage', 'docs']);
+    expect(lines.some((l) => /\.gitignore import .*added coverage; skipped 1 built in/.test(l))).toBe(true);
+    await expect(runSetup(['--yes', '--text-exclude', `${tmp('sg-x-')}=docs`], deps)).rejects.toThrow(/not in the folders to index/);
+  });
+
   it('page Apply with no folders and no repos.json does not create the file', async () => {
     const { home, deps } = env();
     const lines = await runSetup([], {

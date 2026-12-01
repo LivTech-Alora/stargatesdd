@@ -25,6 +25,8 @@ import { parsePickedFolderRequest, type ResolvePickedFolder } from './picked-fol
 import { buildSetupPrompt, parseSetupConfig, type SetupConfig } from './setup-config.js';
 import { ALL_MCP_CLIENT_IDS, MCP_CLIENT_LABELS, type McpClientId } from './mcp-clients.js';
 import { REPO_ROWS_CSS, REPO_ROWS_SCRIPT, repoKindOptions } from './repo-rows-script.js';
+import { EXCLUDE_PICKER_CSS, EXCLUDE_PICKER_SCRIPT } from './exclude-picker-script.js';
+import { exclusionsApi } from './text-exclude-setup.js';
 
 export type SetupPageModel = {
   token: string;
@@ -96,7 +98,7 @@ export function renderSetupPage(model: SetupPageModel): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: light dark; --accent: #2f6fde; --ok: #1f8a4c; --err: #c0392b; }
-  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 1080px; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.4rem; margin-bottom: .25rem; }
   section { border: 1px solid #8884; border-radius: 10px; padding: .75rem 1rem; margin: 1rem 0; }
   h2 { font-size: 1rem; margin: .25rem 0 .5rem; }
@@ -115,6 +117,7 @@ export function renderSetupPage(model: SetupPageModel): string {
 ${REPO_ROWS_CSS}
   .repo-row button { padding: .3rem .65rem; }
   #repoMessage { color: var(--err); }
+${EXCLUDE_PICKER_CSS}
 </style>
 </head>
 <body>
@@ -138,10 +141,15 @@ ${REPO_ROWS_CSS}
 </section>
 <section>
   <h2>Folders to index</h2>
-  <p class="muted">Machine list in <code>${escapeHtml(model.repoRegistryLabel)}</code>. The MCP server uses it when the folder your client opens has no <code>discovery.json</code> and no git repo. Apply replaces the list with these rows; empty paths are skipped.</p>
-  <div id="repoRows"></div>
-  <p id="repoMessage" hidden></p>
-  <button type="button" class="secondary" id="addRepo">Add folder</button>
+  <p class="muted">Machine list in <code>${escapeHtml(model.repoRegistryLabel)}</code>. The MCP server uses it when the folder your client opens has no <code>discovery.json</code> and no git repo. Apply replaces the list with these rows; empty paths are skipped. <b>Folders</b> opens the repo tree: checked folders are indexed, unchecked ones go to that repo's <code>.StarGate-SDD/text-exclude.json</code>.</p>
+  <div class="ex-wrap">
+    <div>
+      <div id="repoRows"></div>
+      <p id="repoMessage" hidden></p>
+      <button type="button" class="secondary" id="addRepo">Add folder</button>
+    </div>
+    <div class="ex-pane" id="exPane" aria-live="polite"></div>
+  </div>
 </section>
 <section>
   <h2>Legacy project entries</h2>
@@ -149,6 +157,10 @@ ${REPO_ROWS_CSS}
     model.defaults.removeProjectEntries ? ' checked' : ''
   }> Remove project-scope <code>stargate-sdd</code> entries (a <code>.bak</code> is kept per file)</label>
   ${entries}
+</section>
+<section>
+  <h2>Apply writes</h2>
+  <div id="exSummary"></div>
 </section>
 </form>
 
@@ -172,9 +184,12 @@ const MODEL = ${scriptJson({
     repoRows: model.repoRows.map((row) => ({ kind: row.kind, path: row.path })),
     repoKinds: repoKindOptions(),
     caseInsensitive: model.caseInsensitive,
+    repoRegistryLabel: model.repoRegistryLabel,
+    clientLabels: MCP_CLIENT_LABELS,
   })};
 const buildSetupPrompt = ${buildSetupPrompt.toString()};
 ${REPO_ROWS_SCRIPT}
+${EXCLUDE_PICKER_SCRIPT}
 const form = document.getElementById('setup');
 const statusEl = document.getElementById('status');
 const repoRowsEl = document.getElementById('repoRows');
@@ -182,7 +197,9 @@ for (let i = 0; i < MODEL.repoRows.length; i++) {
   addRepoRow(repoRowsEl, MODEL.repoKinds, MODEL.repoRows[i].kind, MODEL.repoRows[i].path, refreshDeeplink);
 }
 document.getElementById('addRepo').addEventListener('click', () => {
-  addRepoRow(repoRowsEl, MODEL.repoKinds, 'other-code', '', refreshDeeplink).focus();
+  const input = addRepoRow(repoRowsEl, MODEL.repoKinds, 'other-code', '', refreshDeeplink);
+  exDecorateRow(input.parentElement);
+  input.focus();
   refreshDeeplink();
 });
 form.addEventListener('input', refreshDeeplink);
@@ -195,7 +212,7 @@ function repoProblem(config) {
   return problem;
 }
 
-function readConfig() {
+function readBaseConfig() {
   const data = new FormData(form);
   return {
     clients: data.getAll('clients'),
@@ -206,19 +223,29 @@ function readConfig() {
   };
 }
 
+function readConfig() {
+  const config = readBaseConfig();
+  const edits = exTextExcludes(config.repos);
+  if (edits.length) config.textExcludes = edits;
+  return config;
+}
+
 function setStatus(text, cls) {
   statusEl.textContent = text;
   statusEl.className = cls || '';
 }
 
 function refreshDeeplink() {
-  const prompt = buildSetupPrompt(readConfig(), MODEL);
+  const config = readConfig();
+  if (EX.summaryEl) exRenderSummary(config, MODEL.clientLabels);
+  const prompt = buildSetupPrompt(config, MODEL);
   const link = document.getElementById('deeplink');
   const url = 'claude-cli://open?q=' + encodeURIComponent(prompt);
   link.hidden = url.length > MODEL.deeplinkMax;
   link.href = url;
 }
 form.addEventListener('change', refreshDeeplink);
+exSetup(repoRowsEl, document.getElementById('exPane'), document.getElementById('exSummary'), refreshDeeplink);
 refreshDeeplink();
 
 document.getElementById('apply').addEventListener('click', async () => {
@@ -279,6 +306,11 @@ interface OneShotPageOptions<T> {
   readonly pickFolder?: FolderPicker;
   /** When set, POST /resolve-folder maps a browser folder pick to absolute paths. No dialog. */
   readonly resolveFolder?: ResolvePickedFolder;
+  /**
+   * When set, POST /api/<route> answers read-only page data (same token as Apply).
+   * Throwing answers 400 with the message.
+   */
+  readonly api?: (route: string, body: Record<string, unknown>) => unknown;
   readonly timeoutMs?: number;
   readonly timeoutMessage: string;
   readonly closedMessage: string;
@@ -436,6 +468,37 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
       });
       return;
     }
+    const api = options.api;
+    if (req.method === 'POST' && url.pathname.startsWith('/api/') && api) {
+      const route = url.pathname.slice('/api/'.length);
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      req.on('end', () => {
+        const reply = (status: number, body: unknown) => {
+          res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+          res.end(JSON.stringify(body));
+        };
+        let payload: Record<string, unknown>;
+        try {
+          payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+        } catch {
+          reply(400, { ok: false, error: 'Invalid JSON' });
+          return;
+        }
+        if (!payload || payload.token !== token) {
+          reply(403, { ok: false, error: 'Invalid token' });
+          return;
+        }
+        try {
+          reply(200, { ok: true, data: api(route, payload) });
+        } catch (e) {
+          reply(400, { ok: false, error: e instanceof Error ? e.message : String(e) });
+        }
+      });
+      return;
+    }
     const pickFolder = options.pickFolder;
     if (req.method === 'POST' && url.pathname === '/pick-folder' && pickFolder) {
       if (!isLoopbackAddress(req.socket.remoteAddress)) {
@@ -529,12 +592,13 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
 export function startSetupPageServer(
   model: Omit<SetupPageModel, 'token'>,
   apply: (config: SetupConfig) => Promise<string[]>,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; api?: (route: string, body: Record<string, unknown>) => unknown } = {},
 ): Promise<SetupPageServer> {
   return startOneShotPageServer({
     render: (token) => renderSetupPage({ ...model, token }),
     parse: (raw) => parseSetupConfig(raw),
     apply,
+    api: opts.api ?? exclusionsApi(),
     timeoutMs: opts.timeoutMs,
     timeoutMessage: 'Setup page timed out without Apply.',
     closedMessage: 'Setup page closed.',
