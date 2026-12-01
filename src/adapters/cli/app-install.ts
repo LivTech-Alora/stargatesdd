@@ -31,8 +31,16 @@ export type AppInstallDeps = {
   homedir?: () => string;
   /** Run `npm install --omit=dev` in a folder (injected in tests). */
   installRuntimeDeps?: (appDir: string, log: (message: string) => void) => void;
+  /** Test hooks for simulating Windows file locks on running MCP servers. */
+  rmDirSync?: (target: string) => void;
+  renamePathSync?: (from: string, to: string) => void;
   log?: (message: string) => void;
 };
+
+function isLockError(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+}
 
 /** `~/.stargate` — machine-local StarGate home. */
 export function stargateHome(homedir: () => string = os.homedir): string {
@@ -184,13 +192,34 @@ export function defaultInstallRuntimeDeps(appDir: string, log: (message: string)
   }
 }
 
+function unlinkOrRmdirLink(linkPath: string): void {
+  try {
+    fs.unlinkSync(linkPath);
+  } catch {
+    fs.rmdirSync(linkPath);
+  }
+}
+
 /** Point `current` at `target` (junction on Windows, dir symlink elsewhere). */
 export function switchCurrent(current: string, target: string): void {
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const resolved = path.resolve(target);
   const tmp = `${current}.next`;
-  if (isLink(tmp)) fs.unlinkSync(tmp);
-  fs.symlinkSync(path.resolve(target), tmp, process.platform === 'win32' ? 'junction' : 'dir');
-  if (fs.existsSync(current) || isLink(current)) fs.unlinkSync(current);
-  fs.renameSync(tmp, current);
+  if (isLink(tmp)) unlinkOrRmdirLink(tmp);
+  else if (fs.existsSync(tmp)) fs.rmSync(tmp, { recursive: true, force: true });
+  fs.symlinkSync(resolved, tmp, linkType);
+  if (isLink(current)) {
+    unlinkOrRmdirLink(current);
+  } else if (fs.existsSync(current)) {
+    fs.renameSync(current, `${current}.legacy-${Date.now()}`);
+  }
+  try {
+    fs.renameSync(tmp, current);
+  } catch (err) {
+    if (!isLockError(err)) throw err;
+    if (isLink(tmp)) unlinkOrRmdirLink(tmp);
+    fs.symlinkSync(resolved, current, linkType);
+  }
 }
 
 function isLink(p: string): boolean {
@@ -260,9 +289,12 @@ export function installApp(
     return { target: sourceRoot, current, mode: 'link', changed };
   }
 
+  const rmDir = deps.rmDirSync ?? ((p: string) => fs.rmSync(p, { recursive: true, force: true }));
+  const renamePath = deps.renamePathSync ?? ((a: string, b: string) => fs.renameSync(a, b));
   const id = `${pkg.version ?? '0.0.0'}-${payloadHash(sourceRoot)}`;
   const target = path.join(root, id);
   const complete = fs.existsSync(path.join(target, COMPLETE_MARKER));
+  let effectiveTarget = target;
   if (!complete) {
     log(`  copying StarGate ${id} → ${target.replace(/\\/g, '/')}`);
     const staging = `${target}.staging-${process.pid}`;
@@ -272,17 +304,28 @@ export function installApp(
       copyPayload(sourceRoot, staging);
       (deps.installRuntimeDeps ?? defaultInstallRuntimeDeps)(staging, log);
       fs.writeFileSync(path.join(staging, COMPLETE_MARKER), `${new Date().toISOString()}\n`);
-      fs.rmSync(target, { recursive: true, force: true });
-      fs.renameSync(staging, target);
+      try {
+        rmDir(target);
+        renamePath(staging, target);
+      } catch (err) {
+        if (!isLockError(err)) throw err;
+        // An active MCP process holds better_sqlite3.node in `target`: stage in a sibling slot.
+        let suffix = Date.now();
+        let slot = path.join(root, `${id}-${suffix}`);
+        while (fs.existsSync(slot)) slot = path.join(root, `${id}-${++suffix}`);
+        fs.renameSync(staging, slot);
+        effectiveTarget = slot;
+        log(`  previous copy ${id} is locked by a running process; activated ${path.basename(slot)}`);
+      }
     } catch (e) {
       fs.rmSync(staging, { recursive: true, force: true });
       throw e;
     }
   }
-  const changed = previous?.toLowerCase() !== path.resolve(target).toLowerCase();
-  if (changed) switchCurrent(current, target);
-  pruneOldCopies(root, [target, ...(previous ? [previous] : [])], log);
-  return { target, current, mode: 'copy', changed: changed || !complete };
+  const changed = previous?.toLowerCase() !== path.resolve(effectiveTarget).toLowerCase();
+  if (changed) switchCurrent(current, effectiveTarget);
+  pruneOldCopies(root, [effectiveTarget, ...(previous ? [previous] : [])], log);
+  return { target: effectiveTarget, current, mode: 'copy', changed: changed || !complete };
 }
 
 /** `~/.stargate/bin`: CLI shims so `stargate-sdd` works without npx after setup. */
