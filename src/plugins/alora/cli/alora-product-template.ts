@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveCodeWorkspaceFolders } from '../../../domain/code-workspace.js';
+import type { AutoIndexPolicy } from '../../../domain/auto-index-policy.js';
 import type { InitPageConfig, InitPageModel, InitPageRowModel } from '../../../adapters/cli/setup-page.js';
 import type { IndexNowUnit } from '../../../adapters/cli/init-template.js';
 
@@ -118,7 +119,7 @@ export type AloraTemplateSelection = {
   includeDb: boolean;
   indexNow: boolean;
   /** Attach policy — ADR-0019 levels (+ ask default). */
-  autoIndex: 'off' | 'ask' | 'missing-text';
+  autoIndex: AutoIndexPolicy;
   /** Watcher opt-in (informational; disable via STARGATE_WATCH=0). */
   watchEnabled: boolean;
   connectAnother: ConnectAnotherSelection;
@@ -140,7 +141,7 @@ export interface AloraTemplateFlowOpts {
   readonly enableOptional?: string[];
   readonly connectRepo?: string;
   readonly connectLabel?: string;
-  readonly autoIndex?: 'off' | 'ask' | 'missing-text';
+  readonly autoIndex?: AutoIndexPolicy;
   readonly watchEnabled?: boolean;
   /** Ticket page POST (ADR-0062). When set, this is the interactive result. */
   readonly page?: InitPageConfig;
