@@ -410,6 +410,7 @@ async function defaultRunPageFlow(ctx: PageFlowContext): Promise<void> {
   }
   ctx.log('Waiting for Apply in the page (Ctrl+C to abort; `setup --terminal` asks here instead)…');
   await page.done;
+  ctx.log('The page stays open for a few more minutes — configure other repos if needed, then close the tab or press Ctrl+C.');
 }
 
 export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {

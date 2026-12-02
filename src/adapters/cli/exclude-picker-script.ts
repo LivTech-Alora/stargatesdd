@@ -36,12 +36,15 @@ export const EXCLUDE_PICKER_CSS = String.raw`
   .ex-more li, .ex-summary li { font-size: .85rem; }
   .ex-more button { padding: .1rem .5rem; font-size: .8rem; margin-left: .4rem; }
   .ex-preview pre { font-size: .78rem; max-height: 14rem; overflow: auto; margin: .3rem 0 0; }
-  .ex-report { font-size: .82rem; white-space: pre-wrap; }
+  .ex-report { font-size: .82rem; }
+  .ex-report summary { cursor: pointer; }
+  .ex-report ul { margin: .15rem 0 .3rem; padding-left: 1.2rem; }
+  .ex-report li { font-size: .78rem; opacity: .85; }
 `;
 
 /**
  * Defines `exSetup(repoRowsEl, paneEl, summaryEl, onChange)`, `exDecorateRow(row)`,
- * `exTextExcludes(rows)`, and `exRenderSummary(config)`.
+ * `exTextExcludes(rows)`, `exAfterApply(edits)`, and `exRenderSummary(config)`.
  */
 export const EXCLUDE_PICKER_SCRIPT = String.raw`
 var EX = { repos: {}, selected: '', rowsEl: null, paneEl: null, summaryEl: null, onChange: null, rendered: {} };
@@ -90,30 +93,55 @@ function exEnsure(path) {
   st = {
     path: String(path).trim(), status: 'loading', error: '', saved: [], savedKeys: {},
     treeKeys: {}, hiddenReason: {}, builtinDuplicates: [], dropDuplicates: true,
-    excluded: {}, removed: {}, children: {}, expanded: {}, total: null, counts: {}, report: '',
+    excluded: {}, removed: {}, children: {}, expanded: {}, total: null, counts: {}, report: '', reportData: null,
   };
   EX.repos[key] = st;
-  exApi('exclusions', { repo: st.path }).then(function (data) {
-    st.saved = data.saved.slice();
-    for (var i = 0; i < data.saved.length; i++) st.savedKeys[exKey(data.saved[i])] = true;
-    st.builtinDuplicates = data.builtinDuplicates.slice();
+  exLoadSaved(st);
+  return st;
+}
+
+// (Re)reads the saved entries from disk; keeps the loaded tree and expansion.
+function exLoadSaved(st) {
+  return exApi('exclusions', { repo: st.path }).then(function (data) {
+    var savedKeys = {}, treeKeys = {}, hiddenReason = {}, excluded = {};
+    for (var i = 0; i < data.saved.length; i++) savedKeys[exKey(data.saved[i])] = true;
     for (var t = 0; t < data.inTree.length; t++) {
-      st.treeKeys[exKey(data.inTree[t])] = true;
-      st.excluded[exKey(data.inTree[t])] = { path: exNorm(data.inTree[t]), origin: 'tree' };
+      treeKeys[exKey(data.inTree[t])] = true;
+      excluded[exKey(data.inTree[t])] = { path: exNorm(data.inTree[t]), origin: 'tree' };
     }
     for (var h = 0; h < data.hidden.length; h++) {
       var hk = exKey(data.hidden[h].path);
-      st.hiddenReason[hk] = data.hidden[h].reason;
-      st.excluded[hk] = { path: exNorm(data.hidden[h].path), origin: 'hidden' };
+      hiddenReason[hk] = data.hidden[h].reason;
+      excluded[hk] = { path: exNorm(data.hidden[h].path), origin: 'hidden' };
     }
+    st.saved = data.saved.slice();
+    st.savedKeys = savedKeys;
+    st.treeKeys = treeKeys;
+    st.hiddenReason = hiddenReason;
+    st.excluded = excluded;
+    st.builtinDuplicates = data.builtinDuplicates.slice();
+    st.dropDuplicates = true;
     st.status = 'ready';
+    st.error = '';
     exChanged();
   }, function (e) {
     st.status = 'error';
     st.error = e && e.message ? e.message : String(e);
     exChanged();
   });
-  return st;
+}
+
+// After Apply: re-read the files that were written so the badges show the saved state.
+function exAfterApply(edits) {
+  var jobs = [];
+  for (var i = 0; i < edits.length; i++) {
+    var st = EX.repos[exRepoKey(edits[i].repo)];
+    if (!st) continue;
+    st.report = '';
+    st.reportData = null;
+    jobs.push(exLoadSaved(st));
+  }
+  return Promise.all(jobs);
 }
 
 function exLoadDir(st, dir) {
@@ -306,6 +334,33 @@ function exRenderLevel(st, dir) {
 
 var EX_REASONS = { deep: 'deeper folder', file: 'file', ignored: 'under an ignored folder', missing: 'not on disk' };
 
+function exReportSection(label, items) {
+  if (!items.length) return null;
+  var det = exEl('details', '');
+  det.appendChild(exEl('summary', '', label + ' (' + items.length + ')'));
+  var ul = exEl('ul');
+  for (var i = 0; i < items.length; i++) ul.appendChild(exEl('li', '', items[i]));
+  det.appendChild(ul);
+  return det;
+}
+
+function exRenderReport(rd) {
+  var wrap = exEl('div', 'ex-report');
+  var added = rd.added.length ? rd.added.length + ' added' : 'nothing added';
+  var skipped = rd.builtIn.length + rd.alreadyExcluded.length + rd.notOnDisk.length;
+  wrap.appendChild(exEl('p', '', '.gitignore: ' + added + (skipped ? ', ' + skipped + ' skipped' : '')));
+  var sec;
+  sec = exReportSection('Added', rd.added);
+  if (sec) wrap.appendChild(sec);
+  sec = exReportSection('Skipped, built in', rd.builtIn);
+  if (sec) wrap.appendChild(sec);
+  sec = exReportSection('Skipped, already excluded', rd.alreadyExcluded);
+  if (sec) wrap.appendChild(sec);
+  sec = exReportSection('Skipped, not on disk', rd.notOnDisk);
+  if (sec) wrap.appendChild(sec);
+  return wrap;
+}
+
 function exRenderPane() {
   var pane = EX.paneEl;
   pane.textContent = '';
@@ -335,10 +390,12 @@ function exRenderPane() {
       }
       for (var c in data.counts) st.counts[c] = data.counts[c];
       var sk = data.skipped;
-      st.report = '.gitignore: added ' + (data.added.length ? data.added.join(', ') : 'nothing') +
-        (sk.builtIn.length ? '\nSkipped, built in: ' + sk.builtIn.join(', ') : '') +
-        (sk.alreadyExcluded.length ? '\nSkipped, already excluded: ' + sk.alreadyExcluded.join(', ') : '') +
-        (sk.notOnDisk.length ? '\nSkipped, not on disk: ' + sk.notOnDisk.join(', ') : '');
+      st.reportData = {
+        added: data.added.slice(),
+        builtIn: sk.builtIn.slice(),
+        alreadyExcluded: sk.alreadyExcluded.slice(),
+        notOnDisk: sk.notOnDisk.slice(),
+      };
       exChanged();
     }, function (e) {
       st.report = 'Import failed: ' + (e && e.message ? e.message : e);
@@ -358,6 +415,7 @@ function exRenderPane() {
   }
   pane.appendChild(tools);
   if (st.report) pane.appendChild(exEl('p', 'ex-report', st.report));
+  if (st.reportData) pane.appendChild(exRenderReport(st.reportData));
 
   EX.rendered = {};
   var tree = exRenderLevel(st, '');
