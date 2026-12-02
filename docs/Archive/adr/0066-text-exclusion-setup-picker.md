@@ -1,18 +1,19 @@
 # ADR-0066 - Text exclusions in the one-screen setup page
 
-**Status:** Pending - phase 0 done
+**Status:** Implemented
 **Date:** 2026-11-30
-**Renumbered:** drafted as 0064; that number belongs to the archived [ADR-0064](../Archive/adr/0064-shared-text-decoding-for-indexing.md) (shared text decoding).
+**Implemented:** 2026-12-02. Archived after the operator configured alora-plus, aloradatabase, and alora-plus-ui on the setup page.
+**Renumbered:** drafted as 0064; that number belongs to the archived [ADR-0064](./0064-shared-text-decoding-for-indexing.md) (shared text decoding).
 **Architect:** Let the operator see and edit, per repo, which folders the index skips, on the same setup page that already holds MCP clients, hooks, the auto-index policy, and the repo list. One Apply writes everything.
 
 ## Objective
 
 Today the exclusion list exists but nobody can see it without opening JSON:
 
-- Per repo: `.StarGate-SDD/text-exclude.json` (`pathPrefixes`) - [ADR-0022](../Archive/adr/0022-per-repo-text-exclude-paths.md).
-- Seeded from simple root `.gitignore` folders - [ADR-0043](../Archive/adr/0043-gitignore-simple-dir-text-exclude-seed.md).
-- Built-in segments always skipped (`BUILTIN_TEXT_EXCLUDE_SEGMENTS` in `src/domain/text-exclude-config.ts`); the watcher skips them too - [ADR-0042](../Archive/adr/0042-watcher-ignore-and-packages-exclude.md).
-- The code index skips the same prefixes - [ADR-0029](../Archive/adr/0029-code-path-exclude-hard-skip.md).
+- Per repo: `.StarGate-SDD/text-exclude.json` (`pathPrefixes`) - [ADR-0022](./0022-per-repo-text-exclude-paths.md).
+- Seeded from simple root `.gitignore` folders - [ADR-0043](./0043-gitignore-simple-dir-text-exclude-seed.md).
+- Built-in segments always skipped (`BUILTIN_TEXT_EXCLUDE_SEGMENTS` in `src/domain/text-exclude-config.ts`); the watcher skips them too - [ADR-0042](./0042-watcher-ignore-and-packages-exclude.md).
+- The code index skips the same prefixes - [ADR-0029](./0029-code-path-exclude-hard-skip.md).
 
 The file drifts. alora-plus holds 86 entries: 66 repeat built-ins (`obj`, `bin`, `node_modules` under each project) and 17 point at files, untracked folders, or folders deeper than the tree shows.
 
@@ -32,9 +33,9 @@ The file drifts. alora-plus holds 86 entries: 66 repeat built-ins (`obj`, `bin`,
 ## Phases
 
 - [x] **Phase 0 - UX contract.** Decisions above; mockup reviewed with real folder counts from alora-plus, aloradatabase, and stargatesdd.
-- [ ] **Phase 1 - Tree data.** The setup server returns, per repo, the first two folder levels with file counts from the same walk the indexer uses (built-in ignore applied), plus the current `text-exclude.json` split into: in-tree prefixes, built-in duplicates, and entries the tree cannot show. Deeper levels load on expand.
-- [ ] **Phase 2 - Page and Apply.** Picker UI in the "Folders to index" section; `.gitignore` import; the Apply payload carries per-repo exclusion edits; the server writes each changed `text-exclude.json` (sorted, deduplicated, `sourceHash` kept) next to `repos.json`. The next index run purges newly excluded files (existing purge path).
-- [ ] **Phase 3 - CLI flags.** `setup --yes` accepts per-repo `--text-exclude` and `--import-gitignore` for scripted use.
+- [x] **Phase 1 - Tree data.** The setup server returns, per repo, the first two folder levels with file counts from the same walk the indexer uses (built-in ignore applied), plus the current `text-exclude.json` split into: in-tree prefixes, built-in duplicates, and entries the tree cannot show. Deeper levels load on expand. Done in `fce0da0`: `/api/exclusions` and `/api/tree` in `src/adapters/cli/text-exclude-setup.ts`.
+- [x] **Phase 2 - Page and Apply.** Picker UI in the "Folders to index" section; `.gitignore` import; the Apply payload carries per-repo exclusion edits; the server writes each changed `text-exclude.json` (sorted, deduplicated, `sourceHash` kept) next to `repos.json`. The next index run purges newly excluded files (existing purge path). Done in `fce0da0` (`src/adapters/cli/exclude-picker-script.ts`, `src/domain/text-exclude-edit.ts`). Follow-up PR #21 (2026-12-02): the server stays up after Apply so other repos can be edited, Apply can run again, badges re-read the saved state after Apply, and the `.gitignore` import report is collapsible. The operator checked it on alora-plus, aloradatabase, and alora-plus-ui.
+- [x] **Phase 3 - CLI flags.** `setup --yes` accepts per-repo `--text-exclude` and `--import-gitignore` for scripted use. Done: `src/adapters/cli/setup.ts` parses both flags, and `src/adapters/cli/text-exclude-setup.ts` applies them (additive, never removes an entry).
 
 No migration phase: every repo already has the file or gets it on first Apply.
 
