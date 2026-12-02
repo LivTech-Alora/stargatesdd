@@ -261,8 +261,9 @@ document.getElementById('apply').addEventListener('click', async () => {
     });
     const body = await res.json();
     if (!res.ok || !body.ok) throw new Error(body.error || ('HTTP ' + res.status));
-    setStatus((body.log || []).join('\\n') + '\\n\\nDone. Restart your MCP clients. You can close this tab.', 'ok');
-    document.getElementById('apply').disabled = true;
+    setStatus((body.log || []).join('\\n') + '\\n\\nDone. Restart your MCP clients. You can keep editing and Apply again, or close this tab.', 'ok');
+    await exAfterApply(config.textExcludes || []);
+    refreshDeeplink();
   } catch (e) {
     setStatus('Apply failed: ' + (e && e.message ? e.message : e) + '\\nUse Copy prompt and paste it in Claude Code.', 'err');
   }
@@ -404,6 +405,7 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
     fail = reject;
   });
   let applying = false;
+  let applied = false;
   /** Serializes dialogs. A pick must not answer 409 or set `applying`. */
   let pickQueue: Promise<void> = Promise.resolve();
 
@@ -458,11 +460,14 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
           try {
             const log = await options.apply(config);
             reply(200, { ok: true, log });
-            server.close();
-            finish();
+            if (!applied) {
+              applied = true;
+              finish();
+            }
           } catch (e) {
-            applying = false;
             reply(500, { ok: false, error: e instanceof Error ? e.message : String(e) });
+          } finally {
+            applying = false;
           }
         })();
       });
@@ -568,7 +573,13 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
     fail(new Error(options.timeoutMessage));
   }, options.timeoutMs ?? 15 * 60_000);
   timeout.unref();
-  void done.finally(() => clearTimeout(timeout)).catch(() => undefined);
+  void done
+    .then(() => {
+      clearTimeout(timeout);
+      const grace = setTimeout(() => server.close(), 5 * 60_000);
+      grace.unref();
+    })
+    .catch(() => clearTimeout(timeout));
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);
