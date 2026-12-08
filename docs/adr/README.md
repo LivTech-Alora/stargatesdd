@@ -18,6 +18,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
 | [0060](./0060-deprecate-messia-generic-llm-port.md) | **Pending — v2 technical pending** | messIA permanently deprecated. Generic LLM port scaffold is dormant and fail-closed. Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Phase 3 (real client) is version 2. Not a NOW execute item. |
 | [0063](./0063-index-location-and-seeded-index.md) | **Pending - phase 0 done** | Index location per ticket and a seeded index from a release base. Phase 0 `[x]`: a seeded alora-plus index takes 32-75 s against 878 s cold, same rows except the repo label. After [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) the gain is 137 s to 27 s; coordination decides on phases 1-3. Requested by alora-method ADR-169. |
+| [0067](./0067-setup-page-ends-run-after-apply.md) | **Proposed - unsigned** | Setup page ends the run after Apply. `--exit-after-apply` (passed by the alora-method installer) exits 0 on the first good Apply; standalone keeps re-Apply and gets a Finish button; every close calls `closeAllConnections()`. StarGate ships first, then alora-method pins it. Fixes the installer hanging after Apply. |
 **Deferred (not Pending NOW):**
 
 | ADR | Status | Summary |
