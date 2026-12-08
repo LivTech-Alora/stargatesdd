@@ -36,6 +36,8 @@
   ],
   "scripts": {
     "build": "tsc && node ./scripts/copy-queries.mjs && node ./scripts/prune-dist.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
     "prepare": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
