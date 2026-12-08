@@ -34,6 +34,8 @@ export type SetupConfig = {
    * Absent repos keep their `text-exclude.json`. Not stored in setup-config.json.
    */
   textExcludes?: SetupTextExclude[];
+  /** Enabled enricher plugin IDs written to `~/.stargate/plugins.json`. */
+  plugins?: string[];
 };
 
 /** One changed `text-exclude.json`: the entries it must hold after Apply. */
@@ -54,6 +56,7 @@ const SetupConfigSchema = z
     textExcludes: z
       .array(z.object({ repo: z.string().min(1), pathPrefixes: z.array(z.string()) }).strict())
       .optional(),
+    plugins: z.array(z.string().min(1)).optional(),
   })
   .strict();
 
@@ -136,8 +139,8 @@ export function readSavedSetupConfig(home: string): SetupConfig | undefined {
 export function writeSavedSetupConfig(home: string, config: SetupConfig): string {
   const file = savedSetupConfigPath(home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // repos.json and each text-exclude.json are the source of truth; do not copy them here.
-  const { repos: _repos, textExcludes: _textExcludes, ...stored } = config;
+  // repos.json, text-exclude.json, and plugins.json are the sources of truth; do not copy them here.
+  const { repos: _repos, textExcludes: _textExcludes, plugins: _plugins, ...stored } = config;
   fs.writeFileSync(
     file,
     `${JSON.stringify({ schemaVersion: SETUP_SCHEMA_VERSION, config: stored }, null, 2)}\n`,
@@ -158,9 +161,12 @@ export function setupSettingsSchema(): {
     settings: [
       { key: 'clients', type: 'string[]', default: 'detected clients', required: false, description: 'MCP clients to register.' },
       { key: 'hooks', type: 'boolean', default: true, required: false, description: 'Claude Code lifecycle hooks.' },
-      { key: 'autoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'User-level auto-index policy.' },
+      { key: 'autoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'User and workspace auto-index policy.' },
+      { key: 'workspaceAutoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'Workspace-level auto-index policy override.' },
       { key: 'removeProjectEntries', type: 'boolean', default: true, required: false, description: 'Strip legacy project-scope entries.' },
       { key: 'repos', type: '{kind,path}[]', default: 'unchanged', required: false, description: 'Machine list of folders to index (~/.stargate-sdd/repos.json). Absent: left as is.' },
+      { key: 'textExcludes', type: '{repo,pathPrefixes}[]', default: [], required: false, description: 'Per-repo text-search excluded path prefixes (.StarGate-SDD/text-exclude.json).' },
+      { key: 'plugins', type: 'string[]', default: ['alora'], required: false, description: 'Enabled enricher plugins (~/.stargate/plugins.json).' },
     ],
   };
 }
