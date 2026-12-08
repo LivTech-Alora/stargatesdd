@@ -48,6 +48,10 @@ describe('installer contract (ADR-0059)', () => {
     const schema = JSON.parse(out) as { tool: string; settings: { key: string; required: boolean }[] };
     expect(schema.tool).toBe('stargate-sdd');
     expect(schema.settings.every((s) => s.required === false)).toBe(true);
+    const keys = schema.settings.map((s) => s.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['clients', 'hooks', 'autoIndex', 'workspaceAutoIndex', 'removeProjectEntries', 'repos', 'textExcludes', 'plugins']),
+    );
   });
 
   it('returns -1 for commands outside the contract', () => {

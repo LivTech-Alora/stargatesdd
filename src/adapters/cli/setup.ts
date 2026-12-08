@@ -24,6 +24,7 @@ import {
   writeUserAutoIndexPolicy,
   type AutoIndexPolicy,
 } from '../../domain/auto-index-policy.js';
+import { writePluginSelection } from '../../domain/plugin-selection.js';
 import {
   commitRepoPageRows,
   DEFAULT_REPO_PATHS,
@@ -102,6 +103,8 @@ export type SetupArgs = {
   noOpen: boolean;
   /** Point ~/.stargate/app/current at the running checkout instead of copying. */
   link: boolean;
+  /** Close the setup page HTTP server immediately after Apply completes (ADR-0067). */
+  exitAfterApply: boolean;
   /** `--text-exclude <repo>=<folder>[,<folder>...]` (ADR-0066 Phase 3). Additive. */
   textExclude: { repo: string; prefixes: string[] }[];
   /** `--import-gitignore <repo>`: adds the simple root `.gitignore` folders (ADR-0043 rule). */
@@ -138,6 +141,7 @@ export type PageFlowContext = {
   app: AppInstallResult;
   nodePath: string;
   noOpen: boolean;
+  exitAfterApply: boolean;
   apply: (config: SetupConfig) => Promise<string[]>;
   log: (message: string) => void;
 };
@@ -148,6 +152,7 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
     terminal: false,
     noOpen: false,
     link: false,
+    exitAfterApply: false,
     textExclude: [],
     importGitignore: [],
   };
@@ -157,6 +162,7 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
     else if (arg === '--terminal') args.terminal = true;
     else if (arg === '--no-open') args.noOpen = true;
     else if (arg === '--link') args.link = true;
+    else if (arg === '--exit-after-apply') args.exitAfterApply = true;
     else if (arg === '--config') {
       const value = argv[++i];
       if (!value) throw new SetupError('Missing value after --config (JSON or file path).');
@@ -361,6 +367,11 @@ export function applySetupConfig(
   );
   lines.push(`Auto-index policy ${config.autoIndex}: ${displayPath(policyPath)}`);
 
+  if (config.plugins) {
+    const pluginsPath = writePluginSelection(config.plugins, { homedir: deps.homedir });
+    lines.push(`Enabled plugins (${config.plugins.join(', ') || 'none'}): ${displayPath(pluginsPath)}`);
+  }
+
   if (config.repos) lines.push(applySetupRepos(config.repos, ctx, deps));
   if (config.textExcludes && config.textExcludes.length) {
     const allowed = config.repos
@@ -402,6 +413,7 @@ async function defaultRunPageFlow(ctx: PageFlowContext): Promise<void> {
       version: ctx.app.target.split(/[\\/]/).pop() ?? '',
     },
     ctx.apply,
+    { exitAfterApply: ctx.exitAfterApply },
   );
   ctx.log('');
   ctx.log(`Setup page: ${page.url}`);
@@ -410,7 +422,11 @@ async function defaultRunPageFlow(ctx: PageFlowContext): Promise<void> {
   }
   ctx.log('Waiting for Apply in the page (Ctrl+C to abort; `setup --terminal` asks here instead)…');
   await page.done;
-  ctx.log('The page stays open for a few more minutes — configure other repos if needed, then close the tab or press Ctrl+C.');
+  ctx.log(
+    ctx.exitAfterApply
+      ? 'Setup applied; server closed (--exit-after-apply).'
+      : 'The page stays open for a few more minutes — configure other repos if needed, then close the tab or press Ctrl+C.',
+  );
 }
 
 export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
@@ -492,6 +508,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       app,
       nodePath,
       noOpen: args.noOpen,
+      exitAfterApply: args.exitAfterApply,
       apply: async (config) => {
         applied = await apply(config);
         return applied;
