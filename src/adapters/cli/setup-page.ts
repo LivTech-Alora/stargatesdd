@@ -303,7 +303,14 @@ interface OneShotPageOptions<T> {
   readonly render: (token: string) => string;
   readonly parse: (raw: unknown) => T;
   readonly apply: (config: T) => Promise<string[]>;
-  /** When set, POST /pick-folder opens a native folder dialog. Same token as Apply. */
+  /**
+   * When set, closes the HTTP server immediately after a successful Apply
+   * instead of keeping the keep-alive grace window open.
+   */
+  readonly exitAfterApply?: boolean;
+  /**
+   * When set, POST /pick-folder opens a native folder dialog. Same token as Apply.
+   */
   readonly pickFolder?: FolderPicker;
   /** When set, POST /resolve-folder maps a browser folder pick to absolute paths. No dialog. */
   readonly resolveFolder?: ResolvePickedFolder;
@@ -431,7 +438,9 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
       req.on('end', () => {
         void (async () => {
           const reply = (status: number, body: unknown) => {
-            res.writeHead(status, { 'content-type': 'application/json' });
+            const headers: Record<string, string> = { 'content-type': 'application/json' };
+            if (options.exitAfterApply && status === 200) headers.connection = 'close';
+            res.writeHead(status, headers);
             res.end(JSON.stringify(body));
           };
           let payload: { token?: unknown; config?: unknown };
@@ -568,16 +577,24 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
     res.writeHead(404).end('Not found');
   });
 
+  let grace: ReturnType<typeof setTimeout> | undefined;
   const timeout = setTimeout(() => {
     server.close();
+    server.closeAllConnections?.();
     fail(new Error(options.timeoutMessage));
   }, options.timeoutMs ?? 15 * 60_000);
   timeout.unref();
   void done
     .then(() => {
       clearTimeout(timeout);
-      const grace = setTimeout(() => server.close(), 5 * 60_000);
-      grace.unref();
+      if (options.exitAfterApply) {
+        server.close();
+        server.closeIdleConnections?.();
+        setTimeout(() => server.closeAllConnections?.(), 25).unref();
+      } else {
+        grace = setTimeout(() => server.close(), 5 * 60_000);
+        grace.unref();
+      }
     })
     .catch(() => clearTimeout(timeout));
 
@@ -589,7 +606,10 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
         url: `http://127.0.0.1:${port}/?t=${token}`,
         done,
         close: () => {
+          clearTimeout(timeout);
+          if (grace) clearTimeout(grace);
           server.close();
+          server.closeIdleConnections?.();
           fail(new Error(options.closedMessage));
         },
       });
@@ -603,7 +623,11 @@ function startOneShotPageServer<T>(options: OneShotPageOptions<T>): Promise<Setu
 export function startSetupPageServer(
   model: Omit<SetupPageModel, 'token'>,
   apply: (config: SetupConfig) => Promise<string[]>,
-  opts: { timeoutMs?: number; api?: (route: string, body: Record<string, unknown>) => unknown } = {},
+  opts: {
+    timeoutMs?: number;
+    exitAfterApply?: boolean;
+    api?: (route: string, body: Record<string, unknown>) => unknown;
+  } = {},
 ): Promise<SetupPageServer> {
   return startOneShotPageServer({
     render: (token) => renderSetupPage({ ...model, token }),
@@ -611,6 +635,7 @@ export function startSetupPageServer(
     apply,
     api: opts.api ?? exclusionsApi(),
     timeoutMs: opts.timeoutMs,
+    exitAfterApply: opts.exitAfterApply,
     timeoutMessage: 'Setup page timed out without Apply.',
     closedMessage: 'Setup page closed.',
   });

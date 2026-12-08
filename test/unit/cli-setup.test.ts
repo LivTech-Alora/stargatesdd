@@ -516,4 +516,57 @@ describe('runSetup (machine scope)', () => {
       'Registered Cursor',
     ]);
   });
+
+  it('supports --exit-after-apply flag and config.plugins persistence', async () => {
+    expect(parseSetupArgs(['--exit-after-apply']).exitAfterApply).toBe(true);
+    expect(parseSetupArgs([]).exitAfterApply).toBe(false);
+
+    const { home, deps } = env();
+    const lines = await runSetup(
+      [
+        '--config',
+        JSON.stringify({
+          clients: ['claude-code'],
+          hooks: true,
+          autoIndex: 'missing-code',
+          removeProjectEntries: true,
+          plugins: ['alora'],
+        }),
+      ],
+      deps,
+    );
+    expect(lines.some((l) => l.startsWith('Enabled plugins (alora):'))).toBe(true);
+    const pluginsJson = JSON.parse(fs.readFileSync(path.join(home, '.stargate', 'plugins.json'), 'utf8'));
+    expect(pluginsJson.enabled).toEqual(['alora']);
+
+    const page = await startSetupPageServer(
+      {
+        defaults: defaultSetupConfig(['claude-code']),
+        detected: ['claude-code'],
+        projectEntries: [],
+        appTarget: 'x',
+        nodePath: 'node',
+        cliMain: 'main.js',
+        version: 'v',
+        repoRows: [],
+        repoRegistryLabel: 'repos.json',
+        caseInsensitive: false,
+      },
+      async () => ['Applied cleanly'],
+      { timeoutMs: 10_000, exitAfterApply: true },
+    );
+    const url = new URL(page.url);
+    const token = url.searchParams.get('t')!;
+    const ok = await fetch(`${url.origin}/apply`, {
+      method: 'POST',
+      body: JSON.stringify({
+        token,
+        config: { clients: ['claude-code'], hooks: false, autoIndex: 'off', removeProjectEntries: false },
+      }),
+    });
+    expect(ok.status).toBe(200);
+    await page.done;
+    await new Promise((r) => setTimeout(r, 60));
+    await expect(fetch(page.url)).rejects.toThrow();
+  });
 });
