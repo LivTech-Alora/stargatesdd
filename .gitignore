@@ -20,6 +20,9 @@ coverage/
 # Backups written when setup removes per-project stargate-sdd entries.
 *.stargate-*.bak
 
-# Disposable search-quality campaign dumps (ADR-0021 harness)
+# Agent output (self-ignored by agent-output/.gitignore per ADR-187)
+agent-output/
+
+# Legacy compatibility for disposable search-quality dumps until P6 manual cleanup
 tools/search-quality/runs/*
 !tools/search-quality/runs/.gitkeep

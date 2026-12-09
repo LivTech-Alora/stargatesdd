@@ -19,7 +19,8 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 | `dump-fusion-baseline.mjs` | ADR-0039 Phase 0 single-specialist baseline dumps |
 | `compare-fusion.mjs` | ADR-0039 Phase 3 baseline vs RRF fuse compare (exit non-zero on fail) |
 | `run-checklist.md` | Before/after recording sheet |
-| `runs/` | Local report dumps (gitignored) |
+| `agent-output/scratch/search-quality/<run-id>/` | Local raw dumps (gitignored by `agent-output/.gitignore`) |
+| `agent-output/artifacts/search-quality/<id>/` | Kept comparison summaries (`index.jsonl`) |
 
 ## How to run
 
@@ -28,21 +29,21 @@ This kit is **not** part of the published npm package (`package.json` `files` is
 3. Run each golden via MCP `stargate_search` with `mode: "lexical"` plus tags, **or** the disposable runner:
 
 ```powershell
-node tools/search-quality/run-goldens.mjs --run-label before --out tools/search-quality/runs/fixture-before.json
+node tools/search-quality/run-goldens.mjs --run-label before --out agent-output/scratch/search-quality/manual/fixture-before.json
 ```
 
 4. Apply ranking/index change; re-run with `"runLabel": "after"` (and optional `--out`).
 5. Export telemetry reports:
 
 ```powershell
-stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label before --limit 100 > tools/search-quality/runs/before.json
-stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label after --limit 100 > tools/search-quality/runs/after.json
+stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label before --limit 100 > agent-output/scratch/search-quality/manual/before.json
+stargate-sdd report search --format json --workspace <workspace> --mode lexical --run-label after --limit 100 > agent-output/scratch/search-quality/manual/after.json
 ```
 
 6. Structured before/after dump (Phase 2):
 
 ```powershell
-stargate-sdd report compare --before tools/search-quality/runs/before.json --after tools/search-quality/runs/after.json --format md
+stargate-sdd report compare --before agent-output/scratch/search-quality/manual/before.json --after agent-output/scratch/search-quality/manual/after.json --format md
 ```
 
 Compare JSON summaries (`improved` / `regressed` / per-`goldenId` top paths). Lean `--out` fixtures are for campaign notes; **`report compare` requires `report search` JSON**.

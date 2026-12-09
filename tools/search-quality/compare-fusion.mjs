@@ -12,14 +12,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../dist/domain/config.js';
 import { createStarGateContext } from '../../dist/infrastructure/composition.js';
+import { registerArtifact, resolveOutputPath } from './agent-output.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const kitDir = __dirname;
-const runsDir = path.join(kitDir, 'runs');
+const repoRoot = path.resolve(kitDir, '../..');
 
 function parseArgs(argv) {
   let goldensPath = path.join(kitDir, 'goldens-fusion.json');
-  let outPath = path.join(runsDir, 'adr-0039-fusion-compare.json');
+  let outPath = null;
   const repos = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--goldens') {
@@ -73,7 +74,12 @@ function stability(a, b) {
 }
 
 async function main() {
-  const { goldensPath, outPath, repos: repoFilter } = parseArgs(process.argv.slice(2));
+  const parsed = parseArgs(process.argv.slice(2));
+  const { goldensPath, repos: repoFilter } = parsed;
+  const outPath = parsed.outPath ?? path.join(
+    resolveOutputPath({ kind: 'artifacts', tool: 'search-quality', id: 'fusion-compare', cwd: repoRoot }),
+    'adr-0039-fusion-compare.json',
+  );
   const goldens = JSON.parse(fs.readFileSync(goldensPath, 'utf8'));
   const limit = goldens.contract?.limit ?? 10;
   const mode = goldens.contract?.mode ?? 'lexical';
@@ -249,6 +255,9 @@ async function main() {
   }
 
   fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+  if (path.resolve(outPath).startsWith(path.join(repoRoot, 'agent-output', 'artifacts') + path.sep)) {
+    registerArtifact({ tool: 'search-quality', id: 'fusion-compare', path: outPath, promoteTo: 'none', cwd: repoRoot });
+  }
   console.log(`Wrote ${outPath}`);
   console.log(report.summary.pass ? 'ADR-0039 fusion compare PASS' : 'ADR-0039 fusion compare FAIL');
   if (!report.summary.pass) {

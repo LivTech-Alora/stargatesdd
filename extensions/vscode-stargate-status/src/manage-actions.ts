@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   SETUP_COMMAND,
@@ -210,6 +211,33 @@ function epicFolder(snap: EnvironmentSnapshot | null, folders: string[]): string
     return path.dirname(path.dirname(discovery));
   }
   return folders.find((f) => /ALORAMVC/i.test(f)) ?? folders[0];
+}
+
+export async function openInAloraCerebro(hashRoute = '/config/stargate-sdd'): Promise<boolean> {
+  const methodHome = process.env.ALORA_METHOD_HOME?.trim() || path.join(os.homedir(), '.alora-method');
+  const lockPath = path.join(methodHome, 'daemon.lock.json');
+  const route = hashRoute.startsWith('/') ? hashRoute : `/${hashRoute}`;
+  if (fs.existsSync(lockPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(lockPath, 'utf8').replace(/^\uFEFF/, '')) as {
+        port?: unknown;
+        token?: unknown;
+      };
+      const port = Number(parsed?.port);
+      const token = typeof parsed?.token === 'string' ? parsed.token.trim() : '';
+      if (Number.isInteger(port) && port > 0 && token) {
+        const url = `http://127.0.0.1:${port}/?token=${encodeURIComponent(token)}#${route}`;
+        await vscode.env.openExternal(vscode.Uri.parse(url));
+        return true;
+      }
+    } catch {
+      // fall through to message
+    }
+  }
+  void vscode.window.showInformationMessage(
+    `Alora Cerebro daemon is not running (${lockPath}). Start Alora Cerebro from the system tray or run \`stargate-sdd setup\` to open #${route}.`,
+  );
+  return false;
 }
 
 export async function openProductSetupTerminal(snap: EnvironmentSnapshot | null = null): Promise<void> {

@@ -1,9 +1,11 @@
 # ADR-0056 — Alora Crystal report invocation graph (StarGate) + inspect MCP (CrExtractor)
 
-**Status:** Pending
+> **PERMANENTLY REJECTED (2026-12-09):** `CrExtractorMCP` (`crystal-inspect`) has been **permanently eliminated** from the Alora suite (`alora-method` `ADR-188`, `alora-method-tutorials` `STU-032`). Do NOT execute this ADR, do NOT implement a Crystal report enricher or `crystal_inspect_report` integration, and do NOT install or reference `CrExtractorMCP` in any StarGate workflow or playbook.
+
+**Status:** Rejected (CrExtractorMCP permanently eliminated — 2026-12-09)
 **Date:** 2026-10-03
-**Architect: NOW — proposed design; do not execute the Alora enricher or catalog ingest in this ADR until asked. Invocation graph lives in StarGate-SDD. Crystal ficha inspect lives in CrExtractorMCP. No 7th MCP tool. No `report` specialist.**
-**Related:** [ADR-0054](./0054-operator-mcp-contract.md) (six operator tools, no 7th), [ADR-0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db-catalog.json` ingest pattern), [ADR-0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md) (neighbors on `artifacts`/`edges`), CrExtractorMCP `docs/architecture.md`
+**Architect: REJECTED permanently (2026-12-09) — CrExtractorMCP (`crystal-inspect`) is permanently eliminated from the Alora suite (`alora-method` ADR-188, `STU-032`). Kept strictly as historical context; do not execute any phase.**
+**Related:** [ADR-0054](./0054-operator-mcp-contract.md) (six operator tools, no 7th), [ADR-0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db-catalog.json` ingest pattern), [ADR-0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md) (neighbors on `artifacts`/`edges`), `alora-method` ADR-188 (permanent elimination of `crystal-inspect`), `alora-method-tutorials` STU-032.
 
 ## Objective
 
