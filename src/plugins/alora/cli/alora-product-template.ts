@@ -10,8 +10,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { resolveCodeWorkspaceFolders } from '../../../domain/code-workspace.js';
 import type { AutoIndexPolicy } from '../../../domain/auto-index-policy.js';
-import type { InitPageConfig, InitPageModel, InitPageRowModel } from '../../../adapters/cli/setup-page.js';
-import type { IndexNowUnit } from '../../../adapters/cli/init-template.js';
+import type {
+  IndexNowUnit,
+  InitPageConfig,
+  InitPageModel,
+  InitPageRowModel,
+} from '../../../adapters/cli/init-template.js';
 
 export const ALORA_PRODUCT_TEMPLATE_ID = 'alora-product-v1';
 

@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { renderReposPage, startReposPageServer } from '../../src/adapters/cli/repos-page.js';
 import { runRepos } from '../../src/adapters/cli/repos.js';
 import { indexDirForRepo } from '../../src/domain/config.js';
 import {
@@ -137,37 +136,6 @@ describe('repo page rows', () => {
 });
 
 describe('repos page', () => {
-  it('does not offer a folder dialog and interactive repos does not call a window', () => {
-    const html = renderReposPage({
-      token: 'tok',
-      rows: initialRepoPageRows([]),
-      registryLabel: 'C:/Users/x/.stargate-sdd/repos.json',
-      caseInsensitive: true,
-    });
-    expect(html).toContain('Add project');
-    expect(html).toContain('Remove');
-    expect(html).toContain('Save');
-    expect(html).toContain('C:\\\\Repo\\\\alora-plus');
-    expect(html).toContain("split('\\\\')");
-    expect(html).not.toContain('webkitdirectory');
-    expect(html).not.toContain('showDirectoryPicker');
-    expect(html).not.toContain('FolderBrowserDialog');
-    expect(html).not.toContain('powershell');
-    expect(html).not.toContain('>Browse<');
-
-    const reposSource = fs.readFileSync(
-      fileURLToPath(new URL('../../src/adapters/cli/repos.ts', import.meta.url)),
-      'utf8',
-    );
-    expect(reposSource).not.toContain('repo-window');
-    expect(reposSource).not.toContain('showRepoWindow');
-    expect(reposSource).not.toContain('powershell');
-    expect(reposSource).not.toContain('WinForms');
-    expect(
-      fs.existsSync(fileURLToPath(new URL('../../src/adapters/cli/repo-window.ts', import.meta.url))),
-    ).toBe(false);
-  });
-
   it('skips empty paths, keeps two alora-plus clones, and maps every kind', () => {
     const cwd = tmp('sg-repos-page-');
     const registryFile = path.join(cwd, 'repos.json');
@@ -291,72 +259,6 @@ describe('repos page', () => {
         },
       }),
     ).rejects.toThrow(/No terminal for the repos page/);
-  });
-
-  it('serves one localhost page, rejects a duplicate path, and stores the saved list', async () => {
-    const cwd = tmp('sg-repos-http-');
-    const registryFile = path.join(cwd, 'repos.json');
-    const page = await startReposPageServer(
-      {
-        rows: initialRepoPageRows([]),
-        registryLabel: registryFile.replace(/\\/g, '/'),
-        platform: 'win32',
-        timeoutMs: 10_000,
-      },
-      async (rows) => {
-        const entries = commitRepoPageRows(rows, cwd, registryFile, 'win32');
-        return [`Wrote ${entries.length}`];
-      },
-    );
-    try {
-      const url = new URL(page.url);
-      expect(url.hostname).toBe('127.0.0.1');
-      const token = url.searchParams.get('t');
-      const html = await (await fetch(page.url)).text();
-      expect(html).toContain('Add project');
-      expect(html).not.toContain('webkitdirectory');
-      expect(html).not.toContain('showDirectoryPicker');
-      expect(html).not.toContain('FolderBrowserDialog');
-
-      const duplicate = await fetch(`${url.origin}/apply`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          config: [
-            { kind: 'alora-plus', path: 'C:\\Repo\\Alora-Plus\\' },
-            { kind: 'alora-plus', path: 'c:/repo/alora-plus' },
-          ],
-        }),
-      });
-      expect(duplicate.status).toBe(400);
-      expect(await duplicate.json()).toEqual({
-        ok: false,
-        error: 'That directory is already in the list.',
-      });
-      expect(fs.existsSync(registryFile)).toBe(false);
-
-      const ok = await fetch(`${url.origin}/apply`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          config: [
-            { kind: 'alora-plus', path: 'C:\\Repo\\alora-plus' },
-            { kind: 'plain text', path: 'C:\\Repo\\notes' },
-            { kind: 'aloradatabase', path: '   ' },
-          ],
-        }),
-      });
-      expect(ok.status).toBe(200);
-      await page.done;
-      const shown = initialRepoPageRows(loadRepoRegistry(registryFile));
-      expect(shown.map((row) => row.kind)).toEqual(['alora-plus', 'plain-text']);
-      expect(shown.map((row) => row.path)).toEqual(['C:/Repo/alora-plus', 'C:/Repo/notes']);
-    } finally {
-      page.close();
-      await page.done.catch(() => undefined);
-    }
   });
 });
 

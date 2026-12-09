@@ -17,7 +17,7 @@ import {
   readSetupConfigArg,
   SetupConfigError,
 } from '../../src/adapters/cli/setup-config.js';
-import { renderSetupPage, startSetupPageServer, windowsBrowserOpenArgs } from '../../src/adapters/cli/setup-page.js';
+import { windowsBrowserOpenArgs } from '../../src/adapters/cli/cerebro-deeplink.js';
 import { parseSetupArgs, runSetup, SetupError, setupRepoRows } from '../../src/adapters/cli/setup.js';
 import { loadRepoRegistry } from '../../src/domain/repo-registry.js';
 
@@ -195,40 +195,6 @@ describe('setup config + copy prompt', () => {
     expect(prompt).toMatch(/restart/i);
   });
 
-  it('renders a page that embeds the same prompt builder and token', () => {
-    const html = renderSetupPage({
-      token: 'tok123',
-      defaults: defaultSetupConfig(['claude-code']),
-      detected: ['claude-code'],
-      projectEntries: ['C:/Repo/x/.mcp.json'],
-      appTarget: 'C:/h/.stargate/app/1.0.0-abc',
-      nodePath: 'C:/node/node.exe',
-      cliMain: 'C:/h/main.js',
-      version: '1.0.0-abc',
-      repoRows: [{ kind: 'alora-plus', path: 'C:\\Repo\\alora-plus' }],
-      repoRegistryLabel: 'C:/h/.stargate-sdd/repos.json',
-      caseInsensitive: true,
-    });
-    expect(html).toContain('value="claude-code" checked');
-    expect(html).not.toContain('value="vscode" checked');
-    expect(html).not.toContain('value="cursor" checked');
-    expect(html).toContain('name="hooks" checked');
-    expect(html).toContain('value="missing-code" checked');
-    expect(html).toContain('name="removeProjectEntries" checked');
-    expect(html).toContain("data.get('autoIndex') || 'missing-code'");
-    expect(html).toContain('tok123');
-    expect(html).toContain('const buildSetupPrompt = function buildSetupPrompt');
-    expect(html).toContain('Copy prompt');
-    expect(html).toContain('claude-cli://open?q=');
-    expect(html).toContain('C:/Repo/x/.mcp.json');
-    expect(html).not.toMatch(/<\/script>[\s\S]*<\/script>[\s\S]*<\/script>/);
-    expect(html).toContain('Folders to index');
-    expect(html).toContain('Add folder');
-    expect(html).toContain('C:/h/.stargate-sdd/repos.json');
-    expect(html).toContain('C:\\\\Repo\\\\alora-plus');
-    expect(html).toContain('repos: readRepoRows(repoRowsEl)');
-  });
-
   it('adds repos to the prompt only when the page sent them', () => {
     const base = defaultSetupConfig(['claude-code']);
     const ctx = { nodePath: 'node', cliMain: 'main.js' };
@@ -256,56 +222,6 @@ describe('windows browser open', () => {
   it('quotes the URL so cmd start keeps ? and & in one argument', () => {
     const url = 'http://127.0.0.1:9/?t=abc&x=1';
     expect(windowsBrowserOpenArgs(url)).toEqual(['/c', 'start', '""', `"${url}"`]);
-  });
-});
-
-describe('setup page server', () => {
-  it('serves the page only with the token and applies one valid config', async () => {
-    const applied: unknown[] = [];
-    const page = await startSetupPageServer(
-      {
-        defaults: defaultSetupConfig(['claude-code']),
-        detected: ['claude-code'],
-        projectEntries: [],
-        appTarget: 'x',
-        nodePath: 'node',
-        cliMain: 'main.js',
-        version: 'v',
-        repoRows: [],
-        repoRegistryLabel: 'repos.json',
-        caseInsensitive: false,
-      },
-      async (config) => {
-        applied.push(config);
-        return ['Registered Claude Code'];
-      },
-      { timeoutMs: 10_000 },
-    );
-    const url = new URL(page.url);
-    const token = url.searchParams.get('t')!;
-    expect((await fetch(`${url.origin}/?t=wrong`)).status).toBe(403);
-    expect((await fetch(page.url)).status).toBe(200);
-    const bad = await fetch(`${url.origin}/apply`, {
-      method: 'POST',
-      body: JSON.stringify({ token: 'nope', config: {} }),
-    });
-    expect(bad.status).toBe(403);
-    const invalid = await fetch(`${url.origin}/apply`, {
-      method: 'POST',
-      body: JSON.stringify({ token, config: { clients: [] } }),
-    });
-    expect(invalid.status).toBe(400);
-    const ok = await fetch(`${url.origin}/apply`, {
-      method: 'POST',
-      body: JSON.stringify({
-        token,
-        config: { clients: ['claude-code'], hooks: false, autoIndex: 'off', removeProjectEntries: false },
-      }),
-    });
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ ok: true, log: ['Registered Claude Code'] });
-    await page.done;
-    expect(applied).toHaveLength(1);
   });
 });
 
@@ -538,35 +454,77 @@ describe('runSetup (machine scope)', () => {
     expect(lines.some((l) => l.startsWith('Enabled plugins (alora):'))).toBe(true);
     const pluginsJson = JSON.parse(fs.readFileSync(path.join(home, '.stargate', 'plugins.json'), 'utf8'));
     expect(pluginsJson.enabled).toEqual(['alora']);
+  });
 
-    const page = await startSetupPageServer(
-      {
-        defaults: defaultSetupConfig(['claude-code']),
-        detected: ['claude-code'],
-        projectEntries: [],
-        appTarget: 'x',
-        nodePath: 'node',
-        cliMain: 'main.js',
-        version: 'v',
-        repoRows: [],
-        repoRegistryLabel: 'repos.json',
-        caseInsensitive: false,
-      },
-      async () => ['Applied cleanly'],
-      { timeoutMs: 10_000, exitAfterApply: true },
+  it('setup --config preserves per-repo specialists and codeProfile in repos.json', async () => {
+    const { home, deps } = env();
+    const repoDir = tmp('sg-spec-repo-');
+    const registryFile = path.join(home, '.stargate-sdd', 'repos.json');
+    await runSetup(
+      [
+        '--config',
+        JSON.stringify({
+          clients: ['claude-code'],
+          hooks: true,
+          autoIndex: 'missing-code',
+          removeProjectEntries: false,
+          repos: [
+            {
+              kind: 'other-code',
+              path: repoDir,
+              specialists: ['code', 'text', 'db'],
+              codeProfile: 'alora',
+            },
+          ],
+        }),
+      ],
+      deps,
     );
-    const url = new URL(page.url);
-    const token = url.searchParams.get('t')!;
-    const ok = await fetch(`${url.origin}/apply`, {
-      method: 'POST',
-      body: JSON.stringify({
-        token,
-        config: { clients: ['claude-code'], hooks: false, autoIndex: 'off', removeProjectEntries: false },
-      }),
+    const stored = loadRepoRegistry(registryFile);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.specialists).toEqual(['code', 'text', 'db']);
+    expect(stored[0]!.codeProfile).toBe('alora');
+  });
+
+  it('honors --no-register-mcp and ALORA_MANAGED_BY_CEREBRO=1 by skipping MCP client and hook mutations', async () => {
+    const { home, cwd, deps } = env();
+    const repoDir = tmp('sg-nomcp-repo-');
+    const registryFile = path.join(home, '.stargate-sdd', 'repos.json');
+    const claudeJson = userClaudeJsonPath(deps);
+    fs.writeFileSync(claudeJson, JSON.stringify({ mcpServers: { existing: { command: 'x', args: [] } } }));
+    fs.mkdirSync(path.dirname(deps.claudeSettingsPath), { recursive: true });
+    fs.writeFileSync(deps.claudeSettingsPath, JSON.stringify({ hooks: { Custom: [] } }));
+    const claudeBefore = fs.readFileSync(claudeJson, 'utf8');
+    const settingsBefore = fs.readFileSync(deps.claudeSettingsPath, 'utf8');
+
+    const linesFlag = await runSetup(
+      [
+        '--no-register-mcp',
+        '--config',
+        JSON.stringify({
+          clients: ['claude-code', 'cursor'],
+          hooks: true,
+          autoIndex: 'missing-code',
+          removeProjectEntries: true,
+          repos: [{ kind: 'aloradatabase', path: repoDir }],
+        }),
+      ],
+      deps,
+    );
+    expect(linesFlag.some((l) => l.includes('Skipped MCP client and Claude hook registration'))).toBe(true);
+    expect(fs.readFileSync(claudeJson, 'utf8')).toBe(claudeBefore);
+    expect(fs.readFileSync(deps.claudeSettingsPath, 'utf8')).toBe(settingsBefore);
+    expect(fs.existsSync(userCursorMcpPath(deps))).toBe(false);
+    expect(loadRepoRegistry(registryFile)).toHaveLength(1);
+
+    // Also honored via ALORA_MANAGED_BY_CEREBRO=1 env var without passing --no-register-mcp
+    const linesEnv = await runSetup(['--yes'], {
+      ...deps,
+      cwd: () => cwd,
+      env: { ...process.env, ALORA_MANAGED_BY_CEREBRO: '1' },
     });
-    expect(ok.status).toBe(200);
-    await page.done;
-    await new Promise((r) => setTimeout(r, 60));
-    await expect(fetch(page.url)).rejects.toThrow();
+    expect(linesEnv.some((l) => l.includes('Skipped MCP client and Claude hook registration'))).toBe(true);
+    expect(fs.readFileSync(claudeJson, 'utf8')).toBe(claudeBefore);
+    expect(fs.readFileSync(deps.claudeSettingsPath, 'utf8')).toBe(settingsBefore);
   });
 });

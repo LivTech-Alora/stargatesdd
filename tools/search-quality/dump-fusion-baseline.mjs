@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ADR-0039 Phase 0 — dump single-specialist baselines for fusion fixtures (no fuse).
- * Writes gitignored JSON under tools/search-quality/runs/.
+ * Writes gitignored JSON under agent-output/scratch/search-quality/<id>/<run-id>/ by default.
  *
  * Usage:
  *   node tools/search-quality/dump-fusion-baseline.mjs
@@ -12,14 +12,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../dist/domain/config.js';
 import { createStarGateContext } from '../../dist/infrastructure/composition.js';
+import { resolveOutputPath } from './agent-output.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const kitDir = __dirname;
-const runsDir = path.join(kitDir, 'runs');
+const repoRoot = path.resolve(kitDir, '../..');
 
 function parseArgs(argv) {
   let goldensPath = path.join(kitDir, 'goldens-fusion.json');
-  let outPath = path.join(runsDir, 'adr-0039-fusion-baseline.json');
+  let outPath = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--goldens') {
       const value = argv[++i];
@@ -49,7 +50,12 @@ function leanHits(results) {
 }
 
 async function main() {
-  const { goldensPath, outPath } = parseArgs(process.argv.slice(2));
+  const parsed = parseArgs(process.argv.slice(2));
+  const { goldensPath } = parsed;
+  const outPath = parsed.outPath ?? path.join(
+    resolveOutputPath({ kind: 'scratch', tool: 'search-quality', id: 'fusion-baseline', cwd: repoRoot }),
+    'adr-0039-fusion-baseline.json',
+  );
   const goldens = JSON.parse(fs.readFileSync(goldensPath, 'utf8'));
   const limit = goldens.contract?.limit ?? 10;
   const mode = goldens.contract?.mode ?? 'lexical';

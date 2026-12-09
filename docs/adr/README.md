@@ -1,4 +1,4 @@
-﻿# Pending ADRs
+# Pending ADRs
 
 Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 
@@ -13,12 +13,13 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0049](./0049-environment-panel-indexing-management.md) | **Pending — VSIX smoke** | Environment panel indexing management (0.3.0) in-tree. Close after remote VSIX + panel smoke. |
 | [0054](./0054-operator-mcp-contract.md) | **Pending — EXECUTE 1–3** | Six-tool MCP: when-not-to-use, title + four hints, errors name next tool. No 7th tool. Phase 4 parked. Independent of 0048. |
 | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | **Pending — EXECUTE 1–3** | Fat-file skeleton snippet + neighbors `pathString` on hops≥2. MarkItDown DEFER. Phase 4 parked. Independent of 0048. |
-| [0056](./0056-alora-crystal-report-graph.md) | **Pending — proposed** | Alora report invocation graph in StarGate (`loads-report` / catalog ingest). Crystal ficha stays CrExtractorMCP. No 7th tool. No `report` specialist. Independent of 0048. |
+| [0056](./0056-alora-crystal-report-graph.md) | **Rejected (permanent, 2026-12-09)** | **REJECTED permanently.** `CrExtractorMCP` (`crystal-inspect`) is permanently eliminated from the Alora suite (`alora-method` ADR-188, `STU-032`). Do not execute. |
 | [0057](./0057-user-level-install-cwd-derived-roots.md) | **Accepted — implemented** | One install per machine (`npx github:LivTech-Alora/stargatesdd setup`, HTML page + copy-prompt fallback); user-level MCP without env; roots from location only (discovery.json walk → MCP roots → tool → git toplevel). Supersedes ADR-0041 (active context) and the 0053 epicRoot / env lookup. Archive after operator smoke on a second machine. |
 | [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
 | [0060](./0060-deprecate-messia-generic-llm-port.md) | **Pending — v2 technical pending** | messIA permanently deprecated. Generic LLM port scaffold is dormant and fail-closed. Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Phase 3 (real client) is version 2. Not a NOW execute item. |
 | [0063](./0063-index-location-and-seeded-index.md) | **Pending - phase 0 done** | Index location per ticket and a seeded index from a release base. Phase 0 `[x]`: a seeded alora-plus index takes 32-75 s against 878 s cold, same rows except the repo label. After [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) the gain is 137 s to 27 s; coordination decides on phases 1-3. Requested by alora-method ADR-169. |
 | [0067](./0067-setup-page-ends-run-after-apply.md) | **Proposed - unsigned** | Setup page ends the run after Apply. `--exit-after-apply` (passed by the alora-method installer) exits 0 on the first good Apply; standalone keeps re-Apply and gets a Finish button; every close calls `closeAllConnections()`. StarGate ships first, then alora-method pins it. Fixes the installer hanging after Apply. |
+| [0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md) | **Proposed** | Headless configuration contract (`specialists`/`codeProfile` in `settings-schema`, `--no-register-mcp` / `ALORA_MANAGED_BY_CEREBRO=1`), deep-link delegation of `setup`/`repos`/`init` to `Alora Cerebro`, read-only `vscode-stargate-status` panel, and Stage 4 removal of standalone setup HTML pages (`STU-032`). |
 **Deferred (not Pending NOW):**
 
 | ADR | Status | Summary |
@@ -37,7 +38,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off = Phase 3 | Phases 1/2/4/5/6 `[x]`. Archive only after Phase 3. Twin: template ADR-024. || — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
 | — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
-| — | [0056](./0056-alora-crystal-report-graph.md) | NOW | none | Proposed. Do **not** execute enricher until asked. Independent of 0048. |
+| — | [0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md) | Proposed | — | Headless contract + Cerebro UI delegation (`STU-032`). |
 
 **Out of queue:** ADR-0047 (improvements P1); [ADR-0060](./0060-deprecate-messia-generic-llm-port.md) (version-2 generic LLM port; messIA permanently deprecated); DEFER LLM bucket (Ollama, QueryNormalizer, unlisted answer, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**. Embedding the ticket-init page inside the alora-method installer stays **DEFER** ([ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md)).
 
@@ -47,7 +48,8 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 2. **ADR-0053 Phase 3** — closes with 0048 sign-off; then archive 0053. Do not reopen schema/precedence.
 3. **ADR-0049** — remote VSIX + Environment panel smoke, then archive.
 4. Independent (not blocked): **ADR-0054** Phases 1–3, **ADR-0055** Phases 1–3. Phase 4 on both parked.
-5. When asked (not blocking 0048): **ADR-0056** Phase 1 — lock `loads-report` grammar; Crystal inspect stays CrExtractorMCP.
+5. **ADR-0056** is **Rejected (permanent, 2026-12-09)** — `CrExtractorMCP` (`crystal-inspect`) has been permanently eliminated from the suite (`alora-method` ADR-188, `STU-032`). Do not execute.
+6. **ADR-0068** — implement headless config contract (`--no-register-mcp`, `specialists`/`codeProfile` in `settings-schema`), Cerebro deep-link delegation, and Stage 4 HTML retirement.
 6. Optional later: improvements P1 (db daily readiness + sqlproj hint).
 7. **ADR-0061** is Implemented and archived. Folder mounts are gone. The ADR-0048 checklist no longer includes Screen E. **ADR-0062** is Implemented and archived. Interactive ticket `init` uses the localhost page.
 
@@ -58,6 +60,7 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | Local LLM (Ollama embeddings, QueryNormalizer / TranslateGemma) | **DEFER** | Product cut = lexical + graph |
 | `stargate_answer` / generic LLM API port | **DEFER (v2)** | Unlisted (ADR-0025). Dormant fail-closed scaffold ([ADR-0060](./0060-deprecate-messia-generic-llm-port.md)). No provider client in this cut. |
 | messIA (generation or embeddings) | **REJECT (permanent)** | ADR-0060. Not a future backend. |
+| CrExtractorMCP / `crystal-inspect` (`ADR-0056`) | **REJECT (permanent)** | `alora-method` ADR-188 & `STU-032` (2026-12-09). Permanently eliminated from the Alora suite. |
 | Embedding-queue / semantic/hybrid polish | **DEFER** | Not operator-facing |
 | ADR-0021 Phase 3 LLM eval | **DEFER** | Post-cut only if worth it |
 | Dual Claude / subagent ranking debate | **REJECT** | Token cost, non-deterministic; use ADR-0039 StarGate fusion |

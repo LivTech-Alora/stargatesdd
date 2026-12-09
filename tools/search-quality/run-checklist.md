@@ -27,7 +27,7 @@ Copy this sheet per campaign. Keep `mode: lexical` and fixed `limit` / `repo`.
 | C4 | | | |
 | C5 | | | |
 
-Export: `stargate-sdd report search --format json --run-label before …` → `runs/before.json`
+Export: `stargate-sdd report search --format json --run-label before …` → `agent-output/scratch/search-quality/<run-id>/before.json`
 
 ## After run (`runLabel=after`)
 
@@ -44,7 +44,7 @@ Export: `stargate-sdd report search --format json --run-label before …` → `r
 | C4 | | | |
 | C5 | | | |
 
-Export: `stargate-sdd report search --format json --run-label after …` → `runs/after.json`
+Export: `stargate-sdd report search --format json --run-label after …` → `agent-output/scratch/search-quality/<run-id>/after.json`
 
 ## Verdict
 

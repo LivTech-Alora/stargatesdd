@@ -9,10 +9,12 @@ import {
 } from '../../domain/repo-registry.js';
 import { ALL_MCP_CLIENT_IDS, type McpClientId } from './mcp-clients.js';
 
-/** One "Folders to index" row from the setup page. Empty paths are dropped on Apply. */
+/** One "Folders to index" row from the setup page or Cerebro Master Repo Table. Empty paths are dropped on Apply. */
 export type SetupRepoRow = {
   kind: string;
   path: string;
+  specialists?: ('code' | 'text' | 'db')[];
+  codeProfile?: string;
 };
 
 /** Machine setup choices (HTML page, `--config`, terminal prompts, or `--yes` defaults). */
@@ -52,7 +54,18 @@ const SetupConfigSchema = z
     hooks: z.boolean(),
     autoIndex: AutoIndexPolicySchema,
     removeProjectEntries: z.boolean(),
-    repos: z.array(z.object({ kind: z.string(), path: z.string() }).strict()).optional(),
+    repos: z
+      .array(
+        z
+          .object({
+            kind: z.string(),
+            path: z.string(),
+            specialists: z.array(z.enum(['code', 'text', 'db'])).min(1).optional(),
+            codeProfile: z.string().min(1).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     textExcludes: z
       .array(z.object({ repo: z.string().min(1), pathPrefixes: z.array(z.string()) }).strict())
       .optional(),
@@ -164,7 +177,7 @@ export function setupSettingsSchema(): {
       { key: 'autoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'User and workspace auto-index policy.' },
       { key: 'workspaceAutoIndex', type: 'off|ask|missing-text|missing-code', default: 'missing-code', required: false, description: 'Workspace-level auto-index policy override.' },
       { key: 'removeProjectEntries', type: 'boolean', default: true, required: false, description: 'Strip legacy project-scope entries.' },
-      { key: 'repos', type: '{kind,path}[]', default: 'unchanged', required: false, description: 'Machine list of folders to index (~/.stargate-sdd/repos.json). Absent: left as is.' },
+      { key: 'repos', type: '{kind,path,specialists?,codeProfile?}[]', default: 'unchanged', required: false, description: 'Machine list of folders to index (~/.stargate-sdd/repos.json) preserving specialists & codeProfile. Absent: left as is.' },
       { key: 'textExcludes', type: '{repo,pathPrefixes}[]', default: [], required: false, description: 'Per-repo text-search excluded path prefixes (.StarGate-SDD/text-exclude.json).' },
       { key: 'plugins', type: 'string[]', default: ['alora'], required: false, description: 'Enabled enricher plugins (~/.stargate/plugins.json).' },
     ],

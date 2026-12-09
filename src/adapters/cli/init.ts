@@ -44,17 +44,14 @@ import { seedGitignoreExcludesForRoots } from './gitignore-exclude-seed.js';
 import {
   formatPasteableIndexCommands,
   type IndexNowUnit,
+  type InitPageConfig,
+  type InitPageModel,
   type InitTemplate,
   type InitTemplateOptions,
   type InitTemplateResult,
 } from './init-template.js';
+import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
 import { runRepoDashboard } from './repos.js';
-import {
-  openInBrowser,
-  startInitPageServer,
-  type InitPageConfig,
-  type InitPageModel,
-} from './setup-page.js';
 
 export class InitError extends Error {
   constructor(
@@ -85,6 +82,7 @@ export type InitArgs = {
   enableOptional?: string[];
   connectRepo?: string;
   connectLabel?: string;
+  noOpen?: boolean;
 };
 
 export type IndexNowUnitResult = {
@@ -112,6 +110,9 @@ export type InitDeps = {
   plugins?: PluginRegistry;
   /** Test seam for the ticket page. Default opens the localhost server. */
   runInitPage?: (ctx: InitPageFlowContext) => Promise<void>;
+  homedir?: () => string;
+  env?: NodeJS.ProcessEnv;
+  openBrowser?: (url: string) => boolean;
 };
 
 const AUTO_INDEX_VALUES: AutoIndexPolicy[] = ['off', 'ask', 'missing-text'];
@@ -146,6 +147,7 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
   let enableOptional: string[] | undefined;
   let connectRepo: string | undefined;
   let connectLabel: string | undefined;
+  let noOpen = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -213,6 +215,9 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
       case '--connect-label':
         connectLabel = takeValue(argv, i++, arg);
         break;
+      case '--no-open':
+        noOpen = true;
+        break;
       default:
         if (arg.startsWith('-')) {
           throw new InitError(`Unknown init flag: ${arg}. MCP registration moved to \`stargate-sdd setup\`.`);
@@ -245,6 +250,7 @@ export function parseInitArgs(argv: string[], deps: InitDeps = {}): InitArgs {
     enableOptional,
     connectRepo,
     connectLabel,
+    ...(noOpen ? { noOpen: true } : {}),
   };
 }
 
@@ -392,7 +398,26 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const interactive = !args.yes && isTTY;
 
   if (interactive && !deps.runInitPage) {
-    await runRepoDashboard({ log, cwd: deps.cwd, isTTY: () => true });
+    const cerebroUrl = resolveCerebroDeepLink('/projects/new', {
+      homedir: deps.homedir,
+      env: deps.env,
+    });
+    if (cerebroUrl) {
+      log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+      if (!args.noOpen) {
+        (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+      }
+      return [];
+    }
+    await runRepoDashboard({
+      log,
+      cwd: deps.cwd,
+      isTTY: () => true,
+      homedir: deps.homedir,
+      env: deps.env,
+      openBrowser: deps.openBrowser,
+      noOpen: args.noOpen,
+    });
     return [];
   }
 
@@ -549,14 +574,16 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
     log,
   );
   let written: string[] = [];
-  await (deps.runInitPage ?? defaultRunInitPage)({
-    model,
-    log,
-    apply: async (config) => {
-      written = await finish(config);
-      return written.map((file) => displayPath(file));
-    },
-  });
+  if (deps.runInitPage) {
+    await deps.runInitPage({
+      model,
+      log,
+      apply: async (config) => {
+        written = await finish(config);
+        return written.map((file) => displayPath(file));
+      },
+    });
+  }
   return written;
 }
 
@@ -610,15 +637,4 @@ function buildInitPageModel(
     args,
     'No product template for this folder. Apply sets the auto-index policy and index-now.',
   );
-}
-
-async function defaultRunInitPage(ctx: InitPageFlowContext): Promise<void> {
-  const page = await startInitPageServer(ctx.model, ctx.apply);
-  ctx.log('');
-  ctx.log(`Init page: ${page.url}`);
-  if (!openInBrowser(page.url)) {
-    ctx.log('Open the URL above in a browser.');
-  }
-  ctx.log('Waiting for Apply on the init page (Ctrl+C to abort). If the browser did not open, use the URL above.');
-  await page.done;
 }

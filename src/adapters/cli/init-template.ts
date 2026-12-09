@@ -3,9 +3,115 @@
  * that turns a folder layout into discovery units, index-now units, and its own
  * per-repo artifacts. The core `init` flow stays generic.
  */
-import type { AutoIndexPolicy } from '../../domain/auto-index-policy.js';
+import { z } from 'zod';
+import { AutoIndexPolicySchema, type AutoIndexPolicy } from '../../domain/auto-index-policy.js';
 import type { GeneratedDiscoveryUnit } from './discovery-setup.js';
-import type { InitPageConfig, InitPageModel } from './setup-page.js';
+
+export interface InitPageRowModel {
+  readonly key: string;
+  readonly path: string;
+  readonly placeholder: string;
+  readonly group: 'core' | 'companion' | 'optional';
+  readonly enabled: boolean;
+  readonly required: boolean;
+  readonly roleLabel?: string;
+  /** Classic companion: sticky opt-in, default off. */
+  readonly stickyControl?: boolean;
+}
+
+export interface InitPageModel {
+  readonly templateOffered: boolean;
+  readonly notice?: string;
+  readonly rows: readonly InitPageRowModel[];
+  readonly includeDb: boolean;
+  readonly includeDbDetected: boolean;
+  readonly indexNow: boolean;
+  readonly autoIndex: AutoIndexPolicy;
+  readonly connectEnabled: boolean;
+  readonly connectPath: string;
+  readonly connectLabel: string;
+  readonly classicSticky: boolean;
+}
+
+export interface InitPageRowConfig {
+  readonly key: string;
+  readonly path: string;
+  readonly enabled: boolean;
+  readonly exclude: boolean;
+}
+
+export interface InitPageConfig {
+  readonly useTemplate: boolean;
+  readonly rows: readonly InitPageRowConfig[];
+  readonly classicSticky: boolean;
+  readonly connectEnabled: boolean;
+  readonly connectPath: string;
+  readonly connectLabel: string;
+  readonly extraPaths: readonly string[];
+  readonly includeDb: boolean;
+  readonly indexNow: boolean;
+  readonly autoIndex: AutoIndexPolicy;
+}
+
+const InitPageConfigSchema = z
+  .object({
+    useTemplate: z.boolean(),
+    rows: z.array(
+      z
+        .object({
+          key: z.string().min(1),
+          path: z.string(),
+          enabled: z.boolean(),
+          exclude: z.boolean(),
+        })
+        .strict(),
+    ),
+    classicSticky: z.boolean(),
+    connectEnabled: z.boolean(),
+    connectPath: z.string(),
+    connectLabel: z.string(),
+    extraPaths: z.array(z.string()).default(() => []),
+    includeDb: z.boolean(),
+    indexNow: z.boolean(),
+    autoIndex: AutoIndexPolicySchema,
+  })
+  .strict();
+
+export class InitPageConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InitPageConfigError';
+  }
+}
+
+export function parseInitPageConfig(raw: unknown): InitPageConfig {
+  const parsed = InitPageConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`);
+    throw new InitPageConfigError(`Invalid init config — ${issues.join('; ')}`);
+  }
+  return parsed.data;
+}
+
+export function defaultInitPageConfig(model: InitPageModel): InitPageConfig {
+  return {
+    useTemplate: model.templateOffered,
+    rows: model.rows.map((row) => ({
+      key: row.key,
+      path: row.path,
+      enabled: row.group === 'optional' ? row.enabled : true,
+      exclude: false,
+    })),
+    classicSticky: model.classicSticky,
+    connectEnabled: model.connectEnabled,
+    connectPath: model.connectPath,
+    connectLabel: model.connectLabel,
+    extraPaths: [],
+    includeDb: model.includeDb,
+    indexNow: model.indexNow,
+    autoIndex: model.autoIndex,
+  };
+}
 
 /** One unit for the optional index-now step. */
 export type IndexNowUnit = {

@@ -231,15 +231,11 @@ function buildIndex(snap: EnvironmentSnapshot): string {
 }
 
 function buildManage(): string {
-  return `<p class="lead">Mutations go through StarGate CLI (or open known JSON files). This panel is <strong>not</strong> a second source of truth — never silent-index.</p>
+  return `<p class="lead">Read-only inspection panel. Configuration, exclusions, and indexing are managed in <strong>Alora Cerebro</strong> (<code>#/config/stargate-sdd</code>).</p>
 <div class="btn-row">
   <button type="button" class="btn" data-action="refresh">Refresh</button>
   <button type="button" class="btn" data-action="openDiscovery">Open discovery.json</button>
-  <button type="button" class="btn" data-action="indexUnits">Index selected unit(s)</button>
-</div>
-<div class="btn-row">
-  <button type="button" class="btn secondary" data-action="openSetup">Open / run product setup</button>
-  <button type="button" class="btn secondary" data-action="manageExcludes">Manage excludes</button>
+  <button type="button" class="btn secondary" data-action="openCerebro">Configure in Alora Cerebro</button>
 </div>
 <p class="hint">Companions are units in the epic's <code>discovery.json</code>. Each companion keeps its own index.</p>`;
 }
