@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultInitPageConfig } from '../../../src/adapters/cli/setup-page.js';
+import { defaultInitPageConfig } from '../../../src/adapters/cli/init-template.js';
 import {
   buildAloraInitPageModel,
   buildIndexNowUnits,

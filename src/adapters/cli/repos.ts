@@ -20,8 +20,7 @@ import {
   type RepoPageRow,
   RepoRegistryError,
 } from '../../domain/repo-registry.js';
-import { type RepoPageRowInput, startReposPageServer } from './repos-page.js';
-import { openInBrowser } from './setup-page.js';
+import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
 
 export class ReposError extends Error {
   constructor(
@@ -31,6 +30,11 @@ export class ReposError extends Error {
     super(message);
     this.name = 'ReposError';
   }
+}
+
+export interface RepoPageRowInput {
+  readonly kind: string;
+  readonly path: string;
 }
 
 export interface RepoPageResult {
@@ -44,9 +48,12 @@ export interface ReposDeps {
   log?: (message: string) => void;
   registryFile?: string;
   platform?: NodeJS.Platform;
-  /** Tests inject this. The default serves the localhost page and must not run under npm test. */
+  /** Tests inject this seam cleanly without spawning any localhost server. */
   runPage?: (rows: readonly RepoPageRow[]) => Promise<RepoPageResult>;
   openBrowser?: (url: string) => boolean;
+  homedir?: () => string;
+  env?: NodeJS.ProcessEnv;
+  noOpen?: boolean;
 }
 
 export interface RepoAddFlag {
@@ -113,10 +120,6 @@ export async function runRepoDashboard(deps: ReposDeps = {}): Promise<void> {
   const platform = deps.platform ?? process.platform;
   const saved = loadRepoRegistry(registryFile);
   const rows = initialRepoPageRows(saved);
-  log('StarGate repos — type a path and Save.');
-  log(`  registry: ${displayPath(registryFile)}`);
-  log('  Not a ticket discovery.json. No MCP config. No mounts.json.');
-  log('  Opening a folder still uses discovery.json. This page only remembers the machine list.');
 
   if (deps.runPage) {
     const result = await deps.runPage(rows);
@@ -130,28 +133,21 @@ export async function runRepoDashboard(deps: ReposDeps = {}): Promise<void> {
     return;
   }
 
-  const page = await startReposPageServer(
-    { rows, platform, registryLabel: displayPath(registryFile) },
-    async (posted) => {
-      const entries = commitRepoPageRows(posted, cwd, registryFile, platform);
-      const lines = [
-        `Wrote ${displayPath(registryFile)} (${entries.length} repo(s)).`,
-        'Did not write MCP config, mounts.json, or discovery.json.',
-      ];
-      for (const line of lines) log(line);
-      return lines;
-    },
-  );
-  log(`  page: ${page.url}`);
-  const open = deps.openBrowser ?? openInBrowser;
-  if (!open(page.url)) log('  Open the page URL in a browser.');
-  log('  Waiting for Save in the browser. Ctrl+C cancels.');
-  try {
-    await page.done;
-  } catch (e) {
-    if (e instanceof ReposError) throw e;
-    throw new ReposError(e instanceof Error ? e.message : String(e));
+  const cerebroUrl = resolveCerebroDeepLink('/config/stargate-sdd', {
+    homedir: deps.homedir,
+    env: deps.env,
+  });
+  if (cerebroUrl) {
+    log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+    if (!deps.noOpen) {
+      (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+    }
+    return;
   }
+
+  log(`Alora Cerebro is not running. Open Alora Cerebro (#/config/general) or use CLI:`);
+  log('  stargate-sdd repos list | repos add --kind <kind> --path <path> | repos remove --path <path>');
+  log(`  registry: ${displayPath(registryFile)} (${saved.length} repo(s))`);
 }
 
 export async function runRepos(argv: string[], deps: ReposDeps = {}): Promise<void> {
@@ -210,7 +206,13 @@ async function runReposCommand(argv: string[], deps: ReposDeps): Promise<void> {
     return;
   }
 
-  if (sub !== undefined) throw new ReposError(`Unknown repos command: ${sub}`);
+  if (sub !== undefined && !sub.startsWith('-')) throw new ReposError(`Unknown repos command: ${sub}`);
+
+  let noOpen = Boolean(deps.noOpen);
+  for (const arg of argv) {
+    if (arg === '--no-open') noOpen = true;
+    else throw new ReposError(`Unknown repos command: ${arg}`);
+  }
 
   const isTTY = deps.isTTY?.() ?? Boolean(process.stdin.isTTY);
   if (!isTTY) {
@@ -218,5 +220,5 @@ async function runReposCommand(argv: string[], deps: ReposDeps): Promise<void> {
       'No terminal for the repos page. Use `repos list`, `repos add --kind <kind> --path <path>`, or `repos remove --path <path>`.',
     );
   }
-  await runRepoDashboard(deps);
+  await runRepoDashboard({ ...deps, noOpen });
 }

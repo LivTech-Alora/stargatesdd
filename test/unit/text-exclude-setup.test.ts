@@ -10,7 +10,6 @@ import {
   savedSetupConfigPath,
   writeSavedSetupConfig,
 } from '../../src/adapters/cli/setup-config.js';
-import { renderSetupPage, startSetupPageServer } from '../../src/adapters/cli/setup-page.js';
 import {
   applyCliExclusions,
   applyTextExcludeEdits,
@@ -173,37 +172,6 @@ describe('exclusions page API', () => {
     expect(() => api('tree', { repo: 'relative/path' })).toThrow(/absolute/);
     expect(() => api('nope', { repo: root })).toThrow(/Unknown route/);
   });
-
-  it('the setup server serves /api only with the token', async () => {
-    const root = repo();
-    const page = await startSetupPageServer(
-      {
-        defaults: defaultSetupConfig(['claude-code']),
-        detected: [],
-        projectEntries: [],
-        appTarget: 'x',
-        nodePath: 'node',
-        cliMain: 'main.js',
-        version: 'v',
-        repoRows: [{ kind: 'other-code', path: root }],
-        repoRegistryLabel: 'repos.json',
-        caseInsensitive: false,
-      },
-      async () => [],
-      { timeoutMs: 10_000, api: exclusionsApi(IGNORE) },
-    );
-    const url = new URL(page.url);
-    const token = url.searchParams.get('t')!;
-    const post = (route: string, body: unknown) =>
-      fetch(`${url.origin}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
-    expect((await post('tree', { token: 'bad', repo: root })).status).toBe(403);
-    const ok = await post('tree', { token, repo: root, dir: '' });
-    expect(ok.status).toBe(200);
-    expect(((await ok.json()) as { data: { total: number } }).data.total).toBe(6);
-    expect((await post('tree', { token, repo: path.join(root, 'nope') })).status).toBe(400);
-    page.close();
-    await page.done.catch(() => undefined);
-  });
 });
 
 describe('setup config textExcludes', () => {
@@ -221,28 +189,5 @@ describe('setup config textExcludes', () => {
     expect(fs.readFileSync(savedSetupConfigPath(home), 'utf8')).not.toContain('textExcludes');
     expect(readSavedSetupConfig(home)?.textExcludes).toBeUndefined();
     expect(() => parseSetupConfig({ ...base, textExcludes: [{ repo: '', pathPrefixes: [] }] })).toThrow(/textExcludes/);
-  });
-
-  it('renders the picker, the Apply writes summary, and sends textExcludes', () => {
-    const html = renderSetupPage({
-      token: 't',
-      defaults: defaultSetupConfig(['claude-code']),
-      detected: [],
-      projectEntries: [],
-      appTarget: 'x',
-      nodePath: 'node',
-      cliMain: 'main.js',
-      version: 'v',
-      repoRows: [],
-      repoRegistryLabel: 'repos.json',
-      caseInsensitive: true,
-    });
-    expect(html).toContain('id="exPane"');
-    expect(html).toContain('<h2>Apply writes</h2>');
-    expect(html).toContain('config.textExcludes = edits');
-    expect(html).toContain('Import from .gitignore');
-    expect(html).toContain('saved entries that the built-in list already covers');
-    expect(html).toContain('tracked files will be indexed');
-    expect(html).not.toMatch(/<\/script>[\s\S]*<\/script>/);
   });
 });

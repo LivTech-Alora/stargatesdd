@@ -76,7 +76,7 @@ import {
   type SetupConfig,
   type SetupRepoRow,
 } from './setup-config.js';
-import { openInBrowser, startSetupPageServer } from './setup-page.js';
+import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
 import {
   applyCliExclusions,
   applyTextExcludeEdits,
@@ -105,6 +105,8 @@ export type SetupArgs = {
   link: boolean;
   /** Close the setup page HTTP server immediately after Apply completes (ADR-0067). */
   exitAfterApply: boolean;
+  /** Skip mutating client MCP configs and Claude Code hooks (delegated to Alora Cerebro). */
+  noRegisterMcp: boolean;
   /** `--text-exclude <repo>=<folder>[,<folder>...]` (ADR-0066 Phase 3). Additive. */
   textExclude: { repo: string; prefixes: string[] }[];
   /** `--import-gitignore <repo>`: adds the simple root `.gitignore` folders (ADR-0043 rule). */
@@ -129,6 +131,7 @@ export type SetupDeps = AppInstallDeps &
     repoRegistryFile?: string;
     /** HTML flow (injected in tests): returns once the page applied. */
     runPageFlow?: (ctx: PageFlowContext) => Promise<void>;
+    openBrowser?: (url: string) => boolean;
   };
 
 export type PageFlowContext = {
@@ -153,6 +156,7 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
     noOpen: false,
     link: false,
     exitAfterApply: false,
+    noRegisterMcp: false,
     textExclude: [],
     importGitignore: [],
   };
@@ -163,6 +167,7 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
     else if (arg === '--no-open') args.noOpen = true;
     else if (arg === '--link') args.link = true;
     else if (arg === '--exit-after-apply') args.exitAfterApply = true;
+    else if (arg === '--no-register-mcp') args.noRegisterMcp = true;
     else if (arg === '--config') {
       const value = argv[++i];
       if (!value) throw new SetupError('Missing value after --config (JSON or file path).');
@@ -289,7 +294,14 @@ export function setupRepoRows(
   exists: (p: string) => boolean = fs.existsSync,
 ): SetupRepoRow[] {
   const saved = loadRepoRegistry(registryFile);
-  if (saved.length > 0) return saved.map((entry) => ({ kind: entry.kind, path: entry.path }));
+  if (saved.length > 0) {
+    return saved.map((entry) => ({
+      kind: entry.kind,
+      path: entry.path,
+      specialists: [...entry.specialists],
+      ...(entry.codeProfile ? { codeProfile: entry.codeProfile } : {}),
+    }));
+  }
   return PREDEFINED_REPO_KINDS.map((kind) => {
     const candidate = DEFAULT_REPO_PATHS[kind];
     return { kind, path: exists(candidate) ? candidate : '' };
@@ -317,49 +329,56 @@ function applySetupRepos(
 /** Apply one setup config. Returns human log lines (also shown in the page). */
 export function applySetupConfig(
   config: SetupConfig,
-  ctx: { cwd: string; nodePath: string },
+  ctx: { cwd: string; nodePath: string; noRegisterMcp?: boolean },
   deps: SetupDeps = {},
 ): string[] {
   const lines: string[] = [];
   const homedir = deps.homedir;
   const serverScript = appServerScript(homedir);
+  const managedByCerebro = Boolean(
+    ctx.noRegisterMcp || (deps.env ?? process.env).ALORA_MANAGED_BY_CEREBRO === '1',
+  );
 
-  for (const client of ALL_MCP_CLIENT_IDS) {
-    if (config.clients.includes(client)) {
-      const entry = buildUserServerEntry(client, { nodePath: ctx.nodePath, serverScript });
-      const file = registerUserClient(client, entry, deps);
-      lines.push(`Registered ${MCP_CLIENT_LABELS[client]}: ${displayPath(file)}`);
-    } else {
-      const file = unregisterUserClient(client, deps);
-      if (file) lines.push(`Removed ${MCP_CLIENT_LABELS[client]} entry: ${displayPath(file)}`);
+  if (managedByCerebro) {
+    lines.push('Skipped MCP client and Claude hook registration (managed by Alora Cerebro).');
+  } else {
+    for (const client of ALL_MCP_CLIENT_IDS) {
+      if (config.clients.includes(client)) {
+        const entry = buildUserServerEntry(client, { nodePath: ctx.nodePath, serverScript });
+        const file = registerUserClient(client, entry, deps);
+        lines.push(`Registered ${MCP_CLIENT_LABELS[client]}: ${displayPath(file)}`);
+      } else {
+        const file = unregisterUserClient(client, deps);
+        if (file) lines.push(`Removed ${MCP_CLIENT_LABELS[client]} entry: ${displayPath(file)}`);
+      }
     }
-  }
 
-  const hookDeps = {
-    homedir: deps.homedir,
-    existsSync: deps.existsSync,
-    readFileSync: deps.readFileSync,
-    writeFileSync: deps.writeFileSync,
-    mkdirSync: deps.mkdirSync,
-    log: (m: string) => lines.push(m),
-  };
-  try {
-    if (config.hooks && config.clients.includes('claude-code')) {
-      (deps.installHooksFn ?? installClaudeCodeHooks)({
-        packageHome: appCurrentPath(homedir),
-        nodePath: ctx.nodePath,
-        settingsPath: deps.claudeSettingsPath,
-        deps: hookDeps,
-      });
-    } else {
-      (deps.removeHooksFn ?? removeClaudeCodeHooks)({
-        settingsPath: deps.claudeSettingsPath,
-        deps: hookDeps,
-      });
+    const hookDeps = {
+      homedir: deps.homedir,
+      existsSync: deps.existsSync,
+      readFileSync: deps.readFileSync,
+      writeFileSync: deps.writeFileSync,
+      mkdirSync: deps.mkdirSync,
+      log: (m: string) => lines.push(m),
+    };
+    try {
+      if (config.hooks && config.clients.includes('claude-code')) {
+        (deps.installHooksFn ?? installClaudeCodeHooks)({
+          packageHome: appCurrentPath(homedir),
+          nodePath: ctx.nodePath,
+          settingsPath: deps.claudeSettingsPath,
+          deps: hookDeps,
+        });
+      } else {
+        (deps.removeHooksFn ?? removeClaudeCodeHooks)({
+          settingsPath: deps.claudeSettingsPath,
+          deps: hookDeps,
+        });
+      }
+    } catch (e) {
+      if (e instanceof ClaudeHooksSetupError) throw new SetupError(e.message, e.exitCode);
+      throw e;
     }
-  } catch (e) {
-    if (e instanceof ClaudeHooksSetupError) throw new SetupError(e.message, e.exitCode);
-    throw e;
   }
 
   const policyPath = (deps.persistAutoIndex ?? ((p: AutoIndexPolicy) => writeUserAutoIndexPolicy(p)))(
@@ -385,7 +404,7 @@ export function applySetupConfig(
     }
   }
 
-  if (config.removeProjectEntries) {
+  if (config.removeProjectEntries && !managedByCerebro) {
     const hits = findProjectRegistrations([ctx.cwd], deps);
     const removed = removeProjectRegistrations(hits, deps);
     for (const r of removed) {
@@ -396,37 +415,6 @@ export function applySetupConfig(
     if (removed.length === 0) lines.push('No legacy project-scope entries to remove.');
   }
   return lines;
-}
-
-async function defaultRunPageFlow(ctx: PageFlowContext): Promise<void> {
-  const page = await startSetupPageServer(
-    {
-      defaults: ctx.defaults,
-      detected: ctx.detected,
-      projectEntries: ctx.projectEntries,
-      repoRows: ctx.repoRows,
-      repoRegistryLabel: displayPath(ctx.repoRegistryFile),
-      caseInsensitive: process.platform === 'win32',
-      appTarget: displayPath(ctx.app.target),
-      nodePath: displayPath(ctx.nodePath),
-      cliMain: displayPath(appCliMain()),
-      version: ctx.app.target.split(/[\\/]/).pop() ?? '',
-    },
-    ctx.apply,
-    { exitAfterApply: ctx.exitAfterApply },
-  );
-  ctx.log('');
-  ctx.log(`Setup page: ${page.url}`);
-  if (ctx.noOpen || !openInBrowser(page.url)) {
-    ctx.log('Open the URL above in a browser.');
-  }
-  ctx.log('Waiting for Apply in the page (Ctrl+C to abort; `setup --terminal` asks here instead)…');
-  await page.done;
-  ctx.log(
-    ctx.exitAfterApply
-      ? 'Setup applied; server closed (--exit-after-apply).'
-      : 'The page stays open for a few more minutes — configure other repos if needed, then close the tab or press Ctrl+C.',
-  );
 }
 
 export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<string[]> {
@@ -471,9 +459,12 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   const home = (deps.homedir ?? os.homedir)();
   // A saved choice wins over detection defaults, so a silent `setup --yes` update keeps it (ADR-0059).
   const defaults = readSavedSetupConfig(home) ?? defaultSetupConfig(detected);
+  const noRegisterMcp = Boolean(
+    args.noRegisterMcp || (deps.env ?? process.env).ALORA_MANAGED_BY_CEREBRO === '1',
+  );
   const apply = async (config: SetupConfig): Promise<string[]> => {
     try {
-      const applied = applySetupConfig(config, { cwd, nodePath }, deps);
+      const applied = applySetupConfig(config, { cwd, nodePath, noRegisterMcp }, deps);
       writeSavedSetupConfig(home, config);
       return applied;
     } catch (e) {
@@ -496,10 +487,10 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       log,
     );
     lines = await apply(config);
-  } else {
+  } else if (deps.runPageFlow) {
     let applied: string[] = [];
     const repoRegistryFile = setupRepoRegistryFile(deps);
-    await (deps.runPageFlow ?? defaultRunPageFlow)({
+    await deps.runPageFlow({
       defaults,
       detected,
       projectEntries,
@@ -516,6 +507,26 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
       log,
     });
     lines = applied;
+  } else {
+    const cerebroUrl = resolveCerebroDeepLink('/config/stargate-sdd', {
+      homedir: deps.homedir,
+      env: deps.env,
+    });
+    if (cerebroUrl) {
+      log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+      if (!args.noOpen) {
+        (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+      }
+      return [`Redirected to Alora Cerebro: ${cerebroUrl}`];
+    }
+    const config = await askSetupConfig(
+      defaults,
+      detected,
+      projectEntries,
+      deps.ask ?? defaultAsk,
+      log,
+    );
+    lines = await apply(config);
   }
 
   if (args.textExclude.length || args.importGitignore.length) {

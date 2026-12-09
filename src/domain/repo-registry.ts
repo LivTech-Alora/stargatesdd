@@ -127,13 +127,34 @@ export function canonicalRepoPath(raw: string, cwd: string): string {
   return slashed;
 }
 
-export function entryFor(kind: RepoKind, absolutePath: string): RepoRegistryEntry {
+const SPECIALIST_ORDER: readonly DiscoverySpecialist[] = ['code', 'text', 'db'];
+
+export function entryFor(
+  kind: RepoKind,
+  absolutePath: string,
+  overrides?: { specialists?: readonly DiscoverySpecialist[]; codeProfile?: string | null },
+): RepoRegistryEntry {
   const selection = selectionForKind(kind);
+  const requestedSpecs = overrides?.specialists?.length
+    ? SPECIALIST_ORDER.filter((s) => overrides.specialists!.includes(s))
+    : [];
+  const specialists: readonly DiscoverySpecialist[] =
+    requestedSpecs.length > 0 ? requestedSpecs : selection.specialists;
+
+  let codeProfile: string | undefined;
+  if (specialists.includes('code')) {
+    if (overrides && overrides.codeProfile !== undefined) {
+      codeProfile = overrides.codeProfile ? overrides.codeProfile.trim() || undefined : undefined;
+    } else if (!overrides?.specialists?.length) {
+      codeProfile = selection.codeProfile;
+    }
+  }
+
   return {
     kind,
     path: absolutePath,
-    specialists: selection.specialists,
-    ...(selection.codeProfile ? { codeProfile: selection.codeProfile } : {}),
+    specialists,
+    ...(codeProfile ? { codeProfile } : {}),
   };
 }
 
@@ -157,11 +178,17 @@ function pathKey(p: string): string {
   return p.replace(/\\/g, '/').toLowerCase();
 }
 
-/** Last row for a path wins. Kind always supplies the specialists. */
+/** Last row for a path wins, preserving explicit specialist/codeProfile overrides. */
 export function dedupeRepoEntries(entries: readonly RepoRegistryEntry[]): RepoRegistryEntry[] {
   const byPath = new Map<string, RepoRegistryEntry>();
   for (const entry of entries) {
-    byPath.set(pathKey(entry.path), entryFor(entry.kind, entry.path));
+    byPath.set(
+      pathKey(entry.path),
+      entryFor(entry.kind, entry.path, {
+        specialists: entry.specialists,
+        codeProfile: entry.codeProfile ?? null,
+      }),
+    );
   }
   return [...byPath.values()];
 }
@@ -182,7 +209,12 @@ export function loadRepoRegistry(filePath: string): RepoRegistryEntry[] {
     throw new RepoRegistryError(`Invalid repo registry (${filePath}) — ${issues.join('; ')}`);
   }
   return dedupeRepoEntries(
-    parsed.data.repos.map((row) => entryFor(row.kind, row.path.replace(/\\/g, '/'))),
+    parsed.data.repos.map((row) =>
+      entryFor(row.kind, row.path.replace(/\\/g, '/'), {
+        specialists: row.specialists,
+        codeProfile: row.codeProfile ?? null,
+      }),
+    ),
   );
 }
 
@@ -210,7 +242,12 @@ export function addRepoEntries(
   adds: readonly { kind: RepoKind; path: string }[],
   cwd: string,
 ): RepoRegistryEntry[] {
-  const next = existing.map((entry) => entryFor(entry.kind, entry.path));
+  const next = existing.map((entry) =>
+    entryFor(entry.kind, entry.path, {
+      specialists: entry.specialists,
+      codeProfile: entry.codeProfile ?? null,
+    }),
+  );
   for (const add of adds) {
     const abs = canonicalRepoPath(add.path, cwd);
     const key = pathKey(abs);
@@ -338,7 +375,7 @@ export function initialRepoPageRows(saved: readonly RepoRegistryEntry[]): RepoPa
  * A repeated directory throws. It is not collapsed into one row.
  */
 export function commitRepoPageRows(
-  rows: readonly { kind: string; path: string }[],
+  rows: readonly { kind: string; path: string; specialists?: readonly DiscoverySpecialist[]; codeProfile?: string }[],
   cwd: string,
   registryFile: string,
   platform: NodeJS.Platform = process.platform,
@@ -355,7 +392,7 @@ export function commitRepoPageRows(
 
 /** Drop empty paths. The same path is stored once (last kind wins). */
 export function rowsFromPage(
-  rows: readonly { kind: string; path: string }[],
+  rows: readonly { kind: string; path: string; specialists?: readonly DiscoverySpecialist[]; codeProfile?: string }[],
   cwd: string,
 ): RepoRegistryEntry[] {
   const next: RepoRegistryEntry[] = [];
@@ -365,7 +402,10 @@ export function rowsFromPage(
     const abs = canonicalRepoPath(row.path, cwd);
     const key = pathKey(abs);
     const index = next.findIndex((entry) => pathKey(entry.path) === key);
-    const built = entryFor(kind, abs);
+    const built = entryFor(kind, abs, {
+      ...(row.specialists ? { specialists: row.specialists } : {}),
+      ...(row.codeProfile !== undefined ? { codeProfile: row.codeProfile } : {}),
+    });
     if (index >= 0) next[index] = built;
     else next.push(built);
   }
