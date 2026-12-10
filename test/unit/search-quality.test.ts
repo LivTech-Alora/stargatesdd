@@ -8,13 +8,14 @@ import {
   createTestContext,
   fixturePath,
   indexFixture,
+  isolatedSampleRepo,
   tempDir,
 } from '../helpers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
 describe('Vertical search contract', () => {
-  const repo = fixturePath('sample-repo');
+  const repo = isolatedSampleRepo('stargate-vertical-search-');
 
   it('requires specialist and searches a single repo', async () => {
     const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });
@@ -295,15 +296,16 @@ describe('QueryNormalizer + TranslateGemma', () => {
   it('grep does not translate', async () => {
     const translator = new MockTranslateProvider();
     translator.seed('stargate-fixture-alpha', 'SHOULD_NOT_APPEAR');
+    const repo = isolatedSampleRepo('stargate-grep-no-translate-');
     const ctx = createTestContext({
-      workspaceRoot: fixturePath('sample-repo'),
+      workspaceRoot: repo,
       embeddingsEnabled: false,
       translator,
       translateEnabled: true,
     });
-    await indexFixture(ctx, fixturePath('sample-repo'));
+    await indexFixture(ctx, repo);
     const before = translator.calls;
-    const res = await ctx.grep.execute([fixturePath('sample-repo')], 'stargate-fixture-alpha', {
+    const res = await ctx.grep.execute([repo], 'stargate-fixture-alpha', {
       limit: 5,
     });
     expect(res.results.length).toBeGreaterThan(0);
@@ -344,7 +346,7 @@ describe('Incremental indexing + chunks', () => {
   });
 
   it('indexed code artifacts include chunk header in body', async () => {
-    const repo = fixturePath('sample-repo');
+    const repo = isolatedSampleRepo('stargate-chunk-header-');
     const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });
     await indexFixture(ctx, repo);
     const res = await ctx.search.execute({

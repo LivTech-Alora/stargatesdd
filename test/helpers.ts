@@ -151,6 +151,22 @@ export async function indexFixture(ctx: StarGateContext, repo: string): Promise<
   await ctx.index.execute(repo, { repos: [repo], resumeEmbeddings: true });
 }
 
+/**
+ * A fresh copy of `fixtures/sample-repo` (src/, package.json, README.md — not the
+ * checked-in `.StarGate-SDD/` output) in its own temp dir. Tests that index must call
+ * this instead of indexing `fixturePath('sample-repo')` directly: several test files
+ * run in parallel vitest workers, and writing the same `.StarGate-SDD/index.sqlite`
+ * from more than one process at once gives `EPERM` / `IndexJobBusyError` on a loaded
+ * machine.
+ */
+export function isolatedSampleRepo(prefix = 'stargate-sample-'): string {
+  const isolated = tempDir(prefix);
+  fs.cpSync(fixturePath('sample-repo', 'src'), path.join(isolated, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(isolated, 'package.json'), fs.readFileSync(fixturePath('sample-repo', 'package.json')));
+  fs.writeFileSync(path.join(isolated, 'README.md'), fs.readFileSync(fixturePath('sample-repo', 'README.md')));
+  return isolated;
+}
+
 /** Records telemetry events in memory. */
 export class InMemoryTelemetrySink implements TelemetrySink {
   events: TelemetryEvent[] = [];
