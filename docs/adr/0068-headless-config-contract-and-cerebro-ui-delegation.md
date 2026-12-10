@@ -1,6 +1,6 @@
 # ADR-0068 - Headless configuration contract and Alora Cerebro UI delegation
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-09
 **Related:** [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (user-level install, setup page), [ADR-0059](./0059-alora-method-installer-contract.md) (installer contract), [ADR-0066](../Archive/adr/0066-text-exclusion-setup-picker.md) (text-exclusion tree picker), [ADR-0067](./0067-setup-page-ends-run-after-apply.md) (`--exit-after-apply`), `alora-method-tutorials` STU-032, `alora-flux-capacitor` ADR-190, `alora-method` ADR-189.
 **Architect:** StarGate SDD acts as a headless indexing and search engine CLI/MCP managed by `Alora Cerebro` and `FluxCapacitor.Installer.exe`. Interactive setup, repository mapping, and exclusion picking belong in `Alora Cerebro` without overwriting `specialists` or `codeProfile`, and without competing MCP client registration.
