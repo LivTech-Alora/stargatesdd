@@ -51,7 +51,7 @@ Stop treating messIA as the future answer or LLM backend. Leave the existing ans
 
 - [x] Phase 1 — Retarget the dormant scaffold and live docs: generic port wired and fail-closed; messIA is not described as a future backend; six operator tools unchanged; no provider HTTP. Verified 2026-11-14: `tsc --noEmit` and focused unit tests (mcp-tools, cli-tools, status-index-job-hint) passed.
 - [x] Phase 2 — Search the live tree for hardcoded messia / messIA / MESSIA identifiers in code, tests, config, scripts, and live docs, and clean leftover product wiring (env vars, class names, URLs, and comments that treat messIA as the future backend). Keep short deprecation records. Dormant base URL name is `STARGATE_LLM_BASE_URL` / `llmBaseUrl`. Verified 2026-11-14: live `src/`, `test/`, and `scripts/` have no product-wiring identifiers left; the port still fail-closes.
-- [ ] Phase 3 — Version 2 only: provider-agnostic HTTP client and the tests that belong with it. Do not start during the lexical product cut. `STARGATE_LLM_BASE_URL` stays unused until this phase.
+- [ ] Phase 3 — Version 2 only: provider-agnostic HTTP client and the tests that belong with it. Do not start during the lexical product cut. `STARGATE_LLM_BASE_URL` stays unused until this phase. Parked 2026-12-10: reopens when StarGate version 2 is approved.
 
 ## Exit criteria
 

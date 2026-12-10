@@ -18,8 +18,6 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | [0059](./0059-alora-method-installer-contract.md) | **Accepted — implemented** | Installer contract for alora-method: saved setup choices reused by `setup --yes`; `version --json`, `doctor --json`, `settings-schema`. Updates are driven by alora-method (its ADR-081/082). |
 | [0060](./0060-deprecate-messia-generic-llm-port.md) | **Pending — v2 technical pending** | messIA permanently deprecated. Generic LLM port scaffold is dormant and fail-closed. Dormant URL env is `STARGATE_LLM_BASE_URL` (unused). Phase 3 (real client) is version 2. Not a NOW execute item. |
 | [0063](./0063-index-location-and-seeded-index.md) | **Pending - phase 0 done** | Index location per ticket and a seeded index from a release base. Phase 0 `[x]`: a seeded alora-plus index takes 32-75 s against 878 s cold, same rows except the repo label. After [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) the gain is 137 s to 27 s; coordination decides on phases 1-3. Requested by alora-method ADR-169. |
-| [0067](./0067-setup-page-ends-run-after-apply.md) | **Proposed - unsigned** | Setup page ends the run after Apply. `--exit-after-apply` (passed by the alora-method installer) exits 0 on the first good Apply; standalone keeps re-Apply and gets a Finish button; every close calls `closeAllConnections()`. StarGate ships first, then alora-method pins it. Fixes the installer hanging after Apply. |
-| [0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md) | **Accepted** | Headless configuration contract (`specialists`/`codeProfile` in `settings-schema`, `--no-register-mcp` / `ALORA_MANAGED_BY_CEREBRO=1`), deep-link delegation of `setup`/`repos`/`init` to `Alora Cerebro`, read-only `vscode-stargate-status` panel, and Stage 4 removal of standalone setup HTML pages (`STU-032`). |
 **Deferred (not Pending NOW):**
 
 | ADR | Status | Summary |
@@ -38,7 +36,6 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 | 2 | [0053](./0053-discovery-configuration-single-source-of-truth.md) | NOW | 0048 sign-off = Phase 3 | Phases 1/2/4/5/6 `[x]`. Archive only after Phase 3. Twin: template ADR-024. || — | [0049](./0049-environment-panel-indexing-management.md) | NOW (carve-out) | operator VSIX | Code in-tree. Smoke then archive. |
 | — | [0054](./0054-operator-mcp-contract.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
 | — | [0055](./0055-retrieval-payload-fat-files-graph-paths.md) | NOW | none | EXECUTE Phases 1–3 when asked. Independent of 0048. |
-| — | [0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md) | Accepted | — | Headless contract + Cerebro UI delegation (`STU-032`). |
 
 **Out of queue:** ADR-0047 (improvements P1); [ADR-0060](./0060-deprecate-messia-generic-llm-port.md) (version-2 generic LLM port; messIA permanently deprecated); DEFER LLM bucket (Ollama, QueryNormalizer, unlisted answer, semantic/hybrid); REJECT dual-Claude ranking debate; O4–O8 Claude hook follow-ons and O9–O12 rejects; parked html/css / UI specialist / plus graph dogfood / text-noise. Further operator UX (Restart MCP, marketplace) stays **DEFER**. Embedding the ticket-init page inside the alora-method installer stays **DEFER** ([ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md)).
 
@@ -49,9 +46,9 @@ Implemented decisions live in [`../Archive/adr/`](../Archive/adr/).
 3. **ADR-0049** — remote VSIX + Environment panel smoke, then archive.
 4. Independent (not blocked): **ADR-0054** Phases 1–3, **ADR-0055** Phases 1–3. Phase 4 on both parked.
 5. **ADR-0056** is **Rejected (permanent, 2026-12-09)** — `CrExtractorMCP` (`crystal-inspect`) has been permanently eliminated from the suite (`alora-method` ADR-188, `STU-032`). Do not execute.
-6. **ADR-0068** — implement headless config contract (`--no-register-mcp`, `specialists`/`codeProfile` in `settings-schema`), Cerebro deep-link delegation, and Stage 4 HTML retirement.
-6. Optional later: improvements P1 (db daily readiness + sqlproj hint).
-7. **ADR-0061** is Implemented and archived. Folder mounts are gone. The ADR-0048 checklist no longer includes Screen E. **ADR-0062** is Implemented and archived. Interactive ticket `init` uses the localhost page.
+6. **ADR-0068** is Implemented and archived ([0068](../Archive/adr/0068-headless-config-contract-and-cerebro-ui-delegation.md)). The guides and CLI help that still describe the removed pages are pending cleanup. **ADR-0067** is superseded by it and archived ([0067](../Archive/adr/0067-setup-page-ends-run-after-apply.md)).
+7. Optional later: improvements P1 (db daily readiness + sqlproj hint).
+8. **ADR-0061** is Implemented and archived. Folder mounts are gone. The ADR-0048 checklist no longer includes Screen E. **ADR-0062** is Implemented and archived. Interactive ticket `init` uses the localhost page.
 
 ## LLM / answer / embeddings — DEFER (product cut)
 

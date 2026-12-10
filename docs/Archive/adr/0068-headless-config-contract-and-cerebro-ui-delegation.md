@@ -1,8 +1,9 @@
 # ADR-0068 - Headless configuration contract and Alora Cerebro UI delegation
 
-**Status:** Accepted
+**Status:** Implemented
 **Date:** 2026-12-09
-**Related:** [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (user-level install, setup page), [ADR-0059](./0059-alora-method-installer-contract.md) (installer contract), [ADR-0066](../Archive/adr/0066-text-exclusion-setup-picker.md) (text-exclusion tree picker), [ADR-0067](./0067-setup-page-ends-run-after-apply.md) (`--exit-after-apply`), `alora-method-tutorials` STU-032, `alora-flux-capacitor` ADR-190, `alora-method` ADR-189.
+**Implemented:** 2026-12-09 in commit ee22654; phases checked against the code on 2026-12-10.
+**Related:** [ADR-0057](../../adr/0057-user-level-install-cwd-derived-roots.md) (user-level install, setup page), [ADR-0059](../../adr/0059-alora-method-installer-contract.md) (installer contract), [ADR-0066](./0066-text-exclusion-setup-picker.md) (text-exclusion tree picker), [ADR-0067](./0067-setup-page-ends-run-after-apply.md) (`--exit-after-apply`, superseded by this record), `alora-method-tutorials` STU-032, `alora-flux-capacitor` ADR-190, `alora-method` ADR-189.
 **Architect:** StarGate SDD acts as a headless indexing and search engine CLI/MCP managed by `Alora Cerebro` and `FluxCapacitor.Installer.exe`. Interactive setup, repository mapping, and exclusion picking belong in `Alora Cerebro` without overwriting `specialists` or `codeProfile`, and without competing MCP client registration.
 
 ---
@@ -33,10 +34,10 @@
 
 ## Phases
 
-- [ ] **Phase 0 — Decision:** Operator accepts `ADR-0068` alongside `STU-032`.
-- [ ] **Phase 1 — Headless Config Contract (Wave 2):** Expand `settings-schema` and `setup --config` to accept/preserve `specialists`, `codeProfile`, `textExcludes`, `plugins`; implement `--no-register-mcp` and `ALORA_MANAGED_BY_CEREBRO=1`.
-- [ ] **Phase 2 — Deep-Link Delegation & Read-Only VS Code Panel (Wave 5):** Add `daemon.lock.json` detection and Cerebro URL launch (`#/config/stargate-sdd`, `#/projects/new`) behind default interactive invocations while keeping `--standalone-ui`; switch `vscode-stargate-status` Environment Panel to read-only + Cerebro deep link.
-- [ ] **Phase 3 — Physical HTML Removal (Wave 6):** Remove `setup-page.ts`, `repos-page.ts`, `renderInitPage`, and `scripts/clear-stargate-install.ps1`; keep `--terminal`, `--config`, `--yes`, `doctor --json`, and `uninstall --yes`.
+- [x] **Phase 0 — Decision:** Operator accepts `ADR-0068` alongside `STU-032`. Done: status Accepted on 2026-12-09.
+- [x] **Phase 1 — Headless Config Contract (Wave 2):** Expand `settings-schema` and `setup --config` to accept/preserve `specialists`, `codeProfile`, `textExcludes`, `plugins`; implement `--no-register-mcp` and `ALORA_MANAGED_BY_CEREBRO=1`. Done: `setup-config.ts`, `setup.ts`; `test/unit/cli-setup.test.ts` covers preserved `specialists` and `codeProfile`, `plugins`, and `--no-register-mcp`.
+- [x] **Phase 2 — Deep-Link Delegation & Read-Only VS Code Panel (Wave 5):** Add `daemon.lock.json` detection and Cerebro URL launch (`#/config/stargate-sdd`, `#/projects/new`) behind default interactive invocations while keeping `--standalone-ui`; switch `vscode-stargate-status` Environment Panel to read-only + Cerebro deep link. Done: `mrfusion-deeplink.ts` (renamed from `cerebro-deeplink.ts`) and `test/unit/mrfusion-deeplink.test.ts`; the Environment panel is read-only and links to MrFusion. `--standalone-ui` was not built: Phase 3 removed the pages it would have opened. The panel smoke is ADR-0049.
+- [x] **Phase 3 — Physical HTML Removal (Wave 6):** Remove `setup-page.ts`, `repos-page.ts`, `renderInitPage`, and `scripts/clear-stargate-install.ps1`; keep `--terminal`, `--config`, `--yes`, `doctor --json`, and `uninstall --yes`. Done: the four files are gone from the tree. The README, two guides, and the CLI help still describe the removed pages; that cleanup is item W1.9 of the suite ADR backlog plan.
 
 ---
 
