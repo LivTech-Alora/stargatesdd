@@ -20,7 +20,7 @@ import {
   type RepoPageRow,
   RepoRegistryError,
 } from '../../domain/repo-registry.js';
-import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
+import { openInBrowser, resolveMrFusionDeepLink } from './mrfusion-deeplink.js';
 
 export class ReposError extends Error {
   constructor(
@@ -133,19 +133,19 @@ export async function runRepoDashboard(deps: ReposDeps = {}): Promise<void> {
     return;
   }
 
-  const cerebroUrl = resolveCerebroDeepLink('/config/stargate-sdd', {
+  const mrfusionUrl = resolveMrFusionDeepLink('/config/stargate-sdd', {
     homedir: deps.homedir,
     env: deps.env,
   });
-  if (cerebroUrl) {
-    log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+  if (mrfusionUrl) {
+    log(`Redirecting to Alora MrFusion: ${mrfusionUrl}`);
     if (!deps.noOpen) {
-      (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+      (deps.openBrowser ?? openInBrowser)(mrfusionUrl);
     }
     return;
   }
 
-  log(`Alora Cerebro is not running. Open Alora Cerebro (#/config/general) or use CLI:`);
+  log(`Alora MrFusion is not running. Open Alora MrFusion (#/config/general) or use CLI:`);
   log('  stargate-sdd repos list | repos add --kind <kind> --path <path> | repos remove --path <path>');
   log(`  registry: ${displayPath(registryFile)} (${saved.length} repo(s))`);
 }

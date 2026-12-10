@@ -9,7 +9,7 @@ import {
 } from '../../domain/repo-registry.js';
 import { ALL_MCP_CLIENT_IDS, type McpClientId } from './mcp-clients.js';
 
-/** One "Folders to index" row from the setup page or Cerebro Master Repo Table. Empty paths are dropped on Apply. */
+/** One "Folders to index" row from the setup page or MrFusion Master Repo Table. Empty paths are dropped on Apply. */
 export type SetupRepoRow = {
   kind: string;
   path: string;

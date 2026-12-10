@@ -213,7 +213,7 @@ function epicFolder(snap: EnvironmentSnapshot | null, folders: string[]): string
   return folders.find((f) => /ALORAMVC/i.test(f)) ?? folders[0];
 }
 
-export async function openInAloraCerebro(hashRoute = '/config/stargate-sdd'): Promise<boolean> {
+export async function openInAloraMrFusion(hashRoute = '/config/stargate-sdd'): Promise<boolean> {
   const methodHome = process.env.ALORA_METHOD_HOME?.trim() || path.join(os.homedir(), '.alora-method');
   const lockPath = path.join(methodHome, 'daemon.lock.json');
   const route = hashRoute.startsWith('/') ? hashRoute : `/${hashRoute}`;
@@ -235,7 +235,7 @@ export async function openInAloraCerebro(hashRoute = '/config/stargate-sdd'): Pr
     }
   }
   void vscode.window.showInformationMessage(
-    `Alora Cerebro daemon is not running (${lockPath}). Start Alora Cerebro from the system tray or run \`stargate-sdd setup\` to open #${route}.`,
+    `Alora MrFusion daemon is not running (${lockPath}). Start Alora MrFusion from the system tray or run \`stargate-sdd setup\` to open #${route}.`,
   );
   return false;
 }

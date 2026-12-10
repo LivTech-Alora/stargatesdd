@@ -76,7 +76,7 @@ import {
   type SetupConfig,
   type SetupRepoRow,
 } from './setup-config.js';
-import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
+import { isManagedByMrFusion, openInBrowser, resolveMrFusionDeepLink } from './mrfusion-deeplink.js';
 import {
   applyCliExclusions,
   applyTextExcludeEdits,
@@ -105,7 +105,7 @@ export type SetupArgs = {
   link: boolean;
   /** Close the setup page HTTP server immediately after Apply completes (ADR-0067). */
   exitAfterApply: boolean;
-  /** Skip mutating client MCP configs and Claude Code hooks (delegated to Alora Cerebro). */
+  /** Skip mutating client MCP configs and Claude Code hooks (delegated to Alora MrFusion). */
   noRegisterMcp: boolean;
   /** `--text-exclude <repo>=<folder>[,<folder>...]` (ADR-0066 Phase 3). Additive. */
   textExclude: { repo: string; prefixes: string[] }[];
@@ -335,12 +335,12 @@ export function applySetupConfig(
   const lines: string[] = [];
   const homedir = deps.homedir;
   const serverScript = appServerScript(homedir);
-  const managedByCerebro = Boolean(
-    ctx.noRegisterMcp || (deps.env ?? process.env).ALORA_MANAGED_BY_CEREBRO === '1',
+  const managedByMrFusion = Boolean(
+    ctx.noRegisterMcp || isManagedByMrFusion(deps.env ?? process.env),
   );
 
-  if (managedByCerebro) {
-    lines.push('Skipped MCP client and Claude hook registration (managed by Alora Cerebro).');
+  if (managedByMrFusion) {
+    lines.push('Skipped MCP client and Claude hook registration (managed by Alora MrFusion).');
   } else {
     for (const client of ALL_MCP_CLIENT_IDS) {
       if (config.clients.includes(client)) {
@@ -404,7 +404,7 @@ export function applySetupConfig(
     }
   }
 
-  if (config.removeProjectEntries && !managedByCerebro) {
+  if (config.removeProjectEntries && !managedByMrFusion) {
     const hits = findProjectRegistrations([ctx.cwd], deps);
     const removed = removeProjectRegistrations(hits, deps);
     for (const r of removed) {
@@ -460,7 +460,7 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
   // A saved choice wins over detection defaults, so a silent `setup --yes` update keeps it (ADR-0059).
   const defaults = readSavedSetupConfig(home) ?? defaultSetupConfig(detected);
   const noRegisterMcp = Boolean(
-    args.noRegisterMcp || (deps.env ?? process.env).ALORA_MANAGED_BY_CEREBRO === '1',
+    args.noRegisterMcp || isManagedByMrFusion(deps.env ?? process.env),
   );
   const apply = async (config: SetupConfig): Promise<string[]> => {
     try {
@@ -508,16 +508,16 @@ export async function runSetup(argv: string[], deps: SetupDeps = {}): Promise<st
     });
     lines = applied;
   } else {
-    const cerebroUrl = resolveCerebroDeepLink('/config/stargate-sdd', {
+    const mrfusionUrl = resolveMrFusionDeepLink('/config/stargate-sdd', {
       homedir: deps.homedir,
       env: deps.env,
     });
-    if (cerebroUrl) {
-      log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+    if (mrfusionUrl) {
+      log(`Redirecting to Alora MrFusion: ${mrfusionUrl}`);
       if (!args.noOpen) {
-        (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+        (deps.openBrowser ?? openInBrowser)(mrfusionUrl);
       }
-      return [`Redirected to Alora Cerebro: ${cerebroUrl}`];
+      return [`Redirected to Alora MrFusion: ${mrfusionUrl}`];
     }
     const config = await askSetupConfig(
       defaults,

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resolveCerebroDeepLink } from '../../src/adapters/cli/cerebro-deeplink.js';
+import { isManagedByMrFusion, resolveMrFusionDeepLink } from '../../src/adapters/cli/mrfusion-deeplink.js';
 import { runInit } from '../../src/adapters/cli/init.js';
 import { runRepos } from '../../src/adapters/cli/repos.js';
 import { runSetup } from '../../src/adapters/cli/setup.js';
@@ -48,21 +48,21 @@ function writeDaemonLock(home: string, pid = process.pid): string {
   return lockPath;
 }
 
-describe('Cerebro deep-link redirection (ADR-0068 / Wave 5)', () => {
-  it('resolves Cerebro deep links only when daemon lock PID is alive', () => {
+describe('MrFusion deep-link redirection (ADR-0068 / Wave 5)', () => {
+  it('resolves MrFusion deep links only when daemon lock PID is alive', () => {
     const home = tmp('sg-dl-home-');
-    expect(resolveCerebroDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBeNull();
+    expect(resolveMrFusionDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBeNull();
 
     writeDaemonLock(home, 99999999);
-    expect(resolveCerebroDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBeNull();
+    expect(resolveMrFusionDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBeNull();
 
     writeDaemonLock(home, process.pid);
-    expect(resolveCerebroDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBe(
+    expect(resolveMrFusionDeepLink('/config/stargate-sdd', { homedir: () => home, env: {} })).toBe(
       'http://127.0.0.1:49201/?token=tok-abc-123#/config/stargate-sdd',
     );
   });
 
-  it('redirects interactive setup --no-open, repos --no-open, and init --no-open to Cerebro when daemon is active', async () => {
+  it('redirects interactive setup --no-open, repos --no-open, and init --no-open to MrFusion when daemon is active', async () => {
     const home = tmp('sg-dl-run-');
     const pkg = fakePackage();
     writeDaemonLock(home, process.pid);
@@ -115,7 +115,7 @@ describe('Cerebro deep-link redirection (ADR-0068 / Wave 5)', () => {
     expect(opened).toEqual([]);
   });
 
-  it('does not redirect headless --yes runs even when Cerebro daemon is active', async () => {
+  it('does not redirect headless --yes runs even when MrFusion daemon is active', async () => {
     const home = tmp('sg-dl-headless-');
     const pkg = fakePackage();
     writeDaemonLock(home, process.pid);
@@ -143,5 +143,13 @@ describe('Cerebro deep-link redirection (ADR-0068 / Wave 5)', () => {
       },
     });
     expect(seamCalled).toBe(true);
+  });
+});
+
+describe('isManagedByMrFusion (ADR-193)', () => {
+  it('honors the new variable and the legacy ALORA_MANAGED_BY_CEREBRO', () => {
+    expect(isManagedByMrFusion({ ALORA_MANAGED_BY_MRFUSION: '1' })).toBe(true);
+    expect(isManagedByMrFusion({ ALORA_MANAGED_BY_CEREBRO: '1' })).toBe(true);
+    expect(isManagedByMrFusion({})).toBe(false);
   });
 });
