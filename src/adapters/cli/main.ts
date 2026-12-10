@@ -386,17 +386,17 @@ async function main(): Promise<void> {
   setup          One install per machine (ADR-0057): copies the app to ~/.stargate/app,
                    registers user-level MCP for Claude Code / VS Code / Cursor (no env),
                    Claude Code hooks, user auto-index policy, removes legacy project entries.
-                   Opens an HTML page (Apply, or Copy prompt for Claude Code). The page
-                   also edits the folders to index (~/.stargate-sdd/repos.json) on Apply.
+                   Without --yes: redirects to Alora MrFusion when it is running, else
+                   asks in the terminal (clients, hooks, auto-index policy, repos.json).
                    npx github:LivTech-Alora/stargatesdd setup
-                   --yes  (defaults)   --config <json|file>   --terminal  (ask here)
-                   --no-open  (print the page URL)   --link  (current → this checkout)
+                   --yes  (apply defaults)   --config <json|file>   --terminal  (ask here)
+                   --no-open  (print the MrFusion URL)   --link  (current → this checkout)
   init           Per repo / epic artifacts with --yes (no MCP config):
                    discovery.json with relative paths when there are companions,
                    text-exclude seeds, workspace auto-index policy, index-now.
-                   Interactive (TTY, no --yes) opens the repos localhost page
-                   (same screen as \`repos\`; no --workspace).
-                   --yes stays non-interactive and does not open that page.
+                   Interactive (TTY, no --yes): redirects to Alora MrFusion when it is
+                   running, else falls back to \`repos\` below (no --workspace).
+                   --yes stays non-interactive and does not redirect.
                    --yes  --target <dir>  --workspace <file.code-workspace>
                    --extra-roots <csv>  --include-workspace-dir
                    --auto-index off|ask|missing-text
@@ -406,8 +406,8 @@ async function main(): Promise<void> {
                    --enable-optional <csv>  --connect-repo <path>  [--connect-label <name>]
   repos          Machine registry of clones to index (~/.stargate-sdd/repos.json).
                    Absolute paths. Not discovery.json. No MCP config. No mounts.json.
-                   (no args, TTY) localhost page on 127.0.0.1: type a path, Add, Remove, Save.
-                   Save writes repos.json only. Fallback when auto-discovery has no roots.
+                   (no args, TTY) redirects to Alora MrFusion when it is running, else
+                   prints this usage and the registry file path. No page of its own.
                    Does not replace discovery.json or folders the client has open.
                    list
                    add --kind <kind> --path <path>   (repeat the pair; same kind allowed)

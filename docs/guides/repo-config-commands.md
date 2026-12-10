@@ -1,4 +1,4 @@
-# Ticket roots and repo commands
+﻿# Ticket roots and repo commands
 
 Handoff for alora-method designers. StarGate does not depend on alora-method. alora-method shells out to the `stargate-sdd` CLI and reads this text. These commands have no JSON API.
 
@@ -22,7 +22,7 @@ If `~/.npmrc` sets `allow-scripts`, the nested install exits before the CLI star
 npx --yes --allow-scripts= github:LivTech-Alora/stargatesdd#develop setup
 ```
 
-npm `EPERM` cache warnings can show up even when setup never started. Setup started when the log contains `StarGate-SDD setup` and `Setup page: http://127.0.0.1`.
+npm `EPERM` cache warnings can show up even when setup never started. Setup started when the log contains `StarGate-SDD setup`.
 
 This checkout, without publishing:
 
@@ -42,17 +42,17 @@ stargate-sdd init --yes --workspace <ticket>.code-workspace --no-index-now
 
 `<ticket>` is the folder that contains the `.code-workspace` file. When no contract is found by walking up from that folder, init writes `<ticket>/.StarGate-SDD/discovery.json`. Paths inside the file are relative to `<ticket>`. A clone on another drive stays absolute.
 
-With the default `alora` plugin, a workspace that contains a folder named `alora-plus` uses the product template. The units are existing workspace folders by name: `alora-plus` (required), and `aloradatabase`, `alora-plus-ui`, and `alora-central-documentation` when those folders exist. The ticket folder itself is not a unit. A companion can appear here even when nobody typed it on the repos page. Optional product folders are included only with `--enable-optional`. If `alora-plus` is missing on disk, `--yes` fails with `Alora template --yes requires an existing alora-plus path`.
+With the default `alora` plugin, a workspace that contains a folder named `alora-plus` uses the product template. The units are existing workspace folders by name: `alora-plus` (required), and `aloradatabase`, `alora-plus-ui`, and `alora-central-documentation` when those folders exist. The ticket folder itself is not a unit. A companion can appear here even when nobody typed it into the repos registry. Optional product folders are included only with `--enable-optional`. If `alora-plus` is missing on disk, `--yes` fails with `Alora template --yes requires an existing alora-plus path`.
 
 `--yes` does not rewrite an existing `discovery.json`. The walk starts at the workspace file's folder. A resolved file is kept, and the log says `discovery.json: <path> (existing contract)`. The same run still writes the auto-index policy. A second `init --yes` will not refresh the unit list. Edit or remove that `discovery.json`, then run the same command again. The walk stops at a folder that has `.claude/repos.json` and no `discovery.json`, so a ticket epic does not inherit a parent contract.
 
-`init` without `--yes`, in a terminal, opens the repos page and writes no ticket contract.
+`init` without `--yes`, in a terminal, redirects to Alora MrFusion when it is running, or falls back to the `repos` dashboard behavior below. It writes no ticket contract either way.
 
 ## Repos dashboard
 
-`repos` with no subcommand opens a localhost page on `127.0.0.1`. Paths are typed. The process must stay up; stopping it closes the page. Save writes the file and then the process exits. There is no MCP tool that opens this page. From a prompt, run the CLI and leave it running.
+`repos` with no subcommand redirects to Alora MrFusion (`/config/stargate-sdd`) when it is running. Otherwise it prints the registry file path and the `repos list|add|remove` usage â€” there is no page hosted by `stargate-sdd` itself. There is no MCP tool that manages this registry; use the CLI.
 
-The machine `setup` page has the same list under **Folders to index**. Its Apply writes `repos.json` together with the other setup choices. `setup --yes`, `--terminal`, and a `--config` without `repos` leave the file as is.
+`setup --config` can pass a `"repos"` array that replaces `repos.json` together with the other setup choices. `setup --yes`, `--terminal`, and a `--config` without `repos` leave the file as is.
 
 ```powershell
 stargate-sdd repos
@@ -66,12 +66,11 @@ stargate-sdd repos remove --path C:\Repo\work\alora-plus
 | File | `%USERPROFILE%\.stargate-sdd\repos.json` |
 | `--kind` / `--path` | Repeat the pair. A path already in the file updates that row's kind. |
 | `remove --path` | Repeatable. Every path must already be in the file, or the command exits 1 and writes nothing. The clone and its index stay on disk. |
-| Page kinds | alora-plus, aloradatabase, alora-plus-ui, other code, plain text |
 | Flag tokens | `alora-plus`, `aloradatabase`, `alora-plus-ui`, `other-code`, `plain-text` |
 
 `repos list` prints one tab-separated line per repo: kind, absolute path, specialists, and the code profile when the kind has one. An empty file prints `No repos in <file>`.
 
-An empty page starts with three filled rows (`C:\Repo\alora-plus`, `C:\Repo\aloradatabase`, `C:\Repo\alora-plus-ui`). Save writes only `repos.json`. It does not write MCP config, `mounts.json`, or a ticket `discovery.json`. This file does not override a `discovery.json` or folders the client sent.
+Editing `repos.json` writes only that file. It does not write MCP config, `mounts.json`, or a ticket `discovery.json`. This file does not override a `discovery.json` or folders the client sent.
 
 | `--kind` | Indexes as | Code profile |
 |---|---|---|
@@ -98,7 +97,7 @@ The anchor is the first MCP root, else the tool `workspaceRoot`, else the curren
 
 | Tier | What it means | What to do |
 |---|---|---|
-| `discovery_config` | The ticket contract is in use. Paths come from the `.code-workspace`, including companions never typed on the repos page (observed: `alora-central-documentation`). | Use these paths. `repos.json` is ignored for this call. |
+| `discovery_config` | The ticket contract is in use. Paths come from the `.code-workspace`, including companions never in the repos registry (observed: `alora-central-documentation`). | Use these paths. `repos.json` is ignored for this call. |
 | `mcp_roots` | No `discovery.json` on the walk from the client's first root. Those folders can be unrelated skill paths, not the workspace clones (observed: `ALORAMVC-36532`). | Do not search them as the ticket. Write the ticket contract, then call `stargate_status` again. A skill-folder root still will not see a `discovery.json` that lives in another tree. |
 | `cwd_git` | This directory, or a parent, is a git repo. | If the path is a parent such as `C:\Repo\workspaces`, the ticket has no contract. Run the ticket `init` above. |
 | `tool` | The tool call passed paths. | Those paths are the units for that call. |
@@ -120,7 +119,7 @@ The same prefix works for `init`, `repos`, and `setup`. Shims, when setup finish
 
 `CONNECTION_CLOSED`, a `uv_spawn` failure, or a missing tool list means the server entry is not running. The file is `%USERPROFILE%\.stargate\app\current\dist\adapters\mcp\server.js`. Reload the client after it exists.
 
-The check is the MCP tool `stargate_status`. A docs search for the word `discovery_config` is not that call. The client lists six tools: `stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_neighbors`, `stargate_status`. No MCP tool opens the repos page.
+The check is the MCP tool `stargate_status`. A docs search for the word `discovery_config` is not that call. The client lists six tools: `stargate_discover`, `stargate_index`, `stargate_search`, `stargate_grep`, `stargate_neighbors`, `stargate_status`. No MCP tool manages the repos registry.
 
 ## Do not delete indexes to change roots
 
