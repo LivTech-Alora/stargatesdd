@@ -21,7 +21,7 @@ import { OPERATOR_TOOLS, findTool, type ToolCatalogEntry } from './tools-catalog
 import {
   indexSelectedUnitsViaCli,
   openDiscoveryConfig,
-  openInAloraCerebro,
+  openInAloraMrFusion,
 } from './manage-actions';
 
 const REFRESH_MS = 45_000;
@@ -70,10 +70,10 @@ export function activate(context: vscode.ExtensionContext): void {
       }),
     ),
     vscode.commands.registerCommand('stargate.openProductSetup', () =>
-      openInAloraCerebro('/config/stargate-sdd'),
+      openInAloraMrFusion('/config/stargate-sdd'),
     ),
     vscode.commands.registerCommand('stargate.manageExcludes', () =>
-      openInAloraCerebro('/config/stargate-sdd'),
+      openInAloraMrFusion('/config/stargate-sdd'),
     ),
     vscode.commands.registerCommand('stargate.tool.discover', () => showToolHelp('stargate_discover')),
     vscode.commands.registerCommand('stargate.tool.index', () => showToolHelp('stargate_index')),
@@ -215,7 +215,7 @@ type MenuPick = vscode.QuickPickItem & {
     | 'indexUnits'
     | 'openSetup'
     | 'manageExcludes'
-    | 'openCerebro';
+    | 'openMrFusion';
   toolId?: string;
 };
 
@@ -314,9 +314,9 @@ async function showStarGateMenu(): Promise<void> {
       });
       break;
     case 'openSetup':
-    case 'openCerebro':
+    case 'openMrFusion':
     case 'manageExcludes':
-      await openInAloraCerebro('/config/stargate-sdd');
+      await openInAloraMrFusion('/config/stargate-sdd');
       break;
     case 'doctor':
       await runDoctorCommand();
@@ -353,9 +353,9 @@ async function handlePanelMessage(msg: { type?: string }): Promise<void> {
       });
       break;
     case 'openSetup':
-    case 'openCerebro':
+    case 'openMrFusion':
     case 'manageExcludes':
-      await openInAloraCerebro('/config/stargate-sdd');
+      await openInAloraMrFusion('/config/stargate-sdd');
       break;
     default:
       break;
