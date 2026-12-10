@@ -17,7 +17,7 @@ import {
   readSetupConfigArg,
   SetupConfigError,
 } from '../../src/adapters/cli/setup-config.js';
-import { windowsBrowserOpenArgs } from '../../src/adapters/cli/cerebro-deeplink.js';
+import { windowsBrowserOpenArgs } from '../../src/adapters/cli/mrfusion-deeplink.js';
 import { parseSetupArgs, runSetup, SetupError, setupRepoRows } from '../../src/adapters/cli/setup.js';
 import { loadRepoRegistry } from '../../src/domain/repo-registry.js';
 
@@ -486,7 +486,7 @@ describe('runSetup (machine scope)', () => {
     expect(stored[0]!.codeProfile).toBe('alora');
   });
 
-  it('honors --no-register-mcp and ALORA_MANAGED_BY_CEREBRO=1 by skipping MCP client and hook mutations', async () => {
+  it('honors --no-register-mcp and ALORA_MANAGED_BY_MRFUSION=1 by skipping MCP client and hook mutations', async () => {
     const { home, cwd, deps } = env();
     const repoDir = tmp('sg-nomcp-repo-');
     const registryFile = path.join(home, '.stargate-sdd', 'repos.json');
@@ -517,11 +517,11 @@ describe('runSetup (machine scope)', () => {
     expect(fs.existsSync(userCursorMcpPath(deps))).toBe(false);
     expect(loadRepoRegistry(registryFile)).toHaveLength(1);
 
-    // Also honored via ALORA_MANAGED_BY_CEREBRO=1 env var without passing --no-register-mcp
+    // Also honored via ALORA_MANAGED_BY_MRFUSION=1 env var without passing --no-register-mcp
     const linesEnv = await runSetup(['--yes'], {
       ...deps,
       cwd: () => cwd,
-      env: { ...process.env, ALORA_MANAGED_BY_CEREBRO: '1' },
+      env: { ...process.env, ALORA_MANAGED_BY_MRFUSION: '1' },
     });
     expect(linesEnv.some((l) => l.includes('Skipped MCP client and Claude hook registration'))).toBe(true);
     expect(fs.readFileSync(claudeJson, 'utf8')).toBe(claudeBefore);

@@ -50,7 +50,7 @@ import {
   type InitTemplateOptions,
   type InitTemplateResult,
 } from './init-template.js';
-import { openInBrowser, resolveCerebroDeepLink } from './cerebro-deeplink.js';
+import { openInBrowser, resolveMrFusionDeepLink } from './mrfusion-deeplink.js';
 import { runRepoDashboard } from './repos.js';
 
 export class InitError extends Error {
@@ -398,14 +398,14 @@ export async function runInit(argv: string[], deps: InitDeps = {}): Promise<stri
   const interactive = !args.yes && isTTY;
 
   if (interactive && !deps.runInitPage) {
-    const cerebroUrl = resolveCerebroDeepLink('/projects/new', {
+    const mrfusionUrl = resolveMrFusionDeepLink('/projects/new', {
       homedir: deps.homedir,
       env: deps.env,
     });
-    if (cerebroUrl) {
-      log(`Redirecting to Alora Cerebro: ${cerebroUrl}`);
+    if (mrfusionUrl) {
+      log(`Redirecting to Alora MrFusion: ${mrfusionUrl}`);
       if (!args.noOpen) {
-        (deps.openBrowser ?? openInBrowser)(cerebroUrl);
+        (deps.openBrowser ?? openInBrowser)(mrfusionUrl);
       }
       return [];
     }
