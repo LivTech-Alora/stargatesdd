@@ -1,6 +1,6 @@
 # ADR-0063 - Index location per ticket and a seeded index from a release base
 
-**Status:** Pending
+**Status:** Accepted — implemented (Phases 0–3)
 **Date:** 2026-11-25
 
 ## Objective
@@ -75,26 +75,29 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 - [x] Phase 0 - Verify. A copied index works in another clone and matches a cold index except for the repo label. Seeded runs on alora-plus take 32 s to 75 s against 878 s cold, when the base has the same SHA and parser. Recorded above, 2026-11-26.
 - [x] Phase 1 - `STARGATE_INDEX_DIR`. Resolve the index path from the setting, with the default unchanged. Proof: discovery, index, and search tests with and without it.
 - [x] Phase 2 - Base cache. Build and store a base index for a repo at a SHA, with its parser fingerprint and `INDEX_VERSION`. Proof: a test that builds, lists, and removes a base, and refuses a base from another parser version. Also refuses a different `INDEX_VERSION` or a different `meta.text_decoder` (ADR-0064). `src/infrastructure/basecache/base-cache-store.ts`, `stargate-sdd base build|list|remove`, `test/unit/base-cache.test.ts`.
-- [ ] Phase 3 - Seeded init. Copy the base when the merge base matches, rewrite the repo label, then run incremental. Proof: a fixture with an edit, a rename, and a delete, where the seeded index equals a full index with no normalization, and timing for both.
+- [x] Phase 3 - Seeded init. Copy the base when the merge base matches, rewrite the repo label, then run incremental. Proof: a fixture with an edit, a rename, and a delete, where the seeded index equals a full index with no normalization, and timing for both. `src/infrastructure/basecache/seed-init.ts`, wired into `IndexOrchestrator` (a fresh clone's first non-`--full` `index` seeds automatically), `test/unit/seed-init.test.ts`. Timing on the test fixture (3 code files): seeded 24-26 ms vs cold 34-39 ms; fixed overhead dominates at this scale, matching Phase 0's note that the gain only shows at alora-plus scale — the structural proof is `filesParsed` (seeded 4 vs cold 5 on the same tree).
 
 ## Exit criteria
 
-- A seeded ticket index gives the same rows as a full index of the same clone, including artifact bodies.
-- The seeded first index is measurably faster than a full one on alora-plus, measured after the text FTS delete fix if that fix lands first.
-- The default index location is unchanged for every caller that does not set `STARGATE_INDEX_DIR`.
-- A base built with another parser fingerprint or `INDEX_VERSION` is never used.
+- A seeded ticket index gives the same rows as a full index of the same clone, including artifact bodies. Met: `test/unit/seed-init.test.ts`.
+- The seeded first index is measurably faster than a full one on alora-plus, measured after the text FTS delete fix if that fix lands first. Structurally met on the fixture (`filesParsed` seeded < cold); the alora-plus-scale run is still the separate pending benchmark noted below (Central Docs pilot stays on the normal index path until that number lands).
+- The default index location is unchanged for every caller that does not set `STARGATE_INDEX_DIR`. Met (Phase 1).
+- A base built with another parser fingerprint or `INDEX_VERSION` is never used. Met: `isBaseUsable` (Phase 2), also enforces `meta.text_decoder` (ADR-0064).
 
 ## Pending decisions and gaps
 
 - **Is it still worth it after ADR-0065?** [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) (text FTS delete by `rowid`) is implemented. On the same alora-plus tree the cold index dropped from 878 s to 137 s, and the seeded run with 113 changed text files from 75 s to 27 s. A seed now saves about 110 s per new ticket clone. The seeded run is bounded by the full-tree hash and the backfill. **Resolved 2026-12-11 (direct operator decision):** yes, build phases 1–3.
-- Cache size and cleanup policy for base indexes (how many releases to keep).
-- Whether `init` finds the base by merge base, by branch name, or by an explicit flag.
-- Repo label: rewrite after copy (decision 3), or remove the label from the stored body. Removing it changes search output and needs its own check.
-- ADR-0064 is implemented, so full and incremental passes agree on UTF-16 and BOM files. A base index must carry the same `meta.text_decoder` as the running build, like the parser fingerprint.
+- **Open gap, out of scope for phases 1–3:** cache size and cleanup policy for base indexes (how many releases to keep, when to evict). Nothing removes an old base automatically; `stargate-sdd base remove` is manual.
+- **Resolved 2026-12-11 (documented assumption, this session):** `init` finds the base by merge base, not by branch name or an explicit flag — `seedTicketIndex` picks the newest cached, usable base whose SHA is an ancestor of the clone's `HEAD` (`git merge-base HEAD <sha> === <sha>`). Chosen because decision 2's own wording ("whose merge base is a cached SHA") already assumes it. `src/infrastructure/basecache/seed-init.ts`.
+- Repo label: rewrite after copy (decision 3) is what Phase 3 implements — `SqliteArtifactStore.rewriteCodeRepoLabel`. Removing the label instead was not pursued; it would change search output and needs its own check.
+- ADR-0064 is implemented, so full and incremental passes agree on UTF-16 and BOM files. A base index must carry the same `meta.text_decoder` as the running build, like the parser fingerprint — enforced by `isBaseUsable` (Phase 2).
 - A run on the actual release base used by the Central Docs pilot is a separate benchmark input. Until phases 1 to 3 land, the pilot uses the normal index path.
 
 ## Next-session prompt
 
 ```text
-Work on StarGate-SDD ADR-0063. Phase 0 is done (results in the ADR). Follow the north star and the ADR orchestrator. Run validate-adr.js 0063 first. Do not start phase 1 until coordination decides the order with the text FTS delete fix (Pending decisions and gaps). When cleared, implement phase 1 (STARGATE_INDEX_DIR, default unchanged) with discovery, index, and search tests with and without the setting. Mark a phase [x] only after its proof passes.
+ADR-0063 Phases 0-3 are all done (results and proof files in the ADR). Nothing is queued next for
+this ADR. If picked up again: the open gap is cache size/cleanup policy for base indexes (not
+built — out of scope for phases 1-3), and the alora-plus-scale seeded-vs-cold benchmark for the
+real Central Docs pilot base is still pending (the fixture test gives structural proof only).
 ```

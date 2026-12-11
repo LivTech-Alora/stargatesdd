@@ -164,6 +164,26 @@ export class SqliteArtifactStore implements ArtifactStore {
   }
 
   /**
+   * ADR-0063 Phase 3: rewrite the repo-folder-name label baked into every
+   * code artifact body (`buildEmbeddingText`'s leading `<repo> | ` header,
+   * code-specialist.ts:218) after seeding from a cached base built under a
+   * different folder name. The `artifacts_au` trigger keeps `artifacts_fts`
+   * in sync. Returns the number of rows changed.
+   */
+  rewriteCodeRepoLabel(repoPath: string, oldLabel: string, newLabel: string): number {
+    if (oldLabel === newLabel) return 0;
+    const oldPrefix = `${oldLabel} | `;
+    const result = this.db(repoPath)
+      .prepare(
+        `UPDATE artifacts
+         SET body = ? || substr(body, ?)
+         WHERE source = 'code' AND substr(body, 1, ?) = ?`,
+      )
+      .run(`${newLabel} | `, oldPrefix.length + 1, oldPrefix.length, oldPrefix);
+    return result.changes;
+  }
+
+  /**
    * Resolve dangling edges whose target_name maps to an unambiguous artifact.
    * Passes: (1–2) source=code unique / preferred type (ADR-0026);
    * (3–4) source=db unique / preferred SQL type with COLLATE NOCASE (ADR-0035 Phase 3).

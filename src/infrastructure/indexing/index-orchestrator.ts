@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { StarGateConfig } from '../../domain/config.js';
+import { indexDbPath, type StarGateConfig } from '../../domain/config.js';
 import {
   beginIndexJob,
   completeIndexJob,
@@ -11,7 +11,8 @@ import {
 import type { IndexProgress, SpecialistId } from '../../domain/types.js';
 import type { Specialist, TelemetrySink } from '../../domain/ports.js';
 import { isTextExcludedPath, loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
-import { SqliteArtifactStore } from '../sqlite/artifact-store.js';
+import { INDEX_VERSION, SqliteArtifactStore } from '../sqlite/artifact-store.js';
+import { seedTicketIndex } from '../basecache/seed-init.js';
 import { EmbeddingQueueProcessor } from './embedding-queue.js';
 import type { IndexProgressReport } from './progress-log.js';
 import { orderSpecialistsCheapFirst } from '../discovery/repo-discovery.js';
@@ -133,6 +134,29 @@ export class IndexOrchestrator {
     let backfillRan = false;
 
     try {
+      // ADR-0063 Phase 3: a fresh clone with no index yet seeds from a cached
+      // release base (same repo, ancestor SHA, matching INDEX_VERSION / text
+      // decoder / parse fingerprints) instead of indexing cold.
+      if (!options.full && !fs.existsSync(indexDbPath(root))) {
+        const fingerprints: Record<string, string> = {};
+        for (const id of ids) {
+          const fp = specialistMap.get(id as SpecialistId)?.parseFingerprint?.(repoPath);
+          if (fp !== undefined) fingerprints[id] = fp;
+        }
+        const seedResult = seedTicketIndex({
+          repoPath,
+          store: this.store,
+          current: { indexVersion: INDEX_VERSION, textDecoder: TEXT_DECODER_VERSION, fingerprints },
+        });
+        if (seedResult.seeded) {
+          onProgress?.({
+            phase: 'start',
+            repoPath,
+            message: `seeded from base ${seedResult.baseSha} (ADR-0063, relabeled ${seedResult.rewrittenArtifacts} artifact(s))`,
+          });
+        }
+      }
+
       this.store.open(repoPath);
       onProgress?.({
         phase: 'start',
