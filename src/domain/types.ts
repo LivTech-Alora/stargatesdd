@@ -97,6 +97,11 @@ export interface NeighborHit {
    * Omitted when `hops` is 1 (default) so single-hop payloads stay bit-compatible.
    */
   hop?: number;
+  /**
+   * Compact relation path from the immediate parent to this neighbor (ADR-0055 Phase 3),
+   * e.g. `A.M -calls-> B.N`. Omitted on hop 1 (same bit-compat spirit as `hop`).
+   */
+  pathString?: string;
 }
 
 export interface RepoDescriptor {
