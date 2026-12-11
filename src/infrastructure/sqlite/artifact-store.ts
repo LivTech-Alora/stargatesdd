@@ -130,6 +130,15 @@ export class SqliteArtifactStore implements ArtifactStore {
     }
   }
 
+  /**
+   * Flush the WAL into the main file (ADR-0063 Phase 2): the on-disk
+   * `index.sqlite` alone is stale in WAL mode while a connection is open, so
+   * a base-cache build must checkpoint before copying it.
+   */
+  checkpoint(repoPath: string): void {
+    this.db(repoPath).pragma('wal_checkpoint(TRUNCATE)');
+  }
+
   private db(repoPath: string): Database.Database {
     const root = resolveRepoPath(repoPath);
     const db = this.dbs.get(root);

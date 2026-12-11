@@ -18,6 +18,7 @@ import { CliListError, runCliList } from './list.js';
 import { CliSearchError, runCliSearch } from './search.js';
 import { ExcludeError, runExclude } from './exclude.js';
 import { PluginsCliError, runPlugins } from './plugins.js';
+import { BaseCliError, runBase } from './base.js';
 import { runSetup, SetupError } from './setup.js';
 import { runUninstall, UninstallError } from './uninstall.js';
 import { runTools } from './tools.js';
@@ -124,6 +125,19 @@ async function main(): Promise<void> {
       runPlugins(rest);
     } catch (e) {
       if (e instanceof PluginsCliError) {
+        console.error(e.message);
+        process.exit(1);
+      }
+      throw e;
+    }
+    return;
+  }
+
+  if (cmd === 'base') {
+    try {
+      await runBase(rest);
+    } catch (e) {
+      if (e instanceof BaseCliError) {
         console.error(e.message);
         process.exit(1);
       }
@@ -378,7 +392,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log(`Usage: stargate-sdd [mcp|setup|init|repos|uninstall|exclude|doctor|plugins|tools|discover|index|search|status|list|workspace|report] …
+      console.log(`Usage: stargate-sdd [mcp|setup|init|repos|uninstall|exclude|doctor|plugins|base|tools|discover|index|search|status|list|workspace|report] …
   mcp (default)  Start the stdio MCP server. Roots come from location (ADR-0057):
                    discovery.json walked up from the first MCP root / cwd → MCP roots →
                    tool args → git repo of the cwd → ~/.stargate-sdd/repos.json
@@ -423,6 +437,11 @@ async function main(): Promise<void> {
                    project entries, plugins, and how roots resolve in the cwd
   plugins        Optional domain plugins (ADR-0058), stored in ~/.stargate/plugins.json
                    list | enable <id> | disable <id>   (STARGATE_PLUGINS overrides; none = off)
+  base           Release-base index cache (ADR-0063), ~/.stargate/base-index/<repo>/<sha>/
+                   build <repoPath> --sha <sha> [--repo-name <name>]  (repoPath must be indexed)
+                   list <repoName>  |  remove <repoName> <sha>
+                   A fresh clone's first \`index\` seeds from a usable base automatically
+                   when its merge base matches a cached SHA; \`index --full\` never seeds.
   tools          List operator-facing MCP tools (+ descriptions)
                    --all  include unlisted/deferred  --json  machine-readable
   discover       List repository candidates

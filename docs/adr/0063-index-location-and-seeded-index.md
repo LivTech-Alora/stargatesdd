@@ -74,7 +74,7 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 
 - [x] Phase 0 - Verify. A copied index works in another clone and matches a cold index except for the repo label. Seeded runs on alora-plus take 32 s to 75 s against 878 s cold, when the base has the same SHA and parser. Recorded above, 2026-11-26.
 - [x] Phase 1 - `STARGATE_INDEX_DIR`. Resolve the index path from the setting, with the default unchanged. Proof: discovery, index, and search tests with and without it.
-- [ ] Phase 2 - Base cache. Build and store a base index for a repo at a SHA, with its parser fingerprint and `INDEX_VERSION`. Proof: a test that builds, lists, and removes a base, and refuses a base from another parser version.
+- [x] Phase 2 - Base cache. Build and store a base index for a repo at a SHA, with its parser fingerprint and `INDEX_VERSION`. Proof: a test that builds, lists, and removes a base, and refuses a base from another parser version. Also refuses a different `INDEX_VERSION` or a different `meta.text_decoder` (ADR-0064). `src/infrastructure/basecache/base-cache-store.ts`, `stargate-sdd base build|list|remove`, `test/unit/base-cache.test.ts`.
 - [ ] Phase 3 - Seeded init. Copy the base when the merge base matches, rewrite the repo label, then run incremental. Proof: a fixture with an edit, a rename, and a delete, where the seeded index equals a full index with no normalization, and timing for both.
 
 ## Exit criteria
