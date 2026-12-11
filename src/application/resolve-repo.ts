@@ -106,7 +106,8 @@ export function resolveSearchRepo(
     return {
       ok: false,
       error: 'repo_required',
-      message: 'No repositories discovered. Pass repo explicitly or open a workspace root.',
+      message:
+        'No repositories discovered. Call stargate_discover, then pass repo explicitly or open a workspace root.',
       repos: [],
     };
   }
@@ -115,7 +116,7 @@ export function resolveSearchRepo(
     ok: false,
     error: 'repo_required',
     message:
-      'Multiple repositories found. Pass repo explicitly — silent cross-repo fan-out is disabled.',
+      'Multiple repositories found. Call stargate_discover for the exact paths, then pass repo explicitly — silent cross-repo fan-out is disabled.',
     repos: repoList(discovered),
   };
 }

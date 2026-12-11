@@ -75,6 +75,7 @@ export function leanNeighborHit(hit: Record<string, unknown>): Record<string, un
     repoPath: hit.repoPath,
     direction: hit.direction,
     hop: hit.hop,
+    pathString: hit.pathString,
   });
 }
 

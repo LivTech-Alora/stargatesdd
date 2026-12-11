@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import { EmbeddingSpaceMismatchError } from '../../src/domain/errors.js';
 import { SqliteArtifactStore } from '../../src/infrastructure/sqlite/artifact-store.js';
-import { MockEmbeddingProvider, createTestContext, fixturePath, indexFixture, tempDir } from '../helpers.js';
+import { MockEmbeddingProvider, createTestContext, fixturePath, indexFixture, isolatedSampleRepo, tempDir } from '../helpers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { indexDbPath } from '../../src/domain/config.js';
 import type { ArtifactRecord, EdgeRecord } from '../../src/domain/types.js';
 
 describe('Indexing integration', () => {
-  const repo = fixturePath('sample-repo');
+  const repo = isolatedSampleRepo('stargate-indexing-');
 
   it('creates per-repo index at .StarGate-SDD/index.sqlite', async () => {
     const ctx = createTestContext({ workspaceRoot: repo, embeddingsEnabled: false });

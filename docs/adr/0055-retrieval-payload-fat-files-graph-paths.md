@@ -1,6 +1,6 @@
 # ADR-0055 — Retrieval payload for fat files and graph paths
 
-**Status:** Pending
+**Status:** Accepted — implemented (Phases 1–3); Phase 4 parked (not required)
 **Date:** 2026-08-17
 **Architect: NOW — lexical+graph quality on existing stargate_search / stargate_neighbors; oversized Alora hits waste tokens on FTS windows; multi-hop has hop but no compact path. No new tool. MarkItDown DEFER.**
 
@@ -47,26 +47,26 @@ Code, 2026-08-17 (`src/`):
 
 ## Phases
 
-- [ ] Phase 1 — Lock threshold + `pathString` grammar in unit tests (fixtures: small file unchanged; fat file skeleton; hop-1 omits `pathString`; hop-2 includes it)
-- [ ] Phase 2 — Search lean mapper: skeleton snippet for oversized code hits; grep/text unchanged unless the same file-size gate is trivial to share (prefer code-only)
-- [ ] Phase 3 — Neighbors: populate `pathString` on hop>1; lean mapper keeps the field
+- [x] Phase 1 — Lock threshold + `pathString` grammar in unit tests (fixtures: small file unchanged; fat file skeleton; hop-1 omits `pathString`; hop-2 includes it)
+- [x] Phase 2 — Search lean mapper: skeleton snippet for oversized code hits; grep/text unchanged unless the same file-size gate is trivial to share (prefer code-only)
+- [x] Phase 3 — Neighbors: populate `pathString` on hop>1; lean mapper keeps the field
 - [ ] Phase 4 — **Parked (not NOW)** — SessionStart matcher `compact|resume` (or host-documented equivalent); `additionalContext` JSON only with string fallback; BOM strip + stdin timeout (propose 2s); keep ≤500 chars; no transcript dump
 
 ## Exit criteria
 
 Phases 1–3 only. Phase 4 is parked and is **not** required to close this ADR.
 
-- [ ] Golden: fat-file code hit snippet contains signature/skeleton, length ≤ lean cap
-- [ ] Golden: small-file snippet behavior unchanged (FTS window)
-- [ ] Hop-1 neighbor JSON has no `pathString`; hop-2 has `pathString` matching grammar (≤ 160 chars)
-- [ ] Six MCP tools unchanged; MarkItDown not in `src/`
-- [ ] Focused retrieval + MCP lean tests green
+- [x] Golden: fat-file code hit snippet contains signature/skeleton, length ≤ lean cap
+- [x] Golden: small-file snippet behavior unchanged (FTS window)
+- [x] Hop-1 neighbor JSON has no `pathString`; hop-2 has `pathString` matching grammar (≤ 160 chars)
+- [x] Six MCP tools unchanged; MarkItDown not in `src/`
+- [x] Focused retrieval + MCP lean tests green
 
 ## Pending decisions and gaps
 
 ### Core pending
 
-Exact byte threshold (32 KiB vs 16 KiB) — lock in Phase 1.
+Exact byte threshold (32 KiB vs 16 KiB) — **locked 2026-12-11** by direct user decision (debate `001-adr-0055-phase1-locks.md` follow-up): 32 KiB file / body ≥ 2 KiB, matching this ADR's own proposal.
 
 ### Open questions
 
@@ -77,7 +77,7 @@ Exact byte threshold (32 KiB vs 16 KiB) — lock in Phase 1.
 
 - Phase 4 SessionStart matcher compact|resume — **Parked (not NOW)**; not required to close
 - Phase 4 Windows BOM + stdin timeout — **Parked (not NOW)**; not required to close
-- Skeleton child-name cap 8 vs 12 — lock with Phase 1 threshold
+- Skeleton child-name cap 8 vs 12 — **locked 2026-12-11** at 8 by direct user decision, matching this ADR's own proposal
 
 ## Next-session prompt
 

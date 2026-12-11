@@ -21,7 +21,7 @@ import {
   statusRootsFromResolution,
   WorkspaceRootNotFoundError,
 } from './resolve-tool-roots.js';
-import { OPERATOR_MCP_TOOLS } from './tool-definitions.js';
+import { OPERATOR_MCP_TOOLS, unknownToolMessage } from './tool-definitions.js';
 
 const DiscoverArgs = z.object({
   workspaceRoot: z.string().optional(),
@@ -295,7 +295,7 @@ export async function startMcpServer(): Promise<void> {
           );
         }
         default:
-          throw new Error(`Unknown tool: ${name}`);
+          throw new Error(unknownToolMessage(name));
       }
 
       // ADR-0024 Phase 1–2: lean retrieval payloads + minified MCP content text.

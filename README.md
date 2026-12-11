@@ -57,7 +57,7 @@ Ticket workspace, after the `stargate-sdd` shim is on `PATH`:
 stargate-sdd init --workspace <ticket>.code-workspace
 ```
 
-`stargate-sdd init` without `--yes` opens the localhost page. `--yes` stays on the CLI and does not open a browser. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
+`stargate-sdd init` without `--yes`, in a terminal, redirects to Alora MrFusion when it is running, or falls back to terminal prompts. `--yes` stays on the CLI and does not open a browser. Full steps: [`docs/guides/install-from-scratch.md`](./docs/guides/install-from-scratch.md).
 
 ### Option B: let your agent install it
 
@@ -90,7 +90,7 @@ The repo is internal to the organisation: your git credentials are enough (no np
 
 - copies the app to `~/.stargate/app/<version>-<hash>` and points the junction `~/.stargate/app/current` at it;
 - writes `stargate-sdd` CLI shims in `~/.stargate/bin` (add that folder to `PATH`);
-- opens a local page on `127.0.0.1` to choose clients, Claude Code hooks, auto-index policy and cleanup. **Apply** applies the choices in the waiting terminal; **Copy prompt** is the fallback (a prompt for Claude Code with the exact `stargate-sdd setup --config '<json>'` command, plus a `claude-cli://` link);
+- with `--yes`, applies saved or detected defaults silently; without it, redirects to Alora MrFusion when it is running, or asks for choices (clients, Claude Code hooks, auto-index policy, cleanup) in the terminal;
 - registers **one user-level** `stargate-sdd` MCP entry per client, with no `env`: Claude Code (`~/.claude.json`), VS Code (user `mcp.json`), Cursor (`~/.cursor/mcp.json`). The command is the absolute `node` that ran setup plus `~/.stargate/app/current/dist/adapters/mcp/server.js`;
 - merges the Claude Code hooks (SessionStart + PostToolUse telemetry) into `~/.claude/settings.json` and writes the user auto-index policy.
 

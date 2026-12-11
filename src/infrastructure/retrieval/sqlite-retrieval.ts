@@ -8,6 +8,14 @@ import {
 } from '../../domain/db-lexical-ranking.js';
 import { applyTextLexicalRanking, TEXT_LEXICAL_RANKING } from '../../domain/text-lexical-ranking.js';
 import { loadTextExcludePrefixes } from '../../domain/text-exclude-config.js';
+import {
+  buildSkeletonSnippet,
+  FAT_FILE_SIZE_BYTES,
+  isFatArtifactBody,
+  parseLineRange,
+  type SkeletonChildCandidate,
+} from '../../domain/code-skeleton.js';
+import { buildPathString } from '../../domain/neighbor-path-string.js';
 import { isIdentifierLikeQuery } from '../../domain/identifier-query.js';
 import {
   applyGraphNeighborBoost,
@@ -27,6 +35,8 @@ import { queryHop1RankingNeighbors } from './hop1-ranking-neighbors.js';
 import { unionInboundViaImplements } from './inbound-implements-expansion.js';
 import Database from 'better-sqlite3';
 import { indexDbPath } from '../../domain/config.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export class SqliteRetrievalEngine {
   private queryCache = new Map<string, { hits: RankedHit[]; at: number }>();
@@ -210,6 +220,11 @@ export class SqliteRetrievalEngine {
     const results: NeighborHit[] = [];
     const visited = new Set<number>([seedId]);
     let frontier: number[] = [seedId];
+    // ADR-0055 Phase 3: names seen so far, to build pathString on hop >= 2.
+    const seedRow = db.prepare('SELECT name FROM artifacts WHERE id = ?').get(seedId) as
+      | { name: string }
+      | undefined;
+    const nameById = new Map<number, string>([[seedId, seedRow?.name ?? '']]);
 
     for (let hop = 1; hop <= hops && results.length < limit && frontier.length > 0; hop++) {
       const nextFrontier: number[] = [];
@@ -232,10 +247,15 @@ export class SqliteRetrievalEngine {
 
         for (const edge of edges) {
           if (results.length >= limit) break;
-          results.push({ ...edge, hop });
+          const pathString =
+            hop >= 2
+              ? buildPathString(nameById.get(nodeId) ?? '', edge.relation, edge.targetName, dir)
+              : undefined;
+          results.push(pathString ? { ...edge, hop, pathString } : { ...edge, hop });
           const nextId = edge.targetId ? parseInt(edge.targetId, 10) : NaN;
           if (!Number.isFinite(nextId) || visited.has(nextId)) continue;
           visited.add(nextId);
+          nameById.set(nextId, edge.targetName);
           nextFrontier.push(nextId);
         }
       }
@@ -368,7 +388,7 @@ export class SqliteRetrievalEngine {
     try {
       const ftsQuery = this.ftsQuery(query);
       let sql = `
-        SELECT a.id, a.name, a.type, a.path, a.source, bm25(artifacts_fts) as rank
+        SELECT a.id, a.name, a.type, a.path, a.source, a.body, a.metadata, bm25(artifacts_fts) as rank
         FROM artifacts_fts
         JOIN artifacts a ON a.id = artifacts_fts.rowid
         WHERE artifacts_fts MATCH ?
@@ -387,6 +407,8 @@ export class SqliteRetrievalEngine {
         type: string;
         path: string;
         source: string;
+        body: string;
+        metadata: string | null;
         rank: number;
       }>;
 
@@ -408,7 +430,7 @@ export class SqliteRetrievalEngine {
         }
       }
       const exactStmt = db.prepare(
-        `SELECT id, name, type, path, source FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`,
+        `SELECT id, name, type, path, source, body, metadata FROM artifacts WHERE lower(name) = lower(?) LIMIT ?`,
       );
       const exactRows: typeof rows = [];
       for (const candidate of nameCandidates) {
@@ -416,6 +438,7 @@ export class SqliteRetrievalEngine {
       }
 
       const byId = new Map<number, RankedHit>();
+      const codeRowById = new Map<number, { path: string; body: string; metadata: string | null }>();
       for (const r of rows) {
         let score = Math.abs(r.rank);
         if (isCode) {
@@ -423,6 +446,7 @@ export class SqliteRetrievalEngine {
             name: r.name,
             type: r.type,
           });
+          codeRowById.set(r.id, { path: r.path, body: r.body, metadata: r.metadata });
         } else if (isDb) {
           score = applyDbLexicalRanking(query, score, { name: r.name, type: r.type });
         }
@@ -441,6 +465,7 @@ export class SqliteRetrievalEngine {
             name: r.name,
             type: r.type,
           });
+          codeRowById.set(r.id, { path: r.path, body: r.body, metadata: r.metadata });
         } else if (isDb) {
           score = applyDbLexicalRanking(query, score, { name: r.name, type: r.type });
         }
@@ -453,6 +478,9 @@ export class SqliteRetrievalEngine {
         } else {
           byId.set(r.id, this.toHit(root, r, score, 'exact-name'));
         }
+      }
+      if (isCode) {
+        this.attachCodeSkeletonSnippets(db, root, byId, codeRowById);
       }
       if (isCode && isIdentifierLikeQuery(query)) {
         try {
@@ -674,6 +702,46 @@ export class SqliteRetrievalEngine {
       score,
       matchedBy,
     };
+  }
+
+  /**
+   * ADR-0055 Phase 2: for a fat code artifact (source file >= 32 KiB or stored
+   * body >= 2 KiB), set `snippet` to a skeleton (signature + up to 8 child
+   * names) instead of leaving it unset. Small files/bodies are untouched.
+   */
+  private attachCodeSkeletonSnippets(
+    db: Database.Database,
+    repoRoot: string,
+    byId: Map<number, RankedHit>,
+    codeRowById: Map<number, { path: string; body: string; metadata: string | null }>,
+  ): void {
+    const siblingsStmt = db.prepare(
+      `SELECT name, metadata FROM artifacts WHERE path = ? AND source = 'code' AND id != ?`,
+    );
+    for (const [id, row] of codeRowById) {
+      const hit = byId.get(id);
+      if (!hit) continue;
+      const fat = isFatArtifactBody(row.body) || this.isFatFile(repoRoot, row.path);
+      if (!fat) continue;
+      const range = parseLineRange(row.metadata);
+      const siblings = range
+        ? (siblingsStmt.all(row.path, id) as Array<{ name: string; metadata: string | null }>)
+            .map((s): SkeletonChildCandidate | null => {
+              const r = parseLineRange(s.metadata);
+              return r ? { name: s.name, startLine: r.startLine, endLine: r.endLine } : null;
+            })
+            .filter((s): s is SkeletonChildCandidate => s !== null)
+        : [];
+      hit.snippet = buildSkeletonSnippet(row.body, range, siblings);
+    }
+  }
+
+  private isFatFile(repoRoot: string, relPath: string): boolean {
+    try {
+      return fs.statSync(path.join(repoRoot, relPath)).size >= FAT_FILE_SIZE_BYTES;
+    } catch {
+      return false;
+    }
   }
 
   invalidateCache(): void {
