@@ -63,7 +63,7 @@ export class SearchUseCase {
         ok: false,
         error: 'index_not_found',
         message:
-          `No index found for ${toPosix(resolved.repoPath)}. Run: npm run cli -- index "${resolved.repoPath}"`,
+          `No index found for ${toPosix(resolved.repoPath)}. Call stargate_index (CLI: npm run cli -- index "${resolved.repoPath}").`,
         repos: discovered.map((d) => ({
           path: toPosix(d.path),
           name: d.name ?? repoName(d.path),

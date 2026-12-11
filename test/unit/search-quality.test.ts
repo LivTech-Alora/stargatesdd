@@ -255,7 +255,7 @@ describe('Vertical search contract', () => {
     if (!res.ok) {
       expect(res.error).toBe('index_not_found');
       expect(res.message).toMatch(/No index found/i);
-      expect(res.message).toMatch(/index /i);
+      expect(res.message).toMatch(/stargate_index/i);
     }
   });
 });

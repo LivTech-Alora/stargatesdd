@@ -1,6 +1,6 @@
 # ADR-0054 — Operator MCP contract (six tools)
 
-**Status:** Pending
+**Status:** Accepted — implemented (Phases 1–3); Phase 4 parked (not required)
 **Date:** 2026-08-17
 **Architect: NOW — product cut is the six-tool lexical MCP; agents waste turns because descriptions, annotations, and errors do not name the next existing tool. No 7th tool. `stargate_answer` stays unlisted. messIA is permanently deprecated (ADR-0060).**
 
@@ -63,21 +63,21 @@ Code, 2026-08-17 (`src/`):
 
 ## Phases
 
-- [ ] Phase 1 — Annotations + type: `title` + four hints on all six tools; unit test that `tools/list` JSON includes them
-- [ ] Phase 2 — Descriptions: when-not-to-use + lean-then-full; strip embedding-required wording from `stargate_index`
-- [ ] Phase 3 — Error messages: `repo_required` / `repo_unknown` / `index_not_found` / unknown tool name the next **MCP** tool; tests for message substrings
+- [x] Phase 1 — Annotations + type: `title` + four hints on all six tools; unit test that `tools/list` JSON includes them
+- [x] Phase 2 — Descriptions: when-not-to-use + lean-then-full; strip embedding-required wording from `stargate_index`
+- [x] Phase 3 — Error messages: `repo_required` / `repo_unknown` / `index_not_found` / unknown tool name the next **MCP** tool; tests for message substrings
 - [ ] Phase 4 — **Parked (not NOW)** — Guide `/mcp` fail-tree → `doctor` → `discover` → `index` → `search`; no new doctor checks that belong to 0053
 
 ## Exit criteria
 
 Phases 1–3 only. Phase 4 is parked and is **not** required to close this ADR.
 
-- [ ] `npm run cli -- tools` (operator list) still exactly six names
-- [ ] Each tool description contains a “do not use for / use X instead” cue
-- [ ] Each tool has `title` + four hint keys
-- [ ] `index_not_found.message` contains `stargate_index`; ambiguous/unknown repo contains `stargate_discover`
-- [ ] Unknown-tool error names the existing six and does not name `stargate_answer`
-- [ ] Focused unit tests green; no new MCP tool
+- [x] `npm run cli -- tools` (operator list) still exactly six names
+- [x] Each tool description contains a “do not use for / use X instead” cue
+- [x] Each tool has `title` + four hint keys
+- [x] `index_not_found.message` contains `stargate_index`; ambiguous/unknown repo contains `stargate_discover`
+- [x] Unknown-tool error names the existing six and does not name `stargate_answer`
+- [x] Focused unit tests green; no new MCP tool
 
 ## Pending decisions and gaps
 

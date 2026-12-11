@@ -4,6 +4,7 @@ import {
   listMcpToolDefinitions,
   OPERATOR_MCP_TOOLS,
   UNLISTED_MCP_TOOLS,
+  unknownToolMessage,
 } from '../../src/adapters/mcp/tool-definitions.js';
 
 describe('MCP tool surface', () => {
@@ -144,5 +145,54 @@ describe('MCP tool surface', () => {
       'db',
     );
     expect(() => IndexArgs.parse({ specialistIds: ['ui'] })).toThrow();
+  });
+
+  it('every listed tool carries a title plus the four MCP hint keys (ADR-0054 Phase 1)', () => {
+    for (const tool of OPERATOR_MCP_TOOLS) {
+      expect(typeof tool.annotations.title).toBe('string');
+      expect(tool.annotations.title.length).toBeGreaterThan(0);
+      expect(typeof tool.annotations.readOnlyHint).toBe('boolean');
+      expect(typeof tool.annotations.destructiveHint).toBe('boolean');
+      expect(typeof tool.annotations.idempotentHint).toBe('boolean');
+      expect(typeof tool.annotations.openWorldHint).toBe('boolean');
+    }
+  });
+
+  it('stargate_index is the only non-read-only, non-idempotent tool (ADR-0054 Phase 1)', () => {
+    for (const tool of OPERATOR_MCP_TOOLS) {
+      const expectReadOnly = tool.name !== 'stargate_index';
+      expect(tool.annotations.readOnlyHint).toBe(expectReadOnly);
+      expect(tool.annotations.idempotentHint).toBe(expectReadOnly);
+    }
+    const index = OPERATOR_MCP_TOOLS.find((t) => t.name === 'stargate_index')!;
+    expect(index.annotations.openWorldHint).toBe(true);
+  });
+
+  it('stargate_index description never implies embeddings are required (ADR-0054 Phase 2)', () => {
+    const index = OPERATOR_MCP_TOOLS.find((t) => t.name === 'stargate_index')!;
+    expect(index.description).not.toMatch(/embedding/i);
+  });
+
+  it('each listed tool description names the next tool to use instead (ADR-0054 Phase 2)', () => {
+    const expectedCue: Record<string, RegExp> = {
+      stargate_discover: /stargate_search.*stargate_neighbors|stargate_neighbors.*stargate_search/i,
+      stargate_index: /stargate_search/i,
+      stargate_search: /stargate_grep/i,
+      stargate_grep: /stargate_search/i,
+      stargate_neighbors: /stargate_search/i,
+      stargate_status: /doctor/i,
+    };
+    for (const tool of OPERATOR_MCP_TOOLS) {
+      expect(tool.description).toMatch(expectedCue[tool.name]);
+    }
+  });
+
+  it('unknown-tool error names the existing six and never stargate_answer (ADR-0054 Phase 3)', () => {
+    const message = unknownToolMessage('stargate_bogus');
+    expect(message).toContain('stargate_bogus');
+    for (const tool of OPERATOR_MCP_TOOLS) {
+      expect(message).toContain(tool.name);
+    }
+    expect(message).not.toMatch(/stargate_answer/);
   });
 });

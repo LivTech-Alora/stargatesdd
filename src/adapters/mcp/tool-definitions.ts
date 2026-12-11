@@ -3,6 +3,15 @@
  * Operator-facing list is the product cut (ADR-0025); unlisted tools stay out of tools/list.
  */
 
+/** ADR-0054 Phase 1: title + four MCP hint keys on every listed tool. */
+export type McpToolAnnotations = {
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+};
+
 export type McpToolDefinition = {
   name: string;
   description: string;
@@ -11,14 +20,15 @@ export type McpToolDefinition = {
     required?: string[];
     properties: Record<string, unknown>;
   };
-  annotations?: Record<string, boolean>;
+  annotations: McpToolAnnotations;
 };
 
 /** Six tools returned by MCP tools/list (lexical + graph product cut). */
 export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'stargate_discover',
-    description: 'Discover repositories, existing indexes, and inferred specialists.',
+    description:
+      'Discover repositories, existing indexes, and inferred specialists. Not for symbol lookup (use stargate_search); not for edges (use stargate_neighbors).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -26,12 +36,18 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
         extraRoots: { type: 'array', items: { type: 'string' } },
       },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Discover repos & specialists',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
   },
   {
     name: 'stargate_index',
     description:
-      'Incremental or full indexing with resumable embedding jobs. When specialistIds is omitted, always indexes text (grep corpus) plus applicable code.',
+      'Incremental or full indexing. When specialistIds is omitted, always indexes text (grep corpus) plus applicable code. Not a search — if lexicalReady, prefer stargate_search.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -52,12 +68,18 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
         },
       },
     },
-    annotations: { destructiveHint: false },
+    annotations: {
+      title: 'Build or refresh index',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'stargate_search',
     description:
-      'Vertical specialist lexical search (requires specialist unless fuse). Pass repo when multiple repos exist; no silent cross-repo fan-out. Opt-in fuse (ADR-0039): fuse:true (code+text) or fuseSpecialists:[...] merges lists via RRF — do not sort fused hits by leftover BM25. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only.',
+      'Vertical specialist lexical search (requires specialist unless fuse). Pass repo when multiple repos exist; no silent cross-repo fan-out. Opt-in fuse (ADR-0039): fuse:true (code+text) or fuseSpecialists:[...] merges lists via RRF — do not sort fused hits by leftover BM25. Optional runLabel/goldenId/expectedPath/operatorNote tag retrieval telemetry for manual A/B. Product cut (ADR-0025): lexical only. Not a raw line dump (use stargate_grep); not callers (use stargate_neighbors with direction: in). Pass repo from stargate_discover. Start with detail: lean.',
     inputSchema: {
       type: 'object',
       required: ['query'],
@@ -103,11 +125,18 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
         operatorNote: { type: 'string', description: 'Short free-text note (max 200 chars)' },
       },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Specialist search',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'stargate_grep',
-    description: 'Raw FTS file/line search (no query translation, no semantic).',
+    description:
+      'Raw FTS file/line search (no query translation, no semantic). Not a ranked specialist search — use stargate_search instead.',
     inputSchema: {
       type: 'object',
       required: ['query'],
@@ -125,12 +154,18 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
         },
       },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Raw FTS grep',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'stargate_neighbors',
     description:
-      'Code-graph neighbors for a symbol (direct or multi-hop). Optional hops (1–3, default 1).',
+      'Code-graph neighbors for a symbol (direct or multi-hop). Optional hops (1–3, default 1). Needs artifactId from a stargate_search hit; hop-1 is the default; inbound (direction: in) = callers.',
     inputSchema: {
       type: 'object',
       required: ['repoPath', 'artifactId'],
@@ -165,17 +200,29 @@ export const OPERATOR_MCP_TOOLS: readonly McpToolDefinition[] = [
         },
       },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Code-graph neighbors',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'stargate_status',
     description:
-      'Index versions, lexical readiness, and durable index job status. Returns workspaceRoot, repos (path, lexicalReady, fileCount, artifactCount, indexJob, …), roots (tier + reason: how the index units were chosen), optional telemetry — not epic repos.json; do not invent alternate health JSON.',
+      'Index versions, lexical readiness, and durable index job status. Returns workspaceRoot, repos (path, lexicalReady, fileCount, artifactCount, indexJob, …), roots (tier + reason: how the index units were chosen), optional telemetry — not epic repos.json; do not invent alternate health JSON. Not a path registry. If tools are missing, run `stargate-sdd doctor` (CLI) — not a 7th MCP tool.',
     inputSchema: {
       type: 'object',
       properties: { workspaceRoot: { type: 'string' } },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Index status',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
 ];
 
@@ -201,7 +248,13 @@ export const UNLISTED_MCP_TOOLS: readonly McpToolDefinition[] = [
         task: { type: 'string', enum: ['synthesize', 'correct', 'translate'] },
       },
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      title: 'Answer (unlisted)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
 ];
 
@@ -210,4 +263,9 @@ export function listMcpToolDefinitions(options?: { all?: boolean }): McpToolDefi
     return [...OPERATOR_MCP_TOOLS, ...UNLISTED_MCP_TOOLS];
   }
   return [...OPERATOR_MCP_TOOLS];
+}
+
+/** ADR-0054 Phase 3: CallTool's default-case error names the existing six, never stargate_answer. */
+export function unknownToolMessage(name: string): string {
+  return `Unknown tool: ${name}. The six available tools are: ${OPERATOR_MCP_TOOLS.map((t) => t.name).join(', ')}.`;
 }
