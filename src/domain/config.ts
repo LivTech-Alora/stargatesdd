@@ -195,7 +195,13 @@ export const INDEX_JOB_FILE = 'index-job.json';
 export const INDEX_JOB_LOCK = 'index-job.lock';
 export const TELEMETRY_DB = 'telemetry.sqlite';
 
+/**
+ * ADR-0063 Phase 1: `STARGATE_INDEX_DIR` moves a unit's index out of the repo
+ * folder (e.g. a read-only clone). Single-unit override; default unchanged.
+ */
 export function indexDirForRepo(repoPath: string): string {
+  const override = process.env.STARGATE_INDEX_DIR;
+  if (override) return override.replace(/\\/g, '/');
   return `${repoPath.replace(/\\/g, '/')}/.StarGate-SDD`;
 }
 

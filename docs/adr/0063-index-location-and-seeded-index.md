@@ -73,7 +73,7 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 ## Phases
 
 - [x] Phase 0 - Verify. A copied index works in another clone and matches a cold index except for the repo label. Seeded runs on alora-plus take 32 s to 75 s against 878 s cold, when the base has the same SHA and parser. Recorded above, 2026-11-26.
-- [ ] Phase 1 - `STARGATE_INDEX_DIR`. Resolve the index path from the setting, with the default unchanged. Proof: discovery, index, and search tests with and without it.
+- [x] Phase 1 - `STARGATE_INDEX_DIR`. Resolve the index path from the setting, with the default unchanged. Proof: discovery, index, and search tests with and without it.
 - [ ] Phase 2 - Base cache. Build and store a base index for a repo at a SHA, with its parser fingerprint and `INDEX_VERSION`. Proof: a test that builds, lists, and removes a base, and refuses a base from another parser version.
 - [ ] Phase 3 - Seeded init. Copy the base when the merge base matches, rewrite the repo label, then run incremental. Proof: a fixture with an edit, a rename, and a delete, where the seeded index equals a full index with no normalization, and timing for both.
 
@@ -86,7 +86,7 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 
 ## Pending decisions and gaps
 
-- **Is it still worth it after ADR-0065?** [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) (text FTS delete by `rowid`) is implemented. On the same alora-plus tree the cold index dropped from 878 s to 137 s, and the seeded run with 113 changed text files from 75 s to 27 s. A seed now saves about 110 s per new ticket clone. The seeded run is bounded by the full-tree hash and the backfill. Coordination should decide whether that saving justifies phases 1 to 3.
+- **Is it still worth it after ADR-0065?** [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) (text FTS delete by `rowid`) is implemented. On the same alora-plus tree the cold index dropped from 878 s to 137 s, and the seeded run with 113 changed text files from 75 s to 27 s. A seed now saves about 110 s per new ticket clone. The seeded run is bounded by the full-tree hash and the backfill. **Resolved 2026-12-11 (direct operator decision):** yes, build phases 1–3.
 - Cache size and cleanup policy for base indexes (how many releases to keep).
 - Whether `init` finds the base by merge base, by branch name, or by an explicit flag.
 - Repo label: rewrite after copy (decision 3), or remove the label from the stored body. Removing it changes search output and needs its own check.
