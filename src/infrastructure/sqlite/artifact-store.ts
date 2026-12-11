@@ -130,6 +130,15 @@ export class SqliteArtifactStore implements ArtifactStore {
     }
   }
 
+  /**
+   * Flush the WAL into the main file (ADR-0063 Phase 2): the on-disk
+   * `index.sqlite` alone is stale in WAL mode while a connection is open, so
+   * a base-cache build must checkpoint before copying it.
+   */
+  checkpoint(repoPath: string): void {
+    this.db(repoPath).pragma('wal_checkpoint(TRUNCATE)');
+  }
+
   private db(repoPath: string): Database.Database {
     const root = resolveRepoPath(repoPath);
     const db = this.dbs.get(root);
@@ -152,6 +161,26 @@ export class SqliteArtifactStore implements ArtifactStore {
 
   getIndexVersion(repoPath: string): string {
     return this.getMeta(repoPath, 'index_version') ?? INDEX_VERSION;
+  }
+
+  /**
+   * ADR-0063 Phase 3: rewrite the repo-folder-name label baked into every
+   * code artifact body (`buildEmbeddingText`'s leading `<repo> | ` header,
+   * code-specialist.ts:218) after seeding from a cached base built under a
+   * different folder name. The `artifacts_au` trigger keeps `artifacts_fts`
+   * in sync. Returns the number of rows changed.
+   */
+  rewriteCodeRepoLabel(repoPath: string, oldLabel: string, newLabel: string): number {
+    if (oldLabel === newLabel) return 0;
+    const oldPrefix = `${oldLabel} | `;
+    const result = this.db(repoPath)
+      .prepare(
+        `UPDATE artifacts
+         SET body = ? || substr(body, ?)
+         WHERE source = 'code' AND substr(body, 1, ?) = ?`,
+      )
+      .run(`${newLabel} | `, oldPrefix.length + 1, oldPrefix.length, oldPrefix);
+    return result.changes;
   }
 
   /**

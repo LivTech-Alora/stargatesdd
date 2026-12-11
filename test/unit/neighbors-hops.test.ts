@@ -80,6 +80,8 @@ describe('neighbors multi-hop (ADR-0028)', () => {
     expect(one).toHaveLength(1);
     expect(one[0]!.targetId).toBe(String(b.id));
     expect(one[0]!.hop).toBeUndefined();
+    // ADR-0055 Phase 3: hop-1 omits pathString, same as it omits hop.
+    expect(one[0]!.pathString).toBeUndefined();
 
     const two = await retrieval.neighbors(repo, String(a.id), {
       direction: 'out',
@@ -89,6 +91,9 @@ describe('neighbors multi-hop (ADR-0028)', () => {
     expect(two.map((n) => n.targetName)).toEqual(['B', 'C']);
     expect(two.map((n) => n.hop)).toEqual([1, 2]);
     expect(two[1]!.targetId).toBe(String(c.id));
+    // Hop-1 entry still omits pathString; hop-2 carries the locked grammar.
+    expect(two[0]!.pathString).toBeUndefined();
+    expect(two[1]!.pathString).toBe('B -calls-> C');
 
     // Inbound from C: C ← B ← A
     const inTwo = await retrieval.neighbors(repo, String(c.id), {
@@ -98,6 +103,8 @@ describe('neighbors multi-hop (ADR-0028)', () => {
     });
     expect(inTwo.map((n) => n.targetName)).toEqual(['B', 'A']);
     expect(inTwo.map((n) => n.hop)).toEqual([1, 2]);
+    expect(inTwo[0]!.pathString).toBeUndefined();
+    expect(inTwo[1]!.pathString).toBe('A -calls-> B');
 
     store.close(repo);
   });

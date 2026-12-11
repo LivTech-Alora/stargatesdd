@@ -41,7 +41,7 @@ npm fetches the repo from GitHub and builds `dist/` (`prepare`); there is no npm
 |------|--------|
 | App copy | `~/.stargate/app/<version>-<hash>`, junction `~/.stargate/app/current` → it (runtime deps installed there) |
 | CLI | Shims in `~/.stargate/bin` (`stargate-sdd.cmd` + POSIX sh). Add that folder to `PATH`; setup tells you when it is missing |
-| Choices | Opens a page on `127.0.0.1`: clients, Claude Code hooks, auto-index policy, removal of older per-project entries |
+| Choices | Without `--yes`: redirects to Alora MrFusion when it is running, else asks in the terminal (clients, Claude Code hooks, auto-index policy, removal of older per-project entries) |
 | MCP | One user-level `stargate-sdd` entry per client, **no `env`**: Claude Code `~/.claude.json` (`mcpServers`), VS Code user `mcp.json` (`servers`), Cursor `~/.cursor/mcp.json` (`mcpServers`) |
 | Hooks | Claude Code SessionStart + PostToolUse telemetry merged into `~/.claude/settings.json` ([`claude-code-hooks.md`](./claude-code-hooks.md)) |
 | Policy | User auto-index policy (ADR-0019) |
@@ -49,21 +49,19 @@ npm fetches the repo from GitHub and builds `dist/` (`prepare`); there is no npm
 
 The MCP command is the absolute `node` that ran setup plus `~/.stargate/app/current/dist/adapters/mcp/server.js`. Other MCP servers are preserved.
 
-### The setup page
+### Without `--yes`, `--config`, or `--terminal`
 
-- **Folders to index** edits the machine repo list (`~/.stargate-sdd/repos.json`), the same list as `stargate-sdd repos`. Each row is a kind and a typed path. **Add folder** adds a row, **Remove** drops one. Empty paths are skipped. A repeated folder blocks Apply.
-- **Apply** posts the choices to the waiting terminal, which applies them and exits. Apply replaces `repos.json` with the rows on the page.
-
-- **Copy prompt** is the fallback: it copies a prompt for Claude Code containing the exact `stargate-sdd setup --config '<json>'` command (with a `claude-cli://` link when short enough, and a selectable text box when the clipboard is blocked).
+- If Alora MrFusion is running, setup redirects to its config page (`/config/stargate-sdd`) instead of asking anything itself.
+- Otherwise it asks for the same choices (clients, hooks, auto-index policy, cleanup, folders to index) in the terminal.
 
 ### Flags
 
 | Flag | Meaning |
 |------|---------|
-| `--yes` | Apply defaults (detected clients, hooks when Claude Code is detected, policy `missing-text`, remove older project entries) without the page |
+| `--yes` | Apply defaults (detected clients, hooks when Claude Code is detected, policy `missing-text`, remove older project entries) without asking or redirecting |
 | `--config <json\|file>` | Apply an explicit configuration: `{"clients":["claude-code","vscode"],"hooks":true,"autoIndex":"ask","removeProjectEntries":true}`. Optional `"repos":[{"kind":"other-code","path":"C:/Repo/x"}]` replaces `repos.json`; without it the list is left as is |
-| `--terminal` | Ask in the terminal instead of opening the page |
-| `--no-open` | Print the page URL instead of opening a browser |
+| `--terminal` | Ask in the terminal instead of redirecting to Alora MrFusion |
+| `--no-open` | Print the Alora MrFusion URL instead of opening a browser (only applies when a redirect happens) |
 | `--link` | Developer: point `~/.stargate/app/current` at the current checkout |
 
 Without a TTY, setup requires `--yes` or `--config`.
@@ -121,7 +119,7 @@ stargate-sdd init --yes
 
 Seeds text excludes from the root `.gitignore`, writes the workspace auto-index policy, optionally indexes (`--index-now`). No `discovery.json` is needed: the git repo is the index unit.
 
-In a terminal, `stargate-sdd init` without `--yes` opens the one-shot localhost page (auto-index and index-now when no product template applies). `--yes` does not open a browser.
+In a terminal, `stargate-sdd init` without `--yes` redirects to Alora MrFusion when it is running, or falls back to terminal prompts. `--yes` does not open a browser.
 
 ### 4.2 Multi-root Alora epic
 
@@ -132,7 +130,7 @@ cd <repos>\workspaces\ALORAMVC-37165
 stargate-sdd init --workspace .\ALORAMVC-37165.code-workspace
 ```
 
-That command, in a terminal and without `--yes`, opens `http://127.0.0.1:<port>/?t=<token>` on the same one-shot server as machine `setup`. Apply once and the server shuts down. The page sets the Alora product template (filled defaults), path remap and exclude, classic sticky (default off), optional APIs, connect-another, include db, index now, and the auto-index policy. If the browser does not open, use the URL printed in the terminal. There is no TTY prompt. `--yes` and the flags below do not open the page. Apply writes `discovery.json` and does not write MCP config or `mounts.json`.
+That command, in a terminal and without `--yes`, redirects to Alora MrFusion (`/projects/new`) when it is running, or falls back to the repos dashboard's terminal text when it is not. There is no TTY prompt and no page hosted by `stargate-sdd` itself. The contract (discovery.json, template, companions, excludes) is set with the non-interactive flags below instead. Apply writes `discovery.json` and does not write MCP config or `mounts.json`.
 
 | Step | Behavior |
 |------|----------|
@@ -147,7 +145,7 @@ Non-interactive flags (see `stargate-sdd` usage for the full list):
 
 | Flag | Meaning |
 |------|---------|
-| `--yes` | Non-interactive. Does not open the page |
+| `--yes` | Non-interactive. Does not redirect to MrFusion |
 | `--target <dir>` | Primary repo (default: the current repo) |
 | `--workspace <file>` | Companions from a `.code-workspace` |
 | `--extra-roots <csv>` | Companions by path (relative to the cwd or absolute) |

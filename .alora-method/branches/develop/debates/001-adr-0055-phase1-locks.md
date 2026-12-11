@@ -144,3 +144,9 @@ English record of that choice:
 - ADR-0056 and ADR-0060 Phase 3 stay untouched.
 
 This ruling does not select 32 KiB, 16 KiB, a body threshold, a child cap, or a grammar.
+
+## Follow-up (2026-12-11)
+
+The user named the deferred numbers directly, via `AskUserQuestion` in a later session (alora-method-tutorials backlog cleanup plan, W5.2): file-size threshold **32 KiB**, body threshold **>= 2 KiB**, child-name cap **8** — all three the ADR's own proposal — and the `pathString` grammar stays the written example plus the existing 160-character cap, no further formal grammar. See `../decisions/decision-log.md` (2026-12-11 entry). This status line is updated for that reason; the ruling above is the historical record of the 2026-11-15 session and is left as written.
+
+**Status:** resolved — numbers locked 2026-12-11 by direct user decision (see follow-up above).

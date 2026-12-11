@@ -71,12 +71,22 @@ describe('resolveSearchRepo', () => {
     }
   });
 
-  it('returns repo_required when multi-unit and repo omitted', () => {
+  it('returns repo_required when multi-unit and repo omitted, naming stargate_discover (ADR-0054 Phase 3)', () => {
     const res = resolveSearchRepo(units);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error).toBe('repo_required');
       expect(res.repos.length).toBe(2);
+      expect(res.message).toMatch(/stargate_discover/i);
+    }
+  });
+
+  it('returns repo_required when no units are discovered, naming stargate_discover (ADR-0054 Phase 3)', () => {
+    const res = resolveSearchRepo([]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('repo_required');
+      expect(res.message).toMatch(/stargate_discover/i);
     }
   });
 

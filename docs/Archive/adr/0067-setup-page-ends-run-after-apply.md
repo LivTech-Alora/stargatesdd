@@ -1,8 +1,9 @@
 # ADR-0067 - Setup page ends the run after Apply
 
-**Status:** Proposed
+**Status:** Superseded by [ADR-0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md)
 **Date:** 2026-12-04
-**Related:** [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (user-level install, setup page), [ADR-0059](./0059-alora-method-installer-contract.md) (installer contract), [ADR-0066](../Archive/adr/0066-text-exclusion-setup-picker.md) (one-screen setup page), alora-method ADR-082 (installer contract for in-house tools).
+**Superseded:** 2026-12-10, operator decision. ADR-0068 phase 3 removed the setup page this record fixes. Do not implement from this record.
+**Related:** [ADR-0057](../../adr/0057-user-level-install-cwd-derived-roots.md) (user-level install, setup page), [ADR-0059](../../adr/0059-alora-method-installer-contract.md) (installer contract), [ADR-0066](./0066-text-exclusion-setup-picker.md) (one-screen setup page), alora-method ADR-082 (installer contract for in-house tools).
 **Architect:** Apply on the setup page should end the `setup` run when a caller is waiting on it. An installer must never sit on a process that has already finished its work.
 
 ## Context
@@ -47,10 +48,20 @@ The grace window exists for a real case: the standalone operator who runs `starg
 
 ## Phases
 
-- [ ] **Phase 0 - Decision.** Operator signs this ADR.
-- [ ] **Phase 1 - StarGate.** `--exit-after-apply` in `parseSetupArgs` and `runSetup`; `/finish` route and Finish button; `closeAllConnections()` on every close path; console and page messages. Tests in `test/` for: flag exits 0 after Apply, failed Apply keeps the run, Finish exits 0, grace timeout exits 0 with an open keep-alive socket, no-Apply timeout exits non-zero. Update `docs/guides/install-from-scratch.md`.
-- [ ] **Phase 2 - alora-method.** `setupTool` interactive path passes `--exit-after-apply`; bump the pinned StarGate ref in `release.json`. Tracked in alora-method, not here.
-- [ ] **Phase 3 - Operator smoke.** Run `npx alora-method` full install on a clean profile: Apply returns control to the installer within seconds and alora-method reports `stargate ... ok`. Run `stargate-sdd setup` standalone: re-Apply works, Finish ends the run.
+Closed without further work. The boxes are removed because nothing here is pending.
+
+- **Phase 0 - Decision.** Operator signs this ADR.
+- **Phase 1 - StarGate.** `--exit-after-apply` in `parseSetupArgs` and `runSetup`; `/finish` route and Finish button; `closeAllConnections()` on every close path; console and page messages. Tests in `test/` for: flag exits 0 after Apply, failed Apply keeps the run, Finish exits 0, grace timeout exits 0 with an open keep-alive socket, no-Apply timeout exits non-zero. Update `docs/guides/install-from-scratch.md`.
+- **Phase 2 - alora-method.** `setupTool` interactive path passes `--exit-after-apply`; bump the pinned StarGate ref in `release.json`. Tracked in alora-method, not here.
+- **Phase 3 - Operator smoke.** Run `npx alora-method` full install on a clean profile: Apply returns control to the installer within seconds and alora-method reports `stargate ... ok`. Run `stargate-sdd setup` standalone: re-Apply works, Finish ends the run.
+
+## Result
+
+Superseded 2026-12-10, checked against the code.
+
+- `--exit-after-apply` and `closeAllConnections()` shipped in commit 49d87b2 (2026-12-08). Commit ee22654 (2026-12-09) removed `setup-page.ts` under ADR-0068, so no page is left to wait on.
+- `setup` still accepts `--exit-after-apply`. Keep it: alora-method passes the flag in interactive setup (`bin/tool-setup.cjs`, `exitAfterApply` in `release.json`), and `parseSetupArgs` rejects unknown flags.
+- The `/finish` route and the Finish button were not built.
 
 ## Consequence
 
