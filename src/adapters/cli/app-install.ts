@@ -135,6 +135,7 @@ function copyPayload(sourceRoot: string, targetDir: string): void {
     fs.cpSync(from, to, { recursive: true });
   }
   // Runtime-only manifest: no scripts (no `prepare` build) and no devDependencies.
+  // `bin` stays, so a tool that runs the app folder as a local package finds the CLI (alora-method ADR-204).
   // `allowScripts` is the project-scoped npm policy for install scripts; the
   // better-sqlite3 native binding needs its `install` script.
   const pkg = readPackageJson(sourceRoot);
@@ -142,6 +143,7 @@ function copyPayload(sourceRoot: string, targetDir: string): void {
     name: pkg.name,
     version: pkg.version,
     type: pkg.type,
+    bin: pkg.bin,
     private: true,
     dependencies: pkg.dependencies,
     allowScripts: RUNTIME_ALLOW_SCRIPTS,

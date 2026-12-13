@@ -41,6 +41,7 @@ function fakePackage(marker = 'v1'): string {
       version: '1.0.0',
       type: 'module',
       scripts: { prepare: 'npm run build' },
+      bin: { 'stargate-sdd': 'dist/adapters/cli/main.js', 'stargate-sdd-mcp': 'dist/adapters/mcp/server.js' },
       dependencies: { zod: '^3' },
       devDependencies: { typescript: '^5' },
     }),
@@ -74,6 +75,7 @@ describe('installApp (ADR-0057 user-level copy)', () => {
     expect(installed.devDependencies).toBeUndefined();
     expect(installed.dependencies).toEqual({ zod: '^3' });
     expect(installed.allowScripts).toEqual({ 'better-sqlite3': true });
+    expect(installed.bin).toEqual({ 'stargate-sdd': 'dist/adapters/cli/main.js', 'stargate-sdd-mcp': 'dist/adapters/mcp/server.js' });
     expect(fs.existsSync(path.join(appCurrentPath(() => home), 'adapters/claude-code/scripts/lib.mjs'))).toBe(true);
   });
 
