@@ -5,7 +5,7 @@
 **Status:** Rejected (CrExtractorMCP permanently eliminated — 2026-12-09)
 **Date:** 2026-10-03
 **Architect: REJECTED permanently (2026-12-09) — CrExtractorMCP (`crystal-inspect`) is permanently eliminated from the Alora suite (`alora-method` ADR-188, `STU-032`). Kept strictly as historical context; do not execute any phase.**
-**Related:** [ADR-0054](./0054-operator-mcp-contract.md) (six operator tools, no 7th), [ADR-0035](../Archive/adr/0035-database-specialist-ssdt-lexical-graph.md) (`db-catalog.json` ingest pattern), [ADR-0026](../Archive/adr/0026-alora-plus-lexical-graph-relations.md) (neighbors on `artifacts`/`edges`), `alora-method` ADR-188 (permanent elimination of `crystal-inspect`), `alora-method-tutorials` STU-032.
+**Related:** [ADR-0054](../../adr/0054-operator-mcp-contract.md) (six operator tools, no 7th), [ADR-0035](./0035-database-specialist-ssdt-lexical-graph.md) (`db-catalog.json` ingest pattern), [ADR-0026](./0026-alora-plus-lexical-graph-relations.md) (neighbors on `artifacts`/`edges`), `alora-method` ADR-188 (permanent elimination of `crystal-inspect`), `alora-method-tutorials` STU-032.
 
 ## Objective
 
@@ -65,19 +65,23 @@ Hash correlation (later phase): `sha256(.rpt bytes)` aligns catalog row ↔ disk
 
 ## Phases
 
-- [ ] Phase 1 — Enricher design lock: `loads-report` grammar + unit fixtures (default `LoadReport()`, `LoadReport("other")`, `MapPath` without helper; assert graph is not 1:1). No Crystal Load.
-- [ ] Phase 2 — Alora `code` enricher pass (or equivalent) writes `loads-report` into existing `edges` / `.rpt` artifacts in `index.sqlite`. Verify: `stargate_neighbors` from a `rpt*` action hits the report file name.
-- [ ] Phase 3 — Catalog ingest: read committed `alora-plus/.StarGate-SDD/report-catalog/` (or `report-catalog.json`) like `db-catalog.json`; merge into same `artifacts`/`edges`; no live SQL.
-- [ ] Phase 4 — Hash correlation: catalog `sha256` ↔ `.rpt` bytes ↔ inspect cache key; document agent playbook (search/neighbors then `crystal_inspect_report`). Still no 7th tool.
+Permanently rejected on 2026-12-09 and archived on 2026-12-13 without execution. Checkboxes are removed because nothing here is pending.
+
+- Phase 1 — Enricher design lock: `loads-report` grammar + unit fixtures (default `LoadReport()`, `LoadReport("other")`, `MapPath` without helper; assert graph is not 1:1). No Crystal Load.
+- Phase 2 — Alora `code` enricher pass (or equivalent) writes `loads-report` into existing `edges` / `.rpt` artifacts in `index.sqlite`. Verify: `stargate_neighbors` from a `rpt*` action hits the report file name.
+- Phase 3 — Catalog ingest: read committed `alora-plus/.StarGate-SDD/report-catalog/` (or `report-catalog.json`) like `db-catalog.json`; merge into same `artifacts`/`edges`; no live SQL.
+- Phase 4 — Hash correlation: catalog `sha256` ↔ `.rpt` bytes ↔ inspect cache key; document agent playbook (search/neighbors then `crystal_inspect_report`). Still no 7th tool.
 
 ## Exit criteria
 
-- [ ] `SpecialistId` remains `code | text | db`; operator MCP still exactly six names
-- [ ] Who-loads-this-rpt is answerable via `stargate_search` / `stargate_neighbors` on `index.sqlite` (no Neo4j, no reports sidecar DB)
-- [ ] Crystal ficha still comes only from CrExtractorMCP `crystal_inspect_report` (or its `--inspect` CLI)
-- [ ] Team catalog is committed JSON under `.StarGate-SDD/report-catalog/`; inspect-cache stays machine-local
-- [ ] No Fill, no live SQL, no PHI rows in catalog
-- [ ] Focused enricher/ingest tests green when phases execute; this file stays Pending until then
+Permanently rejected — not applicable.
+
+- `SpecialistId` remains `code | text | db`; operator MCP still exactly six names
+- Who-loads-this-rpt is answerable via `stargate_search` / `stargate_neighbors` on `index.sqlite` (no Neo4j, no reports sidecar DB)
+- Crystal ficha still comes only from CrExtractorMCP `crystal_inspect_report` (or its `--inspect` CLI)
+- Team catalog is committed JSON under `.StarGate-SDD/report-catalog/`; inspect-cache stays machine-local
+- No Fill, no live SQL, no PHI rows in catalog
+- Focused enricher/ingest tests green when phases execute; this file stays Pending until then
 
 ## Pending decisions and gaps
 

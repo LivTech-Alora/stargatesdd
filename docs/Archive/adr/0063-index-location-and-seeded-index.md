@@ -28,7 +28,7 @@ Method: fresh clones with `git clone --shared`, the built CLI (`node dist/adapte
 - The parse fingerprint (ADR-0058) works as intended. A base built with an older parser re-parses every code file.
 - Edges, unresolved edges, `file_state`, `text_files`, `text_fts`, and `meta` are identical between seeded and cold indexes.
 - Artifact rows are identical except for one field. Each artifact body starts with the folder name of the clone that parsed it (`shortRepoName(root)`, `code-specialist.ts:218`). The unchanged rows of a seeded index keep the base folder's name, and that text is in `artifacts_fts`.
-- One extra artifact appeared in one run: a UTF-16 file that a full code pass parses and an incremental pass skips. The cause predates this ADR. It is recorded in [ADR-0064](../Archive/adr/0064-shared-text-decoding-for-indexing.md).
+- One extra artifact appeared in one run: a UTF-16 file that a full code pass parses and an incremental pass skips. The cause predates this ADR. It is recorded in [ADR-0064](./0064-shared-text-decoding-for-indexing.md).
 
 **Timing on alora-plus** (`9af30925ee`, about 11,950 tracked files, 11,066 text files, 24,417 artifacts):
 
@@ -86,7 +86,7 @@ Put the `.sqlite` files in the per-session temporary folder of each ticket, to i
 
 ## Pending decisions and gaps
 
-- **Is it still worth it after ADR-0065?** [ADR-0065](../Archive/adr/0065-text-fts-delete-by-rowid.md) (text FTS delete by `rowid`) is implemented. On the same alora-plus tree the cold index dropped from 878 s to 137 s, and the seeded run with 113 changed text files from 75 s to 27 s. A seed now saves about 110 s per new ticket clone. The seeded run is bounded by the full-tree hash and the backfill. **Resolved 2026-12-11 (direct operator decision):** yes, build phases 1–3.
+- **Is it still worth it after ADR-0065?** [ADR-0065](./0065-text-fts-delete-by-rowid.md) (text FTS delete by `rowid`) is implemented. On the same alora-plus tree the cold index dropped from 878 s to 137 s, and the seeded run with 113 changed text files from 75 s to 27 s. A seed now saves about 110 s per new ticket clone. The seeded run is bounded by the full-tree hash and the backfill. **Resolved 2026-12-11 (direct operator decision):** yes, build phases 1–3.
 - **Open gap, out of scope for phases 1–3:** cache size and cleanup policy for base indexes (how many releases to keep, when to evict). Nothing removes an old base automatically; `stargate-sdd base remove` is manual.
 - **Resolved 2026-12-11 (documented assumption, this session):** `init` finds the base by merge base, not by branch name or an explicit flag — `seedTicketIndex` picks the newest cached, usable base whose SHA is an ancestor of the clone's `HEAD` (`git merge-base HEAD <sha> === <sha>`). Chosen because decision 2's own wording ("whose merge base is a cached SHA") already assumes it. `src/infrastructure/basecache/seed-init.ts`.
 - Repo label: rewrite after copy (decision 3) is what Phase 3 implements — `SqliteArtifactStore.rewriteCodeRepoLabel`. Removing the label instead was not pursued; it would change search output and needs its own check.
