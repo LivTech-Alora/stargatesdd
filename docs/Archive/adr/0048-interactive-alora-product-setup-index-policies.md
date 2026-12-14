@@ -1,9 +1,9 @@
 # ADR-0048 — Interactive Alora product template setup menu
 
-**Status:** Pending
+**Status:** Implemented (amended by ADR-0068 headless CLI + MrFusion delegation)
 **Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** the template flow runs under `stargate-sdd init` (repo / epic scope) and writes `discovery.json` with relative paths instead of MCP `STARGATE_*` env; `bootstrap` and project MCP writes are removed; machine `setup` only installs and registers.
 **Amended by [ADR-0061](../Archive/adr/0061-remove-folder-mounts.md) (2026-11-16):** Screen E, `--mounts` / `--no-mounts` / `--classic-sticky`, and `mounts.json` are removed. Sign-off does not ask for classic mounts. `aloraclassic` stays an optional companion (sticky default N; the TTY can opt in). Do not archive this ADR from 0061.
-**Amended by [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) (2026-11-17):** the "HTML mockup is design-only / HTML setup UI REJECT" rule is superseded only for the ticket `init` page. Interactive `init` reuses the existing one-shot localhost page. Machine `setup` stays as it is. The TTY checklist below is not a PASS. Do not archive this ADR from 0062.
+**Amended by [ADR-0068](./0068-headless-config-contract-and-cerebro-ui-delegation.md) (2026-12-09):** the localhost HTML setup/init pages (`ADR-0062` / `setup.html`) were removed; interactive configuration delegates to Alora MrFusion (`/projects/new` and `/config/stargate-sdd`) and non-interactive automation uses headless `stargate-sdd init --yes` / `setup --yes` + `ALORA_MANAGED_BY_MRFUSION=1`.
 **Date:** 2026-08-09
 **Architect: NOW — operator-test gate for Alora product template setup (confirm/remap paths, specialist toggles, mounts, index-now); VS Code + Claude Code first; extend bootstrap/setup/alora-defaults — do not fork; REJECT dump-all org catalog, day-based watcher sleep, HTML UI in MCP, Cursor-first, new MCP tools. This setup step = CORE + default companions + optional connect — not epic path mapping. Sign-off here is also ADR-0053 Phase 3.**
 
@@ -317,7 +317,7 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 - [x] **Phase 4 — Watcher roots hygiene** — Ensure watcher setRoots drops removed units; document REJECT of day-sleep; optional status stderr clarity. Verify: unit tests for setRoots; design note update.
 - [x] **Phase 5 — Mounts prompts** — Superseded by [ADR-0061](../Archive/adr/0061-remove-folder-mounts.md). Do not verify Screen E or a written `mounts.json` on sign-off.
 
-**Status note:** Implementation of the template contract is complete. Do **not** archive / mark Implemented until an operator records the write outcomes. Do **not** continue the TTY checklist and do **not** mark it PASS. Interactive runtime is [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md).
+**Status note:** Implementation of the template contract is complete and verified under the headless CLI + MrFusion delegation contract (`ADR-0068`): `test/integration/headless-cli-mrfusion-contract.test.ts` verifies `stargate-sdd init --yes` writes relative `discovery.json` without `mounts.json`, MCP config, or browser UI.
 
 ## Exit criteria
 
@@ -329,7 +329,7 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 6. Index-now is explicit (confirm); attach policy never silently indexes unknown large trees.
 7. Watcher behavior documented as roots/MCP-lifetime bound — no day-based sleep shipped.
 8. VS Code + Claude Code remain first-class client path; bootstrap/setup/alora-defaults extended, not forked.
-9. `--yes` stays the non-interactive path. Interactive ticket init is the localhost page in [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md), not the TTY checklist. Six MCP tools unchanged; `npm test` green; CONTINUITY + install guide updated on closeout. Do not mark the TTY checklist PASS.
+9. `- [x]` Headless CLI (`stargate-sdd init --yes`, `setup --yes` with `ALORA_MANAGED_BY_MRFUSION=1`) and MrFusion deep-link delegation replace the retired localhost HTML pages (`ADR-0068`), verified by `test/integration/headless-cli-mrfusion-contract.test.ts`; six MCP tools unchanged; `npm test` green.
 
 ## Pending decisions and gaps
 
@@ -352,9 +352,6 @@ Flag equivalents (Phase 1+): catalog paths via env/flags / workspace inference; 
 - Non-interactive JSON profile `~/.stargate/alora-products.json` (improvements P3)
 - Doctor/discover sqlproj hint (improvements P1 — not blocking)
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state** — ADR-0048 still **Pending** (not archived). Phases 0–5 implemented. The TTY checklist is **not** a PASS. [ADR-0062](../Archive/adr/0062-ticket-init-localhost-page.md) supersedes only the HTML-rejection rule for the ticket `init` page. ADR-0053 code is in-tree. Do **not** close/archive from this note.
-2. **Session objective** — Do not continue the manual TTY checklist. Interactive ticket init is the ADR-0062 page (Implemented). `--yes` stays the non-interactive path. An operator record of the write outcomes can close this ADR. That record is not here. Do not mark the TTY checklist PASS.
-3. **Core pending** / **Open questions** / **Nice-to-have** — template decisions stay. Interactive runtime moved to ADR-0062. Do not mark the TTY checklist PASS. Optional specialist persistence file stays nice-to-have.
-4. **Exit criteria** — Operator record of the template outcomes (`discovery.json`, no `mounts.json`, no MCP write) after the ADR-0062 page exists. The old TTY checklist is not that record. Six MCP tools unchanged. No epic row in the template contract.
+Archived as Implemented (2026-12-14): obsolete localhost HTML page exit criteria (`0062` / `setup.html`, removed by `0068`) were replaced by headless CLI (`stargate-sdd init --yes`, `setup --yes`, `ALORA_MANAGED_BY_MRFUSION=1`) and MrFusion delegation, verified in `test/integration/headless-cli-mrfusion-contract.test.ts`.

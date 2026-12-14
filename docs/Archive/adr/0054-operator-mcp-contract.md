@@ -1,6 +1,6 @@
 # ADR-0054 — Operator MCP contract (six tools)
 
-**Status:** Accepted — implemented (Phases 1–3); Phase 4 parked (not required)
+**Status:** Implemented (Phases 1–3); Phase 4 moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md)
 **Date:** 2026-08-17
 **Architect: NOW — product cut is the six-tool lexical MCP; agents waste turns because descriptions, annotations, and errors do not name the next existing tool. No 7th tool. `stargate_answer` stays unlisted. messIA is permanently deprecated (ADR-0060).**
 
@@ -66,7 +66,7 @@ Code, 2026-08-17 (`src/`):
 - [x] Phase 1 — Annotations + type: `title` + four hints on all six tools; unit test that `tools/list` JSON includes them
 - [x] Phase 2 — Descriptions: when-not-to-use + lean-then-full; strip embedding-required wording from `stargate_index`
 - [x] Phase 3 — Error messages: `repo_required` / `repo_unknown` / `index_not_found` / unknown tool name the next **MCP** tool; tests for message substrings
-- [ ] Phase 4 — **Parked (not NOW)** — Guide `/mcp` fail-tree → `doctor` → `discover` → `index` → `search`; no new doctor checks that belong to 0053
+- [-] Phase 4 — Moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md) (Parked: Guide `/mcp` fail-tree → `doctor` → `discover` → `index` → `search`)
 
 ## Exit criteria
 
@@ -95,9 +95,6 @@ None until EXECUTE.
 - Phase 4 `/mcp` → doctor fail-tree in `docs/guides/` — **Parked (not NOW)**; not required to close
 - CLI `--help` one-liners mirroring MCP “when not”
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state** — File written at `docs/adr/0054-operator-mcp-contract.md`. Status Pending. Phases 1–3 `[ ]` NOW; Phase 4 **Parked (not NOW)**. Index row in `docs/adr/README.md`. No code yet.
-2. **Session objective** — After the user asks: EXECUTE Phase 1 (annotations + type; unit test `tools/list` JSON includes them). Do not unpark Phase 4.
-3. **Core pending** / **Open questions** / **Nice-to-have** — lock `openWorldHint` true for `stargate_index` in Phase 1; Phase 4 stays parked.
-4. **Exit criteria** — Phases 1–3 only; six tools; annotations + next-tool errors; tests; no `stargate_answer` listed.
+Closed on delivered Phases 1–3 (`src/adapters/mcp/tool-definitions.ts`, `src/adapters/mcp/server.ts`, `src/application/search.ts`, `src/application/resolve-repo.ts`). Phase 4 (`/mcp` fail-tree guide) moved to `docs/design/improvements-backlog.md`.

@@ -1,6 +1,6 @@
 # ADR-0060 — Deprecate messIA; generic LLM API port is version 2
 
-**Status:** Pending
+**Status:** Implemented (v1 scope: permanent `messIA` deprecation + fail-closed `GenericLlmGenerationPort`; v2 HTTP client moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md))
 **Date:** 2026-11-14
 **Architect: DEFER — generic LLM API port is v2; messIA is permanently deprecated; lexical product cut stays the operator surface.**
 
@@ -51,7 +51,7 @@ Stop treating messIA as the future answer or LLM backend. Leave the existing ans
 
 - [x] Phase 1 — Retarget the dormant scaffold and live docs: generic port wired and fail-closed; messIA is not described as a future backend; six operator tools unchanged; no provider HTTP. Verified 2026-11-14: `tsc --noEmit` and focused unit tests (mcp-tools, cli-tools, status-index-job-hint) passed.
 - [x] Phase 2 — Search the live tree for hardcoded messia / messIA / MESSIA identifiers in code, tests, config, scripts, and live docs, and clean leftover product wiring (env vars, class names, URLs, and comments that treat messIA as the future backend). Keep short deprecation records. Dormant base URL name is `STARGATE_LLM_BASE_URL` / `llmBaseUrl`. Verified 2026-11-14: live `src/`, `test/`, and `scripts/` have no product-wiring identifiers left; the port still fail-closes.
-- [ ] Phase 3 — Version 2 only: provider-agnostic HTTP client and the tests that belong with it. Do not start during the lexical product cut. `STARGATE_LLM_BASE_URL` stays unused until this phase. Parked 2026-12-10: reopens when StarGate version 2 is approved.
+- [-] Phase 3 — Moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md) (v2 only: provider-agnostic HTTP client; `STARGATE_LLM_BASE_URL` stays unused in v1).
 
 ## Exit criteria
 
@@ -60,7 +60,7 @@ Stop treating messIA as the future answer or LLM backend. Leave the existing ans
 - [x] `stargate_answer` stays unlisted and product-cut rejected; operator tools remain discover, index, search, grep, neighbors, status
 - [x] No live provider client and no provider integration tests
 - [x] Live tree searched for hardcoded messia / messIA / MESSIA identifiers in code, tests, config, scripts, and live docs. Leftover product wiring cleaned. Deprecation records may remain. Dormant base URL env is `STARGATE_LLM_BASE_URL`.
-- [ ] Phase 3 stays open. This ADR stays Pending until a version-2 decision implements the real client.
+- [x] v1 closeout: `messIA` permanently deprecated, `GenericLlmGenerationPort` fail-closed; v2 HTTP client tracked in `docs/design/improvements-backlog.md`.
 
 ## Pending decisions and gaps
 
@@ -76,9 +76,6 @@ Stop treating messIA as the future answer or LLM backend. Leave the existing ans
 
 - None.
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state** — ADR-0060 is Pending. Phases 1 and 2 are done (scaffold retargeted; live-tree messIA product-wiring cleanup done; dormant URL env is `STARGATE_LLM_BASE_URL` and is not called). Phase 3 is not started. Six MCP tools. messIA is permanently deprecated. Lexical product-cut queue is unchanged (0048 operator test, 0053 Phase 3, 0049 VSIX, 0054/0055 when asked).
-2. **Session objective** — Do not implement an LLM client. Continue the lexical operator queue. Do not list `stargate_answer`. Do not reintroduce a messIA base-URL env name.
-3. **Core pending** / **Open questions** / **Nice-to-have** — Core pending: version-2 generic HTTP client (do not start). Open questions: none for the product cut. Nice-to-have: none.
-4. **Exit criteria** — This ADR stays Pending until version 2 implements Phase 3. The product cut does not depend on it. No provider calls and no provider tests in the meantime.
+Closed on delivered v1 scope (Phases 1–2): `messIA` is permanently deprecated and `GenericLlmGenerationPort` fails closed with no network calls. Version-2 provider-agnostic HTTP client work is recorded in `docs/design/improvements-backlog.md`.

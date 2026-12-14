@@ -1,6 +1,6 @@
 # ADR-0059 — Installer contract for the alora-method orchestrator
 
-**Status:** Accepted — implemented
+**Status:** Implemented
 **Date:** 2026-11-05
 **Related:** [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (user-level install), alora-method ADR-081 (silent auto-update) and ADR-082 (installer contract for in-house tools).
 

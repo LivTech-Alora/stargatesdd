@@ -1,6 +1,6 @@
 # ADR-0055 — Retrieval payload for fat files and graph paths
 
-**Status:** Accepted — implemented (Phases 1–3); Phase 4 parked (not required)
+**Status:** Implemented (Phases 1–3); Phase 4 moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md)
 **Date:** 2026-08-17
 **Architect: NOW — lexical+graph quality on existing stargate_search / stargate_neighbors; oversized Alora hits waste tokens on FTS windows; multi-hop has hop but no compact path. No new tool. MarkItDown DEFER.**
 
@@ -50,7 +50,7 @@ Code, 2026-08-17 (`src/`):
 - [x] Phase 1 — Lock threshold + `pathString` grammar in unit tests (fixtures: small file unchanged; fat file skeleton; hop-1 omits `pathString`; hop-2 includes it)
 - [x] Phase 2 — Search lean mapper: skeleton snippet for oversized code hits; grep/text unchanged unless the same file-size gate is trivial to share (prefer code-only)
 - [x] Phase 3 — Neighbors: populate `pathString` on hop>1; lean mapper keeps the field
-- [ ] Phase 4 — **Parked (not NOW)** — SessionStart matcher `compact|resume` (or host-documented equivalent); `additionalContext` JSON only with string fallback; BOM strip + stdin timeout (propose 2s); keep ≤500 chars; no transcript dump
+- [-] Phase 4 — Moved to [`docs/design/improvements-backlog.md`](../../design/improvements-backlog.md) (Parked: SessionStart matcher `compact|resume`, JSON `additionalContext` with string fallback, BOM strip + stdin timeout)
 
 ## Exit criteria
 
@@ -79,9 +79,6 @@ Exact byte threshold (32 KiB vs 16 KiB) — **locked 2026-12-11** by direct user
 - Phase 4 Windows BOM + stdin timeout — **Parked (not NOW)**; not required to close
 - Skeleton child-name cap 8 vs 12 — **locked 2026-12-11** at 8 by direct user decision, matching this ADR's own proposal
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state** — File written at `docs/adr/0055-retrieval-payload-fat-files-graph-paths.md`. Status Pending. Phases 1–3 `[ ]` NOW; Phase 4 **Parked (not NOW)**. Index row in `docs/adr/README.md`. No code yet. Independent of 0054 except description wording of `detail`.
-2. **Session objective** — After the user asks: EXECUTE Phase 1 (lock threshold + `pathString` grammar in unit tests). Do not unpark Phase 4. Do not add MarkItDown.
-3. **Core pending** / **Open questions** / **Nice-to-have** — lock 32 KiB / body ≥ 2 KiB / 8 children in Phase 1 unless tests force a smaller gate; Phase 4 stays parked.
-4. **Exit criteria** — Phases 1–3 only: fat-file skeleton, small-file unchanged, hop-1 no `pathString`, hop-2 has it; six tools; MarkItDown not in `src/`.
+Closed on delivered Phases 1–3 (locked 2026-12-11: 32 KiB file / body ≥ 2 KiB, 8 children, 160-char `pathString` cap). Phase 4 (SessionStart hook polish) moved to `docs/design/improvements-backlog.md`.
