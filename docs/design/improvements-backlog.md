@@ -67,6 +67,12 @@ Not day-based sleep (**REJECT**). Optional pause after N minutes with no session
 
 `~/.stargate/alora-products.json` (or similar) for CI / `--yes` path mapping without TTY. Escape hatch for ADR-0048; not required for Phase 0–2.
 
+### Parked from closed ADRs (0054, 0055, 0060)
+
+- **ADR-0054 Phase 4 (Parked):** Guide `/mcp` fail-tree (`doctor` → `discover` → `index` → `search`) without duplicating ADR-0053 `discovery-stale` checks.
+- **ADR-0055 Phase 4 (Parked):** Claude Code `SessionStart` hook matcher `compact|resume`, JSON `additionalContext` with string fallback, UTF-8 BOM strip, and 2s stdin timeout (keeping `<= 500` chars).
+- **ADR-0060 v2 HTTP LLM client (Deferred v2):** Provider-agnostic HTTP client implementing `GenericLlmGenerationPort` (`STARGATE_LLM_BASE_URL`) and its integration tests; deferred until StarGate version 2 is approved (`messIA` remains permanently deprecated).
+
 ---
 
 ## Parked (do not absorb into 0048)
