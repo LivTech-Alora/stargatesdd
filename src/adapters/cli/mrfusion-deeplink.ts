@@ -35,11 +35,10 @@ export function openInBrowser(url: string): boolean {
 }
 
 /**
- * True when Alora MrFusion drives this run and owns MCP registration.
- * ALORA_MANAGED_BY_CEREBRO is the pre-ADR-193 name; still read until ADR-194.
+ * True when Alora MrFusion drives this run and owns MCP registration (ADR-194).
  */
 export function isManagedByMrFusion(env: NodeJS.ProcessEnv): boolean {
-  return env.ALORA_MANAGED_BY_MRFUSION === '1' || env.ALORA_MANAGED_BY_CEREBRO === '1';
+  return env.ALORA_MANAGED_BY_MRFUSION === '1';
 }
 
 export interface MrFusionDeepLinkOptions {

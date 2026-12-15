@@ -146,10 +146,10 @@ describe('MrFusion deep-link redirection (ADR-0068 / Wave 5)', () => {
   });
 });
 
-describe('isManagedByMrFusion (ADR-193)', () => {
-  it('honors the new variable and the legacy ALORA_MANAGED_BY_CEREBRO', () => {
+describe('isManagedByMrFusion (ADR-194)', () => {
+  it('honors ALORA_MANAGED_BY_MRFUSION and ignores retired legacy names', () => {
     expect(isManagedByMrFusion({ ALORA_MANAGED_BY_MRFUSION: '1' })).toBe(true);
-    expect(isManagedByMrFusion({ ALORA_MANAGED_BY_CEREBRO: '1' })).toBe(true);
+    expect(isManagedByMrFusion({ ALORA_MANAGED_BY_CEREBRO: '1' })).toBe(false);
     expect(isManagedByMrFusion({})).toBe(false);
   });
 });

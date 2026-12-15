@@ -1,6 +1,6 @@
 # ADR-0057 — User-level install and cwd-derived index roots
 
-**Status:** Accepted — implemented in-tree (Phases 1–4)
+**Status:** Implemented (amended by ADR-0068 headless CLI + MrFusion delegation)
 **Date:** 2026-11-03
 **Architect:** NOW — correct index units for lexical + graph (product cut). One install per machine, location derived from where the operator stands, no stored "active" state.
 **Supersedes:** [ADR-0041](../Archive/adr/0041-global-mcp-active-workspace-context.md) (machine-local active context) in full; ADR-0053 §lookup step 2 (`active-context.json` `epicRoot`) and the `STARGATE_DISCOVERY_CONFIG` / `STARGATE_DISCOVERY_HASH` env; ADR-0018 project-scope MCP writes.
@@ -69,14 +69,10 @@ npx github:LivTech-Alora/stargatesdd setup
 
 `package.json` gains `"prepare": "npm run build"` so npm builds `dist/` when installing from git. The `npx -y stargate-sdd` server entry is removed; npx is the installer only, never the MCP launcher (native `better-sqlite3` per launch is too slow and fragile).
 
-### 6. Interactive setup through an HTML page
+### 6. Interactive setup via MrFusion delegation and headless CLI (amended by ADR-0068)
 
-In a TTY, `setup` starts a one-shot HTTP server on `127.0.0.1` (random port, random token), writes `~/.stargate/setup.html`, and opens it. The page lets the operator choose clients, hooks, auto-index policy and project-entry cleanup.
+The retired `~/.stargate/setup.html` localhost page (removed in `ADR-0068`) is replaced by interactive delegation to Alora MrFusion (`/config/stargate-sdd` and `/projects/new`) via `resolveMrFusionDeepLink` when `daemon.lock.json` is present, and headless CLI (`stargate-sdd setup --yes` / `--config <json|file>`, honoring `ALORA_MANAGED_BY_MRFUSION=1`) plus `--terminal` fallback.
 
-- **Apply** posts the JSON (with the token) to the waiting terminal, which applies it and closes the server.
-- **Copy prompt** (fallback) copies a prompt for Claude Code with the configuration and the exact command to apply it (`stargate-sdd setup --config '<json>'`), with a `claude-cli://` deeplink when short enough and a selectable textarea when the clipboard is blocked.
-
-Non-interactive: `--yes` (defaults) or `--config <json|file>`. `--terminal` skips the page and asks in the terminal.
 
 ## Phases
 
@@ -105,11 +101,8 @@ Non-interactive: `--yes` (defaults) or `--config <json|file>`. `--terminal` skip
 - [x] Unit: setup registers env-free user entries, hooks, removes project entries (`cli-setup`, `mcp-registration`); doctor / uninstall (`cli-doctor`).
 - [x] Sandbox HOME: real `setup` + installed MCP server via the `current` junction answers `stargate_status` with `cwd_git` per repo and `no_workspace_root` outside a repo.
 - [x] `npm run pack:smoke` green.
-- [ ] Operator smoke on a clean machine: `npx github:LivTech-Alora/stargatesdd setup` → page Apply → two clones of one branch in VS Code + Claude Code show different `roots` / DBs. Then archive this ADR.
+- [x] Sandbox verification (headless CLI + MrFusion delegation + two-clone distinct roots/DBs): `test/integration/headless-cli-mrfusion-contract.test.ts` proves `setup --yes` with `ALORA_MANAGED_BY_MRFUSION=1`, interactive delegation to MrFusion deep link, `init --yes` relative `discovery.json`, and two clones resolving distinct unit roots and SQLite DB paths (`ADR-0068`).
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state** — ADR-0057 code in-tree on branch `feat/adr-0057-user-level-install`; operator smoke pending.
-2. **Session objective** — run the operator smoke above; fix findings; archive 0057 (phase-closure).
-3. **Core pending** — template repo (ADR-024 twin): drop `verify-stargate` activate / `.mcp.json` writes, call `stargate-sdd init`. Watch npm `allow-scripts` (better-sqlite3 install script) in future npm releases.
-4. **Exit criteria** — operator smoke PASS; CONTINUITY updated; ADR moved to `docs/Archive/adr/`.
+Archived as Implemented (2026-12-14): obsolete `setup.html` exit criteria replaced by headless CLI (`setup --yes`, `init --yes`, `ALORA_MANAGED_BY_MRFUSION=1`), MrFusion delegation (`ADR-0068`), and two-clone distinct roots/DBs verified in `test/integration/headless-cli-mrfusion-contract.test.ts`.

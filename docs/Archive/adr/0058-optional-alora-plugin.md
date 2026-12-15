@@ -1,6 +1,6 @@
 # ADR-0058 — Optional domain plugins; alora moves behind the plugin seam
 
-**Status:** Accepted — implemented in-tree (option 2: plugins ship inside this package)
+**Status:** Implemented (in-tree option 2: plugins ship inside this package)
 **Date:** 2026-11-04
 **Architect:** NOW — keeps the lexical + graph core generic and keeps alora-plus graph edges (ADR-0026) working. No new MCP tool, no LLM.
 **Supersedes:** [ADR-0014](../Archive/adr/0014-enricher-passes-and-inrepo-registry.md) §"no plugin system" (the in-repo enricher registry is replaced by the code catalog + plugin registry below).

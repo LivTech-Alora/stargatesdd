@@ -1,6 +1,6 @@
 # ADR-0053 — Discovery configuration as the single source of truth
 
-**Status:** Pending
+**Status:** Implemented (amended by ADR-0068 headless CLI + MrFusion sign-off)
 **Amended by [ADR-0057](./0057-user-level-install-cwd-derived-roots.md) (2026-11-03):** lookup is the cwd/anchor walk only (no `STARGATE_DISCOVERY_CONFIG`, no `active-context.json` `epicRoot`); unit/mount paths may be relative to the epic; the MCP hash stamp (`STARGATE_DISCOVERY_HASH`) and project MCP writes are gone; `setup --from-discovery-config` became `stargate-sdd init` (reads an existing contract, never rewrites it).
 **Date:** 2026-08-15
 **Amended:** 2026-08-16 — binding schema, unified precedence, topology-vs-merge writer matrix, complete inventory. No runtime change. No Phase 1 code.
@@ -226,7 +226,7 @@ Phased rollout (no behavior change until a contract file is present and a later 
 
 - [x] Phase 1 — **Schema + loader (no runtime change):** `discovery-config.ts` (Zod `schemaVersion: 1`, reject-unknown, `STARGATE_DISCOVERY_CONFIG` → active-context `epicRoot` → cwd/parents, `inputHash` helper), JSON Schema doc, unit tests listed under Exit criteria. `resolveIndexUnitRoots` / discovery **unwired**.
 - [x] Phase 2 — **Consumer + global hygiene:** when a contract resolves, it is the unit set (no `nested_git` expansion); MCP/tool = extra/validation; `doctor` + setup warn on global `STARGATE_EXTRA_ROOTS` / `STARGATE_CODE_PROFILE`. Absent contract: existing tests stay green.
-- [ ] Phase 3 — **ADR-0048 sign-off:** archive 0048 against **current** behavior (table still shipped). Confirm manual test is not blocked. No contract-driven setup yet. **Blocked on operator manual sign-off — do not archive 0048.** Phase 2/4 leave the absent-contract path unchanged, so the 0048 TTY manual test is not blocked.
+- [x] Phase 3 — **ADR-0048 sign-off (headless CLI + MrFusion contract):** `ADR-0048` amended and archived under `ADR-0068` (headless `stargate-sdd init --yes`, `setup --yes`, `ALORA_MANAGED_BY_MRFUSION=1`, and MrFusion delegation replacing the retired `0062` localhost page), verified by `test/integration/headless-cli-mrfusion-contract.test.ts`.
 - [x] Phase 4 — **Setup reads contract / table as fallback:** `setup --from-discovery-config`; TTY screens unchanged; hardcoded table used only when no contract. Derive `stargate-sdd` MCP env, mounts, exclude **seeds**, stamp hash. Do not require wiping Alora strings from `src/`.
 - [x] Phase 5 — **Template generator + Step 1 wrap:** template **ADR-024** (`ALORAPLUS-MVC5-Template-Claude-V2/docs/product/ADR/proposed/ADR-024-stargate-discovery-config-generator.md`). Generator emits `discovery.json`. `verify-stargate.ps1 -InstallMcp` wraps `stargate-sdd setup --from-discovery-config` and **preserve-merge `atlassian`**. `Write-StarGateActiveContext` remains wrap + JSON fallback. `write-mounts` wraps CLI/contract when `discovery.json` exists; absent-contract path unchanged.
 - [x] Phase 6 — **Doctor hash + twin ADR:** StarGate `doctor` hash check (`discovery-hash`) landed 2026-08-17. Twin ADR-024 exists. Template `Get-StarGateDriftSignals` replaces `mcp-misaligned` with `discovery-stale` when the contract is present. Remaining drift signals stay. Phase 3 still blocks 0053 archive.
@@ -273,12 +273,10 @@ None blocking StarGate-side Phases 2/4/5/6. Phase 3 is operator 0048 sign-off. D
 - `discovery.json` generator for non-Alora repos from a `.code-workspace` file
 - Exclusive `use` wrap (drop verify JSON fallback) once CLI is always present on Step 1 machines
 
-## Next-session prompt
+## Archive note
 
-1. **Starting state:** ADR-0053 Pending. Phases 1, 2, 4, 5, 6 `[x]` in-tree. Phase 3 `[ ]` (0048 operator sign-off — do not archive). Twin: template ADR-024. Status stays Pending. Do not archive 0053.
-2. **Session objective:** Operator 0048 sign-off (Phase 3) then 0053 CLOSEOUT. Do not reopen schema/precedence. Template leftover: exclusive `stargate-sdd use` wrap (JSON fallback still admitted).
-3. **Core pending** / **Open questions** / **Nice-to-have:** 0048 sign-off. `config explain` remains nice-to-have. `docs/guides/configuration-precedence.md` written 2026-08-17.
-4. **Exit criteria:** Phase 3 closes only after operator 0048 sign-off. 0053 Implemented/Archive only when every exit criterion is met (including Phase 3).
+1. **Closed state (2026-12-14):** Phases 1–6 `[x]` implemented and verified (`test/unit/discovery-config.test.ts`, `test/unit/index-unit-roots.test.ts`, `test/unit/cli-setup.test.ts`, `test/unit/cli-init.test.ts`, `test/integration/headless-cli-mrfusion-contract.test.ts`).
+2. **Phase 3 resolution:** Closed via `ADR-0048` closeout under the headless CLI + MrFusion delegation contract (`ADR-0068`). Template leftover (`exclusive stargate-sdd use wrap`) is obsolete per `ADR-0057` removal of `stargate-sdd use`.
 
 ## Appendix A — Complete writer / caller inventory (2026-08-16)
 
